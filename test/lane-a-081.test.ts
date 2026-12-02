@@ -90,3 +90,40 @@ describe("item 3: a label set replaces the title", () => {
     expect(drawn(fence, 2, 390)).not.toContain("Shard old");
   });
 });
+
+// ---------- item 4: a table's and its rows' values are drawn ----------
+const tablePage = `\`\`\`animation
+box r "Router"
+table rt "routing table" in r: to, port
+row r1 in rt: host B, 2
+row r2 in rt: host C, 1
+@step Look.
+highlight r1
+@step A note.
+set r label="Router two"
+\`\`\`
+`;
+describe("item 4: key/value rows draw every cell", () => {
+  for (const w of [1280, 390]) test(`at ${w} px: header and both rows, whole, inside their boxes`, () => {
+    const src = fencesOf("x.dh.md", migrate(tablePage), "m")[0].src;
+    const plan = compile(src).plan(w);
+    for (const step of [0, 1, 2]) {
+      const fr = plan.frame(step);
+      const said = fr.flatMap((p: any) => (p.k === "text" ? p.lines : [])).join(" | ");
+      for (const cell of ["to", "port", "host B", "host C"]) expect(said).toContain(cell);
+      expect(said).toMatch(/host B\s+2/); expect(said).toMatch(/host C\s+1/);
+      const boxes = Object.fromEntries(fr.filter((p: any) => p.k === "box").map((p: any) => [p.key, p.rect]));
+      for (const id of ["r1", "r2"]) {
+        const t: any = fr.find((p: any) => p.k === "text" && p.key === `t:${id}:vals`);
+        expect(t).toBeTruthy();
+        const r = boxes[`t:${id}`];
+        expect(t.x).toBeGreaterThanOrEqual(r.x); expect(t.y).toBeGreaterThan(r.y); expect(t.y).toBeLessThanOrEqual(r.y + r.h + 1);
+      }
+    }
+  });
+  test("the same when a text line forces the fallback layout", () => {
+    const src = fencesOf("x.dh.md", migrate(tablePage).replace(/```\n*$/, "text r: noted\n```\n"), "m")[0].src;
+    const said = compile(src).plan(1280).frame(2).flatMap((p: any) => (p.k === "text" ? p.lines : [])).join(" | ");
+    for (const cell of ["host B", "host C", "port"]) expect(said).toContain(cell);
+  });
+});
