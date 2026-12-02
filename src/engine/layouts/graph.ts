@@ -40,7 +40,16 @@ function storyLinks(input: LayoutInput): [Id, Id][] {
   return [...links.values()];
 }
 
+/** 0.8.1: the cells a key/value row (or a table's header) holds, as the one line they are drawn in (every step's values count) */
+const cellWords = (input: LayoutInput, thing: Thing): string[] => [thing.values, ...input.states.map((s) => s.things[thing.id]?.values)].filter((v): v is string[] => !!v?.length).map((v) => v.join("  "));
 function memberSize(input: LayoutInput, ctx: LayoutCtx, thing: Thing): [number, number] {
+  if (thing.flags.includes("row") && !thing.layout && !thing.title && !input.model.order.some((id) => input.model.things[id].parent === thing.id)) {
+    const words = cellWords(input, thing);
+    if (words.length) {
+      const z = (ctx.phone ? PHONE : DESIGN)[sizeName(thing.keys.size ?? input.model.fence.size)];
+      return [Math.ceil(Math.max(40, ...words.map((x) => ctx.measure(x, "mono"))) + 2 * 8), Math.max(40, z.minH - 8)];
+    }
+  }
   if (thing.container || thing.layout) {
     const child = ctx.child(thing.id);
     return [child.w, child.h];
@@ -139,10 +148,11 @@ function place(input: LayoutInput, ctx: LayoutCtx, fallback: "graph" | "free"): 
   }
   // A child plan includes its own heading and inset; pipeline places it at the container's outer origin.
   const pad = owner ? z.pad : 16;
-  const heading = owner?.title ? Math.max(headH(z), LINE_H.title + 12) : 0;
+  const cells = owner && !owner.layout ? cellWords(input, owner) : [];
+  const heading = (owner?.title ? Math.max(headH(z), LINE_H.title + 12) : 0) + (cells.length && !owner!.flags.includes("row") ? LINE_H.mono + 2 : 0); // 0.8.1: a table's header cells keep a line under its title
   const minX = Math.min(0, ...Object.values(rects).map((r) => r.x)), minY = Math.min(0, ...Object.values(rects).map((r) => r.y));
   for (const r of Object.values(rects)) { r.x += pad - minX; r.y += pad + heading - minY; }
-  w = Math.max(w - minX + 2 * pad, owner?.title ? headW(owner.title, z) + 2 * pad : 0);
+  w = Math.max(w - minX + 2 * pad, owner?.title ? headW(owner.title, z) + 2 * pad : 0, cells.length && !owner!.flags.includes("row") ? Math.max(...cells.map((x) => ctx.measure(x, "mono"))) + 2 * pad : 0);
   h = h - minY + 2 * pad + heading;
   if (owner) { w = Math.max(w, 40); h = Math.max(h, 40); }
   return {

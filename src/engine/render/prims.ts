@@ -156,6 +156,19 @@ function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean)
       headRight = r.x + px + measure(head, "lane"); headTop = r.y + pt;
       out.push({ k: "text", key: `t:${id}:title`, id, x: r.x + px, y: r.y + pt + LINE_H.lane - 5, lines: [head], font: "lane", anchor: "start", ink: role ? "role" : "ink", role, tone, cls: dimCls });
     }
+    // 0.8.1: the cells a container keeps (a table's header, a key/value row's values) are drawn: a row's across its box, a table's after
+    // its heading, under it. A data structure's own layout draws its cells.
+    const cells = !own && !t.chart ? (s.values ?? t.values) : null;
+    if (cells && cells.length) {
+      const words = cells.join("  "), isRow = t.flags.includes("row");
+      if (isRow && !t.title) {
+        const w = Math.max(20, r.w - 2 * Math.min(px, 8)), ls = wrap(words, w, "mono", 3), y0 = r.y + Math.max(0, (r.h - ls.length * LINE_H.mono) / 2) + LINE_H.mono - 3;
+        out.push({ k: "text", key: `t:${id}:vals`, id, x: r.x + Math.min(px, 8), y: y0, lines: ls, font: "mono", anchor: "start", ink: "ink", cls: dimCls });
+      } else {
+        const ls = wrap(words, Math.max(20, r.w - 2 * px), "mono", 3);
+        out.push({ k: "text", key: `t:${id}:vals`, id, x: r.x + px, y: (t.title ? headTop + LINE_H.lane : r.y + pt) + LINE_H.mono - 3, lines: ls, font: "mono", anchor: "start", ink: "muted", cls: dimCls });
+      }
+    }
     chipOn(out, t, s, r, t.title && !own ? { right: headRight, bottom: headTop + LINE_H.lane } : null);
     meter();
     cross();
