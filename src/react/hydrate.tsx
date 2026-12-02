@@ -79,7 +79,13 @@ export function readDocument(id: string): Document | null {
   if (!raw) return null;
   try { return JSON.parse(raw) as Document; } catch { return null; }
 }
+export type DocumentJsonOptions = {
+  /** 0.8.1: send only what the browser draws from. DhDocument reads the blocks and the front matter; the source text, the LLM view
+   *  and the headings stay empty (a page of 195 sections sent 680 KB of them). The result is still a Document. */
+  render?: boolean;
+};
 /** JSON for a <script type="application/json"> tag: "<" is escaped so the text cannot close the tag. */
-export function documentJson(doc: Document): string {
-  return JSON.stringify(doc).replace(/</g, "\\u003c").replace(/\u{2028}/gu, "\\u2028").replace(/\u{2029}/gu, "\\u2029");
+export function documentJson(doc: Document, opts: DocumentJsonOptions = {}): string {
+  const sent = opts.render ? { ...doc, source: "", llm: "", headings: [] } : doc;
+  return JSON.stringify(sent).replace(/</g, "\\u003c").replace(/\u{2028}/gu, "\\u2028").replace(/\u{2029}/gu, "\\u2029");
 }

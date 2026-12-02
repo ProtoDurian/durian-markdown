@@ -116,18 +116,43 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
 
   const frame = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
+    // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
+    // Follow the current parent chain, so opening a child cannot reveal it through a closed ancestor.
+    const inside = (id: Id | null): "open" | "closed" | "hidden" => {
+      let result: "open" | "closed" = "open";
+      const seen = new Set<Id>();
+      while (id && !seen.has(id)) {
+        seen.add(id);
+        const t = model.things[id], st = s.things[id];
+        if (!t) break;
+        if (!st?.open) {
+          if (t.flags.includes("hidden-inside")) return "hidden";
+          if (t.flags.includes("closed")) result = "closed";
+        }
+        id = st?.in ?? t.parent;
+      }
+      return result;
+    };
+    const add = (parts: Prim[], visibility: "open" | "closed" | "hidden") => {
+      if (visibility === "hidden") return;
+      for (const p of parts) {
+        if (visibility === "open") prims.push(p);
+        else if (p.k !== "text" && p.k !== "chip") prims.push(p.k === "box" ? { ...p, dim: true } : { ...p, cls: [p.cls, "eng-dim"].filter(Boolean).join(" ") });
+      }
+    };
     const offsetOf = (key: string): [number, number] => { if (key === "") return [0, 0]; const a = r[key]; return a ? [a.x, a.y] : [0, 0]; };
     // paint order: the stage's decor, then each thing followed by the decor of the layout inside it (a container's box
     // is under its own layout's titles and cells, and over what lies under it)
-    const decorOf = (key: string) => { const p = placed.get(key); if (!p) return; const [ox, oy] = offsetOf(key); for (const d of p.decor(step)) prims.push(shiftPrim(d, ox, oy)); };
+    const decorOf = (key: string) => { const p = placed.get(key); if (!p) return; const [ox, oy] = offsetOf(key); const parent = s.things[key]?.in ?? model.things[key]?.parent ?? null; add(p.decor(step).map((d) => shiftPrim(d, ox, oy)), inside(parent)); };
     decorOf("");
     const things = () => { for (const id of paintOrder(model, s)) {
       const st = s.things[id]; const rect = r[id]; if (!st?.visible || !rect) continue;
       const t = model.things[id];
-      if (t.chart) { prims.push(...chartPrims(t, step, rect)); continue; }
+      const visibility = inside(st.in ?? t.parent);
+      if (t.chart) { add(chartPrims(t, step, rect), visibility); continue; }
       const owner = placed.get(st.in ?? t.parent ?? "") ?? root;
       const own = owner.draw?.(step, id, rect, st);
-      prims.push(...(own ?? thingPrims(model.things[id], st, rect, model.look, phone)));
+      add(own ?? thingPrims(model.things[id], st, rect, model.look, phone), visibility);
       if (id !== "") decorOf(id);
     } };
     const start = prims.length;
@@ -142,21 +167,24 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     // lines a layout routes itself go first, so the engine's router keeps every other line off them
     const shown = Object.values(model.relations).flatMap((rel) => {
       if (!s.relations[rel.id]?.visible) return [];
+      const ends = [rel.from, rel.to].map((id) => inside(s.things[id]?.in ?? model.things[id]?.parent ?? null));
+      if (ends.includes("hidden")) return [];
+      const closed = ends.includes("closed");
       const a = r[rel.from], b = r[rel.to]; if (!a || !b) return [];
       const owner = placed.get(model.things[rel.from]?.parent ?? "") ?? root;
       const own = owner.routes?.(step, rel, a, b) ?? null;
       if (own) routeTaken(obstacles, own);
-      return [{ rel, a, b, owner, own }];
+      return [{ rel, a, b, owner, own, closed }];
     });
     // eng-lanes2: a layout may route two relations along one line (the lanes stage draws one line for a pair and its
     // reverse); the second is drawn as `eng-shared` (engine.css: no stroke), so the line is drawn once, while its prim
     // stays for its arrowhead and for the dot of what it carries
     const ownEnds = new Set<string>();
-    for (const { rel, a, b, owner, own } of shown) {
+    for (const { rel, a, b, owner, own, closed } of shown) {
       const d = own ?? route(rel, a, b, obstacles);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
-      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : ""].filter(Boolean).join(" ");
+      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
       // a line without its own (role) takes its source thing's colour (the stage's rule)
       // eng-polish: a line the step sends along (or lights) draws hot: the stage's 2.2 px at full strength (types.ts Prim width "hot")
       const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));

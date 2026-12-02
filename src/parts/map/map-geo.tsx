@@ -28,9 +28,19 @@ const D_CACHE = new WeakMap<RegionPoly, string>();
 export function regionD(poly: RegionPoly): string {
   let d = D_CACHE.get(poly);
   if (d !== undefined) return d;
+  // 0.8.1 page weight: each point is the step from the one before ("l-11.4 3.1"), not the point in full ("L8269.4 6051.3"). A point is
+  // still the tenth of a world unit that toFixed(1) gave it (kept as a whole number of tenths), so the steps add up to the same points.
   const out: string[] = [];
+  const tenth = (v: number) => Math.round(Number(v.toFixed(1)) * 10);
+  const num = (t: number) => (t % 10 === 0 ? String(t / 10) : (t / 10).toFixed(1));
   for (const p of poly) for (const ring of p) {
-    ring.forEach(([lng, lat], i) => { const m = merc({ lat, lng }); out.push(`${i ? "L" : "M"}${(m.x * U).toFixed(1)} ${(m.y * U).toFixed(1)}`); });
+    let px = 0, py = 0;
+    ring.forEach(([lng, lat], i) => {
+      const m = merc({ lat, lng }), x = tenth(m.x * U), y = tenth(m.y * U);
+      if (!i) out.push(`M${num(x)} ${num(y)}`);
+      else { const dx = num(x - px), dy = num(y - py); out.push(`${i === 1 ? "l" : dx[0] === "-" ? "" : " "}${dx}${dy[0] === "-" ? "" : " "}${dy}`); }
+      px = x; py = y;
+    });
     out.push("Z");
   }
   d = out.join("");

@@ -1,5 +1,8 @@
 /* Code walk, still mode (format version 7): fold bars, and the short fade when a step switches. */
 .cw-still .ch-pre { animation: cw-in .16s ease-out; }
+@media screen and (max-width: 560px) {
+  .cw-code .ch-ln { position: sticky; left: 0; z-index: 1; background: var(--term); }
+}
 @keyframes cw-in { from { opacity: .35; } to { opacity: 1; } }
 .ch-fold-row { align-items: center; padding: 2px 0; }
 .cw-fold { all: unset; box-sizing: border-box; cursor: pointer; margin: 2px 0; padding: 1px 10px; border-radius: 999px; font: 500 12px/1.6 var(--font-mono); color: var(--term-faint); border: 1px dashed color-mix(in srgb, var(--term-faint) 55%, var(--term-line)); background: transparent; transition: color .15s, border-color .15s, background .15s; }

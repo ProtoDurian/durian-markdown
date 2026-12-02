@@ -40,12 +40,13 @@ export function thingNeed(t: Thing, states: ThingState[], phone: boolean, maxW =
 function needAt(t: Thing, states: ThingState[], phone: boolean, maxW: number): { w: number; h: number } {
   const { px, pt } = cardPad(phone);
   const lineSets = [t.lines, ...states.map((s) => s.text).filter((x): x is string[] => !!x)];
-  const widest = Math.max(measure(t.title, "title"), ...lineSets.flat().map((l) => measure(l, "sub")), 0);
+  const titles = [t.title, ...states.map((s) => (s as Keyed).keys?.label).filter((x): x is string => x !== undefined)]; // a label a step sets may be the widest
+  const widest = Math.max(...titles.map((x) => measure(x, "title")), ...lineSets.flat().map((l) => measure(l, "sub")), 0);
   const w = Math.min(maxW, Math.max(t.shape === "circle" ? 44 : 60, Math.ceil(widest) + 2 * px + 2));
   if (t.shape === "token") return { w: chipW(t.title || t.id), h: CHIP_H };
   if (t.shape === "dot") return { w: Math.max(24, Math.ceil(measure(t.title, "sub")) + 4), h: 34 };
   const inner = w - 2 * px;
-  const titleN = t.title ? wrapWords(t.title, inner, "title", phone ? 8 : 2).length : 0;
+  const titleN = Math.max(...titles.map((x) => (x ? wrapWords(x, inner, "title", phone ? 8 : 2).length : 0)));
   const linesN = Math.max(...lineSets.map((ls) => ls.flatMap((l) => wrapWords(l, inner, "sub", 8)).length), 0);
   let h = pt + titleN * LINE_H.title + linesN * LINE_H.sub + pt + 2;
   if (t.shape === "person") h += PERSON_ICON + 4;
@@ -75,8 +76,9 @@ function wordsRoom(t: Thing, r: Rect): { x: number; w: number; top: number; h: n
 export function thingPrims(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
   return atSizes(phone, () => primsAt(t, st, r, look, phone));
 }
-function primsAt(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
+function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
   const s = st as Keyed;
+  const t = s.keys?.label !== undefined ? { ...t0, title: s.keys.label } : t0; // `set id label=words`: from that step the words are the title
   const id = t.id, role = t.role, out: Prim[] = [];
   const down = /^(yes|true|1)$/i.test(keyOf(t, s, "down") ?? "");
   const tone = toneOf(s) ?? (down ? "bad" : null);
@@ -153,6 +155,19 @@ function primsAt(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean):
       const head = ellipsis(t.title, Math.max(20, r.w - 8), "lane");
       headRight = r.x + px + measure(head, "lane"); headTop = r.y + pt;
       out.push({ k: "text", key: `t:${id}:title`, id, x: r.x + px, y: r.y + pt + LINE_H.lane - 5, lines: [head], font: "lane", anchor: "start", ink: role ? "role" : "ink", role, tone, cls: dimCls });
+    }
+    // 0.8.1: the cells a container keeps (a table's header, a key/value row's values) are drawn: a row's across its box, a table's after
+    // its heading, under it. A data structure's own layout draws its cells.
+    const cells = !own && !t.chart ? (s.values ?? t.values) : null;
+    if (cells && cells.length) {
+      const words = cells.join("  "), isRow = t.flags.includes("row");
+      if (isRow && !t.title) {
+        const w = Math.max(20, r.w - 2 * Math.min(px, 8)), ls = wrap(words, w, "mono", 3), y0 = r.y + Math.max(0, (r.h - ls.length * LINE_H.mono) / 2) + LINE_H.mono - 3;
+        out.push({ k: "text", key: `t:${id}:vals`, id, x: r.x + Math.min(px, 8), y: y0, lines: ls, font: "mono", anchor: "start", ink: "ink", cls: dimCls });
+      } else {
+        const ls = wrap(words, Math.max(20, r.w - 2 * px), "mono", 3);
+        out.push({ k: "text", key: `t:${id}:vals`, id, x: r.x + px, y: (t.title ? headTop + LINE_H.lane : r.y + pt) + LINE_H.mono - 3, lines: ls, font: "mono", anchor: "start", ink: "muted", cls: dimCls });
+      }
     }
     chipOn(out, t, s, r, t.title && !own ? { right: headRight, bottom: headTop + LINE_H.lane } : null);
     meter();

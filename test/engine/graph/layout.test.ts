@@ -127,11 +127,11 @@ describe("graph layout", () => {
     }
   });
 
-  test("phone columns with external links turn so outgoing lines leave side by side", () => {
+  test("phone columns retain their direction when links leave the container", () => {
     const i = scene([thing("group", { container: true, keys: { layout: "column" } }), thing("out"), thing("a", { parent: "group" }), thing("b", { parent: "group" })], [["a", "out"], ["b", "out"]]);
     const p = Graph.place({ ...i, container: "group", members: ["a", "b"] }, context(390));
-    right(p.at(0).a, p.at(0).b);
-    expect(p.at(0).a.y).toBe(p.at(0).b.y);
+    below(p.at(0).a, p.at(0).b);
+    expect(p.at(0).a.x).toBe(p.at(0).b.x);
   });
 
   test("a fractional column count cannot produce nonfinite grid coordinates", () => {

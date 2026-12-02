@@ -36,6 +36,8 @@ says so there). To move: read the CHANGELOG entries between your tag and the new
 | `durian-markdown/react/hydrate` | browser | `hydrateDocument`, `renderDocument`, `readDocument`, `documentJson` |
 | `durian-markdown/styles.css` | CSS | every rule under `.dh-doc` |
 
+Serve `styles.css` from the same version as the JavaScript and any server HTML you cache: since 0.8.1 a stage drawing names its paints with classes of that sheet (numbered per release), so a sheet of another version leaves shapes unpainted.
+
 All of it is ESM. React is a peer dependency (`>=18 <20`); the tests run on React 18.3.1.
 
 ## 2. The input
@@ -99,6 +101,7 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
   theme="dark"               // or leave it to <html data-theme> / the system
   motion="off"               // still everything (also: prefers-reduced-motion)
   engine="new"               // the default: every animation is drawn by the one engine; "old" keeps the old engines (pass the same to parse() and check())
+  animation3d="available"    // a 3D button on every scene the 3D view draws (graph, free, layers, array, list); flat first, WebGL only when opened
   slots={{ Frame, Callout, Error, Spinner }}   // swap the chrome
   // and draw Markdown your way (no default: leave one out and the renderer draws it):
   //   Code {lang,text,meta,hl}, InlineCode {text}, Link {href,title,external,children},
@@ -115,7 +118,9 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
 
 Server render with `renderToString` and hydrate with `hydrateDocument(el, doc, sameProps)`, or render in the browser
 with `renderDocument`. Pass the `Document` from server to browser as JSON with `documentJson(doc)` inside
-`<script type="application/json">` (it escapes `<`), read it with `readDocument(id)`.
+`<script type="application/json">` (it escapes `<`), read it with `readDocument(id)`. The browser draws from the blocks and
+the front matter only, so a page that hands over many documents sends `documentJson(doc, { render: true })`: the source
+text, the LLM view and the headings go out empty (a page of 195 sections sent 680 KB of them); it is still a `Document`.
 
 **Hydration order, and class `js`.** `hydrateDocument()` hydrates a page's heavy parts (animation, chart, terminal, code
 walk, editor, file tree, tier list, alignment grid) in the order the reader needs them: the parts on screen (and

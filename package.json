@@ -1,6 +1,6 @@
 {
   "name": "durian-markdown",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "DurianMarkdown: Markdown with rich parts for people and a plain view for LLMs. The format, a pure parser, the LLM view, the checks and a React renderer.",
   "type": "module",
   "sideEffects": [
@@ -149,6 +149,8 @@
     "prepare": "bun scripts/build.ts",
     "tt": "bun example/build.tsx && bun scripts/csp-check.ts --trusted-types",
     "names3d": "bun example/build.tsx && bun scripts/names3d-check.ts",
+    "names3d-motion": "bun example/build.tsx && bun scripts/names3d-motion-check.ts",
+    "three-available": "bun scripts/three-available-check.tsx",
     "ix": "bun scripts/interactive-check.ts",
     "bench": "bun scripts/bench.ts"
   },

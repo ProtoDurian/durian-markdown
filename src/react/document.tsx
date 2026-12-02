@@ -62,6 +62,8 @@ export interface DocumentProps {
   partOptions?: Readonly<Record<string, unknown>>;
   /** which animation engine draws: "old", "auto" or "new" (src/engine/bridge.ts); default ENGINE_DEFAULT */
   engine?: import("../engine/bridge").EngineMode;
+  /** Offer 3D on animations, initially in 2D. WebGL loads only when opened; `3d only` keeps its default. */
+  animation3d?: "available";
   className?: string;
 }
 
@@ -116,7 +118,8 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
     now: p.now,
     partOptions: p.partOptions,
     engine: p.engine,
-  }), [p.ui, p.urlPolicy, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine]);
+    animation3d: p.animation3d,
+  }), [p.ui, p.urlPolicy, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d]);
 
   const { doc } = p;
   // a table wider than its box: its hidden side fades and a line under it says to swipe (0.7.0-rc.3)

@@ -69,10 +69,13 @@ describe("a container's heading rides with the view (v0.7.0 149ccb8)", () => {
 
 describe("the phone's step scroll (v0.7.0 8ded128)", () => {
   const at = (top: number, h = 20) => ({ top, bottom: top + h });
-  test("the engine's follow uses followBy and counts the accent words a step brings", () => {
+  test("the engine's follow uses followBy and counts what a step touched and the words it brings", () => {
+    // 0.8.1: the follow runs once the motion is done, on the things the step touched (data-id) and its fresh words,
+    // within the visual viewport and above the sticky foot, and never scrolls the page past the stage
     const src = readFileSync(join(ROOT, "src/engine/render/svg.tsx"), "utf8");
-    expect(src).toContain('querySelectorAll(".stg-plan .stg-hot, .stg-plan .eng-fresh")');
-    expect(src).toMatch(/const by = followBy\(hot, foot\.getBoundingClientRect\(\)\.top\);/);
+    expect(src).toContain('querySelectorAll(".stg-plan [data-id], .stg-plan .eng-fresh")');
+    expect(src).toMatch(/followBy\(hot, ft, top\)/);
+    expect(src).toMatch(/stage\.top - top/);
   });
   test("a lit row far below the lit field: the screenful with the most lit items wins", () => {
     expect(followBy([at(100), at(1300), at(1300), at(1300), at(1300)], 760)).toBe(1300 - 72);

@@ -197,7 +197,8 @@ function newLowerer(model: Model) {
         for (const [k, v] of Object.entries(o.kv)) {
           if (k === "label") {
             const c = cellOf(o.id);
-            if (c) { const x = [...vals[c.arr]]; x[c.i] = v; setVals(c.arr, x, facts, line); } else facts.push({ k: "text", id: o.id, lines: [v], src: L(line) });
+            if (c) { const x = [...vals[c.arr]]; x[c.i] = v; setVals(c.arr, x, facts, line); } else if (!v.includes('"')) facts.push({ k: "layout", word: "set", arg: `${o.id} label=${/\s|^$/.test(v) ? `"${v}"` : v}`, body: [], src: L(line) }); // 0.8.1: the drawn title is replaced, not a second line under the old one
+            else facts.push({ k: "text", id: o.id, lines: [v], src: L(line) });
           } else if (k === "tone") { const tn = toneOf(v); if (tn !== undefined) facts.push({ k: "tone", ids: [o.id], tone: tn ?? "off", src: L(line) }); }
           else if (k === "dim" || k === "down") { if (k === "dim") facts.push({ k: "dim", ids: [o.id], on: /^(yes|true)$/.test(v), src: L(line) }); else facts.push({ k: "layout", word: "set", arg: `${o.id} down=${v}`, body: [], src: L(line) }); }
           else facts.push({ k: "layout", word: "set", arg: `${o.id} ${k}=${v}`, body: [], src: L(line) });

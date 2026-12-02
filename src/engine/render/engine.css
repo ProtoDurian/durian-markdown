@@ -36,7 +36,7 @@ figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }
 .eng .eng-hint { line-height: 1.35; }
 /* a box's or a chip's colour change eases (reduced motion: at once, below) */
 .eng .eng-svg .stg-box, .eng .eng-svg g > rect.eng-p { transition: fill .3s, stroke .3s; }
-@media (prefers-reduced-motion: reduce) { .eng .eng-dot, .eng .eng-lost { display: none; } .eng .eng-svg * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .eng .eng-dot { display: none; } .eng .eng-svg * { transition: none !important; } }
 .eng.stg-static .eng-dot, .eng.stg-static .eng-hint { display: none; }
 @media print { .eng .eng-dot, .eng .eng-edges, .eng .eng-hint, .eng .stg-ctl { display: none; } }
 

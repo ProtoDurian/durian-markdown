@@ -19,6 +19,7 @@ import { useSpeed } from "../../ui/speed";
 import { screenPlanWidth, PRINT_W, followBy } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
 import { atSizes, measureAt } from "./font";
+import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
 import { pathPoints } from "./route";
 import { modelAt as sceneModelAt } from "../core/scenes";
@@ -260,12 +261,15 @@ const leadOf = (s: { title: string; caption: string } | null | undefined): React
 export const stepName = (s: { title: string; caption: string } | undefined): string => plainOf(titleOf(s) ?? s?.caption ?? "");
 /** a piece of rich words: code in the mono font, bold, italic (lines[i] stays the plain text the layout measured) */
 function Run({ r }: { r: TextRun }) {
-  return <tspan style={{ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? 650 : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text}</tspan>;
+  return <tspan {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? 650 : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
 }
 // Paints go out as custom properties (--ef fill, --es stroke, --ed dash, --efo/--eso opacities) that engine.css reads
 // with zero specificity (:where(.eng-p)), so any class a layout or a chart puts on a primitive (the timeline's pf-/ps-/
 // pi-, the charts' xy-*) wins over the renderer's paint with no list of exceptions. Widths stay inline (the stage's
 // own .stg-box/.stg-line widths would win otherwise), except where a class names its own width (stg-w-N).
+/** a shape's props for a style (and the classes it already has): the style's repeated declarations as classes (atoms.ts) */
+const atomsOf = atomize;
+const RING: React.CSSProperties = { fill: "none", stroke: "var(--lk-accent, var(--acc))", strokeWidth: 2, opacity: 0.9 }, HEAD: React.CSSProperties = { fill: "currentColor", stroke: "none" }, MORE: React.CSSProperties = { fill: "none", stroke: "var(--muted)", strokeWidth: 1.6 };
 const has = (cls: string | undefined, re: RegExp) => !!cls && re.test(cls);
 const OWN_W = /(^|\s)(stg-w-|xy-|eng-down|eng-meter)/;
 const paint = (fill: string, stroke: string, extra: { dash?: string; fo?: number | string; so?: number | string } = {}): React.CSSProperties =>
@@ -278,7 +282,7 @@ function StrikeLines({ p, phone, transform, op }: { p: Extract<Prim, { k: "text"
     if (!l) return null;
     const w = (measureAt(l, p.font, phone) / (F.mono || F.weight >= 500 ? 1 : 0.95)) * (size / F.size);
     const x0 = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y = p.y + i * pitch - size * 0.32;
-    return <line key={i} className="eng-strike" x1={x0 - 1} y1={y} x2={x0 + w + 1} y2={y} transform={transform} aria-hidden="true" style={{ stroke: "var(--stg-struck-line, var(--bad))", strokeWidth: "var(--stg-struck-w, 1.6px)", strokeLinecap: "round", opacity: op }} />;
+    return <line key={i} x1={x0 - 1} y1={y} x2={x0 + w + 1} y2={y} transform={transform} aria-hidden="true" {...atomsOf({ stroke: "var(--stg-struck-line, var(--bad))", strokeWidth: "var(--stg-struck-w, 1.6px)", strokeLinecap: "round", opacity: op }, "eng-strike")} />;
   })}</>;
 }
 // eng-sweep: a drawn number is rounded to 0.01, so the server's markup and the browser's agree to the last digit (a float that differs in its 17th digit made React's hydration warn: "Prop cx did not match")
@@ -298,14 +302,14 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       // a thing the step lights (Motion light): a ring a few px outside it, in the accent (the old stage's scn-ring)
       // eng-lanes2: a box marked eng-noring (a lanes card: its lit look is the stage's thicker border) gets no ring
       const ring = lit && !p.container && !has(p.cls, /(^|\s)eng-noring(\s|$)/) ? (p.shape === "circle"
-        ? <circle className="eng-ring" cx={r.x + r.w / 2} cy={r.y + r.h / 2} r={Math.min(r.w, r.h) / 2 + 4} style={{ fill: "none", stroke: "var(--lk-accent, var(--acc))", strokeWidth: 2, opacity: 0.9 }} />
-        : <rect className="eng-ring" x={r.x - 4} y={r.y - 4} width={r.w + 8} height={r.h + 8} rx={p.shape === "pill" ? (r.h + 8) / 2 : 10} style={{ fill: "none", stroke: "var(--lk-accent, var(--acc))", strokeWidth: 2, opacity: 0.9 }} />) : null;
-      const g = (body: React.ReactNode) => <g data-key={p.key} data-id={p.id} className={join("eng-p", "stg-box", hot && "stg-hot", p.cls)} style={style}>{body}{ring}</g>;
+        ? <circle cx={r.x + r.w / 2} cy={r.y + r.h / 2} r={Math.min(r.w, r.h) / 2 + 4} {...atomsOf(RING, "eng-ring")} />
+        : <rect x={r.x - 4} y={r.y - 4} width={r.w + 8} height={r.h + 8} rx={p.shape === "pill" ? (r.h + 8) / 2 : 10} {...atomsOf(RING, "eng-ring")} />) : null;
+      const g = (body: React.ReactNode) => <g data-key={p.key} data-id={p.id} {...atomsOf(style, join("eng-p", "stg-box", hot && "stg-hot", p.cls))}>{body}{ring}</g>;
       switch (p.shape) {
         case "text": return null;
         case "circle": return g(<circle cx={r.x + r.w / 2} cy={r.y + r.h / 2} r={Math.max(0, Math.min(r.w, r.h) / 2)} />);
         case "pill": return g(<rect x={r.x} y={r.y} width={Math.max(0, r.w)} height={Math.max(0, r.h)} rx={Math.min(r.h / 2, 18)} />);
-        case "cylinder": { const ry = Math.min(8, r.h * 0.14); return g(<><path d={`M${r.x} ${r.y + ry}A${r.w / 2} ${ry} 0 0 1 ${r.x + r.w} ${r.y + ry}V${r.y + r.h - ry}A${r.w / 2} ${ry} 0 0 1 ${r.x} ${r.y + r.h - ry}Z`} /><path d={`M${r.x} ${r.y + ry}A${r.w / 2} ${ry} 0 0 0 ${r.x + r.w} ${r.y + ry}`} style={{ fill: "none" }} /></>); }
+        case "cylinder": { const ry = Math.min(8, r.h * 0.14); return g(<><path d={`M${r.x} ${r.y + ry}A${r.w / 2} ${ry} 0 0 1 ${r.x + r.w} ${r.y + ry}V${r.y + r.h - ry}A${r.w / 2} ${ry} 0 0 1 ${r.x} ${r.y + r.h - ry}Z`} /><path d={`M${r.x} ${r.y + ry}A${r.w / 2} ${ry} 0 0 0 ${r.x + r.w} ${r.y + ry}`} {...atomsOf({ fill: "none" })} /></>); }
         case "cloud": { const { x, y, w, h } = r; return g(<path d={`M${x + w * 0.22} ${y + h * 0.92}C${x - w * 0.02} ${y + h * 0.92} ${x - w * 0.02} ${y + h * 0.42} ${x + w * 0.2} ${y + h * 0.42}C${x + w * 0.22} ${y + h * 0.06} ${x + w * 0.56} ${y - h * 0.02} ${x + w * 0.64} ${y + h * 0.28}C${x + w * 0.8} ${y + h * 0.14} ${x + w * 1.02} ${y + h * 0.32} ${x + w * 0.9} ${y + h * 0.56}C${x + w * 1.04} ${y + h * 0.66} ${x + w * 0.98} ${y + h * 0.94} ${x + w * 0.8} ${y + h * 0.92}Z`} />); }
         case "diamond": { const cx = r.x + r.w / 2, cy = r.y + r.h / 2; return g(<path d={`M${cx} ${r.y}L${r.x + r.w} ${cy}L${cx} ${r.y + r.h}L${r.x} ${cy}Z`} />); }
         case "person": { const I = 22, cx = r.x + r.w / 2, hr = I * 0.24; return g(<><circle cx={cx} cy={r.y + hr + 1} r={hr} /><path d={`M${cx - I * 0.42} ${r.y + I}a${I * 0.42} ${I * 0.42} 0 0 1 ${I * 0.84} 0z`} /></>); }
@@ -317,7 +321,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       const n = pal(p.role), tone = p.tone && p.tone !== "off" ? p.tone : null;
       const fill = p.fill === "none" ? "none" : tone ? softOf(0, tone) : p.fill === "role" || (p.fill === "soft" && p.role) ? softOf(n, null, true) : p.fill === "band" ? "var(--lk-fill-band, var(--surface-2))" : "var(--lk-fill-faint, var(--surface-2))";
       const stroke = !p.edge || p.edge === "none" ? "none" : tone ? lineOf(0, tone) : p.edge === "role" ? lineOf(n) : "var(--lk-hairline, var(--line))";
-      return <rect data-key={p.key} className={join("eng-p", p.cls)} x={q2(p.rect.x)} y={q2(p.rect.y)} width={Math.max(0, q2(p.rect.w))} height={Math.max(0, q2(p.rect.h))} rx={p.r ?? 10} style={{ ...paint(fill, stroke, { fo: p.fill === "faint" ? 0.5 : 1, so: p.edge === "faint" ? 0.5 : 1 }), ...(has(p.cls, OWN_W) ? {} : { strokeWidth: 1 }), opacity: op }} />;
+      return <rect data-key={p.key} x={q2(p.rect.x)} y={q2(p.rect.y)} width={Math.max(0, q2(p.rect.w))} height={Math.max(0, q2(p.rect.h))} rx={p.r ?? 10} {...atomsOf({ ...paint(fill, stroke, { fo: p.fill === "faint" ? 0.5 : 1, so: p.edge === "faint" ? 0.5 : 1 }), ...(has(p.cls, OWN_W) ? {} : { strokeWidth: 1 }), opacity: op }, join("eng-p", p.cls))} />;
     }
     case "text": {
       const n = pal(p.role ?? roleOf(p.id)), strong = has(p.cls, /(^|\s)(stg-ink-strong|pi-strong)/) && n > 0;
@@ -326,12 +330,12 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       const turn = has(p.cls, /(^|\s)stg-rot90/) ? `rotate(-90 ${p.x} ${p.y})` : rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${p.x} ${p.y})` : undefined;
       // eng-polish: struck words: SVG text ignores text-decoration-color, so the strike is its own line in the stage's red (--stg-struck-line)
       const strike = has(p.cls, /(^|\s)(stg-struck|g-strike)(\s|$)/) ? <StrikeLines p={p} phone={phone} transform={turn} op={op} /> : null;
-      const word = <text data-key={p.key} className={join("eng-p", "stg-t", `stg-f-${p.font}`, p.cls)} x={p.x} y={p.y} textAnchor={p.anchor} transform={turn} style={{ ...fontStyle(p.font, phone), ...paint(fill, "none"), opacity: op }}>{tip && <title>{tip}</title>}{p.lines.length === 1 && !p.runs?.[0] && !tip ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={p.x} dy={i ? pitch : 0}>{p.runs?.[i] ? p.runs[i]!.map((r, j) => <Run key={j} r={r} />) : l}</tspan>)}</text>;
+      const word = <text data-key={p.key} x={p.x} y={p.y} textAnchor={p.anchor} transform={turn} {...atomsOf({ ...fontStyle(p.font, phone), ...paint(fill, "none"), opacity: op }, join("eng-p", "stg-t", `stg-f-${p.font}`, p.cls))}>{tip && <title>{tip}</title>}{p.lines.length === 1 && !p.runs?.[0] && !tip ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={p.x} dy={i ? pitch : 0}>{p.runs?.[i] ? p.runs[i]!.map((r, j) => <Run key={j} r={r} />) : l}</tspan>)}</text>;
       return strike ? <>{word}{strike}</> : word;
     }
     case "chip": {
       const n = pal(p.role), w = atSizes(phone, () => chipW(p.words)), tone = p.tone && p.tone !== "off" ? p.tone : null;
-      return <g data-key={p.key} data-id={p.id} className={p.cls} style={{ opacity: op }}><rect className="eng-p" x={q2(p.x)} y={q2(p.y)} width={q2(w)} height={CHIP_H} rx={6} style={{ ...paint(tone ? softOf(0, tone) : n ? softOf(n) : "var(--lk-canvas, var(--surface))", tone ? lineOf(0, tone) : n ? lineOf(n) : "var(--lk-hairline-2, var(--line-2))"), strokeWidth: 1.2 }} /><text className="eng-p stg-t stg-f-chip" x={p.x + w / 2} y={p.y + 13} textAnchor="middle" style={{ ...fontStyle("chip", phone), ...paint(tone ? inkOf(0, tone) : n ? inkOf(n) : INK, "none") }}>{p.words}</text></g>;
+      return <g data-key={p.key} data-id={p.id} {...atomsOf({ opacity: op }, p.cls)}><rect x={q2(p.x)} y={q2(p.y)} width={q2(w)} height={CHIP_H} rx={6} {...atomsOf({ ...paint(tone ? softOf(0, tone) : n ? softOf(n) : "var(--lk-canvas, var(--surface))", tone ? lineOf(0, tone) : n ? lineOf(n) : "var(--lk-hairline-2, var(--line-2))"), strokeWidth: 1.2 }, "eng-p")} /><text x={p.x + w / 2} y={p.y + 13} textAnchor="middle" {...atomsOf({ ...fontStyle("chip", phone), ...paint(tone ? inkOf(0, tone) : n ? inkOf(n) : INK, "none") }, "eng-p stg-t stg-f-chip")}>{p.words}</text></g>;
     }
     case "path": {
       // the paints sit on the group (a class there wins and the line inherits it); the width on the line itself
@@ -339,16 +343,16 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       const pfill = p.fill === "soft" ? softOf(n) : p.fill === "role" ? lineOf(n) : "none";
       const pts = p.arrow ? pathPoints(p.d) : [];
       return (
-        <g data-key={p.key} data-id={p.id} className={join("eng-p", "stg-edge", p.cls)} style={{ ...paint(pfill, col, { dash: p.dashed ? "var(--lk-dash, 6 4)" : undefined, so: lit || p.width === "hot" ? 1 : "var(--lk-line-quiet, .92)" }), color: col, opacity: op }}>
-          <path className="stg-line" d={p.d} style={has(p.cls, OWN_W) ? undefined : { strokeWidth: sw }} />
-          {p.arrow && pts.length >= 2 && <path className="stg-head" d={headAt(pts[pts.length - 2], pts[pts.length - 1])} style={{ fill: "currentColor", stroke: "none" }} />}
-          {p.arrow === "both" && pts.length >= 2 && <path className="stg-head" d={headAt(pts[1], pts[0])} style={{ fill: "currentColor", stroke: "none" }} />}
+        <g data-key={p.key} data-id={p.id} {...atomsOf({ ...paint(pfill, col, { dash: p.dashed ? "var(--lk-dash, 6 4)" : undefined, so: lit || p.width === "hot" ? 1 : "var(--lk-line-quiet, .92)" }), color: col, opacity: op }, join("eng-p", "stg-edge", p.cls))}>
+          <path d={p.d} {...atomsOf(has(p.cls, OWN_W) ? undefined : { strokeWidth: sw }, "stg-line")} />
+          {p.arrow && pts.length >= 2 && <path d={headAt(pts[pts.length - 2], pts[pts.length - 1])} {...atomsOf(HEAD, "stg-head")} />}
+          {p.arrow === "both" && pts.length >= 2 && <path d={headAt(pts[1], pts[0])} {...atomsOf(HEAD, "stg-head")} />}
         </g>
       );
     }
     case "dot": {
       const n = pal(p.role), col = lineOf(n, p.tone);
-      return <circle data-key={p.key} className={join("eng-p", p.cls)} cx={q2(p.x)} cy={q2(p.y)} r={q2(p.r)} style={{ ...paint(p.hollow ? "var(--surface)" : col, col), strokeWidth: p.hollow ? 1.5 : 0, opacity: op }} />;
+      return <circle data-key={p.key} cx={q2(p.x)} cy={q2(p.y)} r={q2(p.r)} {...atomsOf({ ...paint(p.hollow ? "var(--surface)" : col, col), strokeWidth: p.hollow ? 1.5 : 0, opacity: op }, join("eng-p", p.cls))} />;
     }
   }
 }
@@ -387,19 +391,19 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); }
   for (const rel of Object.values(m.relations)) {
-    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-words-own/)) continue;
+    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
     const s = labelSpot(pathPoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound), hot = said.has(rel.id);
     placedLabels.push(s.box);
     const o = hot && forward ? ease(clamp01((t - 0.3) / 0.5)) : 1;
-    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} className={`stg-t stg-f-sub${hot ? " eng-said" : ""}`} x={s.x} y={s.y} textAnchor={s.anchor} style={{ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }}>{words}</text>;
+    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{words}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
     const n = hot ? pal((saidRole.get(rel.id) ?? rel.role) || null) : 0, b = s.box;
     const fill = !hot ? "var(--lk-surface, var(--surface))" : n > 0 ? softOf(n) : "var(--lk-tint-acc, var(--acc-softer, var(--acc-soft)))";
     const edge = !hot ? "var(--lk-hairline-2, var(--line))" : n > 0 ? lineOf(n) : "color-mix(in srgb, var(--acc) 45%, var(--line))";
-    labels.push(<g key={`pill:${rel.id}`} data-key={`pill:${rel.id}`} className={hot ? "eng-msg" : "eng-lbl"} style={{ opacity: o < 1 ? o : undefined }}>
-      <rect x={q2(b.x)} y={q2(b.y)} width={q2(b.w)} height={q2(b.h)} rx={q2(b.h / 2)} style={{ fill, stroke: edge, strokeWidth: 1 }} />
+    labels.push(<g key={`pill:${rel.id}`} data-key={`pill:${rel.id}`} {...atomsOf({ opacity: o < 1 ? o : undefined }, hot ? "eng-msg" : "eng-lbl")}>
+      <rect x={q2(b.x)} y={q2(b.y)} width={q2(b.w)} height={q2(b.h)} rx={q2(b.h / 2)} {...atomsOf({ fill, stroke: edge, strokeWidth: 1 })} />
       {text}
     </g>);
   }
@@ -417,17 +421,18 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       // a token send (`style token`) rests at the line's end once it has arrived, so a still step still shows it
       // render2: a finished send rests clear of words: a dot that would sit on a badge, a chip or a line's words is gone
       // (gt 02's ACK, gt 03's GET, gt 05, gt 10 at their last step)
-      if (!forward || t >= 1) { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} className="eng-dot eng-rest" cx={q.x} cy={q.y} r={4.2} style={{ fill: col }} />); } continue; }
-      const tb = local(e.beat);
+      const atRest = !forward || t >= 1;
+      if (atRest && e.style !== "lost") { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col }, "eng-dot eng-rest")} />); } continue; }
+      const tb = atRest ? 1 : local(e.beat);
       if (e.style === "stream") {
-        for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} className="eng-dot" cx={q.x} cy={q.y} r={3.4} style={{ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }} />); }
+        for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} cx={q.x} cy={q.y} r={3.4} {...atomsOf({ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }, "eng-dot")} />); }
       } else if (e.style === "lost") {
         const stop = 0.6, run = clamp01(tb / 0.6), q = polyAt(pts, run * stop), gone = clamp01((tb - 0.6) / 0.4);
-        fx.push(<circle key={`fx${i}`} className="eng-dot" cx={q.x} cy={q.y + gone * 6} r={4.2} style={{ fill: gone ? "var(--bad)" : col, opacity: tb > 0 ? 1 - gone : 0 }} />);
-        if (gone > 0) fx.push(<path key={`fx${i}x`} className="eng-lost" d={`M${q.x - 6} ${q.y - 6}L${q.x + 6} ${q.y + 6}M${q.x + 6} ${q.y - 6}L${q.x - 6} ${q.y + 6}`} style={{ stroke: "var(--bad)", strokeWidth: 2.4, strokeLinecap: "round", fill: "none", opacity: 1 - gone * 0.6 }} />);
+        fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y + gone * 6} r={4.2} {...atomsOf({ fill: gone ? "var(--bad)" : col, opacity: tb > 0 ? 1 - gone : 0 }, "eng-dot")} />);
+        if (gone > 0) fx.push(<path key={`fx${i}x`} d={`M${q.x - 6} ${q.y - 6}L${q.x + 6} ${q.y + 6}M${q.x + 6} ${q.y - 6}L${q.x - 6} ${q.y + 6}`} {...atomsOf({ stroke: "var(--bad)", strokeWidth: 2.4, strokeLinecap: "round", fill: "none", opacity: 1 - gone * 0.6 }, "eng-lost")} />);
       } else {
         const run = clamp01((tb - 0.1) / 0.8), q = polyAt(pts, ease(run), back);
-        fx.push(<circle key={`fx${i}`} className="eng-dot" cx={q.x} cy={q.y} r={4.2} style={{ fill: col, opacity: run > 0 && run < 1 ? 1 : 0 }} />);
+        fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col, opacity: run > 0 && run < 1 ? 1 : 0 }, "eng-dot")} />);
       }
     } else if (e.k === "say") {
       const r = rects[e.id]; if (!r || plan.words === "own") continue; // the stage's layout draws its says itself
@@ -452,9 +457,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       const runs = runsOfLines(e.words, lines);
       const o = forward ? ease(clamp01((local(e.beat) - 0.2) / 0.5)) : 1, n = pal(e.role ?? roleOf(e.id));
       fx.push(
-        <g key={`say${i}`} data-key={`say:${e.id}`} className="eng-say" style={{ opacity: o < 1 ? o : undefined }}>
-          <rect x={q2(bx)} y={q2(by)} width={q2(w)} height={q2(h)} rx={8} style={{ fill: "var(--surface)", stroke: n ? lineOf(n) : "var(--line-2)", strokeWidth: 1.2 }} />
-          <text className="stg-t stg-f-sub" x={bx + 8} y={by + 5 + LINE_H.sub - 4} style={{ ...fontStyle("sub", plan.phone), fill: INK }}>{lines.map((l, k) => <tspan key={k} x={bx + 8} dy={k ? LINE_H.sub : 0}>{runs[k].map((r, j) => <Run key={j} r={r} />)}</tspan>)}</text>
+        <g key={`say${i}`} data-key={`say:${e.id}`} {...atomsOf({ opacity: o < 1 ? o : undefined }, "eng-say")}>
+          <rect x={q2(bx)} y={q2(by)} width={q2(w)} height={q2(h)} rx={8} {...atomsOf({ fill: "var(--surface)", stroke: n ? lineOf(n) : "var(--line-2)", strokeWidth: 1.2 })} />
+          <text x={bx + 8} y={by + 5 + LINE_H.sub - 4} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: INK }, "stg-t stg-f-sub")}>{lines.map((l, k) => <tspan key={k} x={bx + 8} dy={k ? LINE_H.sub : 0}>{runs[k].map((r, j) => <Run key={j} r={r} />)}</tspan>)}</text>
         </g>,
       );
     }
@@ -466,14 +471,14 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // each edge with more of the scene beyond it is shaded, with a small arrow (SPEC 6.8)
   const gid = "eng-sh-" + plan.width, sw = cam.w * 0.045, more = { l: cam.x > whole.x + 2, r: cam.x + cam.w < whole.x + whole.w - 2, t: cam.y > whole.y + 2, b: cam.y + cam.h < whole.y + whole.h - 2 };
   const shade = fitted ? null : (
-    <g className="eng-edges" aria-hidden="true" style={{ pointerEvents: "none" }}>
-      <defs>{(["l", "r", "t", "b"] as const).map((s) => <linearGradient key={s} id={`${gid}-${s}`} x1={s === "r" ? 1 : 0} x2={s === "l" ? 1 : 0} y1={s === "b" ? 1 : 0} y2={s === "t" ? 1 : 0}><stop offset="0" style={{ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0.95 }} /><stop offset="1" style={{ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0 }} /></linearGradient>)}</defs>
+    <g aria-hidden="true" {...atomsOf({ pointerEvents: "none" }, "eng-edges")}>
+      <defs>{(["l", "r", "t", "b"] as const).map((s) => <linearGradient key={s} id={`${gid}-${s}`} x1={s === "r" ? 1 : 0} x2={s === "l" ? 1 : 0} y1={s === "b" ? 1 : 0} y2={s === "t" ? 1 : 0}><stop offset="0" {...atomsOf({ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0.95 })} /><stop offset="1" {...atomsOf({ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0 })} /></linearGradient>)}</defs>
       {more.l && <rect x={cam.x} y={cam.y} width={sw} height={cam.h} fill={`url(#${gid}-l)`} />}
       {more.r && <rect x={cam.x + cam.w - sw} y={cam.y} width={sw} height={cam.h} fill={`url(#${gid}-r)`} />}
       {more.t && <rect x={cam.x} y={cam.y} width={cam.w} height={sw} fill={`url(#${gid}-t)`} />}
       {more.b && <rect x={cam.x} y={cam.y + cam.h - sw} width={cam.w} height={sw} fill={`url(#${gid}-b)`} />}
-      {more.l && <path d={`M${cam.x + sw * 0.55} ${cam.y + cam.h / 2 - 6}l-6 6 6 6`} style={{ fill: "none", stroke: "var(--muted)", strokeWidth: 1.6 }} />}
-      {more.r && <path d={`M${cam.x + cam.w - sw * 0.55} ${cam.y + cam.h / 2 - 6}l6 6-6 6`} style={{ fill: "none", stroke: "var(--muted)", strokeWidth: 1.6 }} />}
+      {more.l && <path d={`M${cam.x + sw * 0.55} ${cam.y + cam.h / 2 - 6}l-6 6 6 6`} {...atomsOf(MORE)} />}
+      {more.r && <path d={`M${cam.x + cam.w - sw * 0.55} ${cam.y + cam.h / 2 - 6}l6 6-6 6`} {...atomsOf(MORE)} />}
     </g>
   );
   // eng-polish (v0.7.0 149ccb8): a container whose heading the view cuts keeps it just inside the view's edge, in its container, off every word and thing
@@ -565,7 +570,7 @@ export const ENG_SSR_W = [286, 341, 356, 380, 730, 1178] as const;
 const ssrPlans = (c: Compiled, k: number) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className="stg-plan stg-plan-ssr eng-plan-ssr" data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /></div>; });
 
 // ------------------------------------------------------------------ the part
-export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string }) {
+export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string; animation3d?: "available" }) {
   const m = c.model, n = Math.max(0, c.states.length - 1), titles = m.steps.map((s) => s.title);
   const st = useStatic(stp, n, titles);
   const [kLive, setK] = useState(n ? 1 : 0);
@@ -577,8 +582,15 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
   const [user, setUser] = useState<Rect | null>(null);
   const [active, setActive] = useState(false);
   // 3D (`3d`, `3d only` on the fence): the server and a browser with no WebGL draw 2D; with WebGL the stage switches to render/three.ts
-  const { want: want3, only: only3 } = threeOf(c), [ok3, setOk3] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
-  useEffect(() => { const ok = want3 && canThree(only3); setOk3(ok); if (ok) setMode("3d"); }, []);
+  const { want: want3, only: only3, auto: auto3 } = threeOf(c, animation3d), [ok3, setOk3] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
+  useEffect(() => {
+    // Available means no WebGL probe or import before a reader asks, even on a page with many scenes.
+    const ok = want3 && (!auto3 || canThree(only3)); setOk3(ok); setMode(ok && auto3 ? "3d" : "2d");
+  }, [c, animation3d]);
+  const switchMode = () => {
+    if (mode === "3d") { setMode("2d"); return; }
+    if (canThree(true)) setMode("3d"); else setOk3(false);
+  };
   const mode3 = mode === "3d" && !st.on;
   const box = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
   const raf = useRef(0);
@@ -589,7 +601,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
   useEffect(() => {
     const el = box.current; if (!el) return;
     // hydrate: a stage with no width on its first measure (hidden) draws the server's plans itself, as before, so no boundary stays dehydrated
-    const set = () => { const cw = el.clientWidth; if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); setT(1); setUser(null); } return nw; }); } };
+    const set = () => { const cw = el.clientWidth; if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); wantFollow.current = false; setT(1); setUser(null); } return nw; }); } };
     set();
     let ro: ResizeObserver | null = null;
     try { ro = new ResizeObserver(() => requestAnimationFrame(set)); ro.observe(el); } catch { addEventListener("resize", set); }
@@ -606,7 +618,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
   const go = (to0: number, fromPlay = false) => {
     const to = Math.max(n ? 1 : 0, Math.min(n, to0));
     if (to === kLive) return;
-    if (!fromPlay) { setPlaying(false); wantFollow.current = true; }
+    if (!fromPlay) { setPlaying(false); wantFollow.current = true; } else wantFollow.current = false; // 0.8.1: Play never follows
     cancelAnimationFrame(raf.current);
     if (mode3 && !fromPlay) api3.current?.back(); // eng-sweep: a step the reader asks for goes back to the story's camera in 3D too, as the old stage did (a zoomed-in 3D view stayed put and the step's action ran off the screen)
     // eng-sweep: the glide starts from the view on screen (a reader's zoom, a step cut short), never from a jump back to the story
@@ -621,28 +633,32 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
     raf.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // on a phone the foot (player row and caption) sticks over a tall stage: after a step the READER asked for, once it has
-  // played, the step's lit things are scrolled above the foot when they sit under it or above the screen (as the old
-  // stage); never on load, never on Play's own steps, never within USER_SCROLL_MS of the reader moving the page
+  // After a reader's step has finished, follow what the compiled motion changed (including text, tone and show),
+  // inside the visual viewport and above sticky controls. Never on load, Play, or just after the reader scrolls.
   const wantFollow = useRef(false);
   useEffect(() => { hookUserScroll(); }, []);
   useEffect(() => {
-    if (!wantFollow.current) return; wantFollow.current = false;
-    if (st.on || typeof window === "undefined" || !matchMedia("screen and (max-width: 560px)").matches) return;
-    const timer = setTimeout(() => {
+    if (!wantFollow.current || t < 1 || st.on || typeof window === "undefined") return;
+    const frame = requestAnimationFrame(() => {
+      wantFollow.current = false;
       if (performance.now() - userScrollAt < USER_SCROLL_MS) return;
       const el = root.current, foot = el?.querySelector(".stg-foot"); if (!el || !foot) return;
-      // eng-polish (v0.7.0 8ded128): the step's lit things and the accent words it brings (a table's chosen row: Draw marks them eng-fresh); all of them in one screen
-      // when they fit, else the screenful that holds the most of them
-      const hot = [...el.querySelectorAll(".stg-plan .stg-hot, .stg-plan .eng-fresh")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+      const ids = new Set(c.motions[kLive]?.touched ?? []);
+      const hot = [...el.querySelectorAll(".stg-plan [data-id], .stg-plan .eng-fresh")]
+        .filter((e) => ids.has(e.getAttribute("data-id") ?? "") || e.classList.contains("eng-fresh"))
+        .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       if (!hot.length) return;
-      const by = followBy(hot, foot.getBoundingClientRect().top);
+      const vv = window.visualViewport, top = (vv?.offsetTop ?? 0) + 72, bottom = (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight);
+      const footTop = foot.getBoundingClientRect().top;
+      const ft = footTop > top + 24 ? Math.min(bottom, footTop) : bottom;
+      const stage = el.getBoundingClientRect();
+      const by = Math.max(Math.min(0, stage.top - top), Math.min(Math.max(0, stage.bottom - bottom + 8), followBy(hot, ft, top)));
       if (Math.abs(by) < 1) return;
       ownScrollUntil = performance.now() + 1200;
       scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
-    }, reduced() ? 0 : stepMs(c, kLive) / speed);
-    return () => clearTimeout(timer);
-  }, [kLive]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [kLive, t, st.on]);
   const dwell = (stepMs(c, kLive) + PAUSE) / speed;
   useEffect(() => {
     if (!playing || st.on) return;
@@ -651,6 +667,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
     return () => clearTimeout(tm);
   }, [playing, kLive, st.on, speed]);
   const onPlay = () => {
+    wantFollow.current = false; // 0.8.1: pressing Play (or Pause) drops a pending reader-step follow
     if (playing) { setPlaying(false); return; }
     // Play on step 1 stays there for one whole pause (owner point 17); at the end it starts again; elsewhere it moves on
     if (kLive >= n) { cancelAnimationFrame(raf.current); setFrom(1); setK(1); setT(1); }
@@ -766,7 +783,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
         {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: softOf(r.colour), border: `2px solid ${lineOf(r.colour)}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: lineOf(r.colour) }} />{r.label}</span>)}</span>}
-        {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={() => setMode(mode3 ? "2d" : "3d")} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
+        {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (
           <span className="stg-ctl" role="group" aria-label={ui.camera}>
@@ -795,6 +812,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
               {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
             </div>
           </div>
+          <details className="scn-steps">
+            <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
+            <ol>{m.steps.map((s, i) => <li key={i}><button type="button" className={k === i + 1 ? "is-cur" : undefined} aria-current={k === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
+          </details>
         </>
       )}
       {st.on && n > 0 && <StaticSteps titles={m.steps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - 1} label={ui.allSteps} print={st.print} />}

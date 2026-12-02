@@ -43,7 +43,7 @@ export type Page = {
   profileDir: string;
 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Process groups of the browsers this runner started and has not closed yet, with their guard and profile dir. */
 const live = new Map<number, { guard: ChildProcess | null; dir: string }>();

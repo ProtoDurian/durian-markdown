@@ -347,8 +347,9 @@ export function parseDoc(path: string, text?: string, opts: { frontMatter?: bool
   const defs = defsOf(path, fm, opts.site);
   const fmObj = fm && typeof fm === "object" && !Array.isArray(fm) ? (fm as Record<string, unknown>) : {};
   const texts = mdTexts(body);
-  for (const p of allParts(body)) { p.defs = defs.defs; p.fm = fmObj; p.texts = texts; }
-  setStageRoles(allParts(body), fm); // the composed stage: the page's roles
+  const every = [...allParts(body), ...itemParts(body)]; // a tab or accordion item parses its lines again: those parts need the page facts too (the format above all)
+  for (const p of every) { p.defs = defs.defs; p.fm = fmObj; p.texts = texts; }
+  setStageRoles(every, fm); // the composed stage: the page's roles
   return { path, fmRaw, fm, body, bodyText, bodyStart, defErrors: defs.errors };
 }
 // the Markdown text nodes of a page, as written, in page order (containers' and tabs' too)
@@ -356,6 +357,17 @@ function mdTexts(nodes: Node[], out: string[] = []): string[] {
   for (const n of nodes) {
     if (n.kind === "md") out.push(n.text);
     else if (n.kind === "part") { mdTexts(n.nodes, out); for (const it of n.items) mdTexts(it.nodes, out); }
+  }
+  return out;
+}
+// the parts inside the items of tabs and accordions (their own parse of the lines that n.nodes holds too), at any depth
+function itemParts(nodes: Node[]): PartNode[] {
+  const out: PartNode[] = [];
+  for (const n of nodes) {
+    if (n.kind !== "part") continue;
+    for (const it of n.items) { out.push(...allParts(it.nodes)); out.push(...itemParts(it.nodes)); }
+    out.push(...itemParts(n.nodes));
+    if (n.llm) out.push(...itemParts(n.llm.nodes));
   }
   return out;
 }
@@ -1084,10 +1096,17 @@ function stripTexts(v: any, key = ""): any {
 const initials = new WeakMap<object, WeakMap<PartNode, ReturnType<typeof evalChart>>>();
 // a chart's YAML, read once per part node (the JSON and each LLM view of it read the same data)
 const yamls = new WeakMap<PartNode, { d: any; err: string | null }>();
+/** 0.8.1: a chart's -0 is 0, once, where the data is read: JSON has no negative zero, so documentJson would send 0 to the browser while the
+ * server rendered "-0" (hydration error #418). Done in place, on a value this module made. */
+function noNegZero<T>(v: T): T {
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = Object.is(v[i], -0) ? 0 : noNegZero(v[i]); }
+  else if (v && typeof v === "object") { const o = v as Record<string, unknown>; for (const k of Object.keys(o)) o[k] = Object.is(o[k], -0) ? 0 : noNegZero(o[k]); }
+  return v;
+}
 function chartYamlOf(p: PartNode): { d: any; err: string | null } {
   let r = yamls.get(p);
   // what the chart's aliases add beyond its text is charged to the page once, here (the first read of this part)
-  if (!r) { try { const d = yamlParse(p.body); chargeYaml(d, currentBudget()); r = { d, err: null }; } catch (e) { r = { d: null, err: (e as Error).message }; } yamls.set(p, r); }
+  if (!r) { try { const d = noNegZero(yamlParse(p.body)); chargeYaml(d, currentBudget()); r = { d, err: null }; } catch (e) { r = { d: null, err: (e as Error).message }; } yamls.set(p, r); }
   return r;
 }
 function chartYaml(p: PartNode): any { return chartYamlOf(p).d; }
@@ -1096,11 +1115,11 @@ export function chartYamlError(p: PartNode): string | null { return chartYamlOf(
 function chartInitial(p: PartNode, d: any): ReturnType<typeof evalChart> {
   const run = (x: any): ReturnType<typeof evalChart> => (usesChart11(x) ? evalChart11(x) : evalChart(x));
   const b = currentBudget();
-  if (!b) return run(d);
+  if (!b) return noNegZero(run(d));
   let m = initials.get(b);
   if (!m) { m = new WeakMap(); initials.set(b, m); }
   let r = m.get(p);
-  if (!r) { r = run(d); m.set(p, r); }
+  if (!r) { r = noNegZero(run(d)); m.set(p, r); }
   return r;
 }
 // ---------- JSON for the renderer ----------
