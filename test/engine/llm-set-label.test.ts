@@ -8,7 +8,8 @@ import { parse, llmView } from "../../src/index";
 // said the message still read "GET /" while it was encrypted)
 test("a set label is read in the LLM view: 'now reads', and what is shown carries the new words", () => {
   const file = join(import.meta.dir, "../../fixtures/format/69-3d-the-seven-network-layers-and-a-scene-inside-the-scene.dh.md");
-  const llm = llmView(parse(readFileSync(file, "utf8"), { path: "x.dh.md" }), { engine: "new" });
+  const src = readFileSync(file, "utf8"), fm = src.slice(0, src.indexOf("\n---", 4) + 4), fence = /```animation[^\n]*\n[\s\S]*?\n```\n/.exec(src)![0];
+  const llm = llmView(parse(`${fm}\n\n${fence}`, { path: "x.dh.md", engine: "new" }), { engine: "new" }); // the fence alone, as scripts/match.ts reads it
   expect(llm).toContain("msg now reads: encrypted.");
   expect(llm).toContain("msg now reads: GET /.");
   expect(llm).toMatch(/token msg "encrypted" at b4/);
