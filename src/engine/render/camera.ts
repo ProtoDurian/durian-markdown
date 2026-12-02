@@ -58,16 +58,15 @@ export function focusRect(touched: Rect[], whole: Rect, phone: boolean): Rect {
  * things in half and keeps what the step touches. `view` is the stage's size in scene units at natural size.
  * `rects` are every thing's rect at that step (containers included). */
 export function storyCamera(step: number, whole: Rect, view: { w: number; h: number }, rects: Rect[], keep: Rect[] = []): Rect {
-  let W = Math.min(view.w, whole.w);
-  const H = Math.min(view.h, whole.h);
-  // A single subject wider than the phone must fit whole. Several distant subjects instead pan to
-  // the first whole subject that fits, in the supplied focus order, rather than their empty midpoint.
-  // Tiny border overhangs keep the natural-size frame, as before.
-  const wide = keep.filter((r) => r.w > W + 12);
-  if (wide.length) W = Math.min(whole.w, Math.max(W, ...wide.map((r) => r.w + 16)));
+  const W = Math.min(view.w, whole.w), H = Math.min(view.h, whole.h);
   if (W >= whole.w - 0.5 && H >= whole.h - 0.5) return { ...whole };
+  // A changed descendant is a more precise subject than its enclosing box. An oversized box touched
+  // on its own starts at its heading edge, at readable size; its rest remains reachable by panning.
+  // Disjoint subjects pan to the first whole subject, rather than their empty midpoint.
+  const subjects = keep.filter((r) => !keep.some((other) => other !== r && inside(r, other) && !same(r, other)));
   const focus: Rect[] = [];
-  for (const r of keep) {
+  for (const subject of subjects) {
+    const r = { ...subject, w: subject.w > W ? Math.max(1, W - 2 * PHONE_MARGIN) : subject.w, h: subject.h > H ? Math.max(1, H - 2 * PHONE_MARGIN) : subject.h };
     const u = union([...focus, r])!;
     if (!focus.length || (u.w <= W + 0.5 && u.h <= H + 0.5)) focus.push(r);
   }
