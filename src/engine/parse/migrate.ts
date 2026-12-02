@@ -9,7 +9,7 @@ import { lowerGraph } from "./lower-graph";
 import { lowerStage } from "./lower-stage";
 import { print12 } from "./print12";
 
-function parts(nodes: any[], out: any[]) { for (const n of nodes) if (n?.kind === "part") { out.push(n); if (n.nodes) parts(n.nodes, out); if (n.items) for (const it of n.items) parts(it.nodes, out); } }
+function parts(nodes: any[], out: any[]) { for (const n of nodes) if (n?.kind === "part") { out.push(n); if (n.nodes) parts(n.nodes, out); /* a tab or accordion item re-parses the same lines as n.nodes: walking both migrates a block twice */ } }
 
 /** the Model of one old-form block (the front end the old rules would pick) */
 export function lowerBlock(src: EngineSrc): Model {
