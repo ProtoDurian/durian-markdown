@@ -99,6 +99,7 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
   theme="dark"               // or leave it to <html data-theme> / the system
   motion="off"               // still everything (also: prefers-reduced-motion)
   engine="new"               // the default: every animation is drawn by the one engine; "old" keeps the old engines (pass the same to parse() and check())
+  animation3d="available"    // offer a 3D button; start flat and load WebGL only when the reader opens it
   slots={{ Frame, Callout, Error, Spinner }}   // swap the chrome
   // and draw Markdown your way (no default: leave one out and the renderer draws it):
   //   Code {lang,text,meta,hl}, InlineCode {text}, Link {href,title,external,children},

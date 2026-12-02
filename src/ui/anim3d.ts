@@ -737,7 +737,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   // keepIn: a layer's name chip stays inside the stage (it hangs to the left of its anchor)
   // rowY (format version 10, fix): the y a layer's name takes when its plane is past the stage's top or bottom
   // at (fix): a layer name's spot on the screen, on the part of its plane that shows (least3d.ts planeAnchor)
-  const project = (el: HTMLElement, x: number, y: number, z: number, o: number, keepIn = false, rowY?: number, at?: P2 | null) => {
+  const project = (el: HTMLElement, x: number, y: number, z: number, o: number, keepIn = false, rowY?: number, at?: P2 | null, reserve = false) => {
     v3.set(x, y, z).project(cam);
     const behind = !at && v3.z > 1;
     let sx = (v3.x * 0.5 + 0.5) * W.w, sy = (-v3.y * 0.5 + 0.5) * W.h;
@@ -745,13 +745,14 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     if (keepIn) { sx = Math.min(W.w - 60, Math.max(sx, el.offsetWidth + 6)); sy = rowY ?? Math.min(W.h - 34, Math.max(16, sy)); }
     else if (sx >= 0 && sx <= W.w) sx = inX(el, sx); // (rfit) a word whose spot is on the stage is not cut at its side
     const show = !behind && o > 0.04 && sx > -60 && sx < W.w + 60 && sy > -30 && sy < W.h + 30;
+    const placedNow = show || (reserve && !behind && sx > -60 && sx < W.w + 60 && sy > -30 && sy < W.h + 30);
     el.style.opacity = show ? String(Math.min(1, o)) : "0";
     el.style.visibility = show ? "visible" : "hidden";
-    if (show) { el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`; el.style.zIndex = String(Math.round((1 - v3.z) * 1e5)); placed.push({ el, sx, sy }); }
+    if (placedNow) { el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`; el.style.zIndex = String(Math.round((1 - v3.z) * 1e5)); placed.push({ el, sx, sy }); }
     // where its anchor projects, before any step aside (tests compare a moving chip with its token frame by frame)
     el.dataset.ax = sx.toFixed(1); el.dataset.ay = sy.toFixed(1);
     // hidden: when it shows again it is placed afresh (a new step's token starts somewhere else)
-    if (!show) { const st = slot.get(el); if (st) st.fresh = true; const nt = nslot.get(el); if (nt) nt.fresh = true; }
+    if (!placedNow) { const st = slot.get(el); if (st) st.fresh = true; const nt = nslot.get(el); if (nt) nt.fresh = true; }
   };
   // the same rule as the 2D stage: a small label (a connector's, an arrow's, a token's chip, speech) never sits on a
   // thing's label or on another small label; it steps up or down until it is clear
@@ -837,7 +838,9 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       // faint name lay over the thing the step restarted); with no free spot it hides rather than fades to a ghost
       const offTouch = (r: { x: number; y: number; w: number; h: number }) => !touchRects.some((t) => t.k !== own && (tokKeys.has(t.k) || !(pri(p.el) < 2 || takesK.has(own))) && hits(r, dotR(t)));
       // eng-3d3: layers together: a layer's name stays on its own row (the rows are a name apart; it kept a spot from a step before and stood on the next row's), things' names give way to it
-      const st = view?.stackHide && p.el.classList.contains("scn3-layer") && !fixed.some((f) => layerFixed.has(f) && f !== layerRes.get(p.el) && hits(rect(p, 0, 0), f)) ? { dx: 0, dy: 0, o: 1 } : held(p, () => {
+      // Layer rows have already been placed together. A second, held collision offset could disappear at a
+      // step boundary (or be added after the camera stopped), jumping a name off its row.
+      const st = p.el.classList.contains("scn3-layer") ? { dx: 0, dy: 0, o: 1 } : held(p, () => {
         // (a line through a name's middle needs a wider step aside than a word does)
         // first the nearest spot by its own box, 4 px clear of every other outline, not on one line with
         // another name; then as before
@@ -1056,7 +1059,8 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   // eng-3d3: a small label picks its spot once per step, at rest (pick = the step and camera it was picked for, tgt = the spot), then rides with its thing
   const slot = new WeakMap<HTMLElement, { dy: number; dx: number; sx: number; sy: number; fresh: boolean; still: number; pick?: string; tgt?: [number, number] }>();
   const camRest = () => (Object.keys(camNow) as (keyof typeof camNow)[]).every((k) => Math.abs(goal[k] - camNow[k]) < (k === "dist" || k.startsWith("t") ? 0.5 : 0.002));
-  const nameAt = new WeakMap<HTMLElement, { x: number; y: number; tgt?: { x: number; y: number } }>();
+  const nameAt = new WeakMap<HTMLElement, { x: number; y: number }>();
+  let nameTime = 0;
   const gcam = cam.clone();
   const camSig = () => [camNow.az, camNow.el, camNow.dist, camNow.tx, camNow.ty, camNow.tz].map((n) => Math.round(n * 20) / 20).join(",");
   const STILL = 10;
@@ -1110,8 +1114,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       const tokOff = it.kind === "token" && !!tokSet && !tokSet.has(it.key) && !tokenMark(it.id, it.label || "");
       const op = +(o.label.dataset.o ?? 1) * ease(o.label, still && labelOn([it.key], partSet) && !tokOff);
       o.label.dataset.on = (partSet && !labelOn([it.key], partSet)) || tokOff ? "0" : "1";
-      if (it.container) project(o.label, p.c.x - it.w / 2 + 8, p.top + 1, p.c.z - it.h / 2 + 2, it.label ? op : 0);
-      else project(o.label, p.c.x, p.top + 2, p.c.z, op);
+      // Quiet names will fade back in after the move. Place and reserve them while invisible, so their return
+      // cannot push an already resting chip aside a second time. Truly hidden/closed things reserve nothing.
+      const reserve = still && !tokOff && +(o.label.dataset.o ?? 1) > 0.04;
+      if (it.container) project(o.label, p.c.x - it.w / 2 + 8, p.top + 1, p.c.z - it.h / 2 + 2, it.label ? op : 0, false, undefined, undefined, reserve && !!it.label);
+      else project(o.label, p.c.x, p.top + 2, p.c.z, op, false, undefined, undefined, reserve);
     }
     const g = gap(view);
     const lx = view.foot.x - 20 - X0, lz = view.foot.y + view.foot.h / 2 - Z0;
@@ -1143,12 +1150,20 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     const kept = planes.map((_, L) => L).filter(keepName), keptY = orderRows(kept.map((L) => ats[L]?.y ?? (offOf(L) === "b" ? hi : offOf(L) === "t" ? lo : edge[L])), lo, hi - 6, row); // eng-3d3: 6 px in: a name is held on the stage by its box, and two at the bottom edge came to 4 px apart (format 69 at 390 step 2)
     const ys = planes.map((_, L) => (kept.includes(L) ? keptY[kept.indexOf(L)] : edge[L]));
     const x0 = Math.min(W.w, ...ats.map((a) => a?.x ?? W.w)); // a name with no plane on the stage lines up with the others
-    planes.forEach((pl, L) => { const a = ats[L], at = { x: a ? a.x : x0 < W.w ? x0 : 0, y: ys[L] };
-      pl.label.dataset.off = offOf(L); const cur = nameAt.get(pl.label); let tgt = at;
-      if (cur?.tgt && view!.playing) tgt = cur.tgt; else if (cur) cur.tgt = { ...at };
-      if (!cur) nameAt.set(pl.label, { x: tgt.x, y: tgt.y, tgt: { ...tgt } }); else if (Math.hypot(tgt.x - cur.x, tgt.y - cur.y) < 0.4 || opts.still) { cur.x = tgt.x; cur.y = tgt.y; } else { cur.x += (tgt.x - cur.x) * 0.2; cur.y += (tgt.y - cur.y) * 0.2; dirty = true; }
+    const targets = planes.map((_, L) => ({ x: ats[L]?.x ?? (x0 < W.w ? x0 : 0), y: ys[L] }));
+    // Follow changing rows from the start of the step, including resizes. Holding the previous target until
+    // playing ended accumulated up to a whole plane's travel, then released it in one frame. One common blend
+    // preserves layer order and row spacing; cap a frame's travel even after a slow frame or a parked stage.
+    const now = performance.now(), dt = Math.min(50, Math.max(0, now - nameTime)); nameTime = now;
+    const distance = Math.max(0, ...planes.map((pl, L) => { const cur = nameAt.get(pl.label), at = targets[L]; return cur ? Math.hypot(at.x - cur.x, at.y - cur.y) : 0; }));
+    const blend = opts.still || distance < 0.4 ? 1 : Math.min(1 - Math.exp(-dt / 100), 12 / distance);
+    planes.forEach((pl, L) => { const at = targets[L];
+      pl.label.dataset.off = offOf(L); let cur = nameAt.get(pl.label);
+      if (!cur) { cur = { ...at }; nameAt.set(pl.label, cur); }
+      else { cur.x += (at.x - cur.x) * blend; cur.y += (at.y - cur.y) * blend; }
+      if (blend < 1) dirty = true;
       project(pl.label, lx, floorY(L, g), lz, keepName(L) ? +(pl.label.dataset.o ?? 1) : 0, true, undefined, { x: nameAt.get(pl.label)!.x, y: nameAt.get(pl.label)!.y }); });
-    for (const [key, wv] of wires) if (wv.label) { const e = view.edges.find((x) => x.key === key); const on = wireLabelOn(e, partSet); wv.label.dataset.on = on ? "1" : "0"; project(wv.label, wv.mid.x, wv.mid.y, wv.mid.z, +(wv.label.dataset.o ?? 1) * ease(wv.label, still && on)); }
+    for (const [key, wv] of wires) if (wv.label) { const e = view.edges.find((x) => x.key === key); const on = wireLabelOn(e, partSet); wv.label.dataset.on = on ? "1" : "0"; project(wv.label, wv.mid.x, wv.mid.y, wv.mid.z, +(wv.label.dataset.o ?? 1) * ease(wv.label, still && on), false, undefined, undefined, still && +(wv.label.dataset.o ?? 1) > 0.04); }
     for (const [key, wv] of wires) if (wv.tags?.length) { const on = wireLabelOn(view.edges.find((x) => x.key === key), partSet); for (const tg of wv.tags) project(tg.el, tg.at.x, tg.at.y, tg.at.z, +(tg.el.dataset.o ?? 1) * ease(tg.el, still && on)); }
     for (const t of tokens) project(t.label, +(t.label.dataset.x ?? 0), +(t.label.dataset.y ?? 0), +(t.label.dataset.z ?? 0), +(t.label.dataset.o ?? 0) * ease(t.label, still));
     for (const b of bubbles) project(b, +(b.dataset.x ?? 0), +(b.dataset.y ?? 0), +(b.dataset.z ?? 0), +(b.dataset.o ?? 0) * ease(b, still));

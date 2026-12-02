@@ -35,15 +35,14 @@ try {
     await p.viewport(W, W < 500 ? 844 : 900, W < 500);
     for (const page of pages) {
       await p.goto(`http://127.0.0.1:${server.port}/${page}`); await p.sleep(1500);
-      const scenes = await p.eval<number>("document.querySelectorAll('.scn').length");
+      const scenes = await p.eval<number>("document.querySelectorAll('.scn, .eng-stage').length");
       for (let i = 0; i < scenes; i++) {
-        const SC = `document.querySelectorAll('.scn')[${i}]`;
-        if (!(await p.eval<boolean>(`!!${SC}.querySelector('.scn-mode, .scn3') || ${SC}.dataset.variant != null`))) continue;
+        const SC = `document.querySelectorAll('.scn, .eng-stage')[${i}]`;
         await p.eval(`${SC}.scrollIntoView({block:'center'})`); await p.sleep(300);
-        for (let q = 0; q < 80 && !(await p.eval<boolean>(`${SC}.hasAttribute('data-live')`)); q++) await p.sleep(250);
+        for (let q = 0; q < 40 && !(await p.eval<boolean>(`${SC}.hasAttribute('data-live') || !!${SC}.querySelector('.scn-mode, .scn3')`)); q++) await p.sleep(250);
         if (!(await p.eval<boolean>(`!!${SC}.querySelector('.scn-mode, .scn3')`))) continue; // no 3D
         await to3d(p, SC); await p.eval(`${SC}.scrollIntoView({block:'center'})`); await p.sleep(300);
-        const n = await p.eval<number>(`${SC}.querySelectorAll('.scn-steps li').length || 1`);
+        const n = await p.eval<number>(`Number(${SC}.dataset.steps) || ${SC}.querySelectorAll('.scn-steps li').length || 1`);
         const bad: string[] = [];
         for (let k = 1; k <= n; k++) {
           if (k > 1) await p.eval(`${SC}.querySelector('.btn-go').click()`);
@@ -103,4 +102,5 @@ try {
   }
 } finally { await p.close(); server.stop(true); }
 console.log(`names3d: ${JSON.stringify(total)}`);
+if (!total.steps) throw new Error("No 3D steps measured");
 process.exit(failed && args.includes("strict") ? 1 : 0);
