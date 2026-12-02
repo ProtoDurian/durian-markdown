@@ -127,3 +127,16 @@ describe("item 4: key/value rows draw every cell", () => {
     for (const cell of ["host B", "host C", "port"]) expect(said).toContain(cell);
   });
 });
+
+// item 2 again: check() and the server render read a nested block as the flat one
+const fmt12Body = "layout: graph\nplain a [box]: A\nplain b [box]: B\n@step One.\na -> b: go\n@step Two.\nlight b\n";
+const pageOf = (body: string, nest: boolean) => `---\nformat: 12\n---\n${nest ? ":::tabs\n#### One\n" : ""}\`\`\`animation\n${body}\`\`\`\n${nest ? "#### Two\nx\n:::\n" : ""}`;
+describe("item 2: check() and the render agree for a nested block", () => {
+  for (const [name, body] of [["good", fmt12Body], ["with a refusal", fmt12Body.replace("light b", "zzz b")]] as const) test(name, () => {
+    const msgs = (nest: boolean) => check(pageOf(body, nest)).map((p) => p.message);
+    expect(msgs(true)).toEqual(msgs(false));
+    const anims = (nest: boolean) => walkBlocks(parse(pageOf(body, nest)).blocks).filter((b) => b.type === "animation");
+    expect(anims(true).length).toBe(1);
+    expect(anims(true)[0].engine).toEqual(anims(false)[0].engine);
+  });
+});
