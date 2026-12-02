@@ -167,21 +167,24 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     // lines a layout routes itself go first, so the engine's router keeps every other line off them
     const shown = Object.values(model.relations).flatMap((rel) => {
       if (!s.relations[rel.id]?.visible) return [];
+      const ends = [rel.from, rel.to].map((id) => inside(s.things[id]?.in ?? model.things[id]?.parent ?? null));
+      if (ends.includes("hidden")) return [];
+      const closed = ends.includes("closed");
       const a = r[rel.from], b = r[rel.to]; if (!a || !b) return [];
       const owner = placed.get(model.things[rel.from]?.parent ?? "") ?? root;
       const own = owner.routes?.(step, rel, a, b) ?? null;
       if (own) routeTaken(obstacles, own);
-      return [{ rel, a, b, owner, own }];
+      return [{ rel, a, b, owner, own, closed }];
     });
     // eng-lanes2: a layout may route two relations along one line (the lanes stage draws one line for a pair and its
     // reverse); the second is drawn as `eng-shared` (engine.css: no stroke), so the line is drawn once, while its prim
     // stays for its arrowhead and for the dot of what it carries
     const ownEnds = new Set<string>();
-    for (const { rel, a, b, owner, own } of shown) {
+    for (const { rel, a, b, owner, own, closed } of shown) {
       const d = own ?? route(rel, a, b, obstacles);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
-      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : ""].filter(Boolean).join(" ");
+      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
       // a line without its own (role) takes its source thing's colour (the stage's rule)
       // eng-polish: a line the step sends along (or lights) draws hot: the stage's 2.2 px at full strength (types.ts Prim width "hot")
       const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));

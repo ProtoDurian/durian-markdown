@@ -387,7 +387,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); }
   for (const rel of Object.values(m.relations)) {
-    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-words-own/)) continue;
+    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
     const s = labelSpot(pathPoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound), hot = said.has(rel.id);
     placedLabels.push(s.box);
