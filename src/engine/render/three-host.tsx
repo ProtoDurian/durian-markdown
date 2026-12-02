@@ -14,7 +14,18 @@ const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(p
 export function threeOf(c: Compiled, option?: "available"): { want: boolean; only: boolean; auto: boolean } {
   const v = c.model.view;
   const only = v === "3d-only", authored = v === "3d" || only;
-  return { want: authored || option === "available", only, auto: only || (authored && option !== "available") };
+  return { want: authored || (option === "available" && drawable3d(c.model)), only, auto: only || (authored && option !== "available") };
+}
+
+// 0.8.1: the 3D view (render/three.ts) draws things, relations and layer bands; a timeline's items, a sheet, lane chips,
+// a grid's cells and a tree's headings are layout decor it does not draw, so the host's `available` offers 3D only on
+// a scene whose layouts (its own, every thing's, every inner scene's) are these
+const DRAWN_3D = new Set(["graph", "free", "layers", "array", "list"]);
+type Model3 = { layout?: string; things?: Record<string, { layout?: string | null }>; scenes?: Record<string, Model3> };
+function drawable3d(m: Model3): boolean {
+  if (m.layout && !DRAWN_3D.has(m.layout)) return false;
+  for (const t of Object.values(m.things ?? {})) if (t.layout && !DRAWN_3D.has(t.layout)) return false;
+  return Object.values(m.scenes ?? {}).every(drawable3d);
 }
 export const canThree = (only: boolean): boolean => typeof window !== "undefined" && (only || !reduced()) && hasWebGL();
 
