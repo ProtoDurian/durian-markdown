@@ -88,7 +88,8 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
       : ctx.phone ? phoneScene(memo.wide, narrowWins(memo.wide, ctx.width)) ?? memo.wide : laptopLayout(memo.wide, ctx.width);
     memo.widths.set(ctx.width, compiled);
   }
-  if (preserveColumns && union(compiled.frames.map((f) => f.bounds)).w > ctx.width + 12) return null;
+  // a clipped column is one whose boxes do not fit; words of a note or a label that reach past the phone are the camera's (format 53)
+  if (preserveColumns && compiled.frames.some((f) => { const xs = f.boxes.flatMap((b) => [b.x, b.x + b.w]); return xs.length > 0 && Math.max(...xs) - Math.min(...xs) > ctx.width + 12; })) return null;
   // Recursion stays with the pipeline: the current plugin only returns its immediate members.
   // eng-stagebars: a hash table's box is as wide as its widest row (the data layout's own size), not only as the old scene's box
   const wider = new Map<Id, { w: number; h: number }>();
