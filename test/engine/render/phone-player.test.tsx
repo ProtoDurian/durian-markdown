@@ -61,3 +61,22 @@ test("a legacy phone column that would be clipped uses the compact column layout
   expect(r.c.y).toBeGreaterThanOrEqual(r.b.y + r.b.h);
   expect(r.router.w).toBeLessThanOrEqual(356);
 });
+
+// 0.8.1 gate: the service mesh (format 53) on a phone. Its old phone layout's boxes fit (about 211 px); only a side note's
+// words reach past the phone, and the camera shows them. That is not a clipped column: it keeps its measured geometry.
+test("a legacy phone scene whose boxes fit keeps its geometry though a note's words reach past the phone", () => {
+  const text = readFileSync(new URL("../../../fixtures/format/53-animation-a-service-mesh.dh.md", import.meta.url), "utf8");
+  const body = /```animation[^\n]*\n([\s\S]*?)```/.exec(text)![1];
+  const c = compile({ body, line0: 1, fence: { layout: "row" }, roles: {}, format12: false });
+  const source = JSON.parse(c.model.fence["graph-src"]);
+  const wide = compileScene(source.head, source.steps, source.base, source.info);
+  const phone = phoneScene(wide, narrowWins(wide, 356)) ?? wide;
+  const before = phone.frames[0].boxes, after = c.plan(356).rects(1);
+  const first = before.find((b) => after[b.id])!;
+  for (const b of before) {
+    if (!after[b.id]) continue;
+    expect(after[b.id].w).toBeCloseTo(b.w, 4);
+    expect(after[b.id].x - after[first.id].x).toBeCloseTo(b.x - first.x, 4);
+    expect(after[b.id].y - after[first.id].y).toBeCloseTo(b.y - first.y, 4);
+  }
+});
