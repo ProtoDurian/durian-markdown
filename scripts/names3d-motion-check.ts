@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { launch } from "./cdp";
 
 const args = process.argv.slice(2);
-const opt = Object.fromEntries(args.filter((x) => x.includes("=")).map((x) => x.split("=")));
+const opt: Record<string, string> = Object.fromEntries(args.filter((x) => x.includes("=")).map((x) => x.split("=")));
 const dir = resolve(args.find((x) => !x.includes("=") && x !== "strict") ?? join(import.meta.dir, "../example/dist"));
 const ids = (opt.only ?? "67,73").split(","), steps = (opt.steps ?? "12,8").split(",").map(Number);
 const pages = readdirSync(dir).filter((f) => ids.some((id) => f.startsWith(`format-${id}-`)) && f.endsWith(".html"));
