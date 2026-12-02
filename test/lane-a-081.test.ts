@@ -58,3 +58,35 @@ describe("item 2: a nested animation carries the root format", () => {
   });
   void page; void check;
 });
+
+// ---------- item 3: a migrated `set id label=` replaces the drawn title ----------
+import { compile } from "../src/engine/pipeline";
+import { fencesOf } from "./engine/parse/fixtures";
+const drawn = (src: any, step: number, w = 1280) => compile(src).plan(w).frame(step).flatMap((p: any) => (p.k === "text" ? p.lines : [])).join(" | ");
+const labelPage = `\`\`\`animation
+box shard "Shard old"
+box router "Router"
+@step One.
+highlight shard
+@step Two.
+set shard label="Shard new"
+@step Three.
+set shard label="Shard last"
+\`\`\`
+`;
+describe("item 3: a label set replaces the title", () => {
+  const out = migrate(labelPage);
+  const fence = fencesOf("x.dh.md", out, "m")[0].src;
+  test("the old title is drawn before, the new one after, never both", () => {
+    expect(drawn(fence, 0)).toContain("Shard old");
+    expect(drawn(fence, 2)).toContain("Shard new");
+    expect(drawn(fence, 2)).not.toContain("Shard old");
+    expect(drawn(fence, 3)).toContain("Shard last");
+    expect(drawn(fence, 3)).not.toContain("Shard new");
+    expect(drawn(fence, 3)).not.toContain("Shard old");
+  });
+  test("at phone width too", () => {
+    expect(drawn(fence, 2, 390)).toContain("Shard new");
+    expect(drawn(fence, 2, 390)).not.toContain("Shard old");
+  });
+});
