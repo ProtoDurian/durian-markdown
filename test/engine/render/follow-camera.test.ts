@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { storyCamera } from "../../../src/engine/render/camera";
 import type { Rect } from "../../../src/engine/types";
+import { compile } from "../../../src/engine/pipeline";
+import { cameraOf } from "../../../src/engine/render/svg";
 
 const inside = (a: Rect, b: Rect) => a.x <= b.x && a.x + a.w >= b.x + b.w && a.y <= b.y && a.y + a.h >= b.y + b.h;
 
@@ -17,4 +19,23 @@ test("separate subjects wider than a phone pan to a whole subject rather than th
   const a = { x: 50, y: 100, w: 300, h: 200 }, b = { x: 850, y: 100, w: 300, h: 200 };
   const cam = storyCamera(2, whole, view, [a, b], [b, a]);
   expect(inside(cam, b)).toBe(true);
+});
+
+test("the compiled phone camera keeps a wide template container whole on direct and repeated jumps", () => {
+  const c = compile({ body: `layout: free
+plain template [free]: template
+  plain a pos=0,0: first
+  plain b pos=12,0: last
+plain cache pos=30,0: cache
+@step Cache
+light cache
+@step Template
+light template`, line0: 1, fence: {}, roles: {}, format12: true });
+  expect(c.problems).toEqual([]);
+  const plan = c.plan(356), r = plan.rects(2).template;
+  expect(r.w).toBeGreaterThan(356);
+  const cam = cameraOf(c, plan, 2);
+  expect(inside(cam, r)).toBe(true);
+  cameraOf(c, plan, 1);
+  expect(cameraOf(c, plan, 2)).toEqual(cam);
 });
