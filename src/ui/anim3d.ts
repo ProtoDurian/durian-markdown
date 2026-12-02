@@ -150,6 +150,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   // sock (format version 10): a lifted thing's old place, a thin outline on the floor it rose from
   type Obj = { g: THREE.Group; body: THREE.Mesh | null; extra: THREE.Mesh[]; edge: THREE.LineSegments | null; ring: THREE.LineLoop; x: THREE.LineSegments; sock: THREE.LineLoop; mats: THREE.Material[]; label: HTMLDivElement; kind: string; seen: boolean; meter?: Meter };
   const objs = new Map<number, Obj>();
+  const tokenWidths = new WeakMap<HTMLElement, number>();
   const basic = (opts: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ transparent: true, ...opts });
   const lineMat = () => new THREE.LineBasicMaterial({ transparent: true });
   // a material at full opacity is drawn solid: it writes depth, so a see-through plane drawn later cannot cover it
@@ -559,9 +560,17 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       lb.className = `scn3-l k-${k} sz-${it.size}${it.cc && it.tone === "plain" ? ` cc cc-${it.cc}` : ""}${it.container ? " is-cont" : ""} tone-${it.tone}${it.down ? " is-down" : ""}${hlt ? " is-hl" : ""}${sel ? " is-sel" : ""}`;
       // (0.7.0-rc.5) a token the step is not about keeps its number (tokenMark); one with no number lets its label fade
       const mark = k === "token" && tokSet && !tokSet.has(it.key) ? tokenMark(it.id, it.label || "") : "";
-      const words = mark || (k === "token" ? cut(it.label || "", CHIP.font, CHIP.maxW) : it.label || "");
+      const fullWords = k === "token" ? cut(it.label || "", CHIP.font, CHIP.maxW) : it.label || "";
+      const words = mark || fullWords;
       if (lb.textContent !== words) lb.textContent = words;
       if (!it.container) lb.style.maxWidth = `${(DESIGN as any)[it.size]?.maxW ?? 160}px`;
+      if (k === "token") {
+        // A quiet token keeps only its number, then regains its full label. Reserve the full width before that
+        // happens, without widening the drawn pill: otherwise two quiet numbers fit where the full words do not.
+        const s = getComputedStyle(lb); probe.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const extra = [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth].reduce((n, v) => n + (parseFloat(v) || 0), 0);
+        tokenWidths.set(lb, Math.ceil(probe.measureText(fullWords).width + extra));
+      }
       lb.dataset.o = String(gh < 1 ? op * Math.max(0, (gh - FAINT) / (1 - FAINT)) / gh : op); lb.dataset.k = String(it.key);
       lift.set(it.key, op / gh); // a connector into a closed thing stays as strong as the thing's outside
     }
@@ -767,7 +776,8 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     return [-0.5, -0.5];
   };
   // (rfit) the x that keeps a word wholly across the stage (2 px in), its anchor as anchorOf; a word wider than the stage keeps its x
-  const inX = (el: HTMLElement, sx: number) => { const w = el.offsetWidth, x0 = sx + anchorOf(el)[0] * w; return w > W.w - 4 ? sx : x0 < 2 ? sx + 2 - x0 : x0 + w > W.w - 2 ? sx - (x0 + w - W.w + 2) : sx; };
+  const labelWidth = (el: HTMLElement) => Math.max(el.offsetWidth, view?.playing ? 0 : tokenWidths.get(el) ?? 0);
+  const inX = (el: HTMLElement, sx: number) => { const w = labelWidth(el), x0 = sx + anchorOf(el)[0] * w; return w > W.w - 4 ? sx : x0 < 2 ? sx + 2 - x0 : x0 + w > W.w - 2 ? sx - (x0 + w - W.w + 2) : sx; };
   const acrossOk = (r: { x: number; w: number }) => r.x >= 2 && r.x + r.w <= W.w - 2;
   let lineSegs: { ends: [number, number]; p: P2[] }[] = [];
   // the drawn boxes, on the screen, of the things the step touches (not containers), for names to keep off
@@ -794,7 +804,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   // (a container's name may go to any side of its box: across its whole width, and down its height)
   const gridSpots = (h: number, wide = 96, deep = 3) => { const out: [number, number][] = []; for (let dy = -3; dy <= deep; dy += 0.5) for (let dx = -wide; dx <= wide; dx += 8) out.push([dx, dy * h]); return out.sort((a, b) => Math.hypot(a[0], a[1]) + (a[1] > 0 ? 3 : 0) - Math.hypot(b[0], b[1]) - (b[1] > 0 ? 3 : 0)); }; // eng-3d3: of two spots as near, the one above (a name over its figure's head covered it: format 70, 71)
   const unclutter = () => {
-    const rect = (p: { el: HTMLElement; sx: number; sy: number }, dy = 0, dx = 0) => { const [ax, ay] = anchorOf(p.el), w = p.el.offsetWidth, h = p.el.offsetHeight; return { x: p.sx + dx + ax * w, y: p.sy + dy + ay * h, w, h }; };
+    const rect = (p: { el: HTMLElement; sx: number; sy: number }, dy = 0, dx = 0) => { const [ax, ay] = anchorOf(p.el), w = labelWidth(p.el), h = p.el.offsetHeight; return { x: p.sx + dx + ax * w, y: p.sy + dy + ay * h, w, h }; };
     const small = (el: HTMLElement) => el.classList.contains("scn3-wire") || el.classList.contains("scn3-arrow") || el.classList.contains("scn3-send") || el.classList.contains("scn3-say") || el.classList.contains("k-token");
     const cont = (el: HTMLElement) => el.classList.contains("is-cont");
     // two words, or a word and a dot, keep at least 4 px apart (before: only no overlap,
@@ -1011,9 +1021,12 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
             for (const { dx, dy, r } of [...cands].sort((a, b) => gapTo(a.r) - gapTo(b.r))) { if (gapTo(r) > 24) continue; const cx = r.x + r.w / 2, cy = r.y + r.h / 2; if (others.some((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h)) continue; if (free4(r) && !fixed.some((f) => sameLine(r, f)) && clearBox(r) && onStage(r)) { best = [dy, dx]; found = true; break; } } }
           // eng-3d3: still none: the nearest spot to its cube (within 40 px) that is clear of words, other cubes and lines, over an outline if it must
           // (its opaque chip covers only that line); before, the chain fell to spots 57-76 px from the cube (format 68 at 390, steps 4-7)
-          if (!found && own0) for (const { dx, dy, r } of [...cands].sort((a, b) => gapTo(a.r) - gapTo(b.r))) { if (gapTo(r) > 40) break; if (free4(r) && onStage(r)) { best = [dy, dx]; found = true; break; } }
-          // eng-3d3: last resort, a chip over a word is the worst case (format 68 at 390 steps 4-9: seg chips on "router", "port 2", "host B" and each other): the nearest clear spot up to 72 px from its cube
-          if (!found && own0) for (const { dx, dy, r } of fine.map(([dx, dy]) => { const r = { x: r00.x + dx, y: r00.y + dy, w: r00.w, h: r00.h }; return { dx, dy, r, g: gapTo(r) }; }).filter((q) => q.g <= 72).sort((a, b) => a.g - b.g)) { if (free4(r) && onStage(r)) { best = [dy, dx]; found = true; break; } }
+          // Try the wider clear space before letting two pills read as one phrase.
+          for (const apart of [true, false]) {
+            if (!found && own0) for (const { dx, dy, r } of [...cands].sort((a, b) => gapTo(a.r) - gapTo(b.r))) { if (gapTo(r) > 40) break; if (free4(r) && onStage(r) && (!apart || !fixed.some((f) => sameLine(r, f)))) { best = [dy, dx]; found = true; break; } }
+            // eng-3d3: last resort, a chip over a word is the worst case (format 68 at 390 steps 4-9: seg chips on "router", "port 2", "host B" and each other): the nearest clear spot up to 72 px from its cube
+            if (!found && own0) for (const { dx, dy, r } of fine.map(([dx, dy]) => { const r = { x: r00.x + dx, y: r00.y + dy, w: r00.w, h: r00.h }; return { dx, dy, r, g: gapTo(r) }; }).filter((q) => q.g <= 72).sort((a, b) => a.g - b.g)) { if (free4(r) && onStage(r) && (!apart || !fixed.some((f) => sameLine(r, f)))) { best = [dy, dx]; found = true; break; } }
+          }
           // (for the checks) why no spot within 24 px: how many candidates each test turned down
           if (!found || gapTo(rect(p, best[0], best[1])) > 24) { const why: Record<string, number> = { box: 0, free: 0, line: 0, clear: 0, stage: 0, n: 0 }; for (const { dx, dy, r } of cands) { if (gapTo(r) > 24) continue; why.n++; if (!inBox(r)) why.box++; else if (!free4(r)) { const wf = fixed.find((f) => !ghostR.has(f) && hits(gapR(r, 3), f)); if (wf) { why.word = (why.word ?? 0) + 1; const t = fixedBy.get(wf) ?? "?"; why["w:" + t] = (why["w:" + t] ?? 0) + 1; } else if (touchRects.some((t) => t.k !== ownT && tokKeys.has(t.k) && hits(r, dotR(t)))) why.dot = (why.dot ?? 0) + 1; else why.lineF = (why.lineF ?? 0) + 1; } else if (fixed.some((f) => sameLine(r, f))) why.line++; else if (!clearBox(r)) why.clear++; else if (!onStage(r)) why.stage++; } p.el.dataset.why = JSON.stringify(why); } else delete p.el.dataset.why;
           if (nIn === 0 && found && own0) { const r = rect(p, best[0], best[1]); side0.set(box0, Math.sign(r.x + r.w / 2 - (own0.x + own0.w / 2)) || 1); }
@@ -1066,7 +1079,9 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   const nameAt = new WeakMap<HTMLElement, { x: number; y: number }>();
   let nameTime = 0;
   const gcam = cam.clone();
-  const camSig = () => [camNow.az, camNow.el, camNow.dist, camNow.tx, camNow.ty, camNow.tz].map((n) => Math.round(n * 20) / 20).join(",");
+  // A fresh chip may first appear while the camera already stands at its goal. Its moving placement is not
+  // the resting plan: invalidate it once when the tween ends, even if none of the camera numbers changed.
+  const camSig = () => [camNow.az, camNow.el, camNow.dist, camNow.tx, camNow.ty, camNow.tz].map((n) => Math.round(n * 20) / 20).join(",") + (view?.playing ? "|playing" : "|rest");
   const STILL = 10;
   // a name's spot and fade (format version 9): worked out at once the first time, held while its anchor moves, eased
   // to a new one when it has stood still for STILL frames

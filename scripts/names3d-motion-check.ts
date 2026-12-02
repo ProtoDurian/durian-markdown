@@ -27,10 +27,14 @@ try {
     const target = steps[ids.findIndex((id) => page.startsWith(`format-${id}-`))] ?? Number(await p.eval(`${s}.dataset.steps`));
     await p.sleep(3000);
     for (let k = 2; k <= target; k++) {
+      // A layer's offstage arrow is a CSS pseudo-element: measure the text range so its extra width is not
+      // mistaken for the name jumping. Keep the outer box too for diagnosing any discrepancy.
       const frames = await p.eval<any[]>(`new Promise(resolve => {
         const s=${s}, h=s.querySelector('.scn3'), frames=[], start=performance.now();
         const snap=()=>{const r=h.getBoundingClientRect();return{t:performance.now()-start,cam:h.dataset.cam,h:r.height,w:r.width,top:r.top,
-          labels:[...h.querySelectorAll('.scn3-labels > *')].map((e,i)=>{const b=e.getBoundingClientRect();return{id:i,text:e.textContent,layer:e.classList.contains('scn3-layer'),x:b.left-r.left,y:b.top-r.top,ax:+e.dataset.ax,ay:+e.dataset.ay,o:+getComputedStyle(e).opacity}})}};
+          labels:[...h.querySelectorAll('.scn3-labels > *')].map((e,i)=>{const box=e.getBoundingClientRect(),layer=e.classList.contains('scn3-layer');let b=box;
+            if(layer){const range=document.createRange();range.selectNodeContents(e);b=range.getBoundingClientRect()}
+            return{id:i,text:e.textContent,layer,x:b.left-r.left,y:b.top-r.top,bx:box.left-r.left,bw:box.width,ax:+e.dataset.ax,ay:+e.dataset.ay,o:+getComputedStyle(e).opacity}})}};
         frames.push(snap()); s.querySelector('.btn-go').click();
         const tick=()=>{frames.push(snap());if(performance.now()-start<4200)requestAnimationFrame(tick);else resolve(frames)};requestAnimationFrame(tick);
       })`);
