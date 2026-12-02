@@ -91,8 +91,7 @@
 .xy-hn19{fill:color-mix(in oklab,var(--heat-mid) 0%,var(--heat-neg) 100%)}
 /* ---- page.css ---- */
 /* The chart part's own rules (page.tsx): the SVG, the buttons over each mark, the round kinds' strokes. Tokens only. */
-.chart-canvas { position: relative; }
-.chart-canvas.chart-scroll { overflow-x: auto; overflow-y: hidden; }
+.chart-canvas { position: relative; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .chart-frame { position: relative; max-width: none; }
 .chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
