@@ -11,9 +11,10 @@ export interface ThreeApi { zoom(f: number): void; fit(): void; pan(dx: number, 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** what the fence asks for and what this browser can do: `want` 3D at all, `only` no 2D button, `can` it has WebGL (3D only with reduced motion needs only WebGL, a 2D-or-3D scene needs motion too) */
-export function threeOf(c: Compiled): { want: boolean; only: boolean } {
+export function threeOf(c: Compiled, option?: "available"): { want: boolean; only: boolean; auto: boolean } {
   const v = c.model.view;
-  return { want: v === "3d" || v === "3d-only", only: v === "3d-only" };
+  const only = v === "3d-only", authored = v === "3d" || only;
+  return { want: authored || option === "available", only, auto: only || (authored && option !== "available") };
 }
 export const canThree = (only: boolean): boolean => typeof window !== "undefined" && (only || !reduced()) && hasWebGL();
 
@@ -28,8 +29,7 @@ export function ThreeHost({ c, k, apiRef, onFail, loading, speed = 1 }: { c: Com
     import("./three").then((m) => {
       if (dead || !host.current) return;
       try {
-        const only = c.model.view === "3d-only";
-        const x = m.mount3d(host.current, c, host.current.clientWidth || 800, { still: reduced() && only, speed: () => speedRef.current });
+        const x = m.mount3d(host.current, c, host.current.clientWidth || 800, { still: reduced(), speed: () => speedRef.current });
         mounted = x; h.current = x;
         if (apiRef) apiRef.current = { zoom: (f) => x.stage.zoom(f), fit: () => x.stage.fit(), pan: (dx, dy) => x.stage.pan(dx, dy), back: () => x.stage.back() };
         x.jump(kRef.current);

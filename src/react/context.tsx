@@ -101,6 +101,8 @@ export interface DhSettings {
   partOptions?: Readonly<Record<string, unknown>>;
   /** which animation engine draws (src/engine/bridge.ts): "old", "auto" or "new"; default ENGINE_DEFAULT */
   engine?: import("../engine/bridge").EngineMode;
+  /** Offer a 3D button on animations, keeping 2D until the reader opens it (except 3d only). */
+  animation3d?: "available";
 }
 export const DhContext = createContext<DhSettings | null>(null);
 export function useDh(): DhSettings {

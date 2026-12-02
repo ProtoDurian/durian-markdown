@@ -565,7 +565,7 @@ export const ENG_SSR_W = [286, 341, 356, 380, 730, 1178] as const;
 const ssrPlans = (c: Compiled, k: number) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className="stg-plan stg-plan-ssr eng-plan-ssr" data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /></div>; });
 
 // ------------------------------------------------------------------ the part
-export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string }) {
+export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string; animation3d?: "available" }) {
   const m = c.model, n = Math.max(0, c.states.length - 1), titles = m.steps.map((s) => s.title);
   const st = useStatic(stp, n, titles);
   const [kLive, setK] = useState(n ? 1 : 0);
@@ -577,8 +577,15 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
   const [user, setUser] = useState<Rect | null>(null);
   const [active, setActive] = useState(false);
   // 3D (`3d`, `3d only` on the fence): the server and a browser with no WebGL draw 2D; with WebGL the stage switches to render/three.ts
-  const { want: want3, only: only3 } = threeOf(c), [ok3, setOk3] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
-  useEffect(() => { const ok = want3 && canThree(only3); setOk3(ok); if (ok) setMode("3d"); }, []);
+  const { want: want3, only: only3, auto: auto3 } = threeOf(c, animation3d), [ok3, setOk3] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
+  useEffect(() => {
+    // Available means no WebGL probe or import before a reader asks, even on a page with many scenes.
+    const ok = want3 && (!auto3 || canThree(only3)); setOk3(ok); setMode(ok && auto3 ? "3d" : "2d");
+  }, [c, animation3d]);
+  const switchMode = () => {
+    if (mode === "3d") { setMode("2d"); return; }
+    if (canThree(true)) setMode("3d"); else setOk3(false);
+  };
   const mode3 = mode === "3d" && !st.on;
   const box = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
   const raf = useRef(0);
@@ -766,7 +773,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
         {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: softOf(r.colour), border: `2px solid ${lineOf(r.colour)}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: lineOf(r.colour) }} />{r.label}</span>)}</span>}
-        {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={() => setMode(mode3 ? "2d" : "3d")} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
+        {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (
           <span className="stg-ctl" role="group" aria-label={ui.camera}>
