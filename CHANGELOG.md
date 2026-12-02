@@ -22,14 +22,16 @@ One new host option (`animation3d="available"`) and one new option of `documentJ
 - **The lost-message cross (`-x`)** showed while the message travelled but was gone at rest; it now stays.
 - **A `[box closed]` thing drew its inner words** although it is closed; its inner words and the labels of relations inside it stay hidden until a zoom (as `[array closed]` already did). Edges to a closed box are faint.
 - **A chart's server render could overflow its canvas** before the client measured it, which inflated a phone's layout viewport. Charts are contained from the first paint.
-- **The camera follow scrolled only up and down**, so wide scenes cropped at phone width. Once a step's motion is done, the page follows the things the step touched, inside the visual viewport and above the sticky player, never past the stage. A subject wider than the window is framed at its touched part or its heading edge at the normal word size (never under 11 px); separate subjects frame the first whole one, not the empty middle. The same frame on every run.
-- **On a phone, the player cut a box and lost its "All steps" list.** The list is back, and a graph whose columns already fit keeps them; only a layout measured wider than the phone is compacted.
+- **The camera follow scrolled only up and down**, so wide scenes cropped at phone width. Once the motion of a step the reader asked for (Next, Back, a step in the list) is done, the page follows the things the step touched, inside the visual viewport and above the sticky player, never past the stage. A subject wider than the window is framed at its touched part or its heading edge at the normal word size (never under 11 px); separate subjects frame the first whole one, not the empty middle. The same frame on every run.
+- **The step follow now runs at every width**, not only on phones: on a desktop page a reader's step scrolls the page when what it changed is out of view. Play never scrolls the page (a follow still pending when Play starts, or on a resize, is dropped).
+- **On a phone, the player cut a box.** A graph whose columns already fit keeps them; only a layout measured wider than the phone is compacted.
+- **The one engine's player had no "All steps" list** (the classic player has one). It has it now, at every width, under the player.
 - **On a phone, a code walk of deeply indented code** opened on blank highlighted bars. The pane scrolls to the first focused word and keeps its line numbers in view.
 - **zh-Hans pages showed the stage hints in English** (drag, zoom, reset): the Chinese strings were overwritten. They show in Chinese.
 
 ### Added: 3D on demand
 
-- **`animation3d="available"`** (a `DhDocument` / `DocumentView` option, ADOPT.md): a 3D scene starts flat with a "Show in 3D" button and creates its WebGL context only when the reader presses it; switching back to 2D or leaving releases it. A page of 30 scenes holds at most the contexts the reader has open. Scenes that are 3D only stay 3D only; with reduced motion an explicit 3D scene is still.
+- **`animation3d="available"`** (a `DhDocument` / `DocumentView` option, ADOPT.md): every animation the 3D view can draw (its layouts are graph, free, layers, array or list) starts flat with a "Show in 3D" button, and an authored `3d` scene starts flat too. The WebGL context is made only when the reader presses the button; switching back to 2D or leaving releases it. A page of 30 scenes holds at most the contexts the reader has open. Scenes that are 3D only stay 3D only; with reduced motion an explicit 3D scene is still. A timeline, sheet, lanes, grid, tree, map or track scene gets no button (the 3D view does not draw their items).
 
 ### Fixed: 3D labels
 
@@ -38,7 +40,7 @@ One new host option (`animation3d="available"`) and one new option of `documentJ
 
 ### Changed: lighter pages (same pixels)
 
-- **Stage drawings name their repeated paints, fonts and stroke widths with classes** of the package stylesheet instead of a style attribute on every shape; a value outside the table stays inline. Computed styles are unchanged.
+- **Stage drawings name their repeated paints, fonts and stroke widths with classes** of the package stylesheet instead of a style attribute on every shape; a value outside the table stays inline. Computed styles are unchanged. **Hosts: serve `durian-markdown/styles.css` of the same version as the JavaScript and the server HTML** (a stylesheet from 0.8.0, or one cached from another version, leaves shapes without their paints: the class names are numbered per release).
 - **Map land paths are written as steps from the point before** (about 37% smaller). Edge pixels may differ by 2 to 7 of 255.
 - **`documentJson(doc, { render: true })`** sends only what the browser draws (blocks and front matter), without the source, the LLM view and the headings; the default call is unchanged.
 - On the Format sample page these make the page 33% smaller raw and 24% smaller gzipped.
@@ -46,7 +48,7 @@ One new host option (`animation3d="available"`) and one new option of `documentJ
 ### Checks
 
 - `bun run typecheck` is clean (12 errors in 0.8.0).
-- `scripts/names3d-check.ts` measures format 12 scenes (it measured 0 on them), and `scripts/names3d-motion-check.ts` records a 3D step frame by frame and reports jumps and late moves.
+- `scripts/names3d-check.ts` measures format 12 scenes (it measured 0 on them). Two browser checks are new: `bun run names3d-motion` records 3D steps frame by frame and reports jumps and late moves (items 11 and 12), and `bun run three-available` checks a page of 30 flat scenes makes no WebGL context until a reader opens 3D (item 6). They need Chrome and are not part of `bun test`.
 
 ## 0.8.0
 

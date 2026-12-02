@@ -36,6 +36,8 @@ says so there). To move: read the CHANGELOG entries between your tag and the new
 | `durian-markdown/react/hydrate` | browser | `hydrateDocument`, `renderDocument`, `readDocument`, `documentJson` |
 | `durian-markdown/styles.css` | CSS | every rule under `.dh-doc` |
 
+Serve `styles.css` from the same version as the JavaScript and any server HTML you cache: since 0.8.1 a stage drawing names its paints with classes of that sheet (numbered per release), so a sheet of another version leaves shapes unpainted.
+
 All of it is ESM. React is a peer dependency (`>=18 <20`); the tests run on React 18.3.1.
 
 ## 2. The input
@@ -99,7 +101,7 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
   theme="dark"               // or leave it to <html data-theme> / the system
   motion="off"               // still everything (also: prefers-reduced-motion)
   engine="new"               // the default: every animation is drawn by the one engine; "old" keeps the old engines (pass the same to parse() and check())
-  animation3d="available"    // offer a 3D button; start flat and load WebGL only when the reader opens it
+  animation3d="available"    // a 3D button on every scene the 3D view draws (graph, free, layers, array, list); flat first, WebGL only when opened
   slots={{ Frame, Callout, Error, Spinner }}   // swap the chrome
   // and draw Markdown your way (no default: leave one out and the renderer draws it):
   //   Code {lang,text,meta,hl}, InlineCode {text}, Link {href,title,external,children},
