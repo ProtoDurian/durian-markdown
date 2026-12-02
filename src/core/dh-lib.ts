@@ -1096,10 +1096,17 @@ function stripTexts(v: any, key = ""): any {
 const initials = new WeakMap<object, WeakMap<PartNode, ReturnType<typeof evalChart>>>();
 // a chart's YAML, read once per part node (the JSON and each LLM view of it read the same data)
 const yamls = new WeakMap<PartNode, { d: any; err: string | null }>();
+/** 0.8.1: a chart's -0 is 0, once, where the data is read: JSON has no negative zero, so documentJson would send 0 to the browser while the
+ * server rendered "-0" (hydration error #418). Done in place, on a value this module made. */
+function noNegZero<T>(v: T): T {
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = Object.is(v[i], -0) ? 0 : noNegZero(v[i]); }
+  else if (v && typeof v === "object") { const o = v as Record<string, unknown>; for (const k of Object.keys(o)) o[k] = Object.is(o[k], -0) ? 0 : noNegZero(o[k]); }
+  return v;
+}
 function chartYamlOf(p: PartNode): { d: any; err: string | null } {
   let r = yamls.get(p);
   // what the chart's aliases add beyond its text is charged to the page once, here (the first read of this part)
-  if (!r) { try { const d = yamlParse(p.body); chargeYaml(d, currentBudget()); r = { d, err: null }; } catch (e) { r = { d: null, err: (e as Error).message }; } yamls.set(p, r); }
+  if (!r) { try { const d = noNegZero(yamlParse(p.body)); chargeYaml(d, currentBudget()); r = { d, err: null }; } catch (e) { r = { d: null, err: (e as Error).message }; } yamls.set(p, r); }
   return r;
 }
 function chartYaml(p: PartNode): any { return chartYamlOf(p).d; }
@@ -1108,11 +1115,11 @@ export function chartYamlError(p: PartNode): string | null { return chartYamlOf(
 function chartInitial(p: PartNode, d: any): ReturnType<typeof evalChart> {
   const run = (x: any): ReturnType<typeof evalChart> => (usesChart11(x) ? evalChart11(x) : evalChart(x));
   const b = currentBudget();
-  if (!b) return run(d);
+  if (!b) return noNegZero(run(d));
   let m = initials.get(b);
   if (!m) { m = new WeakMap(); initials.set(b, m); }
   let r = m.get(p);
-  if (!r) { r = run(d); m.set(p, r); }
+  if (!r) { r = noNegZero(run(d)); m.set(p, r); }
   return r;
 }
 // ---------- JSON for the renderer ----------
