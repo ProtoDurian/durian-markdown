@@ -751,7 +751,16 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     const behind = !at && v3.z > 1;
     let sx = (v3.x * 0.5 + 0.5) * W.w, sy = (-v3.y * 0.5 + 0.5) * W.h;
     if (at) { sx = at.x; sy = at.y; }
-    if (keepIn) { sx = Math.min(W.w - 60, Math.max(sx, el.offsetWidth + 6)); sy = rowY ?? Math.min(W.h - 34, Math.max(16, sy)); }
+    if (keepIn) {
+      // Keep room for an offstage arrow even before it appears. Otherwise adding its prefix widens the pill,
+      // changes the left-edge clamp, and jumps the words despite the row's capped motion (seven layers, step 17).
+      let arrowRoom = 0;
+      if (el.classList.contains("scn3-layer") && !el.dataset.off) {
+        const s = getComputedStyle(el); probe.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        arrowRoom = Math.ceil(Math.max(probe.measureText("↑\u00a0").width, probe.measureText("↓\u00a0").width));
+      }
+      sx = Math.min(W.w - 60, Math.max(sx, el.offsetWidth + 6 + arrowRoom)); sy = rowY ?? Math.min(W.h - 34, Math.max(16, sy));
+    }
     else if (sx >= 0 && sx <= W.w) sx = inX(el, sx); // (rfit) a word whose spot is on the stage is not cut at its side
     const show = !behind && o > 0.04 && sx > -60 && sx < W.w + 60 && sy > -30 && sy < W.h + 30;
     const placedNow = show || (reserve && !behind && sx > -60 && sx < W.w + 60 && sy > -30 && sy < W.h + 30);
