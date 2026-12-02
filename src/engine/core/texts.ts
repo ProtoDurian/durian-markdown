@@ -10,6 +10,7 @@ function factTexts(f: Fact): string[] {
     case "say": return [f.words];
     case "note": case "foot": return [f.words];
     case "text": return [...f.lines];
+    case "layout": { const m = f.word === "set" ? /^\S+\s+label=(?:"([^"]*)"|(\S+))$/.exec(f.arg.trim()) : null; return m ? [m[1] ?? m[2]] : []; } // 0.8.1: `set id label=words`
     case "is": return f.words ? [f.words] : [];
     case "light": return f.note ? [f.note] : [];
     case "split": return f.labels.filter(Boolean);

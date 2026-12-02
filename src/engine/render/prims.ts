@@ -40,12 +40,13 @@ export function thingNeed(t: Thing, states: ThingState[], phone: boolean, maxW =
 function needAt(t: Thing, states: ThingState[], phone: boolean, maxW: number): { w: number; h: number } {
   const { px, pt } = cardPad(phone);
   const lineSets = [t.lines, ...states.map((s) => s.text).filter((x): x is string[] => !!x)];
-  const widest = Math.max(measure(t.title, "title"), ...lineSets.flat().map((l) => measure(l, "sub")), 0);
+  const titles = [t.title, ...states.map((s) => (s as Keyed).keys?.label).filter((x): x is string => x !== undefined)]; // a label a step sets may be the widest
+  const widest = Math.max(...titles.map((x) => measure(x, "title")), ...lineSets.flat().map((l) => measure(l, "sub")), 0);
   const w = Math.min(maxW, Math.max(t.shape === "circle" ? 44 : 60, Math.ceil(widest) + 2 * px + 2));
   if (t.shape === "token") return { w: chipW(t.title || t.id), h: CHIP_H };
   if (t.shape === "dot") return { w: Math.max(24, Math.ceil(measure(t.title, "sub")) + 4), h: 34 };
   const inner = w - 2 * px;
-  const titleN = t.title ? wrapWords(t.title, inner, "title", phone ? 8 : 2).length : 0;
+  const titleN = Math.max(...titles.map((x) => (x ? wrapWords(x, inner, "title", phone ? 8 : 2).length : 0)));
   const linesN = Math.max(...lineSets.map((ls) => ls.flatMap((l) => wrapWords(l, inner, "sub", 8)).length), 0);
   let h = pt + titleN * LINE_H.title + linesN * LINE_H.sub + pt + 2;
   if (t.shape === "person") h += PERSON_ICON + 4;
@@ -75,8 +76,9 @@ function wordsRoom(t: Thing, r: Rect): { x: number; w: number; top: number; h: n
 export function thingPrims(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
   return atSizes(phone, () => primsAt(t, st, r, look, phone));
 }
-function primsAt(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
+function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
   const s = st as Keyed;
+  const t = s.keys?.label !== undefined ? { ...t0, title: s.keys.label } : t0; // `set id label=words`: from that step the words are the title
   const id = t.id, role = t.role, out: Prim[] = [];
   const down = /^(yes|true|1)$/i.test(keyOf(t, s, "down") ?? "");
   const tone = toneOf(s) ?? (down ? "bad" : null);
