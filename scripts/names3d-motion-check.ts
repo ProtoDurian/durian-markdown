@@ -42,7 +42,9 @@ try {
         const d = Math.hypot(a.x - b.x, a.y - b.y), dt = frames[i].t - frames[i - 1].t;
         if (b.layer && d > 16 && d / Math.max(16, dt) > 0.45) jumps.push({ text: b.text, t: Math.round(frames[i].t), d: +d.toFixed(1), dt: Math.round(dt), h: frames[i].h, top: frames[i].top });
       }
-      const tail = frames.filter((f) => f.t >= 1600), first = tail[0];
+      // At 1x the quiet-after timer fires about 1960 ms after Next. Begin just before it, allowing the
+      // ordinary camera/offset easing to finish while still detecting any second placement when names return.
+      const tail = frames.filter((f) => f.t >= 1800), first = tail[0];
       for (const a of first?.labels ?? []) {
         if (a.o < 0.6) continue;
         const samples = tail.map((f) => f.labels.find((b: any) => a.id === b.id && a.text === b.text));

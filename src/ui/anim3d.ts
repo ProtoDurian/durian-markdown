@@ -864,7 +864,10 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       });
       if (st.dx || st.dy) p.el.style.transform = `translate(${(p.sx + st.dx).toFixed(1)}px, ${(p.sy + st.dy).toFixed(1)}px)`;
       if (st.o < 0.999) p.el.style.opacity = String(+p.el.style.opacity * st.o);
-      keep(p.el, st.o, rect(p, st.dy, st.dx)); // a ghost keeps its spot too
+      // Reserve the resting destination while this name eases there. Later labels must plan against that
+      // destination, rather than choose several intermediate spots as earlier names settle.
+      const target = "tgt" in st ? st.tgt : undefined;
+      keep(p.el, st.o, target && !view?.playing && camRest() ? rect(p, target[1], target[0]) : rect(p, st.dy, st.dx));
     }
     // a container's name keeps a clear gap (10 px) from the words of what it holds, so it never reads as one phrase
     // with them (a lift): it moves left along its edge first, then up above its outline
@@ -908,7 +911,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       });
       if (st.dx || st.dy) p.el.style.transform = `translate(${(p.sx + st.dx).toFixed(1)}px, ${(p.sy + st.dy).toFixed(1)}px)`;
       if (st.o < 0.999) p.el.style.opacity = String(+p.el.style.opacity * st.o);
-      keep(p.el, st.o, rect(p, st.dy, st.dx)); // a ghost keeps its spot too
+      keep(p.el, st.o, st.tgt && !view?.playing && camRest() ? rect(p, st.tgt[1], st.tgt[0]) : rect(p, st.dy, st.dx));
     }
     // format version 9: a small label that moves (a token's chip on its way, or any label while the camera glides)
     // keeps the step aside it had when the move began, so it travels with its token in the same frame and never jumps
@@ -949,7 +952,8 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
         // eng-3d3: this step's spot (picked once, for this camera) is kept
         const sig = `${view?.stepKey}|${camSig()}`;
         // (a spot picked while the other names were still easing to theirs may lie on a word once they have settled: then, only with the step over and the camera arrived, it is picked afresh; format 68 at 390)
-        const reuse = !st.fresh && !!st.tgt && (st.pick === sig || !!view?.playing || !camRest()) && !(!view?.playing && camRest() && fixed.some((f) => !ghostR.has(f) && hits(rect(p, st.tgt![0], st.tgt![1]), f)));
+        const blocked = (dy: number, dx: number) => fixed.some((f) => !ghostR.has(f) && hits(rect(p, dy, dx), f)) || touchRects.some((t) => t.k !== ownT && tokKeys.has(t.k) && hits(rect(p, dy, dx), dotR(t)));
+        const reuse = !st.fresh && !!st.tgt && (st.pick === sig || !!view?.playing || !camRest()) && !(!view?.playing && camRest() && blocked(st.tgt[0], st.tgt[1]));
         // above or below first; format version 10: when every one of those is taken (three chips and a name at one
         // thing), beside, half its width and a little more to the right or the left
         const sw = p.el.offsetWidth * 0.6 + 4;
@@ -1058,7 +1062,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   // each small label's step aside (dy) and where its anchor was last frame
   // eng-3d3: a small label picks its spot once per step, at rest (pick = the step and camera it was picked for, tgt = the spot), then rides with its thing
   const slot = new WeakMap<HTMLElement, { dy: number; dx: number; sx: number; sy: number; fresh: boolean; still: number; pick?: string; tgt?: [number, number] }>();
-  const camRest = () => (Object.keys(camNow) as (keyof typeof camNow)[]).every((k) => Math.abs(goal[k] - camNow[k]) < (k === "dist" || k.startsWith("t") ? 0.5 : 0.002));
+  const camRest = () => (Object.keys(camNow) as (keyof typeof camNow)[]).every((k) => goal[k] === camNow[k]);
   const nameAt = new WeakMap<HTMLElement, { x: number; y: number }>();
   let nameTime = 0;
   const gcam = cam.clone();
@@ -1073,7 +1077,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     st.still = !st.fresh && Math.hypot(p.sx - st.sx, p.sy - st.sy) > 0.3 ? 0 : st.still + 1;
     st.sx = p.sx; st.sy = p.sy;
     if (st.fresh) { const [dx, dy, o] = find(); Object.assign(st, { dx, dy, o, tgt: [dx, dy, o], pick: `${view?.stepKey}|${camSig()}` }); }
-    else if (st.still >= STILL) {
+    else if (st.still >= STILL || (!view?.playing && camRest())) {
       const sig = `${view?.stepKey}|${camSig()}`;
       // only with the step over and the camera arrived: while things fly past, the name keeps the spot it has (it stepped aside for every chip that passed)
       if (!st.tgt || (st.pick !== sig && !view?.playing && camRest())) { st.tgt = find(); st.pick = sig; }
@@ -1116,7 +1120,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       o.label.dataset.on = (partSet && !labelOn([it.key], partSet)) || tokOff ? "0" : "1";
       // Quiet names will fade back in after the move. Place and reserve them while invisible, so their return
       // cannot push an already resting chip aside a second time. Truly hidden/closed things reserve nothing.
-      const reserve = still && !tokOff && +(o.label.dataset.o ?? 1) > 0.04;
+      const reserve = still && !view.playing && !tokOff && +(o.label.dataset.o ?? 1) > 0.04;
       if (it.container) project(o.label, p.c.x - it.w / 2 + 8, p.top + 1, p.c.z - it.h / 2 + 2, it.label ? op : 0, false, undefined, undefined, reserve && !!it.label);
       else project(o.label, p.c.x, p.top + 2, p.c.z, op, false, undefined, undefined, reserve);
     }
@@ -1163,7 +1167,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       else { cur.x += (at.x - cur.x) * blend; cur.y += (at.y - cur.y) * blend; }
       if (blend < 1) dirty = true;
       project(pl.label, lx, floorY(L, g), lz, keepName(L) ? +(pl.label.dataset.o ?? 1) : 0, true, undefined, { x: nameAt.get(pl.label)!.x, y: nameAt.get(pl.label)!.y }); });
-    for (const [key, wv] of wires) if (wv.label) { const e = view.edges.find((x) => x.key === key); const on = wireLabelOn(e, partSet); wv.label.dataset.on = on ? "1" : "0"; project(wv.label, wv.mid.x, wv.mid.y, wv.mid.z, +(wv.label.dataset.o ?? 1) * ease(wv.label, still && on), false, undefined, undefined, still && +(wv.label.dataset.o ?? 1) > 0.04); }
+    for (const [key, wv] of wires) if (wv.label) { const e = view.edges.find((x) => x.key === key); const on = wireLabelOn(e, partSet); wv.label.dataset.on = on ? "1" : "0"; project(wv.label, wv.mid.x, wv.mid.y, wv.mid.z, +(wv.label.dataset.o ?? 1) * ease(wv.label, still && on), false, undefined, undefined, still && !view.playing && +(wv.label.dataset.o ?? 1) > 0.04); }
     for (const [key, wv] of wires) if (wv.tags?.length) { const on = wireLabelOn(view.edges.find((x) => x.key === key), partSet); for (const tg of wv.tags) project(tg.el, tg.at.x, tg.at.y, tg.at.z, +(tg.el.dataset.o ?? 1) * ease(tg.el, still && on)); }
     for (const t of tokens) project(t.label, +(t.label.dataset.x ?? 0), +(t.label.dataset.y ?? 0), +(t.label.dataset.z ?? 0), +(t.label.dataset.o ?? 0) * ease(t.label, still));
     for (const b of bubbles) project(b, +(b.dataset.x ?? 0), +(b.dataset.y ?? 0), +(b.dataset.z ?? 0), +(b.dataset.o ?? 0) * ease(b, still));
