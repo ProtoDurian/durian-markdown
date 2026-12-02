@@ -23,11 +23,14 @@ function cellsAtStart(model: Model): Record<Id, string> {
 }
 
 /** how a thing is named in the setup line: its kind, id, title and lines, values, chip and tone */
+/** the words a step's `set id label=` gave a thing (kept in its state's keys), if any */
+const labelOf = (st: ThingState): string | undefined => (st as ThingState & { keys?: Record<string, string> }).keys?.label;
 function describe(model: Model, id: Id, st: ThingState, kids: string[]): string {
   const t = model.things[id];
   // llm3: a group (a container the graph layout draws) and a pointer say what they are, not the layout or shape they borrow
   const kind = t.chart ? `chart ${t.chart.kind}` : t.flags.includes("group") ? "group" : t.flags.includes("pointer") ? "pointer" : t.layout ?? t.shape;
-  const words = [...(st.text ? [t.title, ...st.text] : [t.title, ...t.lines])].filter(Boolean);
+  const title = labelOf(st) ?? t.title; // 0.8.1: `set id label=words` is the title from that step
+  const words = [...(st.text ? [title, ...st.text] : [title, ...t.lines])].filter(Boolean);
   let s = `${kind} ${id}`;
   if (words.length && !(words.length === 1 && words[0] === id)) s += ` ${q(words.join("; "))}`;
   if (st.at) s += ` at ${st.at}`;
@@ -192,6 +195,11 @@ function changeLines(model: Model, m0: Motion, a: StepState, b: StepState, facts
   const field = (f: keyof ThingState) => m.restyle.filter((r) => r.fields.includes(f)).map((r) => r.id);
   out.push(...grouped(field("is").map((id) => [id, st(id).is ?? ""]), (ids, w) => (w ? `${ids} ${ids.includes(",") ? "are" : "is"} ${w}.` : `${ids}: chip cleared.`)));
   for (const id of field("text")) out.push(`${id} now reads: ${(st(id).text ?? model.things[id].lines).join("; ")}.`);
+  // 0.8.1: a label a step sets (`set id label=words`) is the thing's title now; say so as a text change did in 0.8.0
+  for (const id of model.order) {
+    const was = a.things[id] && labelOf(a.things[id]), now = b.things[id] && labelOf(b.things[id]);
+    if (now !== undefined && now !== was && !m.enter.includes(id) && !field("text").includes(id)) out.push(`${id} now reads: ${now}.`);
+  }
   // llm3: a tone says what it means to a reader (bad: in trouble), a cleared tone and a dim say so in plain words
   out.push(...grouped(field("tone").map((id) => [id, st(id).tone ?? ""]), (ids, w) => (w ? `${ids} turn${ids.includes(",") ? "" : "s"} ${w}${TONE_MEANS[w] ? ` (${TONE_MEANS[w]})` : ""}.` : `${ids}: tone cleared, back to normal.`)));
   out.push(...grouped(field("dim").map((id) => [id, st(id).dim ? "dimmed (fades)" : "no longer dimmed (back)"]), (ids, w) => `${ids} ${ids.includes(",") ? "are" : "is"} ${w}.`));
