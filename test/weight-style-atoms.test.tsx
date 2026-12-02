@@ -39,3 +39,24 @@ describe("the stage's svg says its paints with classes", () => {
     for (const c of used) expect(css).toContain(`.${c}`);
   });
 });
+
+describe("the atom table", () => {
+  test("a declaration is written as React writes it, so a table entry is exactly what a style attribute held", async () => {
+    const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), { declOf } = await import("../src/engine/render/atoms");
+    const style = { "--ef": "var(--c1)", "--efo": 0.5, fontSize: 12, fontWeight: 600, strokeWidth: 1.2, opacity: 0.9, strokeLinecap: "round", fill: "none", pointerEvents: "none", stopOpacity: 0, color: "var(--ink)" } as const;
+    const attr = /style="([^"]*)"/.exec(renderToStaticMarkup(React.createElement("g", { style: style as any })))![1];
+    expect(Object.entries(style).map(([k, v]) => declOf(k, v)).join(";")).toBe(attr);
+  });
+  test("a declaration the table does not know stays in the style attribute", async () => {
+    const { atomize } = await import("../src/engine/render/atoms");
+    const out = atomize({ opacity: 0.4321, fill: "none" } as any, "eng-p");
+    expect(out.style).toEqual({ opacity: 0.4321 });
+    expect(out.className).toMatch(/^eng-p ea\d+$/);
+  });
+  test("a shape with nothing to say keeps no style attribute and no empty class", async () => {
+    const { atomize } = await import("../src/engine/render/atoms");
+    expect(atomize(undefined)).toEqual({});
+    expect(atomize({ opacity: undefined } as any)).toEqual({});
+    expect(atomize(undefined, "stg-line")).toEqual({ className: "stg-line" });
+  });
+});

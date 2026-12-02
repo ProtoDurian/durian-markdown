@@ -10,6 +10,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { PART_CSS } from "../src/parts/generated/css";
+import { atomsCss } from "../src/engine/render/atoms";
 
 const PKG = resolve(import.meta.dir, "..");
 const UI = join(PKG, "src/ui");
@@ -90,6 +91,8 @@ export function buildCss(): string {
   // the parts in their own folders (src/parts/<name>/style.css), the kit first: listed by scripts/parts.ts
   for (const f of PART_CSS) parts.push(`/* ---- parts/${f} (scoped) ---- */\n${transform(readFileSync(join(PKG, "src/parts", f), "utf8"), false)}`);
   parts.push(`/* ---- engine/render/engine.css and its imports (scoped) ---- */\n${transform(inlineImports(ENGINE_CSS), false)}`);
+  // 0.8.1: the declarations the stage's shapes repeat, one class each (src/engine/render/atoms.ts), after the engine's own sheet
+  parts.push(`/* ---- engine/render/atoms.ts (scoped) ---- */\n${transform(atomsCss(), false)}`);
   const own = readFileSync(join(PKG, "src/styles/dh.css"), "utf8");
   return `/* durian-markdown styles: every rule is scoped under .dh-doc. Theme tokens: THEME.md. */\n${parts.join("\n\n")}\n\n/* ---- dh.css (the package's own rules) ---- */\n${own}`;
 }
