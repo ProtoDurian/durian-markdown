@@ -601,7 +601,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   useEffect(() => {
     const el = box.current; if (!el) return;
     // hydrate: a stage with no width on its first measure (hidden) draws the server's plans itself, as before, so no boundary stays dehydrated
-    const set = () => { const cw = el.clientWidth; if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); setT(1); setUser(null); } return nw; }); } };
+    const set = () => { const cw = el.clientWidth; if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); wantFollow.current = false; setT(1); setUser(null); } return nw; }); } };
     set();
     let ro: ResizeObserver | null = null;
     try { ro = new ResizeObserver(() => requestAnimationFrame(set)); ro.observe(el); } catch { addEventListener("resize", set); }
@@ -618,7 +618,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   const go = (to0: number, fromPlay = false) => {
     const to = Math.max(n ? 1 : 0, Math.min(n, to0));
     if (to === kLive) return;
-    if (!fromPlay) { setPlaying(false); wantFollow.current = true; }
+    if (!fromPlay) { setPlaying(false); wantFollow.current = true; } else wantFollow.current = false; // 0.8.1: Play never follows
     cancelAnimationFrame(raf.current);
     if (mode3 && !fromPlay) api3.current?.back(); // eng-sweep: a step the reader asks for goes back to the story's camera in 3D too, as the old stage did (a zoomed-in 3D view stayed put and the step's action ran off the screen)
     // eng-sweep: the glide starts from the view on screen (a reader's zoom, a step cut short), never from a jump back to the story
@@ -667,6 +667,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
     return () => clearTimeout(tm);
   }, [playing, kLive, st.on, speed]);
   const onPlay = () => {
+    wantFollow.current = false; // 0.8.1: pressing Play (or Pause) drops a pending reader-step follow
     if (playing) { setPlaying(false); return; }
     // Play on step 1 stays there for one whole pause (owner point 17); at the end it starts again; elsewhere it moves on
     if (kLive >= n) { cancelAnimationFrame(raf.current); setFrom(1); setK(1); setT(1); }
