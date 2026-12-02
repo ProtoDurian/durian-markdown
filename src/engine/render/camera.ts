@@ -58,12 +58,23 @@ export function focusRect(touched: Rect[], whole: Rect, phone: boolean): Rect {
  * things in half and keeps what the step touches. `view` is the stage's size in scene units at natural size.
  * `rects` are every thing's rect at that step (containers included). */
 export function storyCamera(step: number, whole: Rect, view: { w: number; h: number }, rects: Rect[], keep: Rect[] = []): Rect {
-  const W = Math.min(view.w, whole.w), H = Math.min(view.h, whole.h);
+  let W = Math.min(view.w, whole.w);
+  const H = Math.min(view.h, whole.h);
+  // A single subject wider than the phone must fit whole. Several distant subjects instead pan to
+  // the first whole subject that fits, in the supplied focus order, rather than their empty midpoint.
+  // Tiny border overhangs keep the natural-size frame, as before.
+  const wide = keep.filter((r) => r.w > W + 12);
+  if (wide.length) W = Math.min(whole.w, Math.max(W, ...wide.map((r) => r.w + 16)));
   if (W >= whole.w - 0.5 && H >= whole.h - 0.5) return { ...whole };
-  const k = union(keep);
+  const focus: Rect[] = [];
+  for (const r of keep) {
+    const u = union([...focus, r])!;
+    if (!focus.length || (u.w <= W + 0.5 && u.h <= H + 0.5)) focus.push(r);
+  }
+  const k = union(focus);
   const c = k ? { x: k.x + k.w / 2, y: k.y + k.h / 2 } : { x: whole.x + W / 2, y: whole.y + H / 2 };
   const f = clampTo({ x: c.x - W / 2, y: c.y - H / 2, w: W, h: H }, whole);
-  return wholeAtEdge(f, whole, rects, k && k.w <= W && k.h <= H ? keep : [], { w: W, h: H });
+  return wholeAtEdge(f, whole, rects, k && k.w <= W && k.h <= H ? focus : [], { w: W, h: H });
 }
 
 // phonecam: a plan wider than the stage shrinks to fit (as the old camera, core/readable.ts leastScale), per step, down

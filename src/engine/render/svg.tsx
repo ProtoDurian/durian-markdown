@@ -622,28 +622,32 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
     raf.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // on a phone the foot (player row and caption) sticks over a tall stage: after a step the READER asked for, once it has
-  // played, the step's lit things are scrolled above the foot when they sit under it or above the screen (as the old
-  // stage); never on load, never on Play's own steps, never within USER_SCROLL_MS of the reader moving the page
+  // After a reader's step has finished, follow what the compiled motion changed (including text, tone and show),
+  // inside the visual viewport and above sticky controls. Never on load, Play, or just after the reader scrolls.
   const wantFollow = useRef(false);
   useEffect(() => { hookUserScroll(); }, []);
   useEffect(() => {
-    if (!wantFollow.current) return; wantFollow.current = false;
-    if (st.on || typeof window === "undefined" || !matchMedia("screen and (max-width: 560px)").matches) return;
-    const timer = setTimeout(() => {
+    if (!wantFollow.current || t < 1 || st.on || typeof window === "undefined") return;
+    const frame = requestAnimationFrame(() => {
+      wantFollow.current = false;
       if (performance.now() - userScrollAt < USER_SCROLL_MS) return;
       const el = root.current, foot = el?.querySelector(".stg-foot"); if (!el || !foot) return;
-      // eng-polish (v0.7.0 8ded128): the step's lit things and the accent words it brings (a table's chosen row: Draw marks them eng-fresh); all of them in one screen
-      // when they fit, else the screenful that holds the most of them
-      const hot = [...el.querySelectorAll(".stg-plan .stg-hot, .stg-plan .eng-fresh")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+      const ids = new Set(c.motions[kLive]?.touched ?? []);
+      const hot = [...el.querySelectorAll(".stg-plan [data-id], .stg-plan .eng-fresh")]
+        .filter((e) => ids.has(e.getAttribute("data-id") ?? "") || e.classList.contains("eng-fresh"))
+        .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       if (!hot.length) return;
-      const by = followBy(hot, foot.getBoundingClientRect().top);
+      const vv = window.visualViewport, top = (vv?.offsetTop ?? 0) + 72, bottom = (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight);
+      const footTop = foot.getBoundingClientRect().top;
+      const ft = footTop > top + 24 ? Math.min(bottom, footTop) : bottom;
+      const stage = el.getBoundingClientRect();
+      const by = Math.max(Math.min(0, stage.top - top), Math.min(Math.max(0, stage.bottom - bottom + 8), followBy(hot, ft, top)));
       if (Math.abs(by) < 1) return;
       ownScrollUntil = performance.now() + 1200;
       scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
-    }, reduced() ? 0 : stepMs(c, kLive) / speed);
-    return () => clearTimeout(timer);
-  }, [kLive]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [kLive, t, st.on]);
   const dwell = (stepMs(c, kLive) + PAUSE) / speed;
   useEffect(() => {
     if (!playing || st.on) return;
