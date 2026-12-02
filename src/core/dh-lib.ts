@@ -347,8 +347,9 @@ export function parseDoc(path: string, text?: string, opts: { frontMatter?: bool
   const defs = defsOf(path, fm, opts.site);
   const fmObj = fm && typeof fm === "object" && !Array.isArray(fm) ? (fm as Record<string, unknown>) : {};
   const texts = mdTexts(body);
-  for (const p of allParts(body)) { p.defs = defs.defs; p.fm = fmObj; p.texts = texts; }
-  setStageRoles(allParts(body), fm); // the composed stage: the page's roles
+  const every = [...allParts(body), ...itemParts(body)]; // a tab or accordion item parses its lines again: those parts need the page facts too (the format above all)
+  for (const p of every) { p.defs = defs.defs; p.fm = fmObj; p.texts = texts; }
+  setStageRoles(every, fm); // the composed stage: the page's roles
   return { path, fmRaw, fm, body, bodyText, bodyStart, defErrors: defs.errors };
 }
 // the Markdown text nodes of a page, as written, in page order (containers' and tabs' too)
@@ -356,6 +357,17 @@ function mdTexts(nodes: Node[], out: string[] = []): string[] {
   for (const n of nodes) {
     if (n.kind === "md") out.push(n.text);
     else if (n.kind === "part") { mdTexts(n.nodes, out); for (const it of n.items) mdTexts(it.nodes, out); }
+  }
+  return out;
+}
+// the parts inside the items of tabs and accordions (their own parse of the lines that n.nodes holds too), at any depth
+function itemParts(nodes: Node[]): PartNode[] {
+  const out: PartNode[] = [];
+  for (const n of nodes) {
+    if (n.kind !== "part") continue;
+    for (const it of n.items) { out.push(...allParts(it.nodes)); out.push(...itemParts(it.nodes)); }
+    out.push(...itemParts(n.nodes));
+    if (n.llm) out.push(...itemParts(n.llm.nodes));
   }
   return out;
 }
