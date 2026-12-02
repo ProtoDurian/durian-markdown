@@ -4,6 +4,50 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.8.1
+
+Fixes found while putting real pages on 0.8.0. No new author word: every page that reads in 0.8.0 reads the same.
+One new host option (`animation3d="available"`) and one new option of `documentJson` (`{ render: true }`); both are off by default.
+
+### Fixed: migrate and format 12
+
+- **`dh migrate` walked an animation inside tabs or an accordion twice**, so its step tails were written twice. Each block is migrated once.
+- **An animation inside tabs or an accordion was read without format 12** (`engine.format12=false`), so it hydrated with the old reader and showed error boxes while `check()` said 0. Nested blocks read the page's format in parse, check, the server render and hydration alike.
+- **`set id label=` migrated to a second text line** under the stale title. Migrate now writes the documented `set id label="..."` step key and the renderer draws it as the title (a label holding a double quote keeps the old text line).
+- **Migrated key/value table rows drew as empty boxes.** A row draws its cells in its box, a table draws its header under its heading, and the fallback layout sizes a row by its cells.
+- **A chart value of `-0.00`** printed `-0` in the server render while `documentJson` sent `0`, so hydration did not match. `-0` is read as `0` once, where the chart data is read.
+
+### Fixed: drawing, camera and phone
+
+- **The lost-message cross (`-x`)** showed while the message travelled but was gone at rest; it now stays.
+- **A `[box closed]` thing drew its inner words** although it is closed; its inner words and the labels of relations inside it stay hidden until a zoom (as `[array closed]` already did). Edges to a closed box are faint.
+- **A chart's server render could overflow its canvas** before the client measured it, which inflated a phone's layout viewport. Charts are contained from the first paint.
+- **The camera follow scrolled only up and down**, so wide scenes cropped at phone width. Once a step's motion is done, the page follows the things the step touched, inside the visual viewport and above the sticky player, never past the stage. A subject wider than the window is framed at its touched part or its heading edge at the normal word size (never under 11 px); separate subjects frame the first whole one, not the empty middle. The same frame on every run.
+- **On a phone, the player cut a box and lost its "All steps" list.** The list is back, and a graph whose columns already fit keeps them; only a layout measured wider than the phone is compacted.
+- **On a phone, a code walk of deeply indented code** opened on blank highlighted bars. The pane scrolls to the first focused word and keeps its line numbers in view.
+- **zh-Hans pages showed the stage hints in English** (drag, zoom, reset): the Chinese strings were overwritten. They show in Chinese.
+
+### Added: 3D on demand
+
+- **`animation3d="available"`** (a `DhDocument` / `DocumentView` option, ADOPT.md): a 3D scene starts flat with a "Show in 3D" button and creates its WebGL context only when the reader presses it; switching back to 2D or leaving releases it. A page of 30 scenes holds at most the contexts the reader has open. Scenes that are 3D only stay 3D only; with reduced motion an explicit 3D scene is still.
+
+### Fixed: 3D labels
+
+- **3D layer names jumped up to 75 px** at the start of some steps (format 67 step 12, 73 step 8): their target was held while the step played and released at its end. One placer now owns a layer's row and eases to it from the step's start.
+- **A few 3D labels made one late move of 7 to 16 px** about 2 s into a step, when names that had been hidden came back. Their places are reserved while they are hidden, against where the other words come to rest, at their full width.
+
+### Changed: lighter pages (same pixels)
+
+- **Stage drawings name their repeated paints, fonts and stroke widths with classes** of the package stylesheet instead of a style attribute on every shape; a value outside the table stays inline. Computed styles are unchanged.
+- **Map land paths are written as steps from the point before** (about 37% smaller). Edge pixels may differ by 2 to 7 of 255.
+- **`documentJson(doc, { render: true })`** sends only what the browser draws (blocks and front matter), without the source, the LLM view and the headings; the default call is unchanged.
+- On the Format sample page these make the page 33% smaller raw and 24% smaller gzipped.
+
+### Checks
+
+- `bun run typecheck` is clean (12 errors in 0.8.0).
+- `scripts/names3d-check.ts` measures format 12 scenes (it measured 0 on them), and `scripts/names3d-motion-check.ts` records a 3D step frame by frame and reports jumps and late moves.
+
 ## 0.8.0
 
 One engine draws every animation, and the page format is 12 (from the "Changed: the one engine is the default" section below). Also host features asked for by a host that runs every page under a strict policy (`script-src 'self'`, `require-trusted-types-for 'script'`). Each is off until the host turns it on; without it, nothing changes.
