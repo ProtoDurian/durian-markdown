@@ -10,7 +10,7 @@ import type { Prim } from "../../../src/engine/types";
 describe("a lit bin", () => {
   const c = compile(fencesOf(join(ROOT, "fixtures/stage/34-animation-bins.dh.md"))[1].src);
   for (const w of [1178, 356]) test(String(w), () => atSizes(w < 480, () => {
-    const lit = (k: number) => c.plan(w).frame(k).filter((q): q is Extract<Prim, { k: "box" }> => q.k === "box" && q.lit && /^bin:/.test(q.id ?? "")).map((q) => q.id);
+    const lit = (k: number) => c.plan(w).frame(k).filter((q): q is Extract<Prim, { k: "box" }> => q.k === "box" && !!q.lit && /^bin:/.test(q.id ?? "")).map((q) => q.id);
     expect([lit(1), lit(2), lit(3)]).toEqual([["bin:a"], ["bin:b"], ["bin:c"]]);
   }));
 });
