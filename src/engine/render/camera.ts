@@ -60,10 +60,20 @@ export function focusRect(touched: Rect[], whole: Rect, phone: boolean): Rect {
 export function storyCamera(step: number, whole: Rect, view: { w: number; h: number }, rects: Rect[], keep: Rect[] = []): Rect {
   const W = Math.min(view.w, whole.w), H = Math.min(view.h, whole.h);
   if (W >= whole.w - 0.5 && H >= whole.h - 0.5) return { ...whole };
-  const k = union(keep);
+  // A changed descendant is a more precise subject than its enclosing box. An oversized box touched
+  // on its own starts at its heading edge, at readable size; its rest remains reachable by panning.
+  // Disjoint subjects pan to the first whole subject, rather than their empty midpoint.
+  const subjects = keep.filter((r) => !keep.some((other) => other !== r && inside(r, other) && !same(r, other)));
+  const focus: Rect[] = [];
+  for (const subject of subjects) {
+    const r = { ...subject, w: subject.w > W ? Math.max(1, W - 2 * PHONE_MARGIN) : subject.w, h: subject.h > H ? Math.max(1, H - 2 * PHONE_MARGIN) : subject.h };
+    const u = union([...focus, r])!;
+    if (!focus.length || (u.w <= W + 0.5 && u.h <= H + 0.5)) focus.push(r);
+  }
+  const k = union(focus);
   const c = k ? { x: k.x + k.w / 2, y: k.y + k.h / 2 } : { x: whole.x + W / 2, y: whole.y + H / 2 };
   const f = clampTo({ x: c.x - W / 2, y: c.y - H / 2, w: W, h: H }, whole);
-  return wholeAtEdge(f, whole, rects, k && k.w <= W && k.h <= H ? keep : [], { w: W, h: H });
+  return wholeAtEdge(f, whole, rects, k && k.w <= W && k.h <= H ? focus : [], { w: W, h: H });
 }
 
 // phonecam: a plan wider than the stage shrinks to fit (as the old camera, core/readable.ts leastScale), per step, down

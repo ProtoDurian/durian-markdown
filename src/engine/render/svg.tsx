@@ -387,7 +387,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); }
   for (const rel of Object.values(m.relations)) {
-    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-words-own/)) continue;
+    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
     const s = labelSpot(pathPoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound), hot = said.has(rel.id);
     placedLabels.push(s.box);
@@ -417,8 +417,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       // a token send (`style token`) rests at the line's end once it has arrived, so a still step still shows it
       // render2: a finished send rests clear of words: a dot that would sit on a badge, a chip or a line's words is gone
       // (gt 02's ACK, gt 03's GET, gt 05, gt 10 at their last step)
-      if (!forward || t >= 1) { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} className="eng-dot eng-rest" cx={q.x} cy={q.y} r={4.2} style={{ fill: col }} />); } continue; }
-      const tb = local(e.beat);
+      const atRest = !forward || t >= 1;
+      if (atRest && e.style !== "lost") { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} className="eng-dot eng-rest" cx={q.x} cy={q.y} r={4.2} style={{ fill: col }} />); } continue; }
+      const tb = atRest ? 1 : local(e.beat);
       if (e.style === "stream") {
         for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} className="eng-dot" cx={q.x} cy={q.y} r={3.4} style={{ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }} />); }
       } else if (e.style === "lost") {
@@ -628,28 +629,32 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
     raf.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // on a phone the foot (player row and caption) sticks over a tall stage: after a step the READER asked for, once it has
-  // played, the step's lit things are scrolled above the foot when they sit under it or above the screen (as the old
-  // stage); never on load, never on Play's own steps, never within USER_SCROLL_MS of the reader moving the page
+  // After a reader's step has finished, follow what the compiled motion changed (including text, tone and show),
+  // inside the visual viewport and above sticky controls. Never on load, Play, or just after the reader scrolls.
   const wantFollow = useRef(false);
   useEffect(() => { hookUserScroll(); }, []);
   useEffect(() => {
-    if (!wantFollow.current) return; wantFollow.current = false;
-    if (st.on || typeof window === "undefined" || !matchMedia("screen and (max-width: 560px)").matches) return;
-    const timer = setTimeout(() => {
+    if (!wantFollow.current || t < 1 || st.on || typeof window === "undefined") return;
+    const frame = requestAnimationFrame(() => {
+      wantFollow.current = false;
       if (performance.now() - userScrollAt < USER_SCROLL_MS) return;
       const el = root.current, foot = el?.querySelector(".stg-foot"); if (!el || !foot) return;
-      // eng-polish (v0.7.0 8ded128): the step's lit things and the accent words it brings (a table's chosen row: Draw marks them eng-fresh); all of them in one screen
-      // when they fit, else the screenful that holds the most of them
-      const hot = [...el.querySelectorAll(".stg-plan .stg-hot, .stg-plan .eng-fresh")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+      const ids = new Set(c.motions[kLive]?.touched ?? []);
+      const hot = [...el.querySelectorAll(".stg-plan [data-id], .stg-plan .eng-fresh")]
+        .filter((e) => ids.has(e.getAttribute("data-id") ?? "") || e.classList.contains("eng-fresh"))
+        .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       if (!hot.length) return;
-      const by = followBy(hot, foot.getBoundingClientRect().top);
+      const vv = window.visualViewport, top = (vv?.offsetTop ?? 0) + 72, bottom = (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight);
+      const footTop = foot.getBoundingClientRect().top;
+      const ft = footTop > top + 24 ? Math.min(bottom, footTop) : bottom;
+      const stage = el.getBoundingClientRect();
+      const by = Math.max(Math.min(0, stage.top - top), Math.min(Math.max(0, stage.bottom - bottom + 8), followBy(hot, ft, top)));
       if (Math.abs(by) < 1) return;
       ownScrollUntil = performance.now() + 1200;
       scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
-    }, reduced() ? 0 : stepMs(c, kLive) / speed);
-    return () => clearTimeout(timer);
-  }, [kLive]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [kLive, t, st.on]);
   const dwell = (stepMs(c, kLive) + PAUSE) / speed;
   useEffect(() => {
     if (!playing || st.on) return;
@@ -802,6 +807,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
               {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
             </div>
           </div>
+          <details className="scn-steps">
+            <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
+            <ol>{m.steps.map((s, i) => <li key={i}><button type="button" className={k === i + 1 ? "is-cur" : undefined} aria-current={k === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
+          </details>
         </>
       )}
       {st.on && n > 0 && <StaticSteps titles={m.steps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - 1} label={ui.allSteps} print={st.print} />}

@@ -8,6 +8,7 @@ import { thingPrims } from "../../render/prims";
 import { structureMember } from "./draw";
 import type { Id, LayoutCtx, LayoutInput, Model, Placed, Rect } from "../../types";
 import { raise12 } from "./raise"; // render2
+import { work } from "../../../core/work";
 
 type Source = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; setup?: string };
 // render2: a format 12 graph scene is raised into the graph engine's words once per model (raise.ts), so it gets the
@@ -23,6 +24,34 @@ function sourceOf(input: LayoutInput): string | undefined {
   return raised.get(model) ?? undefined;
 }
 const cache = new WeakMap<Model, { source: string; wide: Compiled; widths: Map<number, Compiled> }>();
+const phoneColumns = new WeakMap<Model, boolean>();
+/** Decide once for the whole model, rather than once per container and width. */
+function needsPhoneRanks(input: LayoutInput): boolean {
+  const { model } = input, hit = phoneColumns.get(model);
+  if (hit !== undefined) return hit;
+  const columns = new Set(model.order.filter((id) => model.things[id].container && (model.things[id].keys["legacy-layout"] ?? model.things[id].keys.layout) === "column"));
+  if (columns.size) for (const state of input.states) {
+    const ancestors = new Map<Id, Set<Id>>();
+    const within = (id: Id): Set<Id> => {
+      const hit = ancestors.get(id); if (hit) return hit;
+      const found = new Set<Id>(), seen = new Set<Id>(), original = id;
+      while (!seen.has(id)) {
+        work(1); seen.add(id);
+        if (columns.has(id)) found.add(id);
+        const parent = state.things[id]?.in ?? model.things[id]?.parent;
+        if (!parent) break;
+        id = parent;
+      }
+      ancestors.set(original, found); return found;
+    };
+    for (const rel of Object.values(model.relations)) {
+      work(1);
+      const a = within(rel.from), b = within(rel.to);
+      if (a.size !== b.size || [...a].some((id) => !b.has(id))) { phoneColumns.set(model, true); return true; }
+    }
+  }
+  phoneColumns.set(model, false); return false;
+}
 
 // Port of ui/anim.tsx cutAt/laptopKey: use the downward plan on a laptop when only that plan fits at readable words.
 const cutAt = (c: Compiled, width: number): boolean => width > 0 && c.frames.some((f) => pad(f.bounds, MARGIN).w * leastScale(f, width) > width + 1);
@@ -34,6 +63,10 @@ function laptopLayout(wide: Compiled, width: number): Compiled {
 
 export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
   const { model, container } = input;
+  // The legacy phone layout turns columns with external links into rows. Format 12 keeps its
+  // requested columns; legacy scenes retain their measured layout wherever it already fits.
+  const preserveColumns = ctx.phone && model.view === "2d" && needsPhoneRanks(input);
+  if (preserveColumns && model.origin === "format12" && model.order.some((id) => model.things[id].keys.layout === "column" && !model.things[id].keys["legacy-layout"])) return null;
   const source = sourceOf(input); // render2
   if (!source) return null;
   let memo = cache.get(model);
@@ -55,6 +88,7 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
       : ctx.phone ? phoneScene(memo.wide, narrowWins(memo.wide, ctx.width)) ?? memo.wide : laptopLayout(memo.wide, ctx.width);
     memo.widths.set(ctx.width, compiled);
   }
+  if (preserveColumns && union(compiled.frames.map((f) => f.bounds)).w > ctx.width + 12) return null;
   // Recursion stays with the pipeline: the current plugin only returns its immediate members.
   // eng-stagebars: a hash table's box is as wide as its widest row (the data layout's own size), not only as the old scene's box
   const wider = new Map<Id, { w: number; h: number }>();
