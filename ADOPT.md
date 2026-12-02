@@ -115,7 +115,9 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
 
 Server render with `renderToString` and hydrate with `hydrateDocument(el, doc, sameProps)`, or render in the browser
 with `renderDocument`. Pass the `Document` from server to browser as JSON with `documentJson(doc)` inside
-`<script type="application/json">` (it escapes `<`), read it with `readDocument(id)`.
+`<script type="application/json">` (it escapes `<`), read it with `readDocument(id)`. The browser draws from the blocks and
+the front matter only, so a page that hands over many documents sends `documentJson(doc, { render: true })`: the source
+text, the LLM view and the headings go out empty (a page of 195 sections sent 680 KB of them); it is still a `Document`.
 
 **Hydration order, and class `js`.** `hydrateDocument()` hydrates a page's heavy parts (animation, chart, terminal, code
 walk, editor, file tree, tier list, alignment grid) in the order the reader needs them: the parts on screen (and
