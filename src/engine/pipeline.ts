@@ -116,18 +116,43 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
 
   const frame = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
+    // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
+    // Follow the current parent chain, so opening a child cannot reveal it through a closed ancestor.
+    const inside = (id: Id | null): "open" | "closed" | "hidden" => {
+      let result: "open" | "closed" = "open";
+      const seen = new Set<Id>();
+      while (id && !seen.has(id)) {
+        seen.add(id);
+        const t = model.things[id], st = s.things[id];
+        if (!t) break;
+        if (!st?.open) {
+          if (t.flags.includes("hidden-inside")) return "hidden";
+          if (t.flags.includes("closed")) result = "closed";
+        }
+        id = st?.in ?? t.parent;
+      }
+      return result;
+    };
+    const add = (parts: Prim[], visibility: "open" | "closed" | "hidden") => {
+      if (visibility === "hidden") return;
+      for (const p of parts) {
+        if (visibility === "open") prims.push(p);
+        else if (p.k !== "text" && p.k !== "chip") prims.push(p.k === "box" ? { ...p, dim: true } : { ...p, cls: [p.cls, "eng-dim"].filter(Boolean).join(" ") });
+      }
+    };
     const offsetOf = (key: string): [number, number] => { if (key === "") return [0, 0]; const a = r[key]; return a ? [a.x, a.y] : [0, 0]; };
     // paint order: the stage's decor, then each thing followed by the decor of the layout inside it (a container's box
     // is under its own layout's titles and cells, and over what lies under it)
-    const decorOf = (key: string) => { const p = placed.get(key); if (!p) return; const [ox, oy] = offsetOf(key); for (const d of p.decor(step)) prims.push(shiftPrim(d, ox, oy)); };
+    const decorOf = (key: string) => { const p = placed.get(key); if (!p) return; const [ox, oy] = offsetOf(key); const parent = s.things[key]?.in ?? model.things[key]?.parent ?? null; add(p.decor(step).map((d) => shiftPrim(d, ox, oy)), inside(parent)); };
     decorOf("");
     const things = () => { for (const id of paintOrder(model, s)) {
       const st = s.things[id]; const rect = r[id]; if (!st?.visible || !rect) continue;
       const t = model.things[id];
-      if (t.chart) { prims.push(...chartPrims(t, step, rect)); continue; }
+      const visibility = inside(st.in ?? t.parent);
+      if (t.chart) { add(chartPrims(t, step, rect), visibility); continue; }
       const owner = placed.get(st.in ?? t.parent ?? "") ?? root;
       const own = owner.draw?.(step, id, rect, st);
-      prims.push(...(own ?? thingPrims(model.things[id], st, rect, model.look, phone)));
+      add(own ?? thingPrims(model.things[id], st, rect, model.look, phone), visibility);
       if (id !== "") decorOf(id);
     } };
     const start = prims.length;
