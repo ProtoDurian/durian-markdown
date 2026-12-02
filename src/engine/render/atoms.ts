@@ -39,8 +39,9 @@ export function atomize(style: React.CSSProperties | undefined | null, cls?: str
   return { ...(className ? { className } : {}), ...(rest ? { style: rest as React.CSSProperties } : {}) };
 }
 
-/** the stylesheet rules of the table (build-css.ts scopes them under .dh-doc, so a rule is four classes deep). They win over the
- *  stage's own rules (one to three classes) as the style attribute did, and not over an !important one, as it did not either. */
+/** the stylesheet rules of the table (build-css.ts scopes them under .dh-doc, so a rule is six classes deep: .eng and .eng-svg named
+ *  twice). They win over the stage's own rules as the style attribute did (no sheet of the stage names six classes), and not over an
+ *  !important one, as it did not either. */
 export function atomsCss(): string {
-  return ATOMS.map((d, i) => `.eng .eng-svg .${atomClassOf(i)} { ${d}; }`).join("\n");
+  return ATOMS.map((d, i) => `.eng.eng .eng-svg.eng-svg .${atomClassOf(i)} { ${d}; }`).join("\n");
 }
