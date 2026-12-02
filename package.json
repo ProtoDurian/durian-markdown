@@ -149,6 +149,8 @@
     "prepare": "bun scripts/build.ts",
     "tt": "bun example/build.tsx && bun scripts/csp-check.ts --trusted-types",
     "names3d": "bun example/build.tsx && bun scripts/names3d-check.ts",
+    "names3d-motion": "bun example/build.tsx && bun scripts/names3d-motion-check.ts",
+    "three-available": "bun scripts/three-available-check.tsx",
     "ix": "bun scripts/interactive-check.ts",
     "bench": "bun scripts/bench.ts"
   },
