@@ -13,7 +13,7 @@ One new host option (`animation3d="available"`) and one new option of `documentJ
 
 - **`dh migrate` walked an animation inside tabs or an accordion twice**, so its step tails were written twice. Each block is migrated once.
 - **An animation inside tabs or an accordion was read without format 12** (`engine.format12=false`), so it hydrated with the old reader and showed error boxes while `check()` said 0. Nested blocks read the page's format in parse, check, the server render and hydration alike.
-- **`set id label=` migrated to a second text line** under the stale title. Migrate now writes the documented `set id label="..."` step key and the renderer draws it as the title (a label holding a double quote keeps the old text line).
+- **`set id label=` migrated to a second text line** under the stale title. Migrate now writes the documented `set id label="..."` step key and the renderer draws it as the title (a label holding a double quote keeps the old text line). A page not yet migrated reads the same way: the label is the title from that step, and the LLM view still says "id now reads: words" and names the thing by its current words.
 - **Migrated key/value table rows drew as empty boxes.** A row draws its cells in its box, a table draws its header under its heading, and the fallback layout sizes a row by its cells.
 - **A chart value of `-0.00`** printed `-0` in the server render while `documentJson` sent `0`, so hydration did not match. `-0` is read as `0` once, where the chart data is read.
 
@@ -24,7 +24,7 @@ One new host option (`animation3d="available"`) and one new option of `documentJ
 - **A chart's server render could overflow its canvas** before the client measured it, which inflated a phone's layout viewport. Charts are contained from the first paint.
 - **The camera follow scrolled only up and down**, so wide scenes cropped at phone width. Once the motion of a step the reader asked for (Next, Back, a step in the list) is done, the page follows the things the step touched, inside the visual viewport and above the sticky player, never past the stage. A subject wider than the window is framed at its touched part or its heading edge at the normal word size (never under 11 px); separate subjects frame the first whole one, not the empty middle. The same frame on every run.
 - **The step follow now runs at every width**, not only on phones: on a desktop page a reader's step scrolls the page when what it changed is out of view. Play never scrolls the page (a follow still pending when Play starts, or on a resize, is dropped).
-- **On a phone, the player cut a box.** A graph whose columns already fit keeps them; only a layout measured wider than the phone is compacted.
+- **On a phone, the player cut a box.** A graph whose columns already fit keeps them; only a layout whose boxes are wider than the phone is compacted (a note's words reaching past the edge do not count: the camera shows them).
 - **The one engine's player had no "All steps" list** (the classic player has one). It has it now, at every width, under the player.
 - **On a phone, a code walk of deeply indented code** opened on blank highlighted bars. The pane scrolls to the first focused word and keeps its line numbers in view.
 - **zh-Hans pages showed the stage hints in English** (drag, zoom, reset): the Chinese strings were overwritten. They show in Chinese.
