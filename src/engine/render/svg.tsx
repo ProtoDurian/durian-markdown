@@ -417,8 +417,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       // a token send (`style token`) rests at the line's end once it has arrived, so a still step still shows it
       // render2: a finished send rests clear of words: a dot that would sit on a badge, a chip or a line's words is gone
       // (gt 02's ACK, gt 03's GET, gt 05, gt 10 at their last step)
-      if (!forward || t >= 1) { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} className="eng-dot eng-rest" cx={q.x} cy={q.y} r={4.2} style={{ fill: col }} />); } continue; }
-      const tb = local(e.beat);
+      const atRest = !forward || t >= 1;
+      if (atRest && e.style !== "lost") { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} className="eng-dot eng-rest" cx={q.x} cy={q.y} r={4.2} style={{ fill: col }} />); } continue; }
+      const tb = atRest ? 1 : local(e.beat);
       if (e.style === "stream") {
         for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} className="eng-dot" cx={q.x} cy={q.y} r={3.4} style={{ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }} />); }
       } else if (e.style === "lost") {
