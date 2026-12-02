@@ -60,13 +60,14 @@ const en: Ui = {
 export const UI: Record<string, Ui> = {
   en,
   "zh-Hans": {
+    ...en,
   "hintOff": "拖动可移动 · 点击舞台后可用滚轮和方向键",
   "hintOn": "拖动、滚动或方向键：移动 · Ctrl + 滚动、捏合或 + −：缩放 · Esc：回到剧情",
   "hintOff3d": "拖动可旋转，右键拖动或 Shift + 拖动可移动 · 点击舞台后可用滚轮和按键",
   "hintOn3d": "拖动：旋转 · 右键拖动、Shift + 拖动或双指：移动 · 滚轮或捏合：缩放 · 方向键、W A S D：移动 · + −：缩放 · Esc：返回",
   "resetView": "重置视图",
   "stageLabel": "舞台：拖动、滚动或用方向键移动",
-    ...en, foldLines: "… {n} 行", back: "← 上一步", next: "下一步 →", play: "▶ 播放", pause: "❚❚ 暂停", speed: "速度", step: "步骤", changed: "已变", line: "行", lines: "行", pinned: "固定于",
+    foldLines: "… {n} 行", back: "← 上一步", next: "下一步 →", play: "▶ 播放", pause: "❚❚ 暂停", speed: "速度", step: "步骤", changed: "已变", line: "行", lines: "行", pinned: "固定于",
     theFile: "文件", swipe: "↔ 左右滑动查看完整舞台", theChange: "改动", after: "改动后的文件", table: "以表格显示数字",
     no3d: "此 3D 舞台需要 WebGL，但此浏览器不支持。下面的说明文字仍讲述了全过程。", loading3d: "正在加载 3D 舞台…",
     forPeople: "给人看的", llmSkips: "LLM 跳过此部分：作者标明 LLM 不需要它。", llmShort: "LLM 读的是一段简短文字。",

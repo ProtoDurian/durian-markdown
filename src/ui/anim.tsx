@@ -772,7 +772,7 @@ function Connector({ e, a, b, ak, bk, o, mk, labelOnly, sl = {} }: { sl?: LineSl
   // the label sits where the engine placed it (t along the curve, o beside it), so it covers no label or shape
   const m = e.label ? bezOff(g, e.lt, e.lo) : null;
   return (
-    <g data-dh-slot={sl.line} className={cx("scn-conn", e.implicit && "is-implicit", e.style === "-->" && "is-dashed", e.cc && `cc cc-${e.cc}`)} style={{ opacity: o }}>
+    <g data-dh-slot={sl.line} className={cx("scn-conn", e.implicit && "is-implicit", e.style === "-->" && "is-dashed", !!e.cc && `cc cc-${e.cc}`)} style={{ opacity: o }}>
       {!labelOnly && <path d={bezPath(g)} markerEnd={head ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} markerStart={head && e.style === "<->" ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} />}
       {!labelOnly && <LineEnds e={e} g={g} slot={sl.mark} />}
       <EndLabels e={e} g={g} slot={sl.end} />
@@ -817,7 +817,7 @@ function Send({ g, at, fin, marks, p, o = 1, still }: { g: SendGeom; at: Map<num
   const alq = al ? bezAt(geo[g.seg], g.t) : null, alp = alq ? { x: alq.x + g.ox, y: alq.y + g.oy } : null;
   const alo = al ? Math.max(0, Math.min(1, (ep * n - g.seg - g.t + 0.15) / 0.3)) : 0;
   return (
-    <g className={cx("scn-send", arrow && "is-arrow", g.cc && `cc cc-${g.cc}`)} style={{ opacity: p === 0 ? 0 : 1 }}>
+    <g className={cx("scn-send", arrow && "is-arrow", !!g.cc && `cc cc-${g.cc}`)} style={{ opacity: p === 0 ? 0 : 1 }}>
       {arrow && geo.map((gg, k) => (k < seg || k === seg) && <path key={k} className="scn-arrow" d={bezPath(gg)} pathLength={1} strokeDasharray="1 1" strokeDashoffset={k < seg ? 0 : 1 - f} />)}
       {arrow && <path className="scn-arrow-head" d={`M${tip.x} ${tip.y}l${-tan.x * 9 - tan.y * 4.5} ${-tan.y * 9 + tan.x * 4.5}l${tan.y * 9} ${-tan.x * 9}z`} />}
       {token && !(g.landed && p >= 0.999) && <><circle className="scn-send-halo" cx={dot.x} cy={dot.y} r={SEND_HALO} /><circle className="scn-send-dot" cx={dot.x} cy={dot.y} r={CHIP.dot + 1} /></>}
@@ -836,7 +836,7 @@ function Stream({ g, geo, lenGeo, marks, p, o = 1, still: stands }: { g: SendGeo
   const al = g.alabel != null ? marks[g.alabel] : null;
   const alq = al ? bezAt(geo[g.seg], g.t) : null;
   return (
-    <g className={cx("scn-send", "is-stream", g.cc && `cc cc-${g.cc}`)} style={{ opacity: Math.min(1, p * 3) * o }} data-stream={g.path.join(">")}>
+    <g className={cx("scn-send", "is-stream", !!g.cc && `cc cc-${g.cc}`)} style={{ opacity: Math.min(1, p * 3) * o }} data-stream={g.path.join(">")}>
       <path className="scn-stream-track" d={d} />
       {Array.from({ length: n }, (_, k) => still
         ? (() => { const t = (k + 0.5) / n, seg = Math.min(geo.length - 1, Math.floor(t * geo.length)), q = bezAt(geo[seg], t * geo.length - seg); return <circle key={k} className="scn-send-dot" cx={q.x} cy={q.y} r={3.2} />; })()

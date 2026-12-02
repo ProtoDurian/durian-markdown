@@ -1663,7 +1663,7 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
   // the bands are drawn under everything, as containers with negative keys (-1 for the top layer, -2 ...)
   const bandBoxes: Box[] = bandRects.map(({ L, r }) => {
     const l = s.layers[L];
-    const e: Ent = { key: -(L + 1), id: l.id, kind: "layer", label: l.label, parent: null, kids: [], tone: "plain", dim: false, down: false, note: l.note, layout: "row", dir: "right", cols: 1, pos: null, under: null, side: null, anchor: null, cells: null, slot: false, layer: l.id, size: null, family: null, level: null };
+    const e: Ent = { key: -(L + 1), id: l.id, kind: "layer", label: l.label, parent: null, kids: [], tone: "plain", dim: false, down: false, note: l.note, layout: "row", dir: "right", cols: 1, pos: null, under: null, side: null, anchor: null, cells: null, slot: false, layer: l.id, size: null, family: null, level: null, fill: null };
     const tw = headW(l.label, Z0);
     return { key: -(L + 1), id: l.id, kind: "layer", label: l.label, ...r, depth: -1, container: true, parentKind: null, index: null, ent: e, head: 0, layer: L, ly: 0, size: sz0, lines: [l.label], lbl: { x: r.x + 12, y: r.y + r.h / 2 - 8, w: tw + 2, h: 16 }, cc: 0, fill: "soft", pcc: 0 };
   });
