@@ -796,6 +796,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText }: { compiled
               {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
             </div>
           </div>
+          <details className="scn-steps">
+            <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
+            <ol>{m.steps.map((s, i) => <li key={i}><button type="button" className={k === i + 1 ? "is-cur" : undefined} aria-current={k === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
+          </details>
         </>
       )}
       {st.on && n > 0 && <StaticSteps titles={m.steps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - 1} label={ui.allSteps} print={st.print} />}

@@ -83,15 +83,6 @@ function place(input: LayoutInput, ctx: LayoutCtx, fallback: "graph" | "free"): 
   // Legacy plain groups default to row, even inside a graph; explicit graph/free still win.
   if (owner && !owner.layout && !legacy && input.model.origin === "graph10") mode = "row";
   if (ctx.phone && mode === "row" && !owner) mode = "column";
-  // From layoutState's narrow layout: outgoing lines leave a column side by side on a phone.
-  if (ctx.phone && owner && mode === "column" && input.model.layout === "graph") {
-    const inside = (id: Id, state: StepState): boolean => {
-      const seen = new Set<Id>();
-      while (!seen.has(id)) { if (id === owner.id) return true; seen.add(id); const p = parentAt(input, id, state); if (!p) return false; id = p; }
-      return false;
-    };
-    if (input.states.some((s) => Object.values(input.model.relations).some((r) => inside(r.from, s) !== inside(r.to, s)))) mode = "row";
-  }
   const dir = options.dir === "down" || (ctx.phone && !owner) ? "down" : "right";
   const sn = sizeName(options.size ?? input.model.fence.size), z = (ctx.phone ? PHONE : DESIGN)[sn];
   const links = storyLinks(input);

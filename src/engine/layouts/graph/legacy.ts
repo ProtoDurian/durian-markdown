@@ -34,6 +34,17 @@ function laptopLayout(wide: Compiled, width: number): Compiled {
 
 export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
   const { model, container } = input;
+  // The legacy phone layout turns a column with external links into a row. Use the rank layout for
+  // these scenes: it preserves the requested column and routes the external lines around its boxes.
+  if (ctx.phone && model.view === "2d") {
+    const columns = model.order.filter((id) => (model.things[id].keys["legacy-layout"] ?? model.things[id].keys.layout) === "column");
+    const within = (id: Id, parent: Id, step: number): boolean => {
+      const seen = new Set<Id>();
+      while (!seen.has(id)) { if (id === parent) return true; seen.add(id); const p = input.states[step]?.things[id]?.in ?? model.things[id]?.parent; if (!p) return false; id = p; }
+      return false;
+    };
+    if (columns.some((id) => input.states.some((_, step) => Object.values(model.relations).some((rel) => within(rel.from, id, step) !== within(rel.to, id, step))))) return null;
+  }
   const source = sourceOf(input); // render2
   if (!source) return null;
   let memo = cache.get(model);
