@@ -11,6 +11,7 @@ import { beginDocument } from "../../../src/core/stage-budget";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { CHART } from "../../../src/engine/charts";
 import { Draw, HEAD_ROOM, polyAt, wholeOf } from "../../../src/engine/render/svg";
+import { ATOMS } from "../../../src/engine/render/atoms.data";
 import type { Prim } from "../../../src/engine/types";
 import { useStandin } from "../render/standin";
 
@@ -37,7 +38,9 @@ describe("a line the step sends along draws hot", () => {
   test("drawn: a hot line is 2.2 px and at full strength", () => {
     const c = c3(), plan = c.plan(1280);
     const html = renderToString(<Draw c={c} plan={plan} from={1} to={1} t={1} cam={wholeOf(plan)} still={true} />);
-    expect(html).toContain("--lk-line-hot-w, 2.2px");
+    // the declaration is a class of the stylesheet (atoms.ts) or, outside the table, a style attribute
+    const at = ATOMS.indexOf("stroke-width:var(--lk-line-hot-w, 2.2px)");
+    expect(at >= 0 ? html.includes(` ea${at}`) : html.includes("--lk-line-hot-w, 2.2px")).toBe(true);
   });
 });
 
@@ -45,7 +48,7 @@ describe("arrowheads and the dot", () => {
   test("a head is 10 px long, as the stage's", () => {
     const c = c3(), plan = c.plan(1280);
     const html = renderToString(<Draw c={c} plan={plan} from={1} to={1} t={1} cam={wholeOf(plan)} still={true} />);
-    const heads = [...html.matchAll(/class="stg-head" d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z"/g)];
+    const heads = [...html.matchAll(/d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z" class="stg-head[ "]/g)];
     expect(heads.length).toBeGreaterThan(0);
     for (const m of heads) { const [tx, ty, ax, ay, bx, by] = m.slice(1).map(Number); expect(Math.hypot(tx - (ax + bx) / 2, ty - (ay + by) / 2)).toBeCloseTo(10, 0); }
   });
