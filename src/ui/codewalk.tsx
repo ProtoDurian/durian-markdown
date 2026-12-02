@@ -6,7 +6,7 @@
 // cuts the lines it shows from it, so a file used by many steps is sent once.
 import React from "react";
 import { InnerLine, getPreRef, InnerPre, type AnnotationHandler, type CustomPreProps, type HighlightedCode } from "codehike/code";
-import { mergeLineAnns } from "./ch";
+import { mergeLineAnns, scrollFocusX } from "./ch";
 
 type PTok = string | [string, number] | [string, number, unknown];
 export type Packed = { lang: string; meta: string; themeName: string; style: unknown; colors: string[]; lines: PTok[][] };
@@ -81,6 +81,7 @@ export class StillPre extends React.Component<CustomPreProps> {
     const pre = this.ref.current;
     const first = pre?.querySelector<HTMLElement>("[data-focus=true]");
     if (!pre || !first) return;
+    scrollFocusX(pre);
     const top = first.getBoundingClientRect().top - pre.getBoundingClientRect().top;
     if (top > pre.clientHeight - 24 || top < 0) pre.scrollTop += top - 12;
   }

@@ -10,6 +10,26 @@ import { calculateTransitions, getStartingSnapshot, type TokenTransitionsSnapsho
 const MAX_MS = 700;
 const reduced = () => typeof window !== "undefined" && (!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || !!document.querySelector('[data-dh-motion="off"]'));
 
+/** Narrow code panes start at their focused words, keeping the sticky line-number gutter clear. */
+export function scrollFocusX(pre: HTMLPreElement) {
+  if (pre.clientWidth > 560 || !pre.closest(".cw-code")) return;
+  const focused = pre.querySelectorAll<HTMLElement>("[data-focus=true]");
+  let left = Infinity;
+  for (const el of focused) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const i = node.textContent?.search(/\S/) ?? -1;
+      if (i < 0) continue;
+      const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
+      left = Math.min(left, range.getBoundingClientRect().left);
+      break;
+    }
+  }
+  if (!Number.isFinite(left)) return;
+  const gutter = pre.querySelector<HTMLElement>(".ch-ln")?.getBoundingClientRect().width ?? 0;
+  pre.scrollLeft = Math.max(0, pre.scrollLeft + left - pre.getBoundingClientRect().left - gutter - 12);
+}
+
 export class SmoothPre extends React.Component<CustomPreProps> {
   ref: React.RefObject<HTMLPreElement>;
   constructor(props: CustomPreProps) { super(props); this.ref = getPreRef(this.props); }
@@ -32,6 +52,7 @@ export class SmoothPre extends React.Component<CustomPreProps> {
     if (!pre) return;
     const els = pre.querySelectorAll<HTMLElement>("[data-focus=true]");
     if (!els.length) return;
+    scrollFocusX(pre);
     const box = pre.getBoundingClientRect();
     let top = Infinity, bottom = -Infinity;
     els.forEach((e) => { const r = e.getBoundingClientRect(); top = Math.min(top, r.top - box.top); bottom = Math.max(bottom, r.bottom - box.top); });
