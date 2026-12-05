@@ -1,4 +1,4 @@
-// The gallery carousel in a real browser (0.8.2, phone review items 4, 5 and 6), a phone-sized touch page under a strict CSP with
+// The gallery carousel in a real browser (0.9.0, phone review items 4, 5 and 6), a phone-sized touch page under a strict CSP with
 // Trusted Types: the slides have a gap (a token); a swipe makes the slide follow the finger and settle, a short slow one snaps back,
 // a mostly vertical one leaves the carousel alone (the page scrolls); arrows and buttons slide; the full-screen view slides too and keeps
 // the dots; motion="off" changes at once. Chromium, real CDP touch events. Skipped when google-chrome is not installed, or DH_CDP_TEST=0.
