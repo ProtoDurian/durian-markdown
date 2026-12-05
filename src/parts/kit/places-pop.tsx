@@ -13,14 +13,14 @@ export function usePop(host:React.RefObject<HTMLElement|null>,enabled=true) {
   })});
   const show=(o:Open)=>{if(!enabled)return;records.current.set(o.data.id,o);base.showAt(o.data.id,card(o.data),o.at);};
   const anchor=(id:string,get:(el:Element)=>Open)=>{
-    const call=(name:"onPointerEnter"|"onPointerLeave"|"onFocus"|"onBlur"|"onClick",e:any)=>{
+    const call=(name:"onPointerEnter"|"onPointerLeave"|"onPointerDown"|"onFocus"|"onBlur"|"onClick",e:any)=>{
       if(!enabled)return;const o=get(e.currentTarget);if(!o)return;records.current.set(o.data.id,o);
       if(name==="onClick" && e.detail===0 && base.openId===id)return;
       (base.bind(id,card(o.data),o.at)[name] as (e:any)=>void)(e);
     };
     return {"data-pop-id":id,"aria-expanded":base.openId===id,
       onPointerEnter:(e:React.PointerEvent)=>call("onPointerEnter",e),onPointerLeave:(e:React.PointerEvent)=>call("onPointerLeave",e),
-      onFocus:(e:React.FocusEvent)=>call("onFocus",e),onBlur:(e:React.FocusEvent)=>call("onBlur",e),onClick:(e:React.MouseEvent)=>call("onClick",e)};
+      onPointerDown:(e:React.PointerEvent)=>call("onPointerDown",e),onFocus:(e:React.FocusEvent)=>call("onFocus",e),onBlur:(e:React.FocusEvent)=>call("onBlur",e),onClick:(e:React.MouseEvent)=>call("onClick",e)};
   };
   return {anchor,show,close:base.hide,node:base.node,open:base.openId?records.current.get(base.openId)??null:null};
 }

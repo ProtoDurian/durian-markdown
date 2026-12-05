@@ -45,6 +45,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; axis.current = ""; t0.current = performance.now();
     const p = [...pts.current.values()], o = zr.current;
+    if (p.length === 2) setDrag(0);
     if (p.length === 2) start.current = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s: o.s, x: o.x, y: o.y, cx: (p[0].x + p[1].x) / 2, cy: (p[0].y + p[1].y) / 2, x0: o.x, y0: o.y };
     else start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: e.clientX, cy: e.clientY, x0: e.clientX, y0: e.clientY };
   };

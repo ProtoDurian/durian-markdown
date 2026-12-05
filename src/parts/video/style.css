@@ -24,7 +24,10 @@
 .vm.no-ctl .vm-bar { opacity: 0; pointer-events: none; } .vm.no-ctl .vm-stage { cursor: none; }
 .vm-bar .m-ctl { background: transparent; color: white; } .vm-bar .m-ctl:hover:not(:disabled) { background: rgba(255,255,255,.18); } .vm-bar .m-ctl[aria-expanded="true"], .vm-bar .m-ctl[aria-pressed="true"] { background: rgba(255,255,255,.22); color: white; }
 .vm-bar .m-row { gap: 2px; }
-.vm-seek { position: relative; height: 44px; display: flex; align-items: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* in the page the seek band is 28 px and a vertical swipe on it scrolls the page (pan-y; a cancelled drag puts the time back);
+   in full screen there is no page to scroll: the band is 44 px and owns the finger (review M1, pass 17) */
+.vm-seek { position: relative; height: 28px; display: flex; align-items: center; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.vm:fullscreen .vm-seek, .vm.is-full .vm-seek { height: 44px; touch-action: none; }
 .vm-track { position: relative; flex: 1; display: flex; gap: var(--video-chapter-gap); height: 5px; transition: height var(--dur-fast); }
 .vm-seek:hover .vm-track, .vm-seek:focus-visible .vm-track { height: 8px; }
 .vm-seg { position: relative; min-width: 2px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.28); }
@@ -51,6 +54,7 @@
 .vm.is-page-full:popover-open { position: fixed; inset: 0; margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh; max-height: none; }
 .vm:fullscreen .vm-bar, .vm.is-full .vm-bar { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 .vm:fullscreen .vm-bar .m-ctl, .vm.is-full .vm-bar .m-ctl { min-width: 44px; height: 44px; }
+.vm:fullscreen .m-row, .vm.is-full .m-row { flex-wrap: wrap; row-gap: 2px; } /* a narrow phone: a second row, never a cut-off close button (review S4) */
 .vm:fullscreen .vm-cc, .vm.is-full .vm-cc { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
 .vm:fullscreen.no-ctl .vm-cc, .vm.is-full.no-ctl .vm-cc { bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
 .vm-clip .vm-clipbtn { position: absolute; right: 10px; bottom: 10px; background: rgba(8,10,24,.6); color: white; min-width: 36px; height: 36px; }

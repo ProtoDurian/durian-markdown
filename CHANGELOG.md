@@ -25,6 +25,7 @@ with `:::columns` needs 0.9.0 (0.8.1 reports it as an unknown container). The fo
 - **Carousel slides sat flush against each other.** There is a small gap now: the new token `--gallery-slide-gap` (follows `--gallery-gap`; `0` is flush again).
 - **Full screen: a double tap on a phone zoomed in and straight out again** (the tap's own events zoomed, then the browser's double-click event zoomed back). It zooms once now.
 - **Full screen: Esc and the arrow keys stopped working after a tap on the picture** (the focus fell to the page). The dialog holds the focus now.
+- **Touch review before release:** in the page a video's seek band stays as in 0.8.1 (28 px, a vertical swipe on it scrolls the page); only full screen has the 44 px band. A tapped day or chart mark keeps no hover tint. The sunburst's bigger tap shapes are for touch only. The full-screen control row wraps on a narrow phone instead of cutting the last button. Map, calendar-chip and Venn cards get the late-click fix too.
 
 ### Added: columns
 

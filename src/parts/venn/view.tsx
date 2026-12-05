@@ -57,7 +57,7 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
                 <g key={r.mask} className={cx("venn-region", hot === r.mask && "is-hot", newAt(r.step, i, n) && "is-new")} data-dh-slot="region" role="button" tabIndex={0}
                   aria-label={`${title}: ${items.join(", ")}`} data-pop-id={b["data-pop-id"]} aria-expanded={b["aria-expanded"]}
                   onPointerEnter={(e) => { if (e.pointerType === "mouse") setHot(r.mask); b.onPointerEnter(e); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHot(null); b.onPointerLeave(e); }}
-                  onFocus={(e) => { setHot(r.mask); b.onFocus(e); }} onBlur={(e) => { setHot(null); b.onBlur(e); }} onClick={b.onClick}
+                  onPointerDown={b.onPointerDown} onFocus={(e) => { setHot(r.mask); b.onFocus(e); }} onBlur={(e) => { setHot(null); b.onBlur(e); }} onClick={b.onClick}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { b.onClick(e as unknown as React.MouseEvent); e.preventDefault(); } }}>
                   <rect x={a.x - a.r * 0.95} y={a.y - a.r * 0.95} width={a.r * 1.9} height={a.r * 1.9} rx={a.r * 0.5} className="venn-hit" />
                   {d.count != null

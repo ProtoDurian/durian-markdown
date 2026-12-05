@@ -4,7 +4,7 @@
 .chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
 .chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+@media (hover: hover) { .chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } } /* no sticky tint after a tap */
 .chart-mark:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 1px); }
 .chart-mark[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 12%, transparent); }
 .chart-mark-key { border-radius: 6px; }
@@ -25,4 +25,5 @@
 .chart-mark-shaped:focus-visible { outline: none; background: color-mix(in oklab, var(--acc) 34%, transparent); }
 .chart-mark-shaped[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 22%, transparent); }
 .chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: hover) and (pointer: fine) { .chart-mark-help { display: none; } } /* a mouse needs no bigger shape: the big arc under it keeps its hover and click (review S1) */
 .chart-mark-up { border-radius: 50%; }

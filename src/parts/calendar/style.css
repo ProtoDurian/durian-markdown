@@ -82,7 +82,7 @@
 /* the whole cell takes the tap: the number's button stretches over it (a pseudo-element hits as its button), the event chips and "more" stay on top */
 .cal-cn::after { content: ""; position: absolute; inset: 0; }
 .cal-cell .cal-chip, .cal-cell .cal-more { position: relative; z-index: 1; }
-.cal-cell:has(.cal-cn:hover) { background-image: linear-gradient(color-mix(in oklab, var(--ink) 5%, transparent), color-mix(in oklab, var(--ink) 5%, transparent)); }
+@media (hover: hover) { .cal-cell:has(.cal-cn:hover) { background-image: linear-gradient(color-mix(in oklab, var(--ink) 5%, transparent), color-mix(in oklab, var(--ink) 5%, transparent)); } } /* a phone keeps :hover on the last tapped thing: no sticky tint */
 .cal-cell:has(.cal-cn:focus-visible) { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -2px; }
 .cal-chips { display: flex; flex-direction: column; gap: 2px; }
 .cal-chip em { font-style: normal; color: var(--ink-2); font-size: 11px; }
