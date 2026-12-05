@@ -3,7 +3,7 @@
 .chart-frame { position: relative; max-width: none; }
 .chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
-.chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
+.chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .chart-mark:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 1px); }
 .chart-mark[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 12%, transparent); }
@@ -20,3 +20,9 @@
 @media print { .chart-marks { display: none; } }
 /* a number on a heat cell: the page colour on the strong end, the ink on the weak, in both themes */
 .xy-num.xy-on-dark { fill: var(--surface); }
+/* a mark with its own tap shape (a sunburst's arc): the box is clipped to the shape, so the hover and focus are painted on the shape too (an outline would be clipped); a helper shape (z 2) for an arc too thin for a finger lies over the big arcs (z 1) and under the thin arcs themselves (z 3): a tap near a thin arc counts for it, a tap on a thin arc is that arc */
+.chart-mark-shaped { border-radius: 0; touch-action: manipulation; }
+.chart-mark-shaped:focus-visible { outline: none; background: color-mix(in oklab, var(--acc) 34%, transparent); }
+.chart-mark-shaped[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 22%, transparent); }
+.chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.chart-mark-up { border-radius: 50%; }

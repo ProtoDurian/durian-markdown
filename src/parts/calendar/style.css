@@ -73,12 +73,17 @@
 .cal-month { border-top: 1px solid var(--line); touch-action: pan-y; }
 .cal-mh, .cal-mg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-mh span { text-align: center; padding: 6px 0; font: 500 12px var(--font-sans); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.cal-cell { min-height: 100px; min-width: 0; padding: 2px 3px 4px; border-top: 1px solid var(--calendar-grid, var(--line)); border-left: 1px solid var(--calendar-grid, var(--line)); }
+.cal-cell { position: relative; min-height: 100px; min-width: 0; padding: 2px 3px 4px; border-top: 1px solid var(--calendar-grid, var(--line)); border-left: 1px solid var(--calendar-grid, var(--line)); }
 .cal-cell:nth-child(7n + 1) { border-left: 0; }
 .cal-cell.is-weekend { background: var(--calendar-weekend, var(--surface-2)); }
 .cal-cell.is-out .cal-cn, .cal-cell.is-out .cal-chip { opacity: .5; }
 .cal-cell.is-cursor { background: var(--acc-softer); }
 .cal-cn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: none; color: var(--ink); font: 500 13px var(--font-sans); cursor: pointer; padding: 0; }
+/* the whole cell takes the tap: the number's button stretches over it (a pseudo-element hits as its button), the event chips and "more" stay on top */
+.cal-cn::after { content: ""; position: absolute; inset: 0; }
+.cal-cell .cal-chip, .cal-cell .cal-more { position: relative; z-index: 1; }
+.cal-cell:has(.cal-cn:hover) { background-image: linear-gradient(color-mix(in oklab, var(--ink) 5%, transparent), color-mix(in oklab, var(--ink) 5%, transparent)); }
+.cal-cell:has(.cal-cn:focus-visible) { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -2px; }
 .cal-chips { display: flex; flex-direction: column; gap: 2px; }
 .cal-chip em { font-style: normal; color: var(--ink-2); font-size: 11px; }
 .cal-more { border: 0; background: none; color: var(--acc-ink); font: 500 12px var(--font-sans); text-align: left; padding: 2px 4px; min-height: 24px; cursor: pointer; }
