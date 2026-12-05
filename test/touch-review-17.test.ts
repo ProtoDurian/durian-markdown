@@ -21,3 +21,8 @@ describe("touch review 0.9.0", () => {
     expect(css).not.toMatch(/\}\s*\.dh-doc \.chart-mark:hover \{/);
   });
 });
+test("the skip buttons' seconds are at least 11 px (the smallest text a phone reader gets), inside a 34 px ring", () => {
+  const n = css.match(/\.dh-doc \.m-ctl-n \{[^}]*font-size: (\d+)px/);
+  expect(Number(n?.[1])).toBeGreaterThanOrEqual(11);
+  expect(css).toMatch(/\.dh-doc \.m-ctl:has\(\.m-ctl-n\) svg \{ width: 34px; height: 34px; \}/);
+});
