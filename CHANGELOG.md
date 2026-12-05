@@ -6,6 +6,10 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.9.0 (in progress)
 
+### Fixed: phone review
+
+- **Comparison matrix, phone:** the option names no longer slide over the fixed criterion column when you scroll the matrix sideways. The empty corner cell now stays fixed too, and covers them.
+
 ### Added: columns
 
 - **`:::columns`**: free content side by side, not a table. A line `---` starts the next column (2 to 4); `widths=2:1`
