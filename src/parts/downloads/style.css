@@ -74,6 +74,8 @@
 .dl-how { font-size: 12.5px; color: var(--muted); } .dl-how code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
 .dl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl-h, 40px); padding: 0 18px 0 14px; border-radius: var(--r-pill); background: var(--acc); color: var(--on-acc); font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: 0 4px 14px color-mix(in oklab, var(--acc) 38%, transparent); transition: transform var(--dur-fast) var(--ease); }
 .dl-btn:hover { transform: translateY(-1px); } .dl-btn:active { transform: none; }
+/* A phone can keep :hover after a tap. Keep the button's ink over the page's link-hover rule. */
+.dl-btn:is(:hover, :focus-visible, :active) { color: var(--on-acc); }
 
 .dl-off { background: var(--surface-3); color: var(--muted); box-shadow: none; font-weight: 500; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .dh-media *, .dh-media *::before, .dh-media *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }

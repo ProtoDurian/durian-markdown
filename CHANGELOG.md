@@ -6,6 +6,10 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.8.2 (in progress)
 
+### Fixed: phone review
+
+- Download buttons keep their text visible after a tap and while hovered.
+
 ### Added: columns
 
 - **`:::columns`**: free content side by side, not a table. A line `---` starts the next column (2 to 4); `widths=2:1`
