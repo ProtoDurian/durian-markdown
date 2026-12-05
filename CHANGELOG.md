@@ -16,6 +16,11 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 - **Audio, phone:** the skip buttons keep the seconds inside the arrow, with room to tap.
 - **Video, phone:** seeking has a larger touch target and space above the home bar in full screen. Browsers without element full screen expand the same player within the page; older Safari can use its native video player after the file is ready.
 - **PDF:** a dropped load gets one automatic retry. If it still fails, a Try again button lets the reader reload it.
+- **Carousel in full screen kept only a "3 / 4" counter.** The dots are back beside it (up to 24 pictures; more, and the counter alone). A dot goes to its picture. A grid opened full screen has them too.
+- **Carousel: the slide now moves in full screen, too.** In the page the slide already followed the finger. In full screen the picture changed at once; now it follows the finger, settles on a long or quick swipe, and snaps back on a short slow one. The arrow keys, Back and Next, and the dots slide in both views. A mostly vertical swipe is left to the page's scroll. At the first or last picture (no `loop`) the slide pulls back a little. `motion="off"` and the reader's reduce-motion setting change at once.
+- **Carousel slides sat flush against each other.** There is a small gap now: the new token `--gallery-slide-gap` (follows `--gallery-gap`; `0` is flush again).
+- **Full screen: a double tap on a phone zoomed in and straight out again** (the tap's own events zoomed, then the browser's double-click event zoomed back). It zooms once now.
+- **Full screen: Esc and the arrow keys stopped working after a tap on the picture** (the focus fell to the page). The dialog holds the focus now.
 
 ### Added: columns
 
@@ -25,14 +30,6 @@ every such change is listed here. The `Document` shape has its own number (`doc.
   with a line `---` between columns. doccheck names fewer than 2 or more than 4 columns, an empty column, a wrong
   `widths=` and an unknown attribute. New: `ColumnsBlock`, `ColumnsPart` (`durian-markdown/react/containers`), the
   tokens `--cols-gap` and `--cols-stack-gap`. Format stays 12: an older parser reports `:::columns` as an unknown container.
-
-### Fixed: phone review
-
-- **Carousel in full screen kept only a "3 / 4" counter.** The dots are back beside it (up to 24 pictures; more, and the counter alone). A dot goes to its picture. A grid opened full screen has them too.
-- **Carousel: the slide now moves in full screen, too.** In the page the slide already followed the finger. In full screen the picture changed at once; now it follows the finger, settles on a long or quick swipe, and snaps back on a short slow one. The arrow keys, Back and Next, and the dots slide in both views. A mostly vertical swipe is left to the page's scroll. At the first or last picture (no `loop`) the slide pulls back a little. `motion="off"` and the reader's reduce-motion setting change at once.
-- **Carousel slides sat flush against each other.** There is a small gap now: the new token `--gallery-slide-gap` (follows `--gallery-gap`; `0` is flush again).
-- **Full screen: a double tap on a phone zoomed in and straight out again** (the tap's own events zoomed, then the browser's double-click event zoomed back). It zooms once now.
-- **Full screen: Esc and the arrow keys stopped working after a tap on the picture** (the focus fell to the page). The dialog holds the focus now.
 
 ## 0.8.1
 
@@ -101,8 +98,6 @@ One engine draws every animation, and the page format is 12 (from the "Changed: 
 ### Docs
 
 - SPEC.md section 7 describes the chart time axis the code draws (`x: { scale: time }`); ADOPT.md no longer names a stale latest release in its install lines; README.md states the MIT licence.
-
-
 
 ### Added: format 12 and `dh migrate` (SPEC.md 6.16, ENGINE.md)
 
