@@ -1,4 +1,4 @@
-// :::columns in a real browser (0.8.2): side by side on a laptop, in the author's shares; stacked in order on a phone, the
+// :::columns in a real browser (0.9.0): side by side on a laptop, in the author's shares; stacked in order on a phone, the
 // shares dropped; 3 or 4 columns go to 2 a row in a middle-sized box; print keeps the rule by the sheet's width. CSS only
 // (base.css: the .columns box is a size container), so the page paints at its final layout and nothing moves on load.
 // Real browser; skipped when google-chrome is not installed, or with DH_CDP_TEST=0.

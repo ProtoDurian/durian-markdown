@@ -23,7 +23,7 @@ On the stateless replay article: source about 5,200 tokens, what a person reads 
 
 - **Parts with data** are `terminal` (also written `console` or `shellsession`), `filetree`, `editor`, `codewalk`, `chart` and `animation`. Any other fence (```` ```ts ````, ```` ```diff ````) is a plain code block. On any Markdown viewer (GitHub, an editor) a part still shows as readable text.
 - **The info string** after the part name may carry `#id`, `key=value` or `key="two words"`. Ids are optional: give one only when something links to the part.
-- **Containers** do not nest. Inside `:::tabs` and `:::accordion`, every heading (at the highest level used inside) starts one tab or row. Inside `:::columns`, a line `---` starts the next column (0.8.2). Containers may hold fenced parts.
+- **Containers** do not nest. Inside `:::tabs` and `:::accordion`, every heading (at the highest level used inside) starts one tab or row. Inside `:::columns`, a line `---` starts the next column (0.9.0). Containers may hold fenced parts.
 - **`:::llm` belongs to the part or `:::human` segment right before it** (blank lines between are fine). An LLM reads it instead of that part.
 - **A table wider than its box** (a Markdown table, or a part's table view) scrolls sideways inside its box, never the page. While it scrolls, the side that has more of the table fades out and follows the scroll, and one line under it says `↔ Swipe the table to see all of it` (in the page's language). The line stands out of the flow, so adding it moves nothing; in print neither is drawn. On a wide screen a Markdown table of the document itself (not one in a list, a quote or a part) that is wider than the text column first leaves the column: as wide as its columns need, at most the page less 16 px on each side, centred on the column (CSS only: no shift on load; print keeps the column; a host caps it with `--dh-table-max`, `100%` turns it off). Only a table wider than that scrolls.
 - **`.dh.md` only when needed.** doccheck refuses a `.dh.md` page with no part, and a `.md` page with one.
@@ -218,7 +218,7 @@ Install with `pip install scaffold-sdk`.
 :::
 ```
 
-**Columns** (0.8.2): free content side by side, not a table. A line `---` starts the next column (2 to 4 columns). The
+**Columns** (0.9.0): free content side by side, not a table. A line `---` starts the next column (2 to 4 columns). The
 lines are split before Markdown reads them, so a line of text right above `---` stays text, never a heading; a `---` inside a
 code fence or a fenced part stays in it. To draw a rule inside a column, write `***`.
 
