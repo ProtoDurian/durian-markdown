@@ -176,6 +176,26 @@ describe.skipIf(!withBrowser)("the gallery carousel in a browser", () => {
     expect(await page!.eval<number>(`window.__csp.length + window.__errs.length`)).toBe(0);
   }, 60000);
 
+  test("full screen: a double tap still zooms in; while zoomed a swipe pans (the picture does not change); zoomed out it slides again", async () => {
+    await open(390);
+    const b = await viewBox();
+    await page!.touch("touchStart", [{ x: b.x + b.w / 2, y: b.y + b.h / 2 }]); await page!.touch("touchEnd", []);
+    await page!.sleep(500);
+    const scale = () => page!.eval<number>(`new DOMMatrix(getComputedStyle(document.querySelector(".lb-stage img:not([alt=''])")).transform).a`);
+    expect(await scale()).toBe(1);
+    const tap = async () => { await page!.touch("touchStart", [{ x: 195, y: 420 }]); await page!.touch("touchEnd", []); };
+    await tap(); await tap(); await page!.sleep(300);
+    expect(await scale()).toBeGreaterThan(2);
+    await swipe(300, 420, 120, 420, 160);
+    await page!.sleep(500);
+    expect(await page!.eval<string>(`document.querySelector(".lb-count").textContent`)).toBe("1 / 4");   // it panned, it did not turn the page
+    await tap(); await tap(); await page!.sleep(300);
+    expect(await scale()).toBe(1);
+    await swipe(300, 420, 120, 420, 160);
+    await page!.sleep(500);
+    expect(await page!.eval<string>(`document.querySelector(".lb-count").textContent`)).toBe("2 / 4");
+  }, 60000);
+
   test("4: a grid opens full screen with the dots too; with more pictures than the dots hold (24), the counter alone", async () => {
     await open(390);
     await page!.eval(`document.querySelector(".gl-grid .gl-img").click()`); await page!.sleep(400);

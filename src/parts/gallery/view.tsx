@@ -20,7 +20,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
   // the slide: the finger's distance while dragging (0 at rest); the track of every picture slides by it, then settles
   const [drag, setDrag] = useState(0), axis = useRef<"" | "x" | "y">(""), t0 = useRef(0);
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
-  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0);
+  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0), zoomedAt = useRef(0);
   const im = images[index];
   const go = useCallback((d: number) => { onIndex((index + d + images.length) % images.length); }, [index, images.length, onIndex]);
   useEffect(() => { setZ({ s: 1, x: 0, y: 0 }); setDrag(0); }, [index]);
@@ -74,7 +74,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
         const quick = performance.now() - t0.current < 300 && Math.abs(dx) > 24;
         setDrag(0); axis.current = ""; if (Math.abs(dx) > Math.min(60, w / 5) || quick) go(dx < 0 ? 1 : -1);
       } else if (moved.current < 8 && e.pointerType !== "mouse") { // a double tap zooms in, and out again
-        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); last.current = 0; } else last.current = now;
+        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); last.current = 0; zoomedAt.current = now; } else last.current = now;
       }
       start.current = null;
     } else if (pts.current.size === 1) { setDrag(0); axis.current = ""; const p = [...pts.current.values()][0], o = zr.current; start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: p.x, cy: p.y, x0: p.x, y0: p.y }; }
@@ -114,7 +114,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
           {images.map((m, k) => (
             <div key={k} className="lb-slide" aria-hidden={k !== index}>
               {k === index
-                ? <img ref={img} src={m.href} alt={m.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1 ? "grab" : "zoom-in" }} onDoubleClick={(e) => zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY)} />
+                ? <img ref={img} src={m.href} alt={m.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1 ? "grab" : "zoom-in" }} onDoubleClick={(e) => { if (performance.now() - zoomedAt.current > 700) zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); /* a double tap already zoomed on its pointer events; the browser's dblclick after it must not undo it */ }} />
                 : <img src={m.href} alt="" draggable={false} loading={Math.abs(k - index) < 2 ? "eager" : "lazy"} />}
             </div>
           ))}
