@@ -12,6 +12,10 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 - **Calendar, phone:** a tap anywhere in a month cell now picks that day, not only on the day number.
 - **Sunburst chart, phone:** a tap now lands on the ring under the finger, not on a neighbour. Every ring can be tapped, also the thin ones that had no tap at all. A ring too thin for a finger takes a tap just beside it. A tap on the centre goes up one level. No double-tap zoom on the chart marks.
 - **Cards on a tap (charts, comparison notes, flame, Sankey, Gantt and others):** a press held a little long, or a browser that sends the click late, no longer closes the card the same tap opened ("every second tap works"). The next tap closes it; Enter on a card open a while still closes it.
+- **Download button, phone:** the button keep their text visible after a tap and while hovered.
+- **Audio, phone:** the skip buttons keep the seconds inside the arrow, with room to tap.
+- **Video, phone:** seeking has a larger touch target and space above the home bar in full screen. Browsers without element full screen expand the same player within the page; older Safari can use its native video player after the file is ready.
+- **PDF:** a dropped load gets one automatic retry. If it still fails, a Try again button lets the reader reload it.
 
 ### Added: columns
 
