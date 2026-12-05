@@ -30,6 +30,8 @@
 .pv-pages { flex: 1; min-width: 0; overflow: auto; padding: var(--pdf-gap); background: var(--surface-3); display: flex; flex-direction: column; align-items: safe center; gap: var(--pdf-gap); touch-action: pan-y; overscroll-behavior: contain; }
 .pv[data-wide="1"] .pv-pages { touch-action: auto; }
 .pv-load { margin: auto; font-size: 14px; color: var(--muted); }
+.pv-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pv-error .m-ctl { min-height: 44px; }
 .pv-page { position: relative; flex: none; background: var(--pdf-page-bg); box-shadow: 0 2px 14px rgba(0,8,28,.22); color-scheme: only light; }
 .pv-page canvas { display: block; }
 .textLayer { position: absolute; left: 0; top: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; letter-spacing: normal; word-spacing: normal; transform-origin: 0 0; forced-color-adjust: none; z-index: 0; }

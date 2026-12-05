@@ -52,6 +52,8 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
   const thumbFiles = useMemo(() => { const out: string[] = []; for (const c of thumbs) { const f = splitXywh(c.text)[0]; if (f && !out.includes(f)) { out.push(f); if (out.length >= 8) break; } } return out; }, [thumbs]);
   const thumbStates = useMediaSrcs("video", thumbFiles.map((f) => ({ url: f, kind: "image" as const, role: "thumbs" })), seen);
   const [full, setFull] = useState(false), [err, setErr] = useState(""), [flash, setFlash] = useState<{ side: "l" | "r"; n: number } | null>(null), [open, setOpen] = useState(spec.transcript === "open");
+  const [pageFull, setPageFull] = useState(false), [fullNote, setFullNote] = useState("");
+  const fullWaiting = useRef(false);
   const [cues, setCues] = useState(spec.cues), [pipOk, setPipOk] = useState(false);
   const reduced = useReducedMotion(), near = useNear(root, 120);
   const dragging = useRef(false), tref = useRef(spec.start), idleT = useRef<any>(0), tap = useRef<{ at: number; side: string; timer: any } | null>(null);
@@ -71,7 +73,7 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
 
   useEffect(() => {
     const v = vid.current; if (!v) return;
-    const meta = () => { if (Number.isFinite(v.duration)) setDur(v.duration); if (spec.start && v.currentTime < 0.01) v.currentTime = spec.start; };
+    const meta = () => { if (Number.isFinite(v.duration)) setDur(v.duration); if (spec.start && v.currentTime < 0.01) v.currentTime = spec.start; if (fullWaiting.current) { fullWaiting.current = false; setFullNote("Ready: press full screen"); } };
     const time = () => { if (!dragging.current) { tref.current = v.currentTime; setT(v.currentTime); } };
     const prog = () => { try { setBuffered(v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0); } catch {} };
     const pl = () => { setPlaying(true); setStarted(true); setReady(false); }, pa = () => setPlaying(false), er = () => setErr(`${STR.loadFail}: ${spec.src}`);
@@ -82,7 +84,25 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
     return () => { for (const [n, f] of evs) v.removeEventListener(n, f); };
   }, [spec.src, spec.start]);
   useEffect(() => { const v = vid.current; if (v) { v.playbackRate = rate; v.muted = muted; v.volume = vol; } }, [rate, muted, vol]);
-  useEffect(() => { const f = () => setFull(document.fullscreenElement === root.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, []);
+  useEffect(() => { const f = () => setFull(pageFull || document.fullscreenElement === root.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, [pageFull]);
+  // iPhone has no element fullscreen. A manual popover puts the same player in the top layer without remounting the
+  // video, so time, captions and controls survive. It expands within the page; the browser's bars remain its own.
+  useEffect(() => {
+    if (!pageFull) return;
+    const r = root.current!, overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); setPageFull(false); setFull(false); }
+      if (e.key === "Tab") {
+        const controls = [...r.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]')].filter(el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight && getComputedStyle(el).visibility !== "hidden"; });
+        const end = e.shiftKey ? controls[0] : controls[controls.length - 1];
+        if (document.activeElement === end || !r.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? controls[controls.length - 1] : controls[0])?.focus(); }
+      }
+    };
+    document.addEventListener("keydown", esc, true);
+    r.querySelector<HTMLButtonElement>('[data-dh-slot="fullscreen"]')?.focus();
+    return () => { document.removeEventListener("keydown", esc, true); document.body.style.overflow = overflow; try { r.hidePopover?.(); } catch {} r.removeAttribute("popover"); };
+  }, [pageFull]);
   // a clip plays while it is in view, and stops off screen or with reduced motion
   useEffect(() => { const v = vid.current; if (!v || !spec.clip) return; if (near && !reduced) void v.play().catch(() => {}); else v.pause(); }, [near, reduced, spec.clip, sourceUrls.length]);
   // a transcript file
@@ -122,7 +142,7 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
     const starts = ch[0].t > 0 ? [{ t: 0, title: "" }, ...ch] : ch;
     return starts.map((c, i) => ({ a: c.t, b: starts[i + 1]?.t ?? total, title: c.title }));
   }, [spec.chapters, D]);
-  const drag = useDrag((f, phase) => { dragging.current = phase !== "up"; const to = f * (D || 0); tref.current = to; setT(to); if (phase === "up") seek(to); }, (cx) => { const r = bar.current!.getBoundingClientRect(); return clamp((cx - r.left) / r.width, 0, 1); });
+  const drag = useDrag((f, phase) => { dragging.current = phase !== "up"; const to = f * (D || 0); tref.current = to; setT(to); if (phase === "up") seek(to); }, (cx) => { const r = bar.current!.getBoundingClientRect(); return clamp((cx - r.left) / r.width, 0, 1); }, () => { dragging.current = false; const now = vid.current?.currentTime ?? tref.current; tref.current = now; setT(now); });
   const segAt = (tm: number) => segs.find((s) => tm >= s.a && tm < s.b) ?? segs[segs.length - 1];
   const thumbAt = (tm: number): Thumb => {
     const c = thumbs.find((x) => tm >= x.start && tm < x.end) ?? null; if (!c) return null;
@@ -134,7 +154,28 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
     return { src: u, x: xywh[0], y: xywh[1], w: xywh[2], h: xywh[3] };
   };
 
-  const fullscreen = () => { const r = root.current as any; if (document.fullscreenElement) void document.exitFullscreen(); else if (r?.requestFullscreen) void r.requestFullscreen().catch(() => {}); else (vid.current as any)?.webkitEnterFullscreen?.(); };
+  const fullscreen = () => {
+    const r = root.current; if (!r) return;
+    setFullNote("");
+    if (pageFull) { setPageFull(false); setFull(false); return; }
+    if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); return; }
+    const fallback = () => {
+      if (r.showPopover) {
+        r.setAttribute("popover", "manual");
+        try { r.showPopover(); setPageFull(true); setFull(true); wake(); return; }
+        catch { r.removeAttribute("popover"); }
+      }
+      // Older Safari: its video-only native player needs metadata and a fresh user gesture.
+      const v = vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitSupportsFullscreen?: boolean }) | null;
+      if (v?.webkitEnterFullscreen) {
+        if (v.readyState < 1) { fullWaiting.current = true; setWant(true); setFullNote("Loading video. Press full screen again when it is ready."); return; }
+        try { if (v.webkitSupportsFullscreen !== false) { v.webkitEnterFullscreen(); return; } } catch { /* show a clear answer below */ }
+      }
+      setFullNote("Full screen is not available in this browser.");
+    };
+    if (r.requestFullscreen && document.fullscreenEnabled !== false) void r.requestFullscreen().catch(fallback);
+    else fallback();
+  };
   const pip = () => { const v = vid.current as any; if ((document as any).pictureInPictureElement) void (document as any).exitPictureInPicture(); else void v?.requestPictureInPicture?.().catch(() => {}); };
 
   const key = (e: React.KeyboardEvent) => {
@@ -181,7 +222,7 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
     );
   }
   return (
-    <div ref={root} className={`vm dh-media${playing ? " is-playing" : ""}${started ? " is-started" : ""}${ctl ? " has-ctl" : " no-ctl"}${full ? " is-full" : ""}`} data-h={spec.height} onKeyDown={key} onPointerMove={() => playing && wake()}>
+    <div ref={root} className={`vm dh-media${playing ? " is-playing" : ""}${started ? " is-started" : ""}${ctl ? " has-ctl" : " no-ctl"}${full ? " is-full" : ""}${pageFull ? " is-page-full" : ""}`} data-full-mode={pageFull ? "page" : full ? "element" : undefined} role={pageFull ? "dialog" : undefined} aria-modal={pageFull || undefined} aria-label={pageFull ? title : undefined} data-h={spec.height} onKeyDown={key} onPointerMove={() => playing && wake()}>
       <div ref={stage} className="vm-stage" tabIndex={0} role="group" aria-label={title} onPointerUp={stageUp}>
         <video ref={vid} playsInline preload="metadata" loop={spec.loop} poster={posterUrl ?? undefined} data-dh-slot="poster">
           {sourceUrls.map(({ s, u }) => <source key={s} src={u} type={MIME[extOf(s)]} />)}
@@ -221,10 +262,11 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
             {cues.length && spec.transcript !== "off" ? <button type="button" className="m-ctl" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={STR.transcript} title={STR.transcript}><Icon n="text" /></button> : null}
             {spec.download && src ? <a className="m-ctl" href={src} download aria-label={STR.download}><Icon n="dl" /></a> : null}
             {pipOk ? <button type="button" className="m-ctl" data-dh-slot="pip" onClick={pip} aria-label={STR.pip} title={STR.pip}><Icon n="pip" /></button> : null}
-            <button type="button" className="m-ctl" data-dh-slot="fullscreen" onClick={fullscreen} aria-label={full ? STR.exitFullscreen : STR.fullscreen} title={full ? STR.exitFullscreen : STR.fullscreen}><Icon n={full ? "unfull" : "full"} /></button>
+            <button type="button" className="m-ctl" data-dh-slot="fullscreen" onClick={fullscreen} aria-label={pageFull ? "Close expanded video" : full ? STR.exitFullscreen : STR.fullscreen} title={pageFull ? "Close expanded video" : full ? STR.exitFullscreen : STR.fullscreen}><Icon n={full ? "unfull" : "full"} /></button>
           </div>
         </div>
       </div>
+      {fullNote ? <p className="m-note" role="status">{fullNote}</p> : null}
       {open && cues.length ? <Transcript cues={cues} t={t} onSeek={seek} reduced={reduced} /> : null}
       {ready && !playing ? <p className="m-note" role="status">{STR.ready}</p> : sourceStates.every((x) => x.status === "loading") ? <p className="m-note" role="status">{STR.loading}</p> : sourceStates.every((x) => x.status === "idle") ? null : !sourceUrls.length ? <p className="m-err" role="note">{refusedText(STR.addressRefused, sourceStates[0])}</p> : err ? <p className="m-err" role="alert">{err}</p> : null}
     </div>

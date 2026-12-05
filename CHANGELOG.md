@@ -4,12 +4,14 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
-## 0.8.2 (in progress)
+## 0.9.0 (in progress)
 
 ### Fixed: phone review
 
 - Download buttons keep their text visible after a tap and while hovered.
 - Audio skip buttons keep the seconds inside the arrow, with room to tap.
+- Video seeking has a larger touch target and space above the home bar in full screen. Browsers without element full screen expand the same player within the page; older Safari can use its native video player after the file is ready.
+- A dropped PDF load gets one automatic retry. If it still fails, a Try again button lets the reader reload it.
 
 ### Added: columns
 

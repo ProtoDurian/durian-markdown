@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { parse } from "../src/index";
 import { DhDocument } from "../src/react/index";
 
-const doc = parse(`# Media on a phone
+const pdf = new URL(location.href).searchParams.get("pdf");
+const doc = parse(pdf ? `# A PDF\n\n\`\`\`pdf src="/sample.pdf?case=${pdf}" title="Retry a PDF" view=scroll\n\`\`\`\n` : `# Media on a phone
 
 \`\`\`downloads
 /sample.txt "A sample" 12 B
