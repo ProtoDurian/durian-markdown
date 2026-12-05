@@ -11,6 +11,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 - **Comparison matrix, phone:** the option names no longer slide over the fixed criterion column when you scroll the matrix sideways. The empty corner cell now stays fixed too, and covers them.
 - **Calendar, phone:** a tap anywhere in a month cell now picks that day, not only on the day number.
 - **Sunburst chart, phone:** a tap now lands on the ring under the finger, not on a neighbour. Every ring can be tapped, also the thin ones that had no tap at all. A ring too thin for a finger takes a tap just beside it. A tap on the centre goes up one level. No double-tap zoom on the chart marks.
+- **Cards on a tap (charts, comparison notes, flame, Sankey, Gantt and others):** a press held a little long, or a browser that sends the click late, no longer closes the card the same tap opened ("every second tap works"). The next tap closes it; Enter on a card open a while still closes it.
 
 ### Added: columns
 

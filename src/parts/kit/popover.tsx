@@ -13,6 +13,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const card = useRef<HTMLDivElement>(null);
   const openId = useRef<string | null>(null);
   const openedAt = useRef(0);
+  const pressAt = useRef(0); // when a pointer last pressed a thing that opens the card
   openId.current = open?.id ?? null;
   const clear = () => { clearTimeout(timer.current); };
   const show = useCallback((id: string, data: PopData, anchor: Element) => {
@@ -42,7 +43,18 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType !== "mouse") return; clear(); timer.current = window.setTimeout(() => { if (openId.current === id) hide(); }, 160); },
     onFocus: (e: React.FocusEvent) => at ? showAt(id,data,at) : show(id, data, e.currentTarget),
     onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget as Node | null; if (to && card.current?.contains(to)) return; if (openId.current === id) hide(); },
-    onClick: (e: React.MouseEvent) => { if (openId.current === id && Date.now() - openedAt.current > 500) hide(); else if(at)showAt(id,data,at);else show(id, data, e.currentTarget); }, // a click that follows the focus which just opened it keeps it open
+    onPointerDown: () => { pressAt.current = Date.now(); },
+    // A click that ends the tap whose focus just opened the card keeps it open, however long the press took (a browser
+    // may focus at the press and click at the release, 800 ms later in WebKit). Otherwise a click on the open card's own
+    // thing closes it; a keyboard click (detail 0) keeps the 500 ms rule.
+    onClick: (e: React.MouseEvent) => {
+      if (openId.current === id) {
+        const samePress = e.detail > 0 && pressAt.current > 0 && openedAt.current >= pressAt.current;
+        if (samePress || Date.now() - openedAt.current <= 500) return;
+        hide(); return;
+      }
+      if (at) showAt(id, data, at); else show(id, data, e.currentTarget);
+    },
   });
   const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
   const node = open ? (
