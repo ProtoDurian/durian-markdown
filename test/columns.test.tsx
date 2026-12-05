@@ -1,4 +1,4 @@
-// :::columns (0.8.2): free content side by side. A line --- starts the next column; widths=2:1 gives the shares; the
+// :::columns (0.9.0): free content side by side. A line --- starts the next column; widths=2:1 gives the shares; the
 // LLM reads the columns in order with a --- between them; check() names every wrong shape. The phone stacking is CSS
 // (base.css, a size container), proved in a real browser in columns-browser.test.ts.
 import { describe, expect, test } from "bun:test";

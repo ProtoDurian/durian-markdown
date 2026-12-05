@@ -4,7 +4,7 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
-## 0.8.2 (in progress)
+## 0.9.0 (in progress)
 
 ### Added: columns
 
