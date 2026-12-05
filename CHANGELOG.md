@@ -4,7 +4,11 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
-## 0.9.0 (in progress)
+## 0.9.0
+
+A new part, `:::columns`, and Kirin's phone review of 0.8.1: fixes found with WebKit iPhone emulation and Chromium Android
+emulation (touch taps and swipes), tested there and in real Chrome. Every page that reads in 0.8.1 reads the same; a page
+with `:::columns` needs 0.9.0 (0.8.1 reports it as an unknown container). The format stays version 12.
 
 ### Fixed: phone review
 
