@@ -9,6 +9,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 ### Fixed: phone review
 
 - **Comparison matrix, phone:** the option names no longer slide over the fixed criterion column when you scroll the matrix sideways. The empty corner cell now stays fixed too, and covers them.
+- **Calendar, phone:** a tap anywhere in a month cell now picks that day, not only on the day number.
 
 ### Added: columns
 
