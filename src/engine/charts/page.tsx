@@ -100,7 +100,8 @@ export function ChartCanvas(p: CanvasProps) {
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
   const drawn = useGlide(built.prims, p.animate);
-  const marks = built.marks.filter((m) => !m.skip && m.rect.w > 0 && m.rect.h > 0);
+  // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
+  const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
   return (
     <div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}`} ref={box} style={{ height: h + (need && need > w ? 14 : 0) }}>
@@ -114,31 +115,40 @@ export function ChartCanvas(p: CanvasProps) {
     </div>
   );
 }
-
-/** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover) */
+/** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover).
+ *  A mark with a `hit` shape (a sunburst's arc) takes a tap only on that shape (clip-path), so a tap lands on the arc under the finger and not on the box of
+ *  a neighbour; a mark with `help` (an arc too thin for a finger) also has a bigger shape under the others that passes a tap on to its button. */
 function Marks({ marks, pop, onMark, hidden }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[] }) {
   const [cur, setCur] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   if (!marks.length) return null;
-  const go = (i: number) => { const j = Math.max(0, Math.min(marks.length - 1, i)); setCur(j); refs.current[j]?.focus(); };
+  // the arrow keys walk the marks that are not skipped; a skipped mark (a tree's "up" centre) is reached by a tap only (the path above is the keyboard way up)
+  const walk = marks.flatMap((m, i) => (m.skip ? [] : [i]));
+  const to = (j: number) => { setCur(j); refs.current[j]?.focus(); };
+  const move = (i: number, d: number) => { const k = walk.indexOf(i); if (walk.length) to(walk[Math.max(0, Math.min(walk.length - 1, (k < 0 ? 0 : k) + d))]); };
+  const first = walk[0] ?? 0;
+  const clip = (hit?: string): React.CSSProperties | undefined => (hit ? { clipPath: `path('${hit}')` } : undefined);
   return (
     <div className="chart-marks" role="group" aria-label="Chart" data-dh-slot="chart-marks">
       {marks.map((m, i) => {
         const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text };
         const bound = key ? {} : pop.bind(m.key, data);
         return (
-          <button key={m.key} type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}`} data-hit={m.key}
-            style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h }} tabIndex={i === cur ? 0 : -1}
-            aria-label={key ? m.title : [m.title, m.meta, m.text].filter(Boolean).join(". ")} aria-pressed={key ? !hidden?.includes(m.series ?? -1) : undefined}
-            {...(bound as object)}
-            onFocus={(e) => { setCur(i); (bound as any).onFocus?.(e); }}
-            onClick={(e) => { if (onMark?.(m)) return; (bound as any).onClick?.(e); }}
-            onKeyDown={(e) => {
-              const k = e.key;
-              if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); go(i + 1); }
-              else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); go(i - 1); }
-              else if (k === "Home") { e.preventDefault(); go(0); } else if (k === "End") { e.preventDefault(); go(marks.length - 1); }
-            }} />
+          <React.Fragment key={m.key}>
+            {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
+            <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${m.hit ? " chart-mark-shaped" : ""}`} data-hit={m.key}
+              style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...clip(m.hit) }} tabIndex={!m.skip && i === cur ? 0 : -1}
+              aria-label={key ? m.title : [m.title, m.meta, m.text].filter(Boolean).join(". ")} aria-pressed={key ? !hidden?.includes(m.series ?? -1) : undefined}
+              {...(bound as object)}
+              onFocus={(e) => { setCur(i); (bound as any).onFocus?.(e); }}
+              onClick={(e) => { if (onMark?.(m)) return; (bound as any).onClick?.(e); }}
+              onKeyDown={(e) => {
+                const k = e.key;
+                if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); move(i, 1); }
+                else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); move(i, -1); }
+                else if (k === "Home") { e.preventDefault(); to(first); } else if (k === "End") { e.preventDefault(); to(walk[walk.length - 1] ?? i); }
+              }} />
+          </React.Fragment>
         );
       })}
     </div>

@@ -14,6 +14,8 @@ import type { KBuilt, KCtx, KindImpl, KMark } from "./common";
 
 export { crumbs, treeHint };
 const MAX_SIZE = 460, PAD_ANGLE = 0.012, CORE = 0.26;
+/** the least size (px) of a tap target; an arc narrower or thinner than this gets a bigger shape under the others (see hitsOf) */
+export const HIT_MIN = 28;
 const f1 = (n: number): number => Math.round(n * 100) / 100;
 
 /** the bounding box of a ring slice (its corners and a few points along both edges) */
@@ -24,6 +26,26 @@ function boxOf(cx: number, cy: number, r0: number, r1: number, a0: number, a1: n
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   return { x: f1(x0), y: f1(y0), w: f1(Math.max(...xs) - x0), h: f1(Math.max(...ys) - y0) };
 }
+/** The tap shapes of one arc (full angles a0..a1, ring rin..rout, the ring chart's centre cx, cy and outer edge `edge`). `hit` is the arc's own slice, the whole ring cell
+ *  with no gap to its sisters, so a tap lands on the arc it is on and never on the box of a neighbour. An arc that a finger cannot hit (narrower or thinner than
+ *  HIT_MIN) also gets `help`: the same slice grown to HIT_MIN, put under the exact shapes, so a tap that just misses it still counts for it. Both shapes
+ *  are paths in their own box (origin at the box's corner), the form a clip-path takes. */
+export function hitsOf(cx: number, cy: number, r0: number, edge: number, rin: number, rout: number, a0: number, a1: number): { rect: Rect; hit: string; help?: { rect: Rect; hit: string } } {
+  const shape = (ri: number, ro: number, x0: number, x1: number) => {
+    const b = boxOf(cx, cy, ri, ro, x0, x1), rect = { x: f1(b.x - 1), y: f1(b.y - 1), w: f1(b.w + 2), h: f1(b.h + 2) };
+    return { rect, hit: ringPath(f1(cx - rect.x), f1(cy - rect.y), ri, ro, x0, x1) };
+  };
+  const out: { rect: Rect; hit: string; help?: { rect: Rect; hit: string } } = shape(rin, rout, a0, a1);
+  const rm = (rin + rout) / 2, thick = rout - rin, span = a1 - a0;
+  if (span * rm < HIT_MIN || thick < HIT_MIN) {
+    let hin = rin, hout = rout, h0 = a0, h1 = a1;
+    if (thick < HIT_MIN) { const g = (HIT_MIN - thick) / 2; hin = Math.max(r0, rin - g); hout = Math.min(edge, rout + g); }
+    if (span * rm < HIT_MIN) { const half = HIT_MIN / 2 / rm, mid = (a0 + a1) / 2; h0 = mid - half; h1 = Math.min(mid + half, h0 + TAU); }
+    out.help = shape(hin, hout, h0, h1);
+  }
+  return out;
+}
+
 /** is a text box of w by h centred at (x, y) and turned `ang` radians (clockwise, 0 = level) inside the slice (radii r0..r1, angles a0..a1) with a margin of m px? */
 // eng-polish: the box may be turned (a word along the ring or along the arc); 5 by 3 points, so a long word's middle is checked too
 function sits(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number, x: number, y: number, w: number, h: number, m: number, ang = 0): boolean {
@@ -98,12 +120,11 @@ export const sunburst: KindImpl = {
       const mid = (a.a0 + a.a1) / 2, rm = (rin + rout) / 2, chord = (a.a1 - a.a0) * rout;
       const tiny = chord < 24 || rout - rin < 24;
       prims.push({ k: "path", key: `arc:${a.id}`, d: ringPath(cx, cy, rin, rout, a0, a1), role: t.role, fill: "role", width: "thin", cls: `kd-arc ${t.cls} kd-r${Math.min(5, a.ring)}${branch ? " kd-branch" : ""}${tiny ? " kd-tiny" : ""}` });
-      if (tiny) continue;
-      // eng-polish: the word along the ring, else along the arc, else cut with an ellipsis, else none (arcWord); it lies wholly on its own arc
-      const word = arcWord(n.name, ctx.measure as (s: string, font: "small-b") => number, cx, cy, rin, rout, a.a0, a.a1);
+      // eng-polish: the word along the ring, else along the arc, else cut with an ellipsis, else none (arcWord); it lies wholly on its own arc. A tiny arc has no word, but it is still a mark.
+      const word = tiny ? null : arcWord(n.name, ctx.measure as (s: string, font: "small-b") => number, cx, cy, rin, rout, a.a0, a.a1);
       if (word) prims.push({ k: "text", key: `arc:${a.id}:n`, x: f1(word.x), y: f1(word.y), lines: [word.text], font: "small-b", anchor: "middle", ink: "ink", cls: `kd-an${word.turn ? " " + rotCls(word.turn) : ""}` });
-      const d = nodeData(v.nodes, a.id, f, whole);
-      marks.push({ key: `arc:${a.id}`, kind: "arc", rect: boxOf(cx, cy, rin, rout, a0, a1), title: d.title, meta: d.meta, text: d.text, zoom: branch ? a.id : undefined });
+      const d = nodeData(v.nodes, a.id, f, whole), h = hitsOf(cx, cy, r0, R + 4, rin, rout, a.a0, a.a1);
+      marks.push({ key: `arc:${a.id}`, kind: "arc", rect: h.rect, hit: h.hit, help: h.help, title: d.title, meta: d.meta, text: d.text, zoom: branch ? a.id : undefined });
     }
     // the centre: the open node's name and value
     const cr = r0 - 3, room = Math.max(10, 2 * cr - 10);
