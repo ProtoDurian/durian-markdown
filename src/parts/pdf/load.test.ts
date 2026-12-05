@@ -17,7 +17,7 @@ test("the byte cap is not retried; leaving the page aborts the delayed retry", a
     expect(calls).toBe(1);
     calls = 0; const ac = new AbortController();
     globalThis.fetch = (async () => { calls++; throw new TypeError("Load failed"); }) as unknown as typeof fetch;
-    const bytes = pdfBytes("/sample.pdf", 100, ac.signal); ac.abort(new DOMException("Left the page", "AbortError"));
+    const bytes = pdfBytes("/sample.pdf", 100, ac.signal); await Bun.sleep(20); ac.abort(new DOMException("Left the page", "AbortError"));
     await expect(bytes).rejects.toThrow(); expect(calls).toBe(1);
   } finally { globalThis.fetch = original; }
 });

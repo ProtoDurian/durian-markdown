@@ -50,6 +50,14 @@ async function tap(selector: string) {
   await page!.touch("touchStart", [b]); await page!.sleep(60); await page!.touch("touchEnd", []); await page!.sleep(400);
 }
 describe.skipIf(!withBrowser)("media controls on a phone", () => {
+  test("a canceled touch seek resumes updates from the video's real position", async () => {
+    await open();
+    const b = await page!.eval<{x:number;y:number}>(`(() => {const e=document.querySelector(".vm-seek");e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width*.7,y:r.y+r.height/2};})()`);
+    await page!.touch("touchStart", [b]);
+    await page!.send("Input.dispatchTouchEvent", {type:"touchCancel",touchPoints:[]});
+    await page!.eval(`(() => {const v=document.querySelector("video");v.currentTime=1;v.dispatchEvent(new Event("timeupdate"));})()`);await page!.sleep(100);
+    expect(await page!.eval<string>(`document.querySelector(".vm-seek").getAttribute("aria-valuenow")`)).toBe("1");
+  });
   test("a PDF retries a temporary failure once, then offers Try again after a second failure", async () => {
     for (const mode of ["auto", "manual"]) {
       pdfRequests.delete(mode); await open(390, `?pdf=${mode}`);
