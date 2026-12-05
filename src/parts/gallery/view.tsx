@@ -12,15 +12,18 @@ import { useStatic } from "../kit/static";
 
 
 type Im = GallerySpec["images"][number] & { href: string };
+const MAX_DOTS = 24; // the full-screen view keeps the dots up to this many pictures; more, and the "3 / 40" counter alone
 
 function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const [z, setZ] = useState({ s: 1, x: 0, y: 0 });
   const zr = useRef(z); zr.current = z;
+  // the slide: the finger's distance while dragging (0 at rest); the track of every picture slides by it, then settles
+  const [drag, setDrag] = useState(0), axis = useRef<"" | "x" | "y">(""), t0 = useRef(0);
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
-  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0);
+  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0), zoomedAt = useRef(0);
   const im = images[index];
   const go = useCallback((d: number) => { onIndex((index + d + images.length) % images.length); }, [index, images.length, onIndex]);
-  useEffect(() => { setZ({ s: 1, x: 0, y: 0 }); }, [index]);
+  useEffect(() => { setZ({ s: 1, x: 0, y: 0 }); setDrag(0); }, [index]);
   // focus: in on open, back to the opener on close; the page behind stays put
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -40,7 +43,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
   };
   const down = (e: React.PointerEvent) => {
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; axis.current = ""; t0.current = performance.now();
     const p = [...pts.current.values()], o = zr.current;
     if (p.length === 2) start.current = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s: o.s, x: o.x, y: o.y, cx: (p[0].x + p[1].x) / 2, cy: (p[0].y + p[1].y) / 2, x0: o.x, y0: o.y };
     else start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: e.clientX, cy: e.clientY, x0: e.clientX, y0: e.clientY };
@@ -56,20 +59,27 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
     } else if (p.length === 1) {
       const dx = e.clientX - st.cx, dy = e.clientY - st.cy; moved.current = Math.max(moved.current, Math.hypot(dx, dy));
       if (zr.current.s > 1) setZ(limit(zr.current.s, st.x + dx, st.y + dy));
+      else if (images.length > 1) { // not zoomed: the picture follows the finger sideways (the side it first moves decides)
+        if (!axis.current && Math.max(Math.abs(dx), Math.abs(dy)) > 8) axis.current = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        if (axis.current === "x") setDrag(dx);
+      }
     }
   };
   const up = (e: React.PointerEvent) => {
     const had = pts.current.has(e.pointerId); pts.current.delete(e.pointerId);
     const st = start.current;
     if (had && st && pts.current.size === 0) {
-      const dx = e.clientX - st.cx, dy = e.clientY - st.cy;
-      if (zr.current.s <= 1.02 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4 && images.length > 1) go(dx < 0 ? 1 : -1);
-      else if (moved.current < 8 && e.pointerType !== "mouse") { // a double tap zooms in, and out again
-        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); last.current = 0; } else last.current = now;
+      const dx = e.clientX - st.cx, w = stage.current?.clientWidth ?? 300;
+      if (zr.current.s <= 1.02 && axis.current === "x" && images.length > 1) { // a long or a quick swipe turns the page, a short slow one snaps back
+        const quick = performance.now() - t0.current < 300 && Math.abs(dx) > 24;
+        setDrag(0); axis.current = ""; if (Math.abs(dx) > Math.min(60, w / 5) || quick) go(dx < 0 ? 1 : -1);
+      } else if (moved.current < 8 && e.pointerType !== "mouse") { // a double tap zooms in, and out again
+        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); last.current = 0; zoomedAt.current = now; } else last.current = now;
       }
       start.current = null;
-    } else if (pts.current.size === 1) { const p = [...pts.current.values()][0], o = zr.current; start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: p.x, cy: p.y, x0: p.x, y0: p.y }; }
+    } else if (pts.current.size === 1) { setDrag(0); axis.current = ""; const p = [...pts.current.values()][0], o = zr.current; start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: p.x, cy: p.y, x0: p.x, y0: p.y }; }
   };
+  const cancel = (e: React.PointerEvent) => { pts.current.delete(e.pointerId); if (!pts.current.size) { start.current = null; setDrag(0); axis.current = ""; } };
   useEffect(() => {
     const st = stage.current; if (!st) return;
     const wheel = (e: WheelEvent) => { e.preventDefault(); zoomAt(zr.current.s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); };
@@ -90,7 +100,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
   };
   const ctr = () => { const r = stage.current!.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   return (
-    <div ref={root} className="lb" data-dh-slot="lightbox" role="dialog" aria-modal="true" aria-label={`${STR.gallery}: ${im.alt}`} onKeyDown={key}>
+    <div ref={root} className="lb" data-dh-slot="lightbox" role="dialog" aria-modal="true" aria-label={`${STR.gallery}: ${im.alt}`} tabIndex={-1} onKeyDown={key}>
       <div className="lb-top">
         <span className="lb-count" aria-live="polite">{index + 1} / {images.length}</span>
         <span className="m-grow" />
@@ -99,11 +109,24 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: nu
         <button type="button" className="m-ctl lb-z" onClick={() => setZ({ s: 1, x: 0, y: 0 })} aria-label={STR.zoomReset}><Icon n="replay" /></button>
         <button type="button" className="m-ctl lb-close" onClick={onClose} aria-label={STR.close}><Icon n="close" /></button>
       </div>
-      <div className="lb-stage" ref={stage} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <img ref={img} src={im.href} alt={im.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1 ? "grab" : "zoom-in" }} onDoubleClick={(e) => zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY)} />
+      <div className="lb-stage" ref={stage} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+        <div className={`lb-track${drag ? " is-drag" : ""}`} data-dh-slot="track" style={{ transform: `translateX(calc(${-index} * (100% + var(--gallery-slide-gap)) + ${drag}px))` }}>
+          {images.map((m, k) => (
+            <div key={k} className="lb-slide" aria-hidden={k !== index}>
+              {k === index
+                ? <img ref={img} src={m.href} alt={m.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1 ? "grab" : "zoom-in" }} onDoubleClick={(e) => { if (performance.now() - zoomedAt.current > 700) zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); /* a double tap already zoomed on its pointer events; the browser's dblclick after it must not undo it */ }} />
+                : <img src={m.href} alt="" draggable={false} loading={Math.abs(k - index) < 2 ? "eager" : "lazy"} />}
+            </div>
+          ))}
+        </div>
         {images.length > 1 ? <button type="button" className="m-ctl lb-nav lb-prev" onClick={() => go(-1)} aria-label={STR.prev}><Icon n="left" size={26} /></button> : null}
         {images.length > 1 ? <button type="button" className="m-ctl lb-nav lb-next" onClick={() => go(1)} aria-label={STR.next}><Icon n="right" size={26} /></button> : null}
       </div>
+      {images.length > 1 && images.length <= MAX_DOTS ? (
+        <div className="lb-dots" data-dh-slot="dots" role="group" aria-label={`${images.length} ${STR.images}`}>
+          {images.map((m, k) => <button key={k} type="button" className="lb-dot" aria-label={`${STR.image} ${k + 1}: ${m.alt}`} aria-current={k === index ? "true" : undefined} onClick={() => onIndex(k)}><i /></button>)}
+        </div>
+      ) : null}
       <p className="lb-cap" data-dh-slot="caption"><b>{im.alt}</b>{extra(im) ? <span>{im.caption}</span> : null}</p>
     </div>
   );
@@ -125,7 +148,7 @@ function GalleryLoaded({ data: spec, stage, static: stp, hrefs, why }: PartViewP
   const refused = all.length - imgs.length;
   const rootRef = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(Math.min(Math.max(0, spec.start - 1), Math.max(0, imgs.length - 1))), [lb, setLb] = useState<number | null>(null), [drag, setDrag] = useState(0);
-  const ds = useRef<{ x: number; moved: boolean; w: number } | null>(null), openerRef = useRef<HTMLElement | null>(null);
+  const ds = useRef<{ x: number; y: number; moved: boolean; w: number; t: number; axis: "" | "x" | "y" } | null>(null), openerRef = useRef<HTMLElement | null>(null);
   const n = imgs.length;
   void stage;
   const step = (d: number) => setI((k) => (spec.loop ? (k + d + n) % n : clamp(k + d, 0, n - 1)));
@@ -140,11 +163,16 @@ function GalleryLoaded({ data: spec, stage, static: stp, hrefs, why }: PartViewP
       <div className="gl-car" data-dh-slot="carousel" role="group" aria-roledescription="carousel" aria-label={spec.title || STR.gallery}
         onKeyDown={(e) => { if (e.key === "ArrowRight") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } else if (e.key === "Home") { e.preventDefault(); setI(0); } else if (e.key === "End") { e.preventDefault(); setI(n - 1); } }}>
         <div className="gl-view" tabIndex={0} aria-live="polite"
-          onPointerDown={(e) => { ds.current = { x: e.clientX, moved: false, w: e.currentTarget.clientWidth }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
-          onPointerMove={(e) => { const s = ds.current; if (!s) return; const dx = e.clientX - s.x; if (Math.abs(dx) > 8) s.moved = true; if (s.moved) setDrag(dx); }}
-          onPointerUp={(e) => { const s = ds.current; ds.current = null; const dx = e.clientX - (s?.x ?? e.clientX); setDrag(0); if (s?.moved) { if (Math.abs(dx) > Math.min(60, s.w / 5)) step(dx < 0 ? 1 : -1); } else open(i, e.currentTarget as HTMLElement); }}
+          onPointerDown={(e) => { ds.current = { x: e.clientX, y: e.clientY, moved: false, w: e.currentTarget.clientWidth, t: performance.now(), axis: "" }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => { // the slide follows the finger once the move is mostly sideways; a mostly upward or downward move is the page's scroll
+            const s = ds.current; if (!s) return; const dx = e.clientX - s.x, dy = e.clientY - s.y;
+            if (!s.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) { s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; s.moved = true; }
+            if (s.axis === "x") setDrag(!spec.loop && ((i === 0 && dx > 0) || (i === n - 1 && dx < 0)) ? dx * 0.3 : dx); }}
+          onPointerUp={(e) => { // a long or a quick swipe goes to the next picture; a short slow one snaps back
+            const s = ds.current; ds.current = null; const dx = e.clientX - (s?.x ?? e.clientX); setDrag(0);
+            if (s?.moved) { if (s.axis === "x" && (Math.abs(dx) > Math.min(60, s.w / 5) || (performance.now() - s.t < 300 && Math.abs(dx) > 24))) step(dx < 0 ? 1 : -1); } else open(i, e.currentTarget as HTMLElement); }}
           onPointerCancel={() => { ds.current = null; setDrag(0); }}>
-          <div className={`gl-track${drag ? " is-drag" : ""}`} style={{ transform: `translateX(calc(${-i * 100}% + ${drag}px))` }}>
+          <div className={`gl-track${drag ? " is-drag" : ""}`} style={{ transform: `translateX(calc(${-i} * (100% + var(--gallery-slide-gap)) + ${drag}px))` }}>
             {imgs.map((im, k) => (
               <figure key={k} className="gl-slide" data-dh-slot="image" aria-hidden={k !== i} aria-label={`${k + 1} ${STR.of} ${n}`} aria-roledescription="slide">
                 <img src={im.href} alt={im.alt} draggable={false} loading={Math.abs(k - i) < 2 ? "eager" : "lazy"} style={spec.ratio !== "auto" ? { aspectRatio: spec.ratio.replace(":", " / ") } : undefined} />
