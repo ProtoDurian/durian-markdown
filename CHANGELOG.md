@@ -9,6 +9,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 ### Fixed: phone review
 
 - Download buttons keep their text visible after a tap and while hovered.
+- Audio skip buttons keep the seconds inside the arrow, with room to tap.
 
 ### Added: columns
 

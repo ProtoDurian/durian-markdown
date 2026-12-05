@@ -22,7 +22,9 @@
 .m-ctl:disabled { opacity: .4; cursor: default; }
 .m-ctl.has-text { padding: 0 14px 0 10px; }
 .m-ctl[aria-pressed="true"], .m-ctl[aria-expanded="true"] { background: var(--acc-soft); color: var(--acc-ink); }
-.m-ctl-n { position: absolute; font-size: 11px; font-weight: 600; line-height: 1; top: 50%; left: 50%; transform: translate(-50%, -38%); pointer-events: none; }
+.m-ctl:has(.m-ctl-n) { min-width: 44px; height: 44px; padding: 0 8px; }
+.m-ctl:has(.m-ctl-n) svg { width: 28px; height: 28px; }
+.m-ctl-n { position: absolute; font-size: 9px; font-weight: 600; line-height: 1; top: 54%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 .m-ctl svg { flex: none; }
 .dh-media :is(button, a, input, [role="slider"], [tabindex="0"], [tabindex="-1"]):focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
 .m-play { flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--on-acc); background: linear-gradient(135deg, var(--acc), var(--c4)); box-shadow: 0 6px 18px color-mix(in oklab, var(--acc) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.35); transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast); -webkit-tap-highlight-color: transparent; }

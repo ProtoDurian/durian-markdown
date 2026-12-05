@@ -44,6 +44,20 @@ async function tap(selector: string) {
   await page!.touch("touchStart", [b]); await page!.touch("touchEnd", []); await page!.sleep(250);
 }
 describe.skipIf(!withBrowser)("media controls on a phone", () => {
+  test("the skip digits fit inside the arrow ring, and touch taps seek ten seconds each way", async () => {
+    await open();
+    const shapes = await page!.eval<{ radius: number; corners: number[]; w: number; h: number }[]>(`[...document.querySelectorAll(".am .m-ctl:has(.m-ctl-n)")].map(e=>{
+      const b=e.getBoundingClientRect(),s=e.querySelector("svg").getBoundingClientRect(),n=e.querySelector(".m-ctl-n").getBoundingClientRect();
+      const cx=s.x+s.width/2,cy=s.y+s.height*13/24;
+      return {w:b.width,h:b.height,radius:s.width*(8-.9)/24,corners:[...[[n.left,n.top],[n.right,n.top],[n.left,n.bottom],[n.right,n.bottom]]].map(([x,y])=>Math.hypot(x-cx,y-cy))};
+    })`);
+    expect(shapes).toHaveLength(2);
+    for (const s of shapes) { expect(s.w).toBeGreaterThanOrEqual(44); expect(s.h).toBeGreaterThanOrEqual(44); expect(Math.max(...s.corners)).toBeLessThan(s.radius); }
+    await tap('.am [aria-label="Forward 10 seconds"]');
+    expect(await page!.eval<number>(`document.querySelector("audio").currentTime`)).toBeCloseTo(10, 0);
+    await tap('.am [aria-label="Back 10 seconds"]');
+    expect(await page!.eval<number>(`document.querySelector("audio").currentTime`)).toBeCloseTo(0, 0);
+  }, 15000);
   test("Download stays legible during hover and saves a file after a touch tap or desktop click", async () => {
     for (const width of [390, 1280]) {
       await open(width);
