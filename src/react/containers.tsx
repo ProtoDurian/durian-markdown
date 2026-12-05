@@ -1,8 +1,8 @@
-// The prose containers: :::tabs, :::accordion and :::human. Their content is any blocks, drawn by the same renderer.
+// The prose containers: :::tabs, :::accordion, :::columns and :::human. Their content is any blocks, drawn by the same renderer.
 import React, { useEffect, useRef, useState } from "react";
 import { Blocks } from "./document";
 import { useDh } from "./context";
-import type { TabsBlock, AccordionBlock, HumanBlock } from "../types";
+import type { TabsBlock, AccordionBlock, ColumnsBlock, HumanBlock } from "../types";
 
 export function TabsPart({ block }: { block: TabsBlock }) {
   const [i, setI] = useState(0);
@@ -36,6 +36,19 @@ export function AccordionPart({ block }: { block: AccordionBlock }) {
   const ref = useRef<HTMLDivElement>(null);
   usePrintOpen(ref);
   return <div className="accordion" ref={ref}>{block.items.map((it, k) => <details key={k} className="acc-item" id={it.id}><summary>{it.title}</summary><div className="acc-body"><Blocks blocks={it.body} /></div></details>)}</div>;
+}
+/** Free content side by side. base.css stacks the columns in order when the box is narrow (a phone), so the grid's
+ *  template is the only style here: the author's shares as whole numbers (columnWidths checked them). */
+export function ColumnsPart({ block }: { block: ColumnsBlock }) {
+  const n = block.items.length;
+  const even = block.widths.every((w) => w === block.widths[0]);
+  return (
+    <div className="columns" data-n={Math.min(n, 4)}>
+      <div className="cols" style={even ? undefined : { gridTemplateColumns: block.widths.map((w) => `minmax(0, ${Math.max(1, Math.min(9, Math.round(w)))}fr)`).join(" ") }}>
+        {block.items.map((it, k) => <div key={k} className="column"><Blocks blocks={it.body} /></div>)}
+      </div>
+    </div>
+  );
 }
 export function HumanPart({ block }: { block: HumanBlock }) {
   const { ui, llmPeek } = useDh();

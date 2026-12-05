@@ -30,7 +30,7 @@ says so there). To move: read the CHANGELOG entries between your tag and the new
 | `durian-markdown/react` | React 18 or 19 | `DhDocument` (every part), each part component, `DEFAULT_SLOTS`, `UI` |
 | `durian-markdown/react/strict` | React, under Trusted Types | `DhDocument` with every part; no HTML-string sink |
 | `durian-markdown/react/document` | React | `DocumentView`: the document with only the parts you pass |
-| `durian-markdown/react/<part>` | React | one part: `terminal`, `filetree`, `editor`, `codewalk`, `chart`, `animation`, `tierlist`, `alignment`, `containers` (tabs, accordion, human), `markdown` |
+| `durian-markdown/react/<part>` | React | one part: `terminal`, `filetree`, `editor`, `codewalk`, `chart`, `animation`, `tierlist`, `alignment`, `containers` (tabs, accordion, columns, human), `markdown` |
 | `durian-markdown/react/reference` | React | `ReferenceChip`, `ReferencePart`, `SvgPart`, `InteractiveStill` (the reference looks; every `DhDocument` already has them) |
 | `durian-markdown/react/interactive` | browser | `InteractivePart`, `InteractivePartProps`, `interactiveFrame()`, `IX_FRAME_CSP`, `IX_LIMITS`, `IX_TOKENS`; the srcdoc path alone creates a Trusted Types policy (`dh-interactive`) |
 | `durian-markdown/react/hydrate` | browser | `hydrateDocument`, `renderDocument`, `readDocument`, `documentJson` |

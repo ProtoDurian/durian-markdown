@@ -376,11 +376,13 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--wh1184` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 | `--wh1200` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 
-## Shape, type, space and motion (32 tokens)
+## Shape, type, space and motion (34 tokens)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
 | `--col` | animation tones: one colour per role, the same on every page; read by .page, .page.has-side | `46rem` | `46rem` |
+| `--cols-gap` | columns: space between columns side by side; read by .cols | `var(--s-6)` | `var(--s-6)` |
+| `--cols-stack-gap` | columns: space between columns stacked on a phone; read by .cols | `var(--s-5)` | `var(--s-5)` |
 | `--dur` | motion; read by .st-panel.is-active.is-fresh | `320ms` | `320ms` |
 | `--dur-fast` | motion; read by .st-dot::after, .card | `160ms` | `160ms` |
 | `--ease` | motion; read by .fx-row.is-new, .scn-chip-t, .st-panel.is-active.is-fresh | `cubic-bezier(.2, .75, .25, 1)` | `cubic-bezier(.2, .75, .25, 1)` |
@@ -440,7 +442,7 @@ Not theme tokens: `--ar`, `--d`, `--i`, `--lw`, `--pct`, `--rows`, `--t`, `--t-i
 | `.dh-doc[data-theme="dark"]` | this document in dark |
 | `figure.part.part-<type>`, `[data-dh-part="<type>"]` | the frame around each part (`terminal`, `chart`, `animation`, a host block's name ...) |
 | `.term`, `.fx`, `.ide`, `.cw`, `.chart`, `.scn`, `.tl`, `.al` | the terminal, file tree, editor, code walk, chart, animation stage, tier list, alignment grid |
-| `.tabs`, `.tab-bar`, `.tab-panel`, `.accordion`, `.acc-item`, `.human` | the containers |
+| `.tabs`, `.tab-bar`, `.tab-panel`, `.accordion`, `.acc-item`, `.columns`, `.cols`, `.column`, `.human` | the containers |
 | `.ctl`, `.btn`, `.btn-go`, `.ctl-range` | the step controls (Back, Play, the slider, Next) |
 | `.callout.callout-<kind>` | callouts (`note`, `tip`, `important`, `warn`, `security`); a note about the whole page is a callout under the title |
 | `.dh-turn` | a block with no height at the top of a part: where the hydration queue finds the part on the page |

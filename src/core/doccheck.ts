@@ -6,7 +6,7 @@ import { yamlParse, chargeYaml } from "../host/yaml";
 // Format version 3: parts are fenced blocks (```terminal ...) or containers (:::tabs ...); see SPEC.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "../host/fs";
 import { dirname, join, relative, resolve } from "../host/path";
-import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles } from "./dh-lib";
+import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem } from "./dh-lib";
 import { parseDefs } from "./expr";
 import { BudgetError, partBudget } from "./budget";
 import { chartRoom, briefJson } from "./chart";
@@ -124,7 +124,7 @@ function checkDoc(doc: Doc, src: string | undefined, issues: Issue[]) {
   const checkPart = (p: PartNode, ctx: Ctx) => {
     partsSeen++;
     const def = PARTS[p.name];
-    if (!def) { err(p.line, "parts known", `unknown container ":::${p.name}" (containers: tabs, accordion, human, llm; data parts are fenced blocks: \`\`\`terminal, \`\`\`filetree, \`\`\`editor, \`\`\`codewalk, \`\`\`chart, \`\`\`tierlist, \`\`\`alignment, \`\`\`animation)`); return; }
+    if (!def) { err(p.line, "parts known", `unknown container ":::${p.name}" (containers: tabs, accordion, columns, human, llm; data parts are fenced blocks: \`\`\`terminal, \`\`\`filetree, \`\`\`editor, \`\`\`codewalk, \`\`\`chart, \`\`\`tierlist, \`\`\`alignment, \`\`\`animation)`); return; }
     if (p.attrs.id) { if (ids.has(p.attrs.id)) err(p.line, "part data", `id "${p.attrs.id}" is used twice (first at line ${ids.get(p.attrs.id)})`); else ids.set(p.attrs.id, p.line); }
     if (p.steps.length && !def.steps) err(p.steps[0].line, "part data", `${p.name} takes no @step lines`);
     // an editor shows the files as they are before its first edit, so one edit is two states; any other part needs 2 steps or none (a composed stage says so itself, once)
@@ -250,6 +250,14 @@ function checkPartData(doc: Doc, p: PartNode, err: (l: number, m: string) => voi
     case "terminal": { const st = terminalSteps(p); if (!st.length || !st.some((x) => x.lines.length)) err(p.line, `terminal is empty`); if (p.steps.length && p.head.trim()) err(p.line, "terminal: with @step lines, put every line under a step"); break; }
     case "tabs": if (p.items.length < 2) err(p.line, `tabs needs at least 2 headings inside (one per tab)`); break;
     case "accordion": if (!p.items.length) err(p.line, `accordion needs at least 1 heading inside (one per row)`); break;
+    case "columns": {
+      if (p.items.length < 2) err(p.line, `columns needs at least 2 columns: put a line --- between them`);
+      else if (p.items.length > MAX_COLUMNS) err(p.line, `columns has ${p.items.length} columns; at most ${MAX_COLUMNS} (they get too narrow to read): split it, or use a table or a comparison`);
+      p.items.forEach((it, k) => { if (!it.nodes.length) err(it.line, `column ${k + 1} of ${p.items.length} is empty`); });
+      const w = columnWidthsProblem(p.attrs.widths, p.items.length); if (w) err(p.line, `columns: ${w}`);
+      for (const a of Object.keys(p.attrs)) if (a !== "id" && a !== "widths" && a !== "llm") err(p.line, `columns takes #id and widths= only, not "${a}"`);
+      break;
+    }
   }
 }
 function checkTranslation(doc: Doc, issues: Issue[]) {

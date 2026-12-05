@@ -16,7 +16,7 @@ import { isStagePart, stageOf, stageTexts } from "./core/stage-part";
 import { BudgetError as StageBudgetError } from "./core/stage-budget";
 import { pageBudget, withBudget } from "./core/budget";
 import { animPageBudget, withAnimBudget, animOverMessage } from "./core/work";
-import { stepTextSize } from "./core/dh-lib";
+import { stepTextSize, columnWidths } from "./core/dh-lib";
 import { withEngine, engineTexts } from "./engine/page";
 import type { EngineMode } from "./engine/bridge";
 import { diagramOf } from "./core/diagrams";
@@ -277,6 +277,7 @@ function parseWith(text: string, opts: ParseOptions): Document {
           const items = p.items.map((it, k) => (countHeading(it.heading, ctx), { title: it.title, id: `${p.attrs.id ? idPrefix + p.attrs.id : `${idPrefix}${p.name}-${p.line}`}-${k}`, body: walk(it.nodes) }));
           return { type: p.name, items, ...base(p) } as Block;
         }
+        if (p.name === "columns") return { type: "columns", widths: columnWidths(p.attrs.widths, p.items.length), items: p.items.map((it) => ({ body: walk(it.nodes) })), ...base(p) } as Block;
         if (p.name === "human") return { type: "human", body: walk(p.nodes), ...base(p) } as Block;
         return refuse(p, `:::${p.name} stands alone here`);
       }
@@ -405,7 +406,7 @@ function fillTocs(blocks: Block[], heads: { depth: number; text: string; id: str
         }
         listed += n;
         b.items = u.match.slice(s[from], s[to]);
-      } else if (b.type === "tabs" || b.type === "accordion") b.items.forEach((it) => visit(it.body));
+      } else if (b.type === "tabs" || b.type === "accordion" || b.type === "columns") b.items.forEach((it) => visit(it.body));
       else if (b.type === "human") visit(b.body);
     });
   };

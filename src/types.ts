@@ -65,6 +65,9 @@ export interface AlignmentBlock extends PartBase { type: "alignment"; align: Ali
 
 export interface TabsBlock extends PartBase { type: "tabs"; items: { title: string; id: string; body: Block[] }[] }
 export interface AccordionBlock extends PartBase { type: "accordion"; items: { title: string; id: string; body: Block[] }[] }
+/** Free content side by side (format 12, 0.8.2): one item per column; `widths` holds one share per column (all 1 unless the
+ *  author wrote widths=2:1). On a narrow page the columns stack in order. */
+export interface ColumnsBlock extends PartBase { type: "columns"; widths: number[]; items: { body: Block[] }[] }
 export interface HumanBlock extends PartBase { type: "human"; body: Block[] }
 
 /** A part that went over a cap, failed to parse, or is not allowed: shown as a clear message instead of the part. */
@@ -95,7 +98,7 @@ export type { FolderPartName, FolderPartData, PartBlock };
 
 export type Block =
   | MarkdownBlock | TocBlock | TerminalBlock | FileTreeBlock | EditorBlock | CodeWalkBlock | ChartBlock
-  | AnimationBlock | DiagramBlock | TierListBlock | AlignmentBlock | TabsBlock | AccordionBlock | HumanBlock | ErrorBlock | HostBlock | FolderBlock
+  | AnimationBlock | DiagramBlock | TierListBlock | AlignmentBlock | TabsBlock | AccordionBlock | ColumnsBlock | HumanBlock | ErrorBlock | HostBlock | FolderBlock
   | ReferenceBlock | SvgBlock | InteractiveBlock;
 export type BlockType = Block["type"];
 

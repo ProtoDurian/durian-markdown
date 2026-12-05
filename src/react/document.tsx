@@ -93,7 +93,7 @@ export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
     if (b.type === "human") { const C = components.human; return C ? <C key={i} block={b} /> : <Fallback key={i} block={b} />; }
     const C = (b.type === "host" ? HostPart : components[b.type]) as React.ComponentType<{ block: Block }> | undefined;
     const part = C ? <C block={b} /> : <Fallback block={b} />;
-    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" ? <Turn>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
+    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
   })}</>;
 }
 

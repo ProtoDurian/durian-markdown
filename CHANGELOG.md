@@ -4,6 +4,17 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.8.2 (in progress)
+
+### Added: columns
+
+- **`:::columns`**: free content side by side, not a table. A line `---` starts the next column (2 to 4); `widths=2:1`
+  gives the shares. On a narrow box (a phone, a narrow pane) the columns stack in order, full width; 3 or 4 columns go to
+  2 a row first. CSS only (a size container), so nothing moves on load. The LLM reads each column's content in order,
+  with a line `---` between columns. doccheck names fewer than 2 or more than 4 columns, an empty column, a wrong
+  `widths=` and an unknown attribute. New: `ColumnsBlock`, `ColumnsPart` (`durian-markdown/react/containers`), the
+  tokens `--cols-gap` and `--cols-stack-gap`. Format stays 12: an older parser reports `:::columns` as an unknown container.
+
 ## 0.8.1
 
 Fixes found while putting real pages on 0.8.0. No new author word: every page that reads in 0.8.0 reads the same.
