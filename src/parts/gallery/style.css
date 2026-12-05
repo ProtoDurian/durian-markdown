@@ -3,6 +3,7 @@
 :root {
   --gallery-radius: var(--r-m);
   --gallery-gap: var(--s-3);
+  --gallery-slide-gap: var(--gallery-gap); /* the space between two slides of a carousel, in the page and full screen (0 = flush) */
   --gallery-caption: var(--muted);
   --gallery-lightbox-bg: rgba(0, 0, 0, .92);
 }
@@ -25,7 +26,7 @@
 .gl-car { position: relative; }
 .gl-view { overflow: hidden; border-radius: var(--gallery-radius); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .gl-view:active { cursor: grabbing; }
-.gl-track { display: flex; transition: transform var(--dur-slow) var(--ease); will-change: transform; }
+.gl-track { display: flex; gap: var(--gallery-slide-gap); transition: transform var(--dur-slow) var(--ease); will-change: transform; }
 .gl-track.is-drag { transition: none; }
 .gl-slide { flex: 0 0 100%; min-width: 0; }
 .gl-slide img { border-radius: var(--gallery-radius); }
@@ -35,13 +36,24 @@
 .gl-dot { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .gl-dot i { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); transition: width var(--dur) var(--ease), background var(--dur-fast); }
 .gl-dot[aria-current="true"] i { width: 22px; border-radius: 4px; background: var(--acc); }
-.lb { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--gallery-lightbox-bg); color: rgb(255 255 255); animation: lb-in var(--dur) var(--ease) both; }
+.lb { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--gallery-lightbox-bg); color: rgb(255 255 255); animation: lb-in var(--dur) var(--ease) both; }
 @keyframes lb-in { from { opacity: 0; } }
+.lb:focus { outline: none; }
 .lb-top { display: flex; align-items: center; gap: 6px; padding: 10px 12px; }
 .lb-count { font-size: 14px; font-variant-numeric: tabular-nums; opacity: .85; padding-left: 6px; }
 .lb .m-ctl { background: rgba(255,255,255,.12); color: rgb(255 255 255); } .lb .m-ctl:hover:not(:disabled) { background: rgba(255,255,255,.24); }
 .lb-stage { position: relative; display: grid; place-items: center; overflow: hidden; touch-action: none; min-height: 0; }
-.lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; transform-origin: 50% 50%; will-change: transform; }
+.lb-track { position: absolute; inset: 0; display: flex; gap: var(--gallery-slide-gap); transition: transform var(--dur-slow) var(--ease); will-change: transform; }
+.lb-track.is-drag { transition: none; }
+.lb-slide { flex: 0 0 100%; min-width: 0; height: 100%; display: grid; place-items: center; }
+.lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; transform-origin: 50% 50%; }
+.lb-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; padding: 4px 12px 0; }
+.lb-dot { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.lb-dot i { display: block; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); transition: width var(--dur) var(--ease), background var(--dur-fast); }
+.lb-dot[aria-current="true"] i { width: 22px; border-radius: 4px; background: rgb(255 255 255); }
+.lb-dot:focus-visible { outline: 2px solid rgb(255 255 255); outline-offset: -4px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .gl-track, .lb-track { transition: none; } }
+[data-dh-motion="off"] .gl-track, [data-dh-motion="off"] .lb-track { transition: none; }
 .lb-nav { position: absolute; top: calc(50% - 22px); width: 48px; height: 48px; padding: 0; } .lb-prev { left: 12px; } .lb-next { right: 12px; }
 .lb-cap { margin: 0; padding: 10px 16px 18px; text-align: center; font-size: 14.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
 .lb-cap b { font-weight: 600; } .lb-cap span { opacity: .8; }
