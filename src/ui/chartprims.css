@@ -95,8 +95,8 @@
 .chart-frame { position: relative; max-width: none; }
 .chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
-.chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
-.chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: hover) { .chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } } /* no sticky tint after a tap */
 .chart-mark:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 1px); }
 .chart-mark[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 12%, transparent); }
 .chart-mark-key { border-radius: 6px; }
@@ -112,6 +112,13 @@
 @media print { .chart-marks { display: none; } }
 /* a number on a heat cell: the page colour on the strong end, the ink on the weak, in both themes */
 .xy-num.xy-on-dark { fill: var(--surface); }
+/* a mark with its own tap shape (a sunburst's arc): the box is clipped to the shape, so the hover and focus are painted on the shape too (an outline would be clipped); a helper shape (z 2) for an arc too thin for a finger lies over the big arcs (z 1) and under the thin arcs themselves (z 3): a tap near a thin arc counts for it, a tap on a thin arc is that arc */
+.chart-mark-shaped { border-radius: 0; touch-action: manipulation; }
+.chart-mark-shaped:focus-visible { outline: none; background: color-mix(in oklab, var(--acc) 34%, transparent); }
+.chart-mark-shaped[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 22%, transparent); }
+.chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: hover) and (pointer: fine) { .chart-mark-help { display: none; } } /* a mouse needs no bigger shape: the big arc under it keeps its hover and click (review S1) */
+.chart-mark-up { border-radius: 50%; }
 /* ---- kinds/axis-kinds.css ---- */
 /* Histogram, boxplot, violin, funnel, waterfall as engine primitives. Page tokens only (var(--...)), light and dark follow them.
    The renderer paints roles and tones; these classes add what a role cannot say: the soft fills of a box, a violin and a funnel

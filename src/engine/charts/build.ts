@@ -8,7 +8,7 @@ import { kindBuild, kindHeight, kindWidth, KIND_NAMES, type KMark } from "./kind
 import { RADIAL_KINDS } from "./legacy";
 
 /** a popover place: `kind` says what it is; `series` a key item's series; `zoom` a tree's node to open; `skip` is not walked by the arrow keys */
-export type PMark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean };
+export type PMark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string } };
 export type BuildCtx = Omit<ChartCtx, "step" | "prev" | "max" | "lit"> & Partial<Pick<ChartCtx, "step" | "prev" | "max" | "lit">> & { zoom?: number };
 export const XY_NAMES: string[] = ["bar", "line", "area", "scatter", "bubble", "candlestick", "heatmap"];
 export const isKindsChart = (k: string): boolean => KIND_NAMES.includes(k as ChartKind);

@@ -124,7 +124,7 @@ Not theme tokens: ${[...INTERNAL].filter((t) => used.has(t)).map((t) => `\`${t}\
 | \`.dh-doc[data-theme="dark"]\` | this document in dark |
 | \`figure.part.part-<type>\`, \`[data-dh-part="<type>"]\` | the frame around each part (\`terminal\`, \`chart\`, \`animation\`, a host block's name ...) |
 | \`.term\`, \`.fx\`, \`.ide\`, \`.cw\`, \`.chart\`, \`.scn\`, \`.tl\`, \`.al\` | the terminal, file tree, editor, code walk, chart, animation stage, tier list, alignment grid |
-| \`.tabs\`, \`.tab-bar\`, \`.tab-panel\`, \`.accordion\`, \`.acc-item\`, \`.human\` | the containers |
+| \`.tabs\`, \`.tab-bar\`, \`.tab-panel\`, \`.accordion\`, \`.acc-item\`, \`.columns\`, \`.cols\`, \`.column\`, \`.human\` | the containers |
 | \`.ctl\`, \`.btn\`, \`.btn-go\`, \`.ctl-range\` | the step controls (Back, Play, the slider, Next) |
 | \`.callout.callout-<kind>\` | callouts (\`note\`, \`tip\`, \`important\`, \`warn\`, \`security\`); a note about the whole page is a callout under the title |
 | \`.dh-turn\` | a block with no height at the top of a part: where the hydration queue finds the part on the page |

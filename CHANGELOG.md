@@ -4,6 +4,38 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.9.0
+
+A new part, `:::columns`, and Kirin's phone review of 0.8.1: fixes found with WebKit iPhone emulation and Chromium Android
+emulation (touch taps and swipes), tested there and in real Chrome. Every page that reads in 0.8.1 reads the same; a page
+with `:::columns` needs 0.9.0 (0.8.1 reports it as an unknown container). The format stays version 12.
+
+### Fixed: phone review
+
+- **Comparison matrix, phone:** the option names no longer slide over the fixed criterion column when you scroll the matrix sideways. The empty corner cell now stays fixed too, and covers them.
+- **Calendar, phone:** a tap anywhere in a month cell now picks that day, not only on the day number.
+- **Sunburst chart, phone:** a tap now lands on the ring under the finger, not on a neighbour. Every ring can be tapped, also the thin ones that had no tap at all. A ring too thin for a finger takes a tap just beside it. A tap on the centre goes up one level. No double-tap zoom on the chart marks.
+- **Cards on a tap (charts, comparison notes, flame, Sankey, Gantt and others):** a press held a little long, or a browser that sends the click late, no longer closes the card the same tap opened ("every second tap works"). The next tap closes it; Enter on a card open a while still closes it.
+- **Download button, phone:** the button keeps its text visible after a tap and while hovered.
+- **Audio, phone:** the skip buttons keep the seconds inside the arrow, with room to tap.
+- **Video, phone:** seeking has a larger touch target and space above the home bar in full screen. Browsers without element full screen expand the same player within the page; older Safari can use its native video player after the file is ready.
+- **PDF:** a dropped load gets one automatic retry. If it still fails, a Try again button lets the reader reload it.
+- **Carousel in full screen kept only a "3 / 4" counter.** The dots are back beside it (up to 24 pictures; more, and the counter alone). A dot goes to its picture. A grid opened full screen has them too.
+- **Carousel: the slide now moves in full screen, too.** In the page the slide already followed the finger. In full screen the picture changed at once; now it follows the finger, settles on a long or quick swipe, and snaps back on a short slow one. The arrow keys, Back and Next, and the dots slide in both views. A mostly vertical swipe is left to the page's scroll. At the first or last picture (no `loop`) the slide pulls back a little. `motion="off"` and the reader's reduce-motion setting change at once.
+- **Carousel slides sat flush against each other.** There is a small gap now: the new token `--gallery-slide-gap` (follows `--gallery-gap`; `0` is flush again).
+- **Full screen: a double tap on a phone zoomed in and straight out again** (the tap's own events zoomed, then the browser's double-click event zoomed back). It zooms once now.
+- **Full screen: Esc and the arrow keys stopped working after a tap on the picture** (the focus fell to the page). The dialog holds the focus now.
+- **Touch review before release:** in the page a video's seek band stays as in 0.8.1 (28 px, a vertical swipe on it scrolls the page); only full screen has the 44 px band. A tapped day or chart mark keeps no hover tint. The sunburst's bigger tap shapes are for touch only. The full-screen control row wraps on a narrow phone instead of cutting the last button. Map, calendar-chip and Venn cards get the late-click fix too.
+
+### Added: columns
+
+- **`:::columns`**: free content side by side, not a table. A line `---` starts the next column (2 to 4); `widths=2:1`
+  gives the shares. On a narrow box (a phone, a narrow pane) the columns stack in order, full width; 3 or 4 columns go to
+  2 a row first. CSS only (a size container), so nothing moves on load. The LLM reads each column's content in order,
+  with a line `---` between columns. doccheck names fewer than 2 or more than 4 columns, an empty column, a wrong
+  `widths=` and an unknown attribute. New: `ColumnsBlock`, `ColumnsPart` (`durian-markdown/react/containers`), the
+  tokens `--cols-gap` and `--cols-stack-gap`. Format stays 12: an older parser reports `:::columns` as an unknown container.
+
 ## 0.8.1
 
 Fixes found while putting real pages on 0.8.0. No new author word: every page that reads in 0.8.0 reads the same.
@@ -71,8 +103,6 @@ One engine draws every animation, and the page format is 12 (from the "Changed: 
 ### Docs
 
 - SPEC.md section 7 describes the chart time axis the code draws (`x: { scale: time }`); ADOPT.md no longer names a stale latest release in its install lines; README.md states the MIT licence.
-
-
 
 ### Added: format 12 and `dh migrate` (SPEC.md 6.16, ENGINE.md)
 

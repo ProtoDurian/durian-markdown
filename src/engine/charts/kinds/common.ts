@@ -7,7 +7,9 @@ import type { ChartCtx, ChartDraw, ChartKind, ChartSpec, Prim, Rect } from "../.
 import { llmText, type View } from "../../../parts/chart-kinds/compute";
 
 /** a place the popover opens on, in the order the arrow keys walk them */
-export interface KMark { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; /** treemap and sunburst: a click opens this node (the tree's id) */ zoom?: number; /** a mark the arrow keys skip (a whole-plot pick area) */ skip?: boolean }
+export interface KMark { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; /** treemap and sunburst: a click opens this node (the tree's id) */ zoom?: number; /** a mark the arrow keys skip (a whole-plot pick area) */ skip?: boolean;
+  /** the shape that takes the tap, as an SVG path d in the mark's own box (origin at rect.x, rect.y): a ring slice takes a tap on the slice, not on its box; absent = the whole box */ hit?: string;
+  /** a bigger shape under the others for a mark too small for a finger: a tap on it counts as a tap on the mark (same path form, with its own box) */ help?: { rect: Rect; hit: string } }
 export interface KBuilt { prims: Prim[]; marks: KMark[] }
 /** what a kind gets besides the common ChartCtx: the node a tree is zoomed to (treemap, sunburst), the day a calendar is scrolled to */
 export type KCtx = ChartCtx & { zoom?: number; at?: number };

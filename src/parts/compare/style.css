@@ -17,13 +17,14 @@
 .cmp-table th, .cmp-table td { padding: 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); background: var(--surface); }
 .cmp-table tbody tr:last-child > * { border-bottom: 0; }
 .cmp-table thead th { background: var(--compare-head-bg); border-bottom: 1px solid var(--line-2); padding: 12px 14px 10px; vertical-align: bottom; min-width: var(--compare-col-min); max-width: 220px; border-top: 3px solid var(--compare-opt, var(--line-2)); position: relative; }
-.cmp-table thead th.cmp-corner { min-width: 0; border-top-color: transparent; }
+/* the corner stays pinned over the scrolled option names: it must out-rank `.cmp-table thead th` (position: relative), or it scrolls away and the option names slide over the pinned criterion column */
+.cmp-table thead th.cmp-corner { min-width: 0; border-top-color: transparent; position: sticky; left: 0; z-index: 3; }
 .cmp-opt-name { display: block; font: 600 var(--fs-s) var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
 .cmp-wins { display: inline-flex; margin-top: 4px; font: 500 var(--fs-xs) var(--font-sans); color: var(--good-ink); background: var(--good-soft); border-radius: var(--r-pill); padding: 1px 8px; }
 .cmp-opt[data-most] .cmp-wins { background: var(--good); color: var(--on-acc); }
 .cmp-flag { display: inline-block; margin-bottom: 6px; font: 600 11px/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--on-acc); background: var(--compare-pick-border); border-radius: var(--r-pill); padding: 4px 9px; }
 .cmp-table th.cmp-crit { font-weight: 500; color: var(--ink); padding: 12px 14px; min-width: 120px; position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: 1px 0 0 var(--line); overflow-wrap: anywhere; }
-.cmp-corner { position: sticky; left: 0; z-index: 3; box-shadow: 1px 0 0 var(--line); }
+.cmp-corner { box-shadow: 1px 0 0 var(--line); }
 .cmp-lower { display: block; font: 400 var(--fs-xs) var(--font-sans); color: var(--muted); }
 .cmp-table td { min-width: var(--compare-col-min); }
 .cmp-table td[data-pick], .cmp-table th.cmp-opt[data-pick] { background: var(--compare-pick-bg); }

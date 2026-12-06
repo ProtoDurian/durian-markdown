@@ -120,11 +120,11 @@ function locate(written: string, bases: { dir: string; root: string }[], fs: Fil
   return null;
 }
 
-/** every part block of a page, also inside tabs, accordions and human blocks */
+/** every part block of a page, also inside tabs, accordions, columns and human blocks */
 function* partBlocks(blocks: Block[]): Generator<Block> {
   for (const b of blocks) {
     yield b;
-    if (b.type === "tabs" || b.type === "accordion") for (const it of b.items) yield* partBlocks(it.body);
+    if (b.type === "tabs" || b.type === "accordion" || b.type === "columns") for (const it of b.items) yield* partBlocks(it.body);
     else if (b.type === "human") yield* partBlocks(b.body);
   }
 }

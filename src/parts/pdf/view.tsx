@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Budget, partLimitsOf } from "../../core/budget";
 import type { PartViewProps } from "../types";
 import { Icon, STR, clamp, useMediaUrl } from "../downloads/media-ui";
-import { mediaBytes } from "../downloads/media-fetch";
+import { pdfBytes } from "./load";
 import { useClaims, useMediaVia } from "../../react/media-loader";
 import type { PdfSpec } from "./part";
 import { useStatic } from "../kit/static";
@@ -102,16 +102,18 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
   const [mode, setMode] = useState<"fitw" | "fitp" | number>("fitw"), [box, setBox] = useState({ w: 0, h: 0 }), [dims, setDims] = useState<Record<number, { w: number; h: number }>>({});
   const [outline, setOutline] = useState<OutlineItem[]>([]), [showOutline, setShowOutline] = useState(false), [q, setQ] = useState(""), [hits, setHits] = useState<Hit[]>([]), [hitI, setHitI] = useState(0), [busy, setBusy] = useState(false), [searching, setSearching] = useState(false);
   const [view, setView] = useState(spec.view), [ready, setReady] = useState(false);
+  const [retry, setRetry] = useState(0);
   const h = H[spec.height as keyof typeof H] ?? 560;
   const texts = useRef<Record<number, string[]>>({}), sw = useRef<{ x: number; y: number } | null>(null);
 
   // ---- load: fetch the file ourselves, check the caps, then let pdf.js read it
   useEffect(() => {
     let dead = false, task: any = null; const controller = new AbortController();
+    setErr(""); setReady(false); setDoc(null); setN(0);
     (async () => {
       try {
         if (!src) throw new Error(STR.addressRefused);
-        const buf = await mediaBytes(src, caps.bytes, controller.signal, via(spec.src, "pdf"));
+        const buf = await pdfBytes(src, caps.bytes, controller.signal, via(spec.src, "pdf"));
         if (dead) return;
         const lj = await lib(); if (dead) return;
         task = lj.getDocument({ data: buf, isEvalSupported: false, enableScripting: false, useWorkerFetch: false, verbosity: 0 });
@@ -127,7 +129,7 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
       } catch (e: any) { if (!dead) setErr(`${spec.src}: ${e?.message ?? e}`); }
     })();
     return () => { dead = true; controller.abort(); try { task?.destroy(); } catch {} };
-  }, [src, caps]); // eslint-disable-line
+  }, [src, caps, retry]); // eslint-disable-line
   useEffect(() => {
     const el = body.current; if (!el) return;
     const ro = new ResizeObserver(() => setBox({ w: pages.current?.clientWidth ?? el.clientWidth, h: pages.current?.clientHeight ?? el.clientHeight })); ro.observe(el); if (pages.current) ro.observe(pages.current);
@@ -222,7 +224,7 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
           {ready && doc ? list.map((k) => <PageView key={`${k}-${scale.toFixed(3)}`} doc={doc} num={k} scale={scale} pdfjs={pdfjs} hits={hits} cur={cur} size={{ w: (dims[k] ?? first).w * scale, h: (dims[k] ?? first).h * scale }} onSize={onSize} eager={view === "page"} rootEl={pages.current} />) : <p className="pv-load">{err ? "" : STR.loading}</p>}
         </div>
       </div>
-      {err ? <p className="m-err" role="alert">{err}</p> : note ? <p className="m-note">{note}</p> : null}
+      {err ? <p className="m-err pv-error" role="alert"><span>{err}</span><button type="button" className="m-ctl" onClick={() => setRetry(r => r + 1)}>Try again</button></p> : note ? <p className="m-note">{note}</p> : null}
     </div>
   );
 }

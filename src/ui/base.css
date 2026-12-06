@@ -271,6 +271,23 @@ figure.part { margin-inline: 0; }
 .acc-item summary { cursor: pointer; padding: 12px 16px; font-weight: 500; color: var(--ink); }
 .acc-body { padding: 0 16px 6px; }
 
+/* columns: free content side by side. The box is a size container, so the columns stack by the room they have (a phone, a
+   narrow pane, a print sheet), not by the window: 2 columns stack below 560px; 3 or 4 go to 2 a row below 760px, then stack.
+   An author's widths= is an inline grid template; the narrow rules outrank it (!important), so a phone never keeps it. */
+:root {
+  --cols-gap: var(--s-6); /* space between columns side by side */
+  --cols-stack-gap: var(--s-5); /* space between columns stacked on a phone */
+}
+.columns { container-type: inline-size; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--cols-gap); row-gap: var(--cols-stack-gap); align-items: start; }
+.columns[data-n="3"] > .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.columns[data-n="4"] > .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.column { min-width: 0; }
+.column > :first-child { margin-top: 0; }
+.column > :last-child { margin-bottom: 0; }
+@container (max-width: 759px) { .columns[data-n="3"] > .cols, .columns[data-n="4"] > .cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@container (max-width: 559px) { .columns[data-n] > .cols { grid-template-columns: minmax(0, 1fr) !important; } } /* as specific as the rule above, and after it: a phone stacks every set */
+
 /* human-only segments */
 .human { margin: 32px 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--acc-soft); }
 .human-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-xs); color: var(--faint); margin-bottom: 10px; font-weight: 400; }

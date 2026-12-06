@@ -2,7 +2,7 @@
 
 > Format version 12 (0.8.0). Version 11 is the SPEC.md of tag v0.7.0, version 10 is the SPEC.md of tag v0.6.2, version 9 is in SPEC.v9.md, version 8 in SPEC.v8.md, version 7 in SPEC.v7.md, version 6 in SPEC.v6.md, version 5 in SPEC.v5.md, version 4 in SPEC.v4.md, version 3 in SPEC.v3.md, version 2 in SPEC.v2.md.
 
-**Answer first.** DurianMarkdown is plain Markdown plus a few parts. Plain Markdown is used wherever it already says the thing. A part with data is a fenced code block whose info string names the part (```` ```terminal ````, ```` ```animation ````). A part that holds prose is one of four containers (`:::tabs`, `:::accordion`, `:::human`, `:::llm`). Steps are not a part: any part becomes step by step when it holds `@step` lines. An animation is one engine for everything: entities, layouts, a camera the reader can move, and steps (section 6). The same scene draws flat (2D) or in 3D, where its layers can be split apart and zoomed into (section 6.9). Every size, colour and placement on the stage comes from a small design system (section 6.10). The LLM view takes the wrapper off and keeps the content; only a chart (its data, as a table), a tier list (one line per tier), an alignment grid (a table of cells or points) and an animation (what it starts with, then its captions) get something in their place.
+**Answer first.** DurianMarkdown is plain Markdown plus a few parts. Plain Markdown is used wherever it already says the thing. A part with data is a fenced code block whose info string names the part (```` ```terminal ````, ```` ```animation ````). A part that holds prose is one of five containers (`:::tabs`, `:::accordion`, `:::columns`, `:::human`, `:::llm`). Steps are not a part: any part becomes step by step when it holds `@step` lines. An animation is one engine for everything: entities, layouts, a camera the reader can move, and steps (section 6). The same scene draws flat (2D) or in 3D, where its layers can be split apart and zoomed into (section 6.9). Every size, colour and placement on the stage comes from a small design system (section 6.10). The LLM view takes the wrapper off and keeps the content; only a chart (its data, as a table), a tier list (one line per tier), an alignment grid (a table of cells or points) and an animation (what it starts with, then its captions) get something in their place.
 
 People write one source file (`.dh.md`; a page with no part stays `.md`). A person reads the rich page made from it; an LLM reads the LLM view, which `dh llm` writes from the same source. The `dh` tool only parses and writes; every check is doccheck's.
 
@@ -23,7 +23,7 @@ On the stateless replay article: source about 5,200 tokens, what a person reads 
 
 - **Parts with data** are `terminal` (also written `console` or `shellsession`), `filetree`, `editor`, `codewalk`, `chart` and `animation`. Any other fence (```` ```ts ````, ```` ```diff ````) is a plain code block. On any Markdown viewer (GitHub, an editor) a part still shows as readable text.
 - **The info string** after the part name may carry `#id`, `key=value` or `key="two words"`. Ids are optional: give one only when something links to the part.
-- **Containers** do not nest. Inside `:::tabs` and `:::accordion`, every heading (at the highest level used inside) starts one tab or row. Containers may hold fenced parts.
+- **Containers** do not nest. Inside `:::tabs` and `:::accordion`, every heading (at the highest level used inside) starts one tab or row. Inside `:::columns`, a line `---` starts the next column (0.9.0). Containers may hold fenced parts.
 - **`:::llm` belongs to the part or `:::human` segment right before it** (blank lines between are fine). An LLM reads it instead of that part.
 - **A table wider than its box** (a Markdown table, or a part's table view) scrolls sideways inside its box, never the page. While it scrolls, the side that has more of the table fades out and follows the scroll, and one line under it says `↔ Swipe the table to see all of it` (in the page's language). The line stands out of the flow, so adding it moves nothing; in print neither is drawn. On a wide screen a Markdown table of the document itself (not one in a list, a quote or a part) that is wider than the text column first leaves the column: as wide as its columns need, at most the page less 16 px on each side, centred on the column (CSS only: no shift on load; print keeps the column; a host caps it with `--dh-table-max`, `100%` turns it off). Only a table wider than that scrolls.
 - **`.dh.md` only when needed.** doccheck refuses a `.dh.md` page with no part, and a `.md` page with one.
@@ -40,6 +40,7 @@ On the stateless replay article: source about 5,200 tokens, what a person reads 
 | ```` ```alignment ```` | one line naming the axes, then a table cell → items and a table item → (x, y); empty cells left out |
 | ```` ```animation ```` | one line of what the stage starts with (entities and connectors), then the step captions as a numbered list |
 | `:::tabs`, `:::accordion` | the headings and the text under them |
+| `:::columns` | each column's content in order, with a line `---` between columns |
 | `:::human` | the `:::llm` after it, or nothing when it is `:::human llm=none` |
 | any part followed by `:::llm` | the `:::llm` text |
 | `::toc` | dropped (the headings are there) |
@@ -216,6 +217,33 @@ Install with `npm i @example/scaffold-sdk`.
 Install with `pip install scaffold-sdk`.
 :::
 ```
+
+**Columns** (0.9.0): free content side by side, not a table. A line `---` starts the next column (2 to 4 columns). The
+lines are split before Markdown reads them, so a line of text right above `---` stays text, never a heading; a `---` inside a
+code fence or a fenced part stays in it. To draw a rule inside a column, write `***`.
+
+```
+:::columns widths=2:1
+### Before
+A deploy waits for a person to press the button.
+---
+### After
+A deploy starts when the checks pass.
+:::
+```
+
+- **Attributes:** `#id` and `widths=`: one whole number from 1 to 9 per column, joined by `:` (`widths=2:1` makes the first
+  column twice the second). Without it the columns are equal.
+- **On a narrow box** the columns stack, in order, full width, and `widths=` is dropped: 2 columns stack when their box is
+  under 560 px; 3 or 4 go to 2 a row under 760 px, then stack under 560 px. The rule reads the room the columns have (a CSS
+  size container), not the window, so columns in a narrow pane stack too; print follows the sheet's width. CSS only:
+  nothing moves on load.
+- **Headings inside** are page headings (an id, a place in `::toc`). Columns may hold fenced parts; not another container.
+- **LLM view:** each column's content in order, with a line `---` between columns. A `:::llm` after it replaces it.
+- **doccheck:** fewer than 2 or more than 4 columns; an empty column; a `widths=` that is not one whole number from 1 to 9
+  per column; any attribute other than `#id` and `widths=`.
+- **Tokens:** `--cols-gap` (between columns side by side), `--cols-stack-gap` (between stacked columns).
+  **Classes:** `.columns` (the box), `.cols` (the grid), `.column` (one column).
 
 **For people only, and what LLMs read instead.**
 
@@ -496,10 +524,10 @@ Caps in LIMITS and UNTRUSTED_LIMITS: `flameFrames` 2000, `flameLines` 6000, `fla
 ````
 
 - One image a line: a Markdown image with alt text (required) and an optional quoted caption. Options: `view=single|grid|carousel` (a grid for two or more, `single` for one), `ratio=16:9|4:3|1:1|auto` (crops in the grid and the carousel, never in the lightbox), `columns=2..5` (two on a phone), `loop` (the carousel wraps), `start=<n>`. `//` starts a comment line.
-- A tap or click opens the lightbox: wheel and pinch zoom (up to 8 times), one finger or the mouse pans, a double tap or double click zooms in and out, arrows or a swipe go to the next, Esc or Close closes, Tab stays inside, focus returns to the image. The caption stays under the picture. A carousel swipes, has Back and Next, dots (28 px targets) and arrow keys.
+- A tap or click opens the lightbox: wheel and pinch zoom (up to 8 times), one finger or the mouse pans, a double tap or double click zooms in and out, arrows, the dots or a swipe go to the next (the picture slides with the finger and settles; a short slow swipe snaps back; the dots stay, up to 24 pictures, beside the "3 / 5" counter), Esc or Close closes, Tab stays inside, focus returns to the image. The caption stays under the picture. A carousel swipes (the slide follows the finger and settles; a short slow swipe snaps back; a mostly vertical one is the page's scroll), has Back and Next, dots (28 px targets) and arrow keys, and a small gap between slides. With `motion="off"` (or the reader's reduce-motion setting) a change is at once.
 - **Addresses:** every image address goes through the host's `urlPolicy` (as an image) when the gallery is drawn; a refused one is left out and a note says so. The parser never allows `data:`, `blob:`, `javascript:`, `file:`, any other scheme or a protocol-relative address. With a host media loader (`loadMedia`, section 8b) the loader is asked first for every address, as the load rule there says.
 - **Static** (`static` on the fence, a static page, the host or print; SPEC 4.1): every image at once as a grid, with no arrows, dots, swipe or lightbox.
-- **LLM view:** `Gallery: <title> (3 images).` then `1. <alt> (<address>): <caption>` a line each. **Tokens:** `--gallery-radius`, `--gallery-gap`, `--gallery-caption`, `--gallery-lightbox-bg`. **Slots:** `grid`, `image`, `caption`, `carousel`, `dots`, `lightbox`.
+- **LLM view:** `Gallery: <title> (3 images).` then `1. <alt> (<address>): <caption>` a line each. **Tokens:** `--gallery-radius`, `--gallery-gap` (the grid), `--gallery-slide-gap` (the space between carousel slides, in the page and full screen; follows `--gallery-gap`, `0` = flush), `--gallery-caption`, `--gallery-lightbox-bg`. **Slots:** `grid`, `image`, `caption`, `carousel`, `dots`, `lightbox`.
 - **Caps:** `galleryImages` (60; 30 in UNTRUSTED_LIMITS) images in one gallery.
 - **doccheck refuses:** a line that is not one image, an image with no alt text, an address that is not allowed or a file that is not an image (png, jpg, jpeg, gif, webp, avif, svg), a carousel of one image, a bad `view`, `ratio`, `columns` or `start`, an unknown option, no images, more images than the cap, a gallery over the page's work budget.
 
@@ -2106,7 +2134,7 @@ mediaPrefixes?: string[]   // the address forms the loader takes: "media:" (a sc
 | Check | Refuses |
 | --- | --- |
 | docs parse | a fence or container never closed; a container inside a container; `:::llm` after prose |
-| parts known | an unknown `:::` container; a `.dh.md` page with no part; a `.md` page with one |
+| parts known | an unknown `:::` container (the known ones: tabs, accordion, columns, human, llm); a `.dh.md` page with no part; a `.md` page with one |
 | LLM text present | a fenced part over 400 tokens in the LLM view with no `:::llm`; `llm=none` on anything but `:::human` |
 | fence partner | a `:::human` with neither `:::llm` after it nor `llm=none` |
 | LLM text placed | an empty `:::llm`; warns above 160 words |

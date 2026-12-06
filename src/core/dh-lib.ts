@@ -4,8 +4,9 @@ import { yamlParse, chargeYaml } from "../host/yaml";
 // Format version 3: plain Markdown first.
 //   - a part with data is a fenced code block whose info string names it: ```terminal, ```filetree, ```editor,
 //     ```codewalk, ```chart, ```animation <kind>
-//   - a part that holds prose is one of four containers, `:::tabs`, `:::accordion`, `:::human`, `:::llm`,
-//     closed by a line `:::`; inside tabs and accordions every heading starts one tab or row
+//   - a part that holds prose is one of five containers, `:::tabs`, `:::accordion`, `:::columns`, `:::human`, `:::llm`,
+//     closed by a line `:::`; inside tabs and accordions every heading starts one tab or row; inside columns a line
+//     `---` starts the next column
 //   - steps are an attachment: a line `@step <title>` inside a fenced part
 //   - `:::llm` right after a part or a `:::human` segment replaces it in the LLM view
 import { createHash } from "../host/crypto";
@@ -51,6 +52,7 @@ export const PARTS: Record<string, PartDef> = {
   alignment: { form: "fenced", llm: "data", steps: false },
   tabs: { form: "container", llm: "unwrap", steps: false },
   accordion: { form: "container", llm: "unwrap", steps: false },
+  columns: { form: "container", llm: "unwrap", steps: false },
   human: { form: "container", llm: "drop", steps: false },
   llm: { form: "container", llm: "replace", steps: false },
   ...folderPartRows(),
@@ -79,7 +81,7 @@ export interface PartNode {
   kind: "part"; name: string; attrs: Attrs; line: number; endLine: number; source: string; open: string;
   body: string; bodyLine: number;   // fenced: the lines inside the fence; container: the lines inside
   head: string; steps: Step[];       // fenced: text before the first @step, and the steps
-  nodes: Node[]; items: Item[];      // container: its content, and (tabs, accordion) one item per heading
+  nodes: Node[]; items: Item[];      // container: its content, and (tabs, accordion) one item per heading, (columns) one item per column
   llm?: PartNode;                    // a :::llm right after this part
   defs?: Defs;                       // the page's and the site's own marks and prefixes (format version 10), set by parseDoc
   fm?: Record<string, unknown>;      // the page's front matter (an object, else {}), set by parseDoc, for folder parts
@@ -310,7 +312,38 @@ function containerPart(lines: string[], open: number, close: number, base: numbe
   if (!PARTS[name]) return p; // unknown: doccheck names it
   p.nodes = parseNodes(lines, open + 1, close, base, name);
   if (name === "tabs" || name === "accordion") p.items = splitItems(lines, open + 1, close, base, name);
+  if (name === "columns") { p.items = splitColumns(lines, open + 1, close, base); p.nodes = p.items.flatMap((it) => it.nodes); }
   return p;
+}
+/** :::columns: at most this many columns (more would be too narrow to read on a laptop). */
+export const MAX_COLUMNS = 4;
+/** What is wrong with a :::columns widths= value for n columns, or null: one whole number from 1 to 9 per column, joined by ":". */
+export function columnWidthsProblem(raw: string | undefined, n: number): string | null {
+  if (raw === undefined) return null;
+  const ws = raw.split(":");
+  if (!ws.every((w) => /^[1-9]$/.test(w.trim()))) return `widths="${raw}": write one whole number from 1 to 9 per column, joined by ":" (widths=2:1)`;
+  if (ws.length !== n) return `widths="${raw}" gives ${ws.length} widths for ${n} columns; give one per column`;
+  return null;
+}
+/** The share of each column: the author's widths= when it is right, else 1 each. */
+export function columnWidths(raw: string | undefined, n: number): number[] {
+  return raw !== undefined && !columnWidthsProblem(raw, n) ? raw.split(":").map((w) => Number(w.trim())) : Array.from({ length: n }, () => 1);
+}
+/** A line `---` inside :::columns (outside a code fence) ends one column and starts the next. */
+export const COLUMN_BREAK = /^ {0,3}---\s*$/;
+// columns: a line --- starts the next column; the lines are split before Markdown reads them, so text right above a ---
+// stays text (it is never a setext heading). An item's title is empty; its heading is the --- that opened it (none for the first).
+function splitColumns(lines: string[], start: number, end: number, base: number): Item[] {
+  const items: Item[] = [];
+  let from = start;
+  const push = (to: number) => items.push({ title: "", level: 0, heading: from === start ? "" : lines[from - 1], line: base + from + (from === start ? 1 : 0), nodes: parseNodes(lines, from, to, base, "columns") });
+  for (let i = start; i < end; i++) {
+    const f = fenceLine(lines[i]);
+    if (f) { const c = closeFence(lines, i, end, f[2]); if (c > 0) { i = c; continue; } }
+    if (COLUMN_BREAK.test(lines[i])) { push(i); from = i + 1; }
+  }
+  push(end);
+  return items;
 }
 // tabs and accordions: every heading at the highest level used inside starts one item
 function splitItems(lines: string[], start: number, end: number, base: number, inName: string): Item[] {
@@ -835,7 +868,8 @@ export function llmFormOf(p: PartNode, publicView: boolean): string {
     case "lines": if (isDiagram(p.name)) return diagramOf(p).llm; return tierLlm(parseTier(p.body, p.bodyLine, p.attrs.title ?? ""));
     case "steps": return animLlm(p);
     case "part": { const t = folderLlm(p); if (t != null) return t; const fence = p.open.match(FENCE_RE)![2]; return `${llmOpen(p)}\n${p.body.replace(/(?<!\n)\n+$/, "")}\n${fence}`; }
-    case "unwrap": return p.items.map((it) => `${it.heading.trim()}\n\n${llmOfNodes(it.nodes, publicView)}`).join("\n\n");
+    case "unwrap": if (p.name === "columns") return p.items.map((it) => llmOfNodes(it.nodes, publicView).trim()).filter(Boolean).join("\n\n---\n\n");
+      return p.items.map((it) => `${it.heading.trim()}\n\n${llmOfNodes(it.nodes, publicView)}`).join("\n\n");
     default: return "";
   }
 }
@@ -1073,7 +1107,7 @@ export function structureOf(doc: Doc) {
         if (n.name === "codewalk") data = JSON.stringify(n.steps.map((s) => `${s.title}${JSON.stringify(s.attrs)}`));
         if (n.name === "tierlist") data = JSON.stringify(parseTier(n.body).tiers.map((t) => [t.colour, t.items.length]));
         if (n.name === "alignment") { const a = parseAlign(n.body); data = JSON.stringify([a.xs.length, a.ys.length, a.cells.map((c) => [c.col, c.row, c.items.length, !!c.label, c.colour]), a.regions.map((r) => [r.c0, r.c1, r.r0, r.r1, !!r.label, r.colour]), a.arrows, a.points.map((p) => [p.x, p.y])]); }
-        if (n.name === "tabs" || n.name === "accordion") data = `${n.items.length} items`;
+        if (n.name === "tabs" || n.name === "accordion" || n.name === "columns") data = `${n.items.length} items`;
         parts.push(`${n.name}${JSON.stringify(a)}${data}${n.llm ? "+llm" : ""}`);
         walk(n.nodes);
         if (n.llm) walk(n.llm.nodes);
@@ -1146,6 +1180,7 @@ export function jsonOf(doc: Doc, src?: string, publicView = false): any {
         break;
       }
       case "tabs": case "accordion": base.items = n.items.map((it) => ({ title: it.title, body: conv(it.nodes) })); break;
+      case "columns": base.items = n.items.map((it) => ({ body: conv(it.nodes) })); break;
       case "human": base.body = conv(n.nodes); break;
     }
     return base;
