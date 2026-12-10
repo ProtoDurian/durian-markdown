@@ -119,6 +119,8 @@ describe("blob types and sources set on an element", () => {
   test("a blob type comes from the extension and must fit the kind", () => {
     expect(blobType("media:a.PNG?x=1", "image")).toBe("image/png");
     expect(blobType("@clips/a.mp4", "video")).toBe("video/mp4");
+    expect(blobType("media:a.m3u8", "video")).toBe("application/vnd.apple.mpegurl");
+    expect(blobType("media:a.m3u8", "audio")).toBeNull();
     expect(blobType("media:a.mp3", "audio")).toBe("audio/mpeg");
     expect(blobType("media:a.mp3", "video")).toBeNull();
     expect(blobType("media:a.html", "image")).toBeNull();

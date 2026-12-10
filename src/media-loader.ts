@@ -79,7 +79,7 @@ export function claimedRefusal(url: string): string | null {
 
 const MIME: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif",
-  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime",
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime", m3u8: "application/vnd.apple.mpegurl",
   mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", weba: "audio/webm", flac: "audio/flac",
 };
 /** (svg is left out on purpose: an SVG blob is a same-origin document that scripts if opened on its own; SECURITY.md) The type of a blob made from loader bytes, by the address's extension; null (refused) when it is not a known image, video or audio type for that kind. */
@@ -88,7 +88,7 @@ export function blobType(url: string, kind: MediaKind): string | null {
   const slash = p.lastIndexOf("/"), dot = p.lastIndexOf(".");
   const e = dot > slash && dot < p.length - 1 ? p.slice(dot + 1).toLowerCase() : "";
   const m = MIME[e];
-  return m && m.startsWith(kind + "/") ? m : null;
+  return m && (m.startsWith(kind + "/") || (kind === "video" && e === "m3u8")) ? m : null;
 }
 
 const cleanReason = (s: unknown): string => String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, 200) || "the host did not allow this file";

@@ -3,7 +3,7 @@ import type { J } from "../log/jq";
 import { LIMITS } from "./limits";
 export interface DataError { line: number; msg: string }
 /** RFC 4180 fields, including doubled quotes and newlines in a quoted field. */
-export function readCsv(text: string, line0: number, budget?: Budget, caps = LIMITS): { rows: J[]; errors: DataError[] } {
+export function readCsv(text: string, line0: number, budget?: Budget, caps = LIMITS): { rows: J[]; errors: DataError[]; headers:string[] } {
  const errors: DataError[] = [], records: string[][] = []; let row: string[] = [], cell = "", quoted = false;
  budget?.charge(text.length, 0, text.length);
  const s = text.replace(/\r\n?/g,"\n");
@@ -14,7 +14,7 @@ export function readCsv(text: string, line0: number, budget?: Budget, caps = LIM
  if(quoted)errors.push({line:line0,msg:"csv: a quoted field is never closed"});
  if(cell!==""||row.length){row.push(cell);records.push(row);}
  while(records.length&&records.at(-1)!.every(x=>x==="")){budget?.charge(records.at(-1)!.length+1);records.pop();}
- if(records.length<2){errors.push({line:line0,msg:"csv needs a header row and at least one row"});return{rows:[],errors};}
+ if(records.length<2){errors.push({line:line0,msg:"csv needs a header row and at least one row"});return{rows:[],errors,headers:records[0]?.slice(0,caps.exploreCsvCols)??[]};}
  const head=records[0];
  if(head.length>caps.exploreCsvCols)errors.push({line:line0,msg:`csv has ${head.length} columns; at most ${caps.exploreCsvCols}`});
  if(records.length-1>caps.exploreCsvRows)errors.push({line:line0,msg:`csv has ${records.length-1} rows; at most ${caps.exploreCsvRows}`});
@@ -22,7 +22,7 @@ export function readCsv(text: string, line0: number, budget?: Budget, caps = LIM
  const rows:J[]=[],cols=Math.min(head.length,caps.exploreCsvCols); // past the caps, rows and columns are never kept
  for(let i=1;i<Math.min(records.length,caps.exploreCsvRows+1);i++){const r=records[i];budget?.charge(r.length+1,r.length);if(r.length!==head.length){errors.push({line:line0+i,msg:`csv row ${i} has ${r.length} fields; the header has ${head.length}`});continue;}
  const o:{[k:string]:J}=Object.create(null);for(let j=0;j<cols;j++){budget?.charge(r[j].length+head[j].length);o[head[j]]=/^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(r[j])?Number(r[j]):r[j];}rows.push(o);}
- return{rows,errors};
+ return{rows,errors,headers:head.slice(0,cols)};
 }
 /** Bound depth before any recursive rendering or query, and charge all expanded values. */
 export function guardData(value:J,budget:Budget,depthCap:number):void {

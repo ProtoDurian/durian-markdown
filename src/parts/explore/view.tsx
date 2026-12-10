@@ -6,8 +6,13 @@ import { runReaderQuery, JQ_SUBSET, type J } from "../log/jq";
 
 import { Budget, BudgetError } from "../../core/budget";
 import type { PartViewProps } from "../types";
-import { useSteps } from "../kit/view";
+import { useSteps, useRowMore } from "../kit/view";
 import type { ExploreData as D, ExploreCaps } from "./part";
+import { CsvTable } from './table-view';
+export const asQuery=(text:string)=>/^[.|]/.test(text.trim())?text:'. | '+text;
+export const inputMode=(text:string)=>/^[.|]/.test(text.trim())?'jq':'search';
+// A leading double quote forces a literal search, even before its closing quote is typed.
+export const searchText=(text:string)=>{const s=text.trim();return s.startsWith('"')?s.slice(1).replace(/"$/,''):s;};
 const Context=createContext<D|null>(null);
 const useData=()=>useContext(Context)!;
 const fresh=(d:D)=>new Budget({steps:d.caps.steps,values:d.caps.values,chars:d.caps.chars},null,null,"the explore view");
@@ -114,14 +119,17 @@ export function RawView({ text, lang }: { text: string; lang: string }) {
 function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
   const uid = useId();
   const [view, setView] = useState<"rich" | "raw">("rich");
-  const [q, setQ] = useState(d.query);
-  const [search, setSearch] = useState("");
+  const [q, setQ] = useState(d.query ? asQuery(d.query) : '');
+  const mode=inputMode(q);
   const [table, setTable] = useState(false);
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const run = useMemo(() => (q.trim() ? runReaderQuery(q, d.value, d.caps) : null), [q, d.value]);
-  const roots: J[] = run ? (run.ok ? run.results : []) : [d.value];
-  const needle = search.trim().toLowerCase();
+  const chipRow = useRef<HTMLDivElement>(null); useRowMore(chipRow);
+  const run = useMemo(() => (q.trim() && mode==='jq' ? runReaderQuery(q.trim().startsWith('|')?'. '+q.trim():q, d.value, d.caps) : null), [q, d.value, d.caps]);
+  const err = run && !run.ok ? run : null;
+  const fallback = !!err?.syntax;
+  const roots: J[] = run && !fallback ? (run.ok ? run.results : []) : [d.value];
+  const needle = mode==='search'||fallback?searchText(q).toLowerCase():'';
   const found = useMemo(() => (needle ? findMatches(roots, needle, d.display, fresh(d)) : null), [needle, run, d.value]);  // eslint-disable-line
   const copy = (p: string) => {
     try { navigator.clipboard?.writeText(p).then(() => setMsg(`Copied ${p}`), () => setMsg(`Path: ${p}`)); } catch { setMsg(`Path: ${p}`); }
@@ -138,7 +146,6 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
     return s.slice(0, 4);
   }, [v]);
   const tableRows = roots.length === 1 && Array.isArray(roots[0]) && roots[0].length > 1 && (roots[0] as J[]).every(isObj) ? (roots[0] as { [k: string]: J }[]) : null;
-  const err = run && !run.ok ? run : null;
   return (
     <div className="dx" data-lang={d.lang} data-dh-static={staticOn || undefined}>
       <div className="dx-head">{d.title ? <span className="dx-title">{d.title}</span> : null}<span className="chip dx-lang">{d.lang}</span>
@@ -146,23 +153,22 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
           <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
           <button type="button" className="dx-sw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
         </div></div>
-      {view === "raw" ? <RawView text={d.raw} lang={d.lang} /> : <>
+      {view === "raw" ? <RawView text={d.raw} lang={d.lang} /> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?<p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p>:<><p className="dx-note">Legacy query result</p><pre>{JSON.stringify(d.results??d.value,null,2)}</pre></>}</div> : <>
       <div className="dx-q" data-dh-slot="query">
-        <label className="dx-lab" htmlFor={`${uid}q`}>jq</label>
-        <input id={`${uid}q`} className="dx-input" type="text" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="a jq query, like  .items[] | select(.n > 1)" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} />
-        {q ? <button type="button" className="dx-btn" onClick={() => setQ("")} aria-label="Clear the query">Clear</button> : null}
+        <label className="dx-lab" htmlFor={`${uid}q`}>{mode==='jq'&&!fallback?'jq':'Search'}</label>
+        <input id={`${uid}q`} className="dx-input" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} />
+        {q ? <button type="button" className="dx-btn" onClick={() => setQ("")} aria-label="Clear search or query">Clear</button> : null}
       </div>
-      {starters.length ? <div className="dx-chips" role="group" aria-label="Starter queries">{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(s)}>{s}</button>)}</div> : null}
+      {starters.length ? <div ref={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(asQuery(s))}>{s}</button>)}</div> : null}
       <div className="dx-status" id={`${uid}h`} role="status" aria-live="polite" data-dh-slot="result">
-        {err ? <span className={`dx-err dx-err-${err.kind}`}>{err.message}</span> : run ? <span>{roots.length} result{roots.length === 1 ? "" : "s"}</span> : <span>Type a jq query to look inside the data.</span>}
+        {fallback ? <span>Not jq; {found?.n??0} text match{found?.n===1?'':'es'}{found?.cut?' (stopped early)':''}. <span className="dx-note">{err?.message}</span></span> : err ? <span className={`dx-err dx-err-${err.kind}`}>{err.message}</span> : run ? <span>{roots.length} result{roots.length === 1 ? "" : "s"}</span> : <span>Search keys and values. Start with . or | for jq. Start with " for text.</span>}
       </div>
       <div className="dx-tools">
-        <input className="dx-input dx-search" type="search" aria-label="Search keys and values" placeholder="Search keys and values" value={search} onChange={(e) => setSearch(e.target.value)} />
         {found ? <span className="dx-count-hits" role="status">{found.n} match{found.n === 1 ? "" : "es"}{found.cut ? " (stopped early)" : ""}</span> : null}
         {tableRows ? <button type="button" className="dx-btn" aria-pressed={table} onClick={() => setTable(!table)}>{table ? "Tree" : "Table"}</button> : null}
       </div>
       <div className="dx-body">
-        {err ? null : table && tableRows ? <TableView rows={tableRows} /> : roots.length ? <Tree roots={roots} search={needle} hits={found?.hits ?? new Set()} forced={found?.open ?? new Set()} copy={copy} /> : <p className="dx-note">The query gives no result.</p>}
+        {err && !fallback ? null : table && tableRows ? <TableView rows={tableRows} /> : roots.length ? <Tree roots={roots} search={needle} hits={found?.hits ?? new Set()} forced={found?.open ?? new Set()} copy={copy} /> : <p className="dx-note">The query gives no result.</p>}
       </div>
       <div className="dx-copied" role="status" aria-live="polite">{msg}</div>
       <details className="dx-subset"><summary>What the query box understands (jq subset)</summary><p><b>Has:</b> {JQ_SUBSET.has}.</p><p><b>Missing:</b> {JQ_SUBSET.lacks}.</p></details>

@@ -19,7 +19,7 @@ describe("flame: parser and text", () => {
   expect(JSON.parse(JSON.stringify(block.data))).toEqual(block.data);
  });
  test("exact chart text, document text and override",()=>{
-  const want="Flame chart: T (ms). Each line is a call: its name, when it started and ended, and how long it took; indented lines are inside the line above.\n\nrequest 0–120 (120 ms)\n  auth.check 2–14 (12 ms)\n  handler.order 15–95 (80 ms)\n    db.query 16–70 (54 ms)";
+  const want="Flame chart: T (ms). Each line is a call: its name, when it started and ended, and how long it took; indented lines are inside the line above. Laid out across on desktop, down on phones.\n\nrequest 0–120 (120 ms)\n  auth.check 2–14 (12 ms)\n  handler.order 15–95 (80 ms)\n    db.query 16–70 (54 ms)";
   expect(flameLlm(fl(C,{title:"T",unit:"ms"}))).toBe(want);
   expect(parse(fence(C,'title="T" unit=ms')).llm).toContain(want);
   const override=parse(fence(C)+"\n:::llm\nA traced request.\n:::\n");
@@ -50,7 +50,7 @@ const cases: [string,string,RegExp][] = [
  ["frames","0 5000 root\n"+Array.from({length:2001},(_,i)=>`  ${i} ${i+1} f${i}`).join("\n"),/more than 2000 frames/],
 ];
 for(const [name,body,re] of cases)test("refuses "+name+" with a line",()=>{const ps=check(parse(fence(body),{limits:{maxEvalSteps:1e8,maxEvalChars:1e8,maxEvalValues:1e8}}));expect(ps.some(p=>re.test(p.message))).toBe(true);expect(ps.every(p=>p.line>=1)).toBe(true)});
-for(const [attrs,re] of [["dir=left",/dir= is up or down/],["colour=red",/colour= is group or heat/],["size=l",/unknown option/]] as const)test("refuses "+attrs,()=>expect(check(parse(fence(F,attrs))).some(p=>re.test(p.message))).toBe(true));
+for(const [attrs,re] of [["dir=left",/dir= is up or down/],["colour=red",/colour= is group or heat/],["size=l",/unknown option/],["orient=sideways",/orient= is across or down \(got "sideways"\)/],["phone=up",/phone= is across or down \(got "up"\)/],["orient=",/orient= is across or down/]] as const)test("refuses "+attrs,()=>expect(check(parse(fence(F,attrs))).some(p=>re.test(p.message))).toBe(true));
 test("caps from both sets and host overrides",()=>{
  expect(LIMITS.flameFrames).toBe(2000);expect(UNTRUSTED_LIMITS.flameFrames).toBeLessThanOrEqual(2000);
  for(const [key,value,body,re] of [["flameFrames",2,C,/more than 2 frames/],["flameLines",2,C,/at most 2 lines/],["flameDepth",1,C,/deeper than 1/],["flameName",3,C,/name is at most 3/]] as const)expect(check(parse(fence(body),{limits:{[key]:value}})).some(p=>re.test(p.message))).toBe(true);
@@ -98,4 +98,24 @@ test("accumulated samples stay finite plain JSON",()=>{
  const n="1"+"0".repeat(308), s=fl(`a;b ${n}\na;c ${n}`);
  expect(s.errors.some(e=>e.msg.includes("combined count is not finite"))).toBe(true);
  expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+});
+describe("flame: orient= and phone=", () => {
+ test("defaults are across on desktop and down on phones, for charts and graphs", () => {
+  for (const body of [C, F]) { const s = fl(body); expect(s.orient).toBe("across"); expect(s.phone).toBe("down"); expect(s.errors).toEqual([]); }
+ });
+ test("the author sets each one on its own; dir= is not touched", () => {
+  const s = fl(C, { orient: "down", phone: "across", dir: "up" });
+  expect([s.orient, s.phone, s.dir, s.errors]).toEqual(["down", "across", "up", []]);
+  const g = fl(F, { phone: "across" }); expect([g.orient, g.phone, g.dir]).toEqual(["across", "across", "up"]);
+ });
+ test("the error names both allowed values and the page check reports it", () => {
+  const ps = check(parse(fence(C, "orient=left phone=top")));
+  expect(ps.map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('orient= is across or down (got "left")'), expect.stringContaining('phone= is across or down (got "top")')]));
+ });
+ test("the LLM view states both defaults", () => {
+  expect(flameLlm(fl(C))).toContain("Laid out across on desktop, down on phones.");
+  expect(flameLlm(fl(F, { orient: "down" }))).toContain("Laid out down on every screen.");
+  expect(flameLlm(fl(C, { orient: "down", phone: "across" }))).toContain("Laid out down on desktop, across on phones.");
+  expect(parse(fence(F, "orient=down phone=across")).llm).toContain("Laid out down on desktop, across on phones.");
+ });
 });

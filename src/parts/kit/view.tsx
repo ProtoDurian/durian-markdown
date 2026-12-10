@@ -77,3 +77,21 @@ export const Lines = ({ lines, x, y, lh, anchor = "middle", cls }: { lines: stri
 
 // The one popover card: usePopover from ./popover (re-exported here).
 export { usePopover, type PopData } from "./popover";
+
+/** A sideways-scrolling row says so: sets data-more ("l", "r", "lr" or none) on the element, which kit.css fades. Follows scroll and resize. */
+export function useRowMore(ref: React.RefObject<HTMLElement | null>, dep?: unknown) {
+  useEffect(() => {
+    const el = ref.current, win = el?.ownerDocument.defaultView;
+    if (!el || !win) return;
+    const mark = () => {
+      const wide = el.scrollWidth > el.clientWidth + 2;
+      const s = (wide && el.scrollLeft > 2 ? "l" : "") + (wide && el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "r" : "");
+      if (s) el.dataset.more = s; else delete el.dataset.more;
+    };
+    el.addEventListener("scroll", mark, { passive: true });
+    const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(mark) : null;
+    ro?.observe(el); Array.from(el.children).forEach((c) => ro?.observe(c));
+    win.addEventListener("resize", mark); mark();
+    return () => { el.removeEventListener("scroll", mark); ro?.disconnect(); win.removeEventListener("resize", mark); };
+  }, [ref, dep]);
+}

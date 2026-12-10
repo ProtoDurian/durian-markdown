@@ -40,7 +40,7 @@ tls = true
 cpu = "500m"
 ```
 
-```csv explore title="Latency by region" query="sort_by(.p95) | reverse | .[0].region"
+```csv explore title="Latency by region" columns=region,p95,requests sort=-p95 where="p95>100"
 region,p50,p95,requests
 us-west,42,120,1200000
 eu-central,55,180,830000

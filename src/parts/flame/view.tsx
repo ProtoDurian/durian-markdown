@@ -14,6 +14,7 @@ import { W11 } from "./words";
 import type { Ui } from "../../ui/ui";
 
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+const COL_MIN = 44; // down: a column is at least this wide (a thumb, and room for a label)
 const CH = 6.9; // 12 px mono, about this wide a character
 
 export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec | null; error: string | null; ui: Ui; stage: PartStage; static?: string | false }) {
@@ -25,6 +26,7 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
   const [zoom, setZoom] = useState(-1); // the frame zoomed to; -1 is the whole
   const [q, setQ] = useState("");
   const [focus, setFocus] = useState(0);
+  const [turned, setTurned] = useState(false); // the reader's Turn button; kept nowhere, so a new page starts from the author's choice
   const pop = usePopover(host, ui.close);
   const selfFrames = useMemo(() => {
     if (!spec) return [];
@@ -40,19 +42,47 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
   if (!spec || spec.errors.length || !spec.frames.length) return <div className="flame" data-dh-static={still || undefined}><div className="cw-error">{w.cannot} {error || spec?.errors[0]?.msg || "No frames"}</div></div>;
   const phone = width < 560;
   const rowH = phone ? 28 : 24, gap = 1, pitch = rowH + gap;
-  const svgW = phone ? Math.max(width, 560) : width;
-  const maxDepth = Math.max(...spec.frames.map((f) => f.depth));
+  const base = phone ? spec.phone : spec.orient;
+  const deepest = Math.max(...spec.frames.map((f) => f.depth));
+  const canDown = (deepest + 1) * COL_MIN <= width; // a deep stack in a narrow box: its columns would be too thin to read, so it stays across
+  const wanted = still || !turned ? base : base === "across" ? "down" : "across";
+  const layout = wanted === "down" && !canDown ? "across" : wanted; // across: the axis runs left to right; down: top to bottom
+  const vertical = layout === "down";
+  const downH = Math.min(1200, Math.max(320, spec.frames.length * 24)) + 4; // the height down draws at (it does not depend on the width)
+  // before the page is hydrated the width is not known (0): a phone-sized box holds the height down will need, so nothing moves under the reader's finger
+  const reserve = !stage.width && !still && spec.phone === "down" && canDown;
+  const svgW = width; // always the part's own width: the chart never scrolls sideways
   const activeZoom = still ? -1 : zoom;
   const z = activeZoom >= 0 ? spec.frames[zoom] : null;
   const lo = z ? z.start : spec.origin, hi = z ? z.end : spec.origin + spec.span;
-  const scale = svgW / Math.max(1e-9, hi - lo);
   const chain: number[] = []; for (let p = activeZoom; p >= 0; p = spec.frames[p].parent) chain.unshift(p);
   const inZoom = (id: number) => { if (!z) return true; for (let p = id; p >= 0; p = spec.frames[p].parent) if (p === activeZoom) return true; return false; };
   const ancestor = (id: number) => chain.includes(id) && id !== activeZoom;
   const total = spec.roots.reduce((a, r) => a + spec.frames[r].total, 0);
-  const maxSelf = Math.max(1e-9, ...spec.frames.map((f) => f.self / Math.max(1e-9, f.total)));
-  const height = (maxDepth + 1) * pitch + 4;
+  const visible = spec.frames.filter((f) => (inZoom(f.id) || ancestor(f.id)) && (ancestor(f.id) || (f.end > lo && f.start < hi)));
+  const maxDepth = Math.max(...(vertical ? visible : spec.frames).map((f) => f.depth)); // down: only the columns the zoomed view needs
+  const axisLen = vertical ? Math.min(1200, Math.max(320, spec.frames.length * 24)) : svgW; // down: the height the time (or share) axis gets
+  const scale = axisLen / Math.max(1e-9, hi - lo);
+  const height = vertical ? axisLen + 4 : (maxDepth + 1) * pitch + 4;
   const yOf = (depth: number) => (spec.dir === "down" ? depth * pitch + 2 : (maxDepth - depth) * pitch + 2);
+  // down: a column per nesting level, the root on the left (read left to right, whatever dir= says), as wide as its longest name wants (a short name needs little), all together exactly the part's width
+  const colX: number[] = [], colW: number[] = [];
+  if (vertical) {
+    const want = Array.from({ length: maxDepth + 1 }, () => 4);
+    for (const f of visible) want[f.depth] = Math.max(want[f.depth], Math.min(18, f.name.length) + 2);
+    const unit = svgW / want.reduce((a, b) => a + b, 0);
+    let x = 0;
+    for (let i = 0; i <= maxDepth; i++) { colX[i] = x; colW[i] = want[i] * unit; x += colW[i]; }
+    // no column under COL_MIN: the short ones grow, the long ones give up the room (the sum stays the part's width)
+    const short = colW.filter((c) => c < COL_MIN).length;
+    if (short) {
+      const room = svgW - COL_MIN * short, rest = colW.filter((c) => c >= COL_MIN).reduce((a, b) => a + b, 0);
+      let x2 = 0;
+      for (let i = 0; i <= maxDepth; i++) { colW[i] = colW[i] < COL_MIN ? COL_MIN : (colW[i] / rest) * room; colX[i] = x2; x2 += colW[i]; }
+    }
+  }
+  const maxSelf = Math.max(1e-9, ...spec.frames.map((f) => f.self / Math.max(1e-9, f.total)));
+
   const fill = (f: (typeof spec.frames)[number]) => {
     if (spec.colour === "heat") return `color-mix(in oklab, var(--flame-heat-lo) ${Math.round(100 - (f.self / Math.max(1e-9, f.total) / maxSelf) * 100)}%, var(--flame-heat-hi))`;
     if (f.colour) return colourVar(f.colour, "soft");
@@ -61,21 +91,22 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
   };
   const edge = (f: (typeof spec.frames)[number]) => (spec.colour === "heat" ? "var(--line-2)" : f.colour ? colourVar(f.colour) : f.name.includes(".") ? colourVar(familyOf(hash(f.name.split(".")[0]))) : "var(--line-2)");
   const unit = spec.unit ? ` ${spec.unit}` : "";
-  const visible = spec.frames.filter((f) => (inZoom(f.id) || ancestor(f.id)) && (ancestor(f.id) || (f.end > lo && f.start < hi)));
   const key = (e: React.KeyboardEvent) => {
     const id = Number((e.target as Element).closest("[data-fid]")?.getAttribute("data-fid") ?? NaN);
     if (!Number.isFinite(id)) return;
     const f = spec.frames[id], sibs = f.parent < 0 ? spec.roots : spec.children[f.parent];
-    const at = sibs.indexOf(id), up = spec.dir === "down" ? "ArrowUp" : "ArrowDown", down = spec.dir === "down" ? "ArrowDown" : "ArrowUp";
+    const at = sibs.indexOf(id), dn = spec.dir === "down";
+    // the arrows follow what the reader sees: along the axis to the next frame, across it to the parent or the first child
+    const [back, fwd, up, down] = vertical ? ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] : ["ArrowLeft", "ArrowRight", dn ? "ArrowUp" : "ArrowDown", dn ? "ArrowDown" : "ArrowUp"];
     let to = -1;
-    if (e.key === "ArrowRight") to = sibs[Math.min(sibs.length - 1, at + 1)]; else if (e.key === "ArrowLeft") to = sibs[Math.max(0, at - 1)];
+    if (e.key === fwd) to = sibs[Math.min(sibs.length - 1, at + 1)]; else if (e.key === back) to = sibs[Math.max(0, at - 1)];
     else if (e.key === up) to = f.parent >= 0 ? f.parent : id; else if (e.key === down) to = spec.children[id][0] ?? id;
     else if (e.key === "Enter" || e.key === " ") { setZoom(id); e.preventDefault(); return; }
     else if (e.key === "Escape" || e.key === "Backspace") { if (zoom >= 0 && !pop.openId) { setZoom(spec.frames[zoom].parent); e.preventDefault(); } return; }
     if (to >= 0) { e.preventDefault(); setFocus(to); requestAnimationFrame(() => (host.current?.querySelector(`[data-fid="${to}"]`) as HTMLElement | null)?.focus()); }
   };
   return (
-    <div className={`flame dh-pop-host${phone ? " is-phone" : ""}`} ref={host} data-dh-static={still || undefined}>
+    <div className={`flame dh-pop-host${phone ? " is-phone" : ""}${vertical ? " fl-down" : ""}`} data-layout={layout} ref={host} data-dh-static={still || undefined} data-reserve={reserve || undefined} style={reserve ? ({ "--fl-down-h": `${downH}px`, "--fl-need": `${Math.max(240, (deepest + 1) * COL_MIN) + 26}px` } as React.CSSProperties) : undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
       {!still && <div className="flame-bar">
         <nav className="flame-crumbs" data-dh-slot="crumbs" aria-label={w.zoomed}>
@@ -85,31 +116,33 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
         <label className="flame-search" data-dh-slot="search"><span className="sr-only">{w.search}</span>
           <input type="search" value={q} placeholder={w.search} onChange={(e) => setQ(e.currentTarget.value)} />
         </label>
+        {canDown && <button type="button" className="flame-turn" onClick={() => setTurned(!turned)} aria-label={vertical ? w.turnAcross : w.turnDown} title={vertical ? w.turnAcross : w.turnDown}><span aria-hidden="true">↻</span> {w.turn}</button>}
       </div>
       }
       {q.trim() && <p className="flame-found" aria-live="polite">{found.err || (found.ids.size === 1 ? w.matchOne : w.matches).replace("{n}", String(found.ids.size)).replace("{p}", String(pct(found.total, total)))}</p>}
       <div className="flame-box" ref={box}>
         <svg width={svgW} height={height} viewBox={`0 0 ${svgW} ${height}`} role="group" aria-label={spec.title || "Flame"} onKeyDown={still ? undefined : key}>
           {visible.map((f) => {
-            const x0 = ancestor(f.id) ? 0 : Math.max(0, (f.start - lo) * scale), x1 = ancestor(f.id) ? svgW : Math.min(svgW, (f.end - lo) * scale), wd = x1 - x0;
-            if (wd < 0.8) return null;
+            const a0 = ancestor(f.id) ? 0 : Math.max(0, (f.start - lo) * scale), a1 = ancestor(f.id) ? axisLen : Math.min(axisLen, (f.end - lo) * scale), len = a1 - a0;
+            if (len < 0.8) return null;
+            const wd = vertical ? Math.max(1, colW[f.depth] - gap) : len, ht = vertical ? len : rowH, x0 = vertical ? colX[f.depth] : a0, y0 = vertical ? a0 : yOf(f.depth);
             const dim = ancestor(f.id) || (found.ids.size > 0 && !found.ids.has(f.id));
             const hit = found.ids.has(f.id);
             const d = { title: f.name, meta: `${w.self} ${fmtNum(f.self)}${unit} · ${w.total} ${fmtNum(f.total)}${unit} · ${pct(f.total, total)}%`, text: f.parent >= 0 ? `${pct(f.total, spec.frames[f.parent].total)}% ${w.of} ${spec.frames[f.parent].name}` : "" };
             const room = Math.floor((wd - 8) / CH);
-            const label = room >= 3 ? (f.name.length > room ? f.name.slice(0, Math.max(1, room - 1)) + "…" : f.name) : "";
+            const label = room >= 3 && ht >= 14 ? (f.name.length > room ? f.name.slice(0, Math.max(1, room - 1)) + "…" : f.name) : "";
             return (
               <g key={f.id} data-fid={f.id} className={`fl-frame${dim ? " is-dim" : ""}${hit ? " is-hit" : ""}${f.id === zoom ? " is-zoomed" : ""}`} data-dh-slot="frame" role="button" tabIndex={still ? undefined : f.id === focus || (focus >= spec.frames.length && f.id === 0) ? 0 : -1}
-                aria-label={`${d.title}: ${d.meta}`} style={{ transform: `translate(${x0}px, ${yOf(f.depth)}px)` }} {...(still ? {} : pop.bind(`f${f.id}`, d))}
+                aria-label={`${d.title}: ${d.meta}`} style={{ transform: `translate(${x0}px, ${y0}px)` }} {...(still ? {} : pop.bind(`f${f.id}`, d))}
                 onClick={still ? undefined : (e) => { setFocus(f.id); if (e.detail >= 0) setZoom(f.id); (pop.bind(`f${f.id}`, d) as any).onClick(e); }}>
-                <rect width={wd} height={rowH} rx={3} fill={fill(f)} stroke={edge(f)} strokeWidth={hit ? 2 : 1} style={{ width: wd }} className="fl-rect" />
-                {label && <text x={5} y={rowH / 2} dominantBaseline="central" className="fl-label" data-dh-slot="frame-label">{label}</text>}
+                <rect width={wd} height={ht} rx={3} fill={fill(f)} stroke={edge(f)} strokeWidth={hit ? 2 : 1} style={{ width: wd, height: ht }} className="fl-rect" />
+                {label && <text x={5} y={vertical ? Math.min(ht / 2, 14) : rowH / 2} dominantBaseline="central" className="fl-label" data-dh-slot="frame-label">{label}</text>}
               </g>
             );
           })}
         </svg>
       </div>
-      {!still && <p className="part-hint">{w.flameHint}{phone ? ` ${w.hintFlame}` : ""}</p>}
+      {!still && <p className="part-hint">{w.flameHint}</p>}
       <details className="chart-table"><summary>{ui.table}</summary>
         <div className="table-wrap"><table><thead><tr><th>Frame</th><th>{w.self}</th><th>{w.total}</th><th>{w.share}</th></tr></thead>
           <tbody>{selfFrames.map((f) => <tr key={f.id}><th>{f.name}</th><td>{fmtNum(f.self)}</td><td>{fmtNum(f.total)}</td><td>{pct(f.total, total)}%</td></tr>)}</tbody></table></div>

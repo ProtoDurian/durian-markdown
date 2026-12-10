@@ -4,6 +4,56 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.10.0
+
+Kirin's phone review of 0.9.0 (19 items), found and checked with WebKit iPhone emulation and Chromium Android emulation
+(touch taps and swipes) and real Chrome, plus new author options for the flame chart, the CSV explorer, the log view, video
+streaming and the PDF reader. Every page written for 0.9.0 still reads; a CSV explorer now opens as a table, and its old `query=`
+still runs, with a warning. A page using the new options needs 0.10.0. The format stays version 12.
+
+### Added
+
+- Flame chart and flame graph: `orient=across|down` and `phone=across|down` set the layout on a desktop-sized box and on a phone-sized box (under 560 px). The defaults are across on desktop and down on a phone. Down runs time (or share) top to bottom, so the chart fits a phone with no sideways scroll. A Turn button in the part flips the layout; it is not remembered. The LLM view says both defaults.
+- CSV explorer: table controls replace jq. Readers pick columns, filter each column and tap a heading to sort. Authors set `columns=`, `sort=` and `where=`; the LLM sees the resulting table. A CSV `query=` still runs, with a doccheck warning that names the new options.
+- Log view: `wrap=on|off` sets whether lines wrap (default on); a reader toggle in the header switches it.
+- **Video streaming:** `stream=` names an HLS playlist beside an MP4 fallback and download in `src=`. Native HLS is used where supported. Other browsers load hls.js 1.7.4 (Apache-2.0, light build) only after Play, with its worker disabled. `THIRD-PARTY-NOTICES.md` carries its copyright notices and full licence. A silent clip keeps its short MP4; doccheck explains why `stream=` cannot be used on a clip.
+- Hosts can set `history={false}` on the document renderer to manage expanded media with their own router.
+- PDF: optional `ratio=210:297` (width:height) reserves the paper's shape before it loads. Without a hint the loading shape stays US Letter.
+
+### Fixed: phone review
+
+- Flame chart on a phone: the Turn button is a 44 px target. A deep stack (too many levels for a 44 px column each) is drawn across, not as thin stripes. The chart holds its height before the page loads, so the text below no longer jumps when it wakes up.
+- Wardley map: pressing Next or Back while a glide is still running now starts from where the dot is on screen. It no longer snaps forward first.
+- Log view: the key now starts with the H tags and says each reason ("H1 every failure is the same timeout"). H tags are numbered in line order. The H tag stays small with a 44 px tap area that does not make lines taller.
+- Rows that scroll sideways (log options, log key, log levels, data explorer chips) fade at the cut edge, so they read as "scroll".
+- Flame, down layout: the root is always the left column (chart and graph), so it reads left to right. `dir=` now only matters for the across layout.
+- Graph: on a phone the group areas and labels are redrawn once a frame while you drag, not on every touch move.
+- **Data controls on a phone:** CSV filters, column choices and sort headings, search chips, and log highlight buttons have room for a finger tap. CSV, search, flame and log inputs use larger text on touch screens to avoid focus zoom.
+- **CSV filters:** a blank cell keeps a number column numeric. The comparison shown in the menu always matches the author's filter, including text contains on numbers.
+- **Data search:** start with a double quote to find a name such as `".env"`. Input that cannot parse as jq also searches the original text and says how many matches it found.
+- **Log highlights:** opening a reason card moves focus to its heading; closing it returns focus to the line or button. The card no longer counts as an extra log line for screen readers.
+- Flame chart on a phone no longer scrolls sideways: it always fits the width of its box (this also holds for the trace part's Flame view).
+- Data explorers have one search and jq input. Plain words search keys and values; a leading dot or pipe runs jq. Starter queries stay on one sideways-scrolling row.
+- Logs use short highlight markers. Tap a highlighted line for its reason and a show-only action. Highlight options, the key and level filters each stay on one sideways-scrolling row.
+- **Wardley map:** when a step moves a component, it now glides to its new place (the arrow, the needs, the group areas and the label follow). With reduce-motion or `motion="off"` it moves at once, as before.
+- **Graph (service-call and dependency graphs):** dragging the background no longer paints a grey disc under the finger, and the group areas and names move in the same frame as the nodes instead of a frame behind.
+- **Timeline, phone:** the date no longer has a column of its own; it sits above its card, on the same side as the item, and the card gets the width.
+- **Gantt, Month:** a short plan on Month fills the width instead of shrinking to a few dozen pixels; the date labels are spaced by the room they have (never two on top of each other); a task name near the right edge ends at the edge, whole.
+- **Map, areas coloured by a value (flat and globe):** the colour scale is orange to dark red in light, orange to gold in dark, and every band is at least 3:1 against the sea and the land (the old pale blue to dark green blended into the blue). A diverging scale goes blue, pale yellow, dark red.
+- **Gantt, Month is a month view:** the months are named at their starts ("Nov", "Dec", "Jan 2027") and the weeks are light lines with no names, so it no longer looks like Week. A name is drawn only when its month has room for it. Day and Week are unchanged.
+- **Map, light mode:** the low end of the colour scale is a quiet warm grey and the high end the dark red, so low-value countries no longer shout; every band is still 3:1 or better against the sea and the land. Dark mode is unchanged.
+- **Weather, rain chance:** the number sits under the gauge, not on the fill, so it is easy to read at every percentage in light and dark (4.5:1 or better).
+- **Weather, light mode:** a warm orange sun and heat, blue cold and rain, in place of the brown-grey sun and dark-brown heat. Dark mode keeps its colours.
+- **Calculators:** a calculator with no chart under it now updates its rows, result, verdict and tiles when the reader moves a slider, picks an option, flips a toggle or presses a preset. Before, they stayed at the start values.
+- **Video play button:** the circle sits in the centre of the picture on a phone, and the triangle looks centred inside it.
+- **Video play button, phone:** the circle is centred in the picture above the controls strip, so it keeps clear of the seek bar (it was centred on the whole box and touched the bar).
+- **Full screen:** Back closes video players and gallery lightboxes while keeping the reader on the page. Close and Escape consume the same history entry, so the next Back works normally.
+- **Full screen and host pages:** string, number, boolean and array history state stays intact while expanded. Element full screen records its Back entry before requesting full screen, and removes it if no expanded view can open.
+- **Video downloads with streaming:** a host media loader resolves the MP4 download before its link appears.
+- **PDF, page view:** the box fits the paper on a phone, up to the chosen height. Zoom and scroll view keep their reading windows.
+- **PDF loading:** page view reserves its fitted paper height before the file arrives; an accurate `ratio=` keeps the loading and final heights close.
+- **Downloads:** copying a checksum keeps the card's height. The extra verification line is gone. A check and a spoken status confirm each Download tap, including downloads that keep the reader on the page.
+
 ## 0.9.0
 
 A new part, `:::columns`, and Kirin's phone review of 0.8.1: fixes found with WebKit iPhone emulation and Chromium Android

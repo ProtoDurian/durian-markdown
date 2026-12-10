@@ -5,7 +5,7 @@
 import React, { useId, useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, stepKeys, useSteps, usePopover } from "../kit/view";
-import { familyOf } from "../kit/text";
+import { familyOf, textW } from "../kit/text";
 import type { PartViewProps } from "../types";
 import { scheduleGantt, spanText, type GanttSpec, type Sched } from "./part";
 import { GANTT, layoutGantt, xOf, type Scale } from "./layout";
@@ -78,7 +78,10 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
             <defs><marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L7,4 L0,7 Z" className="gt-arrowhead" /></marker></defs>
             <g data-dh-slot="scale" className="gt-scale">
               {L.weekends.map((t) => <rect key={t} x={X(t)} y={GANTT.head} width={L.ppd} height={L.totalH - GANTT.head} className="gt-weekend" />)}
-              {L.ticks.t.map((t, k) => <g key={t}><line x1={X(t)} x2={X(t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid" /><text x={X(t) + 4} y={GANTT.head - 12} className="gt-tick">{tickLabel(t, L.labelUnit, tz, k === 0)}</text></g>)}
+              {L.scale === "month" ? <>
+                {L.weeks.map((w) => <g key={`w${w.t}`}><line x1={X(w.t)} x2={X(w.t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid gt-minor" />{w.label && <text x={X(w.t) + 4} y={GANTT.head - 12} className="gt-tick gt-minor-t">{w.label}</text>}</g>)}
+                {L.months.map((m, k) => <g key={m.t}>{k > 0 && <line x1={X(m.t)} x2={X(m.t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid" />}{m.label && <text x={X(m.t) + 4} y={GANTT.head - 12} className="gt-tick">{m.label}</text>}</g>)}
+              </> : L.ticks.t.map((t, k) => <g key={t}><line x1={X(t)} x2={X(t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid" /><text x={X(t) + 4} y={GANTT.head - 12} className="gt-tick">{tickLabel(t, L.labelUnit, tz, k === 0)}</text></g>)}
             </g>
             {L.rows.map((r, k) => r.kind === "section" && (
               <g key={`s${k}`} data-dh-slot="section"><rect x={0} y={r.y} width={L.svgW} height={GANTT.section} className="gt-sec-bg" />{phone && <text x={8} y={r.y + GANTT.section / 2} dominantBaseline="central" className="gt-sec-text">{r.name}</text>}</g>
@@ -101,7 +104,9 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
               return (
                 <g key={s.id} className={cx("gt-task", s.done && "is-done", s.critical && "is-critical", s.milestone && "is-milestone")} data-dh-slot="task" style={{ transform: `translate(${x}px, 0)` }}
                   role="button" tabIndex={0} aria-label={`${d.title}: ${d.meta}${d.text ? `. ${d.text}` : ""}`} {...pop.bind(`t${s.id}`, d)}>
-                  {phone && <text x={Math.max(4 - x, 0)} y={r.y + 14} className="gt-name">{s.label}</text>}
+                  {phone && (x + Math.max(4 - x, 0) + textW(s.label, 12) + 4 > L.svgW
+                    ? <text x={L.svgW - 4 - x} y={r.y + 14} textAnchor="end" className="gt-name">{s.label}</text> // a name near the right edge ends at the edge, whole (it was cut there)
+                    : <text x={Math.max(4 - x, 0)} y={r.y + 14} className="gt-name">{s.label}</text>)}
                   {s.milestone ? (
                     <path data-dh-slot="milestone" d={`M0,${cy - 10}L10,${cy}L0,${cy + 10}L-10,${cy}Z`} fill={colBase(c)} className="gt-diamond" />
                   ) : (

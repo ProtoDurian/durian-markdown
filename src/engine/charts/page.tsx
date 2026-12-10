@@ -202,6 +202,10 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
   const lg: Legacy | null = useMemo(() => { try { return chartFrom(spec, used, shown); } catch { return null; } }, [spec, used, shown]);
   // the page's own first evaluation carries the error text and the extras; ours is the same evaluator at the same values
   const data = lg?.data ?? (initial && !initial.error ? { ...initial, ext: initial.ext ?? EMPTY_EXT } : { x: [], series: [], vars: {}, error: initial?.error, ext: EMPTY_EXT });
+  // pass 18: a calculator with no chart under it has no chart kind, so chartFrom gives null and `data` is the page's first evaluation:
+  // its rows and result stayed at the start values while the inputs moved. Its own evaluation at the current inputs, as the chart's is.
+  const calcData = useMemo(() => (calc && !lg ? evalChart11(spec, used, 0) : null), [calc, lg, spec, used]);
+  const calcOut = calcData ?? data;
   const cspec = useMemo<ChartSpec | null>(() => (lg ? (hidden.length ? { ...lg.spec, opts: { ...lg.spec.opts, hidden: hidden.join(",") } } : lg.spec) : null), [lg, hidden]);
   // charts2: the scale holds the current dropdown, toggle and button values (`used`) and the current shape: it changes when they do
   const held = JSON.stringify(controls.filter((c) => c.kind !== "slider").map((c) => used[c.name])), shapeNow = lg?.values.map((r) => r.length).join(",");
@@ -228,7 +232,7 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
   return (
     <div className="chart" ref={host} data-dh-part="chart" data-dh-layout={calc ? "calculator" : undefined} data-dh-static={sx.on || undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
-      {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={data.vars} isStatic={sx.on} w={pw} error={data.error} />}
+      {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={calcOut.vars} isStatic={sx.on} w={pw} error={calcOut.error} />}
       {ok && (!calc || calc.hasChart) && (
         <div data-dh-scale={tg ? (logNow ? "log" : "linear") : undefined}>
           <ChartCanvas spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} />

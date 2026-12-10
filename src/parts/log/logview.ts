@@ -5,7 +5,7 @@ import { LogQLError, parseLogQL, runLogQL, type Entry, type LogQuery } from "./l
 
 import { LIMITS } from "./limits";
 import { DEFAULT_CAPS, type QueryCaps } from "./query";
-export const LOG_KEYS = ["id", "title", "labels", "filter", "llm", "fold", "time", "static"];
+export const LOG_KEYS = ["id", "title", "labels", "filter", "llm", "fold", "time", "static", "wrap"];
 export const HL_COLOURS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc", "good", "warn", "bad", "muted"];
 export const LEVELS = ["debug", "info", "warn", "error"];
 const LEVEL_WORDS: Record<string, string> = { trace: "debug", debug: "debug", dbg: "debug", info: "info", notice: "info", warn: "warn", warning: "warn", error: "error", err: "error", fatal: "error", panic: "error", crit: "error", critical: "error" };
@@ -144,9 +144,9 @@ const range = (ns: number[]): string => {
 export function logLlm(spec: LogSpec, attrs: Record<string, string>, raws: string[], budget?: Budget): string {
   budget?.charge(raws.reduce((n,s)=>n+s.length+1,0)+spec.highlights.reduce((n,h)=>n+h.matched.length*6+h.why.length,0));
   const head: string[] = [];
-  for (const h of spec.highlights) {
+  for (const [i,h] of spec.highlights.entries()) {
     const where = h.matched.length ? (h.matched.length > 1 || h.kind === "lines" && h.to !== h.from ? "lines " : "line ") + range(h.matched) : "no line";
-    head.push(h.kind === "lines" ? `${where}: ${h.why}` : `${where} match ${h.query}: ${h.why}`);
+    head.push(`H${i+1} `+(h.kind === "lines" ? `${where}: ${h.why}` : `${where} match ${h.query}: ${h.why}`));
   }
   const keepOnly = attrs.llm === "highlights";
   const lit = new Set<number>(); for (const h of spec.highlights) for (const n of h.matched) for (let k = n - 2; k <= n + 2; k++) lit.add(k);
@@ -158,6 +158,7 @@ export function logLlm(spec: LogSpec, attrs: Record<string, string>, raws: strin
   });
   const info = ["log", ...(attrs.labels ? [`labels="${attrs.labels}"`] : []), ...(attrs.filter ? [`filter=${/\s/.test(attrs.filter) ? `"${attrs.filter.replace(/"/g, '\\"')}"` : attrs.filter}`] : [])].join(" ");
   const parts: string[] = [];
+  if(attrs.wrap!==undefined)parts.push(`Line wrap: ${attrs.wrap} (reader can change it).`);
   if (head.length) parts.push(`Highlights: ${head.join("; ")}.`);
   parts.push("```" + info + "\n" + out.join("\n") + "\n```");
   if (left) parts.push(`(${left} other line${left === 1 ? "" : "s"} left out; the full log is on the page)`);

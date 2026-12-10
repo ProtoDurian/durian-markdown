@@ -136,9 +136,18 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
     return () => ro.disconnect();
   }, [ready]);
 
-  const first = dims[page] ?? dims[1] ?? { w: 612, h: 792 };
-  const fitW = box.w ? Math.max(0.2, (box.w - 24) / first.w) : 1, fitP = box.h ? Math.min(fitW, Math.max(0.2, (box.h - 24) / first.h)) : 1;
+  // ratio= describes a shape, not PDF point units. Normalize its width so the fit scale's lower bound is consistent.
+  const loadingSize = spec.ratio ? { w: 612, h: 612 * spec.ratio.h / spec.ratio.w } : { w: 612, h: 792 };
+  const first = dims[page] ?? dims[1] ?? loadingSize;
+  // height= is a ceiling for one page, a fixed reading window for scrolling. Fit Page uses that ceiling rather than
+  // the current (possibly shorter) body; otherwise resizing the body would repeatedly shrink the page itself.
+  const fitW = box.w ? Math.max(0.2, (box.w - 24) / first.w) : 1, fitP = Math.min(fitW, Math.max(0.2, (h - 24) / first.h));
   const scale = mode === "fitw" ? fitW : mode === "fitp" ? fitP : mode;
+  const compact = sx.on || view === "page";
+  // The size container supplies a fitted height even in SSR, before ResizeObserver or the PDF has answered.
+  const bodyHeight = compact ? box.w === 0 && mode === "fitw"
+    ? `min(${h}px, calc((100cqw - 24px) * ${first.h / first.w} + 24px))`
+    : Math.min(h, first.h * scale + 24) : h;
   const zoom = (f: number) => setMode(clamp(Math.round(scale * f * 100) / 100, 0.25, 4));
   const go = useCallback((p: number) => { const x = clamp(Math.round(p), 1, n || 1); setPage(x); if (view === "scroll") pages.current?.querySelector<HTMLElement>(`[data-page="${x}"]`)?.scrollIntoView({ block: "start" }); else pages.current?.scrollTo({ top: 0, left: 0 }); }, [n, view]);
   const onSize = useCallback((k: number, w: number, hh: number) => setDims((d) => (d[k] && Math.abs(d[k].w - w) < 0.5 && Math.abs(d[k].h - hh) < 0.5 ? d : { ...d, [k]: { w, h: hh } })), []);
@@ -214,7 +223,7 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
           <button type="button" className="m-ctl" onClick={() => step(1)} disabled={!hits.length} aria-label={STR.next}><Icon n="right" /></button>
         </div>
       ) : null}
-      <div className="pv-body" ref={body} style={{ height: h }}>
+      <div className="pv-body" ref={body} style={{ height: bodyHeight, minHeight: compact ? 0 : undefined }}>
         {showOutline && outline.length && !sx.on ? (
           <nav className="pv-outline" data-dh-slot="outline" aria-label={STR.outline}>
             {outline.map((o, i) => <button key={i} type="button" style={{ paddingLeft: 10 + o.depth * 14 }} aria-current={o.page === page ? "true" : undefined} onClick={() => { go(o.page); if (matchMedia("(max-width: 640px)").matches) setShowOutline(false); }}><span>{o.title}</span><i>{o.page}</i></button>)}

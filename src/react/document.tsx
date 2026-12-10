@@ -40,6 +40,8 @@ export interface DocumentProps {
   theme?: "light" | "dark";
   /** "off" stills every animation, morph, typing and chart transition (also set by prefers-reduced-motion) */
   motion?: "on" | "off";
+  /** Add a same-URL Back entry while a video or gallery is expanded (default true). Set false when the host router owns history. */
+  history?: boolean;
   /** swap the chrome (the part frame, callouts, error blocks, the spinner) and draw Markdown elements
    *  yourself (Code, InlineCode, Link, Table, Heading) */
   slots?: Partial<Slots>;
@@ -102,6 +104,7 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
   const settings = useMemo<DhSettings>(() => ({
     ui: { ...UI.en, ...(p.ui ?? {}) } as Ui,
     urlPolicy: p.urlPolicy,
+    history: p.history,
     loadMedia: p.loadMedia,
     mediaPrefixes: p.mediaPrefixes,
     mediaTotal: mediaTotal.current,
@@ -119,7 +122,7 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
     partOptions: p.partOptions,
     engine: p.engine,
     animation3d: p.animation3d,
-  }), [p.ui, p.urlPolicy, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d]);
+  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d]);
 
   const { doc } = p;
   // a table wider than its box: its hidden side fades and a line under it says to swipe (0.7.0-rc.3)

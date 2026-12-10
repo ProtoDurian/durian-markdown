@@ -7,8 +7,8 @@ import { definePart, type PartFileRef } from "../types";
 import type { Budget } from "../../core/budget";
 import { HEIGHTS, bodyLines, checkSrc, digitsOnly, titleOf, unknownKeys, type Err } from "../downloads/media";
 
-export const PDF_KEYS = ["id", "src", "title", "page", "height", "view", "static", "llm"];
-export interface PdfSpec { src: string; title: string; page: number; height: string; view: "page" | "scroll"; caps: { bytes: number; pages: number }; errors: Err[] }
+export const PDF_KEYS = ["id", "src", "title", "page", "height", "view", "ratio", "static", "llm"];
+export interface PdfSpec { src: string; title: string; page: number; height: string; view: "page" | "scroll"; ratio?: { w: number; h: number }; caps: { bytes: number; pages: number }; errors: Err[] }
 export type PdfLimits = { pdfPages: number; pdfBytes: number };
 
 export function parsePdf(body: string, baseLine: number, attrs: Record<string, string>, line: number, lim: PdfLimits, budget: Budget): PdfSpec {
@@ -20,7 +20,13 @@ export function parsePdf(body: string, baseLine: number, attrs: Record<string, s
   if (attrs.page !== undefined) { if (!digitsOnly(attrs.page) || +attrs.page < 1) errors.push({ line, msg: `pdf: page= is a page number from 1` }); else page = +attrs.page; }
   if (attrs.height !== undefined && !HEIGHTS.includes(attrs.height)) errors.push({ line, msg: `pdf: height="${attrs.height}" is s, m or l` });
   if (attrs.view !== undefined && attrs.view !== "page" && attrs.view !== "scroll") errors.push({ line, msg: `pdf: view="${attrs.view}" is page or scroll` });
-  return { src, title: attrs.title ?? "", page, height: attrs.height ?? "m", view: attrs.view === "scroll" ? "scroll" : "page", caps: { bytes: lim.pdfBytes, pages: lim.pdfPages }, errors };
+  let ratio: PdfSpec["ratio"];
+  if (attrs.ratio !== undefined) {
+    const parts = attrs.ratio.split(":");
+    if (parts.length === 2 && parts.every(s => s.length <= 5 && digitsOnly(s) && +s >= 1 && +s <= 10000)) ratio = { w: +parts[0], h: +parts[1] };
+    else errors.push({ line, msg: `pdf: ratio="${attrs.ratio}" needs width:height, each a whole number from 1 to 10000 (for example 210:297)` });
+  }
+  return { src, title: attrs.title ?? "", page, height: attrs.height ?? "m", view: attrs.view === "scroll" ? "scroll" : "page", ...(ratio ? { ratio } : {}), caps: { bytes: lim.pdfBytes, pages: lim.pdfPages }, errors };
 }
 
 export function pdfLlm(p: PdfSpec): string { return `PDF: ${titleOf(p)}, ${p.src}.`; }

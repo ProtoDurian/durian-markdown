@@ -68,6 +68,8 @@ export function graphStyle(el: HTMLElement, manyEdges: boolean): { style: any[];
   const ink = c("--ink"), ink2 = c("--ink-2"), surface = c("--surface"), line2 = c("--graph-node-border"), edge = c("--graph-edge"), acc = c("--acc");
   const out = c("--graph-out"), inn = c("--graph-in"), found = c("--graph-found"), ring = c("--graph-ring");
   const st: any[] = [
+    // cytoscape paints a grey disc under the finger (or the pointer) while the background is dragged; it is a trail behind the drag, so it is off
+    { selector: "core", style: { "active-bg-opacity": 0 } },
     { selector: "node", style: { shape: "round-rectangle", "corner-radius": NODE_H / 2, width: "data(w)", height: NODE_H, label: "data(label)", "font-family": font, "font-size": fs, "font-weight": 500, color: ink, "text-valign": "center", "text-halign": "center", "text-wrap": "ellipsis", "text-max-width": "data(tw)", "background-color": surface, "border-width": 1.5, "border-color": line2, "min-zoomed-font-size": MIN_PX, "transition-property": "opacity, border-width", "transition-duration": dur, "overlay-opacity": 0 } },
   ];
   for (const t of TONES) { const [b, s, i] = toneVars(t).map(c); st.push({ selector: `node[tone = "${t}"]`, style: { "background-color": s, "border-color": b, color: i } }, { selector: `edge[tone = "${t}"]`, style: { "line-color": b, "target-arrow-color": b, opacity: Math.min(1, ea + 0.3) } }); }
@@ -292,14 +294,19 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
     const dbl = (e: any) => { if (e.target === cy) { const h = hullAt(e.position.x, e.position.y); if (h) toggle(h.id); return; } const n = e.target; if (n.isNode?.() && n.hasClass("gr-folded")) toggle(n.id()); };
     let raf = 0;
     const moved = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(frameLayers); };
-    cy.on("tap", tap); cy.on("dbltap", dbl); cy.on("viewport render", moved);
+    cy.on("tap", tap); cy.on("dbltap", dbl);
+    // the group areas and names move in the same frame as the canvas (a frame later, they trailed the nodes while the graph was dragged).
+    // Only the canvas's own draw ('render', once a frame) does the work: a finger sends 'viewport' on every touch move (up to 120 a second),
+    // which only asks for one draw in the next frame, and that draw's 'render' does the work and cancels the ask.
+    const sync = () => { cancelAnimationFrame(raf); frameLayers(); };
+    cy.on("render", sync); cy.on("viewport", moved);
     // a plain wheel scrolls the page; Ctrl (or a trackpad pinch, which sends Ctrl) + wheel zooms the graph. cytoscape
     // listens on its container (in the capture phase), so the guard sits one element up, on the stage
     const box = cyBox.current!, stage = box.parentElement!;
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); };
     stage.addEventListener("wheel", wheel, { capture: true });
     const ro = new ResizeObserver(() => { cy.resize(); moved(); }); ro.observe(box);
-    return () => { cy.off("tap", tap); cy.off("dbltap", dbl); cy.off("viewport render", moved); stage.removeEventListener("wheel", wheel, { capture: true } as any); ro.disconnect(); cancelAnimationFrame(raf); };
+    return () => { cy.off("tap", tap); cy.off("dbltap", dbl); cy.off("render", sync); cy.off("viewport", moved); stage.removeEventListener("wheel", wheel, { capture: true } as any); ro.disconnect(); cancelAnimationFrame(raf); };
   }, [ready]);
 
   // ---- every frame the view moves: the group areas follow the canvas, and the label layer names what fits

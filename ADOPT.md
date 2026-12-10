@@ -100,6 +100,7 @@ blocks' own checks: run it where agents write pages, to tell them what to fix.
   variant="flat"             // the host's style name: data-dh-variant on the root
   theme="dark"               // or leave it to <html data-theme> / the system
   motion="off"               // still everything (also: prefers-reduced-motion)
+  history={false}            // optional: let the host router own Back entries for expanded media
   engine="new"               // the default: every animation is drawn by the one engine; "old" keeps the old engines (pass the same to parse() and check())
   animation3d="available"    // a 3D button on every scene the 3D view draws (graph, free, layers, array, list); flat first, WebGL only when opened
   slots={{ Frame, Callout, Error, Spinner }}   // swap the chrome
@@ -137,6 +138,18 @@ So `hydrateDocument` is that, with the class `js`. A page that re-renders its ro
 while it hydrates should wrap that update in `React.startTransition`: React switches a part that gets an update before it
 has hydrated to client rendering (its error 424), which throws the server's drawing away. The queue finds a part by a block with no height, class
 `dh-turn`, that sits at the top of the part inside its frame.
+
+### Expanded media and SPA routers
+
+By default, opening an expanded video or gallery adds one history entry at the same URL. Back closes it. Close,
+Escape and a native player exit call `history.back()` to consume that entry. Object state fields are kept;
+strings, numbers, booleans, arrays and null are kept under `__dhHostState` while expanded. Closing restores the
+host's original state. The renderer reserves `__dhExpanded` on the expanded entry. Forward does not reopen it.
+
+Closing fires `popstate` for the host router too, with the same URL and its previous state. An SPA router,
+including the Next.js pages router, may treat that as navigation and refetch or restore scroll. Pass
+`history={false}` to `DhDocument`, `DocumentView`, `hydrateDocument` or `renderDocument` to turn these entries off.
+Close and Escape still work; browser Back then follows the host's own history.
 
 ### The host media loader (0.8.0)
 

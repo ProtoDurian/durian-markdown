@@ -102,7 +102,7 @@ describe("log view", () => {
   });
   test("the LLM view: highlights first, lines as written, repeats as (×2)", () => {
     const s = parseLog(body, 10, attrs), t = logLlm(s, attrs, logRaws(body));
-    expect(t.startsWith("Highlights: lines 4-5 match |= \"timeout\": every failure is the same timeout; line 3: the first sign.")).toBe(true);
+    expect(t.startsWith("Highlights: H1 lines 4-5 match |= \"timeout\": every failure is the same timeout; H2 line 3: the first sign.")).toBe(true);
     expect(t).toContain("(×2)"); expect(t).toContain("```log"); expect(t).not.toContain("@highlight");
   });
   test("llm=highlights keeps the lit lines and 2 around, and says how many were left out", () => {

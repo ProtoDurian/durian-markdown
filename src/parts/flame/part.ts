@@ -9,7 +9,7 @@ import { checkAttrs, bodyLines, chartLine, foldedLine, textOrder, type Issue11, 
 
 export interface Frame { id: number; name: string; depth: number; parent: number; start: number; end: number; self: number; total: number; line: number; /** a family colour word chosen by the caller (the trace part colours by service); the flame colours by group when absent */ colour?: string }
 export interface FlameSpec {
-  form: "chart" | "graph"; title: string; unit: string; dir: "up" | "down"; colour: "group" | "heat";
+  form: "chart" | "graph"; title: string; unit: string; dir: "up" | "down"; colour: "group" | "heat"; /** the layout on a desktop-sized box: across = time or share runs left to right, down = top to bottom */ orient: "across" | "down"; /** the layout in a box under 560 px */ phone: "across" | "down";
   frames: Frame[]; /** the frame ids, root first, each frame's children in order */ children: number[][]; roots: number[];
   origin: number; span: number; errors: Issue11[]; warnings: Issue11[];
 }
@@ -17,14 +17,15 @@ export interface FlameSpec {
 export function parseFlame(src: Src, limits: typeof LIMITS, budget: Budget = new Budget(partLimitsOf(), null, null, "the flame part")): FlameSpec {
   const FLAME_CAPS = { frames: limits.flameFrames, lines: limits.flameLines, depth: limits.flameDepth, name: limits.flameName };
   const errors: Issue11[] = [], warnings: Issue11[] = [];
-  checkAttrs(src, ["unit", "dir", "colour"], "flame", errors, budget);
+  checkAttrs(src, ["unit", "dir", "colour", "orient", "phone"], "flame", errors, budget);
   const lines = bodyLines(src.body, src.bodyLine, budget);
   budget.charge(lines.reduce((n, l) => n + l.text.length + 1, 0));
   const chartish = lines.filter((l) => chartLine(l.text) !== null);
   const form: "chart" | "graph" = chartish.length ? "chart" : "graph";
-  const spec: FlameSpec = { form, title: src.attrs.title ?? "", unit: src.attrs.unit ?? "", dir: form === "chart" ? "down" : "up", colour: "group", frames: [], children: [], roots: [], origin: 0, span: 0, errors, warnings };
+  const spec: FlameSpec = { form, title: src.attrs.title ?? "", unit: src.attrs.unit ?? "", dir: form === "chart" ? "down" : "up", colour: "group", orient: "across", phone: "down", frames: [], children: [], roots: [], origin: 0, span: 0, errors, warnings };
   if (src.attrs.dir !== undefined) { if (src.attrs.dir === "up" || src.attrs.dir === "down") spec.dir = src.attrs.dir; else errors.push({ line: src.line, msg: `flame: dir= is up or down (got "${src.attrs.dir}")` }); }
   if (src.attrs.colour !== undefined) { if (src.attrs.colour === "group" || src.attrs.colour === "heat") spec.colour = src.attrs.colour; else errors.push({ line: src.line, msg: `flame: colour= is group or heat (got "${src.attrs.colour}")` }); }
+  for (const k of ["orient", "phone"] as const) if (src.attrs[k] !== undefined) { const v = src.attrs[k]; if (v === "across" || v === "down") spec[k] = v; else errors.push({ line: src.line, msg: `flame: ${k}= is across or down (got "${v}")` }); }
   if (src.steps.length) errors.push({ line: src.steps[0].line, msg: `flame takes no @step lines` });
   if (lines.length > FLAME_CAPS.lines) { errors.push({ line: src.line, msg: `flame: at most ${FLAME_CAPS.lines} lines (this one has ${lines.length}); aggregate the stacks first (merge equal stacks and add their counts)` }); return spec; }
   budget.charge(lines.length * 4, lines.length * 2);
@@ -119,15 +120,21 @@ export function searchFrames(spec: FlameSpec, q: string, b: Budget = new Budget(
   }
   return { ids, total };
 }
+/** how the author laid it out, for a reader who cannot see it */
+export const layoutLine = (spec: FlameSpec) => {
+  const base = spec.orient === spec.phone ? `Laid out ${spec.orient} on every screen.` : `Laid out ${spec.orient} on desktop, ${spec.phone} on phones.`;
+  const deep = Math.max(0, ...spec.frames.map((f) => f.depth)) + 1 >= 7; // 7 levels x 44 px: more than a phone is wide
+  return deep && (spec.orient === "down" || spec.phone === "down") ? `${base} A box too narrow for 44 px per level draws this deep stack across.` : base;
+};
 export function flameLlm(spec: FlameSpec): string {
   const u = spec.unit ? ` ${spec.unit}` : "";
   if (spec.form === "chart") {
-    const out = [`Flame chart${spec.title ? `: ${spec.title}` : ""}${spec.unit ? ` (${spec.unit})` : ""}. Each line is a call: its name, when it started and ended, and how long it took; indented lines are inside the line above.`, ""];
+    const out = [`Flame chart${spec.title ? `: ${spec.title}` : ""}${spec.unit ? ` (${spec.unit})` : ""}. Each line is a call: its name, when it started and ended, and how long it took; indented lines are inside the line above. ${layoutLine(spec)}`, ""];
     for (const f of spec.frames) out.push(`${"  ".repeat(f.depth)}${f.name} ${fmtNum(f.start)}–${fmtNum(f.end)} (${fmtNum(f.total)}${u})`);
     return out.join("\n");
   }
   const total = spec.roots.reduce((a, r) => a + spec.frames[r].total, 0);
-  const head = `Flame graph${spec.title ? `: ${spec.title}` : ""}${spec.unit ? ` (${spec.unit})` : ""}. ${fmtNum(total)} in all.`;
+  const head = `Flame graph${spec.title ? `: ${spec.title}` : ""}${spec.unit ? ` (${spec.unit})` : ""}. ${fmtNum(total)} in all. ${layoutLine(spec)}`;
   // stacks: every leaf-or-self path with its own count, biggest first
   const stacks: { s: string; n: number }[] = [];
   const path = (id: number): string => { const names: string[] = []; for (let p = id; p >= 0; p = spec.frames[p].parent) names.unshift(spec.frames[p].name); return names.join(";"); };

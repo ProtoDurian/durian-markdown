@@ -55,7 +55,7 @@ export function Forecast({ spec, units: u }: { spec: WxSpec; units: Units }) {
             <span className="wx-sky">{SKY_WORDS[r.sky]}</span>
             <span className="wx-hl"><b data-wx="hi">{T(r.hi)}</b><span data-wx="lo">{r.lo !== null ? T(r.lo) : ""}</span></span>
             <span className="wx-band" aria-hidden="true"><i style={{ bottom: `${pos(r.lo ?? r.hi)}%`, height: `${Math.max(6, pos(r.hi) - pos(r.lo ?? r.hi))}%` }} /></span>
-            <span className="wx-rain" title={WORDS.chance}><i style={{ height: `${r.chance ?? 0}%` }} /><em>{r.chance !== null ? `${r.chance}%` : "–"}</em></span>
+            <span className="wx-rain" title={WORDS.chance}><span className="wx-gauge"><i style={{ height: `${r.chance ?? 0}%` }} /></span><em>{r.chance !== null ? `${r.chance}%` : "–"}</em></span>
             {has.rain ? <span className="wx-m" data-wx="precip">{r.precip !== null ? showRain(r.precip, src.rain, u.rain) : "–"}</span> : null}
             {has.wind ? <span className="wx-m" data-wx="wind">{W(r)}</span> : null}
             {has.pressure ? <span className="wx-m" data-wx="pressure">{r.pressure !== null ? showPressure(r.pressure, src.pressure, u.pressure) : "–"}</span> : null}
@@ -75,7 +75,7 @@ export function Forecast({ spec, units: u }: { spec: WxSpec; units: Units }) {
         </svg>
         {rows.map((r, k) => <g key={r.line}><circle cx={`${((k + 0.5) / rows.length) * 100}%`} cy={ptsY(r.hi)} r="4" /><text x={`${((k + 0.5) / rows.length) * 100}%`} y={ptsY(r.hi) - 10} textAnchor="middle" data-wx="hi">{T(r.hi)}</text></g>)}
       </svg>
-      <ol className="wx-hrow wx-hbars" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>{rows.map((r) => <li key={r.line}><span className="wx-rain"><i style={{ height: `${r.chance ?? 0}%` }} /><em>{r.chance !== null ? `${r.chance}%` : "–"}</em></span>{has.wind ? <span className="wx-m" data-wx="wind">{W(r)}</span> : null}</li>)}</ol>
+      <ol className="wx-hrow wx-hbars" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>{rows.map((r) => <li key={r.line}><span className="wx-rain"><span className="wx-gauge"><i style={{ height: `${r.chance ?? 0}%` }} /></span><em>{r.chance !== null ? `${r.chance}%` : "–"}</em></span>{has.wind ? <span className="wx-m" data-wx="wind">{W(r)}</span> : null}</li>)}</ol>
     </div>
   );
 }

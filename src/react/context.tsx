@@ -73,6 +73,8 @@ export type Components = Partial<Record<BlockType, PartComponent>>;
 export interface DhSettings {
   ui: Ui;
   urlPolicy?: UrlPolicy;
+  /** False when the host router owns history; expanded media then adds no Back entry. */
+  history?: boolean;
   /** the host's media loader (DocumentProps.loadMedia): every media part asks it before it loads bytes or sets a source */
   loadMedia?: import("../media-loader").LoadMedia;
   /** address prefixes the loader claims (DocumentProps.mediaPrefixes); they reach it without the urlPolicy */

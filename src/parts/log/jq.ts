@@ -23,6 +23,7 @@ import { compileRegex, RegexError } from "./re";
 export type J = null | boolean | number | string | J[] | { [k: string]: J };
 export class JqError extends Error { constructor(msg: string, public value?: J) { super(msg); } }
 export class JqUnsupported extends JqError {}
+class JqSyntaxError extends JqError {}
 
 /** what a page shows under the query box: the forms and functions the subset has, and what it lacks */
 export const JQ_SUBSET = {
@@ -50,7 +51,7 @@ const unsup = (what: string): never => { throw new JqUnsupported(`jq subset: ${w
 class Parser {
   pos = 0; tok: Tok; depth = 0;
   constructor(public src: string, pos = 0, public caps: QueryCaps = DEFAULT_CAPS, public budget?: Budget) { this.pos = pos; this.tok = this.lex(); }
-  err(msg: string): never { throw new JqError(`jq subset: ${msg} (at character ${(this.tok?.at ?? this.pos) + 1})`); }
+  err(msg: string): never { throw new (msg === "the query nests too deep" ? JqError : JqSyntaxError)(`jq subset: ${msg} (at character ${(this.tok?.at ?? this.pos) + 1})`); }
   lex(): Tok {
     this.budget?.charge(1);
     const s = this.src;
@@ -808,13 +809,13 @@ export function compileJq(q: string, caps: QueryCaps = DEFAULT_CAPS, compileBudg
   };
 }
 /** the outcome of a query: the results, or one plain-words problem */
-export type JqResult = { ok: true; results: J[] } | { ok: false; kind: "work" | "memory" | "unsupported" | "error"; message: string };
+export type JqResult = { ok: true; results: J[] } | { ok: false; kind: "work" | "memory" | "unsupported" | "error"; message: string; syntax?: true };
 export function runJq(q: string, input: J, budget: Budget, caps: QueryCaps = DEFAULT_CAPS): JqResult {
   try { return { ok: true, results: compileJq(q, caps, budget).run(input, budget) }; }
   catch (e: any) {
     if (e instanceof BudgetError) return { ok: false, kind: "work", message: "too much work: make it smaller" };
     if (e instanceof JqUnsupported) return { ok: false, kind: "unsupported", message: e.message };
-    if (e instanceof JqError) return { ok: false, kind: "error", message: e.message.startsWith("jq subset") ? e.message : `jq error: ${e.message}` };
+    if (e instanceof JqError) return { ok: false, kind: "error", message: e.message.startsWith("jq subset") ? e.message : `jq error: ${e.message}`, ...(e instanceof JqSyntaxError ? {syntax:true as const} : {}) };
     if (e instanceof RangeError) return { ok: false, kind: "work", message: "too much work: make it smaller" };
     throw e;
   }
