@@ -153,7 +153,8 @@
     "names3d-motion": "bun example/build.tsx && bun scripts/names3d-motion-check.ts",
     "three-available": "bun scripts/three-available-check.tsx",
     "ix": "bun scripts/interactive-check.ts",
-    "bench": "bun scripts/bench.ts"
+    "bench": "bun scripts/bench.ts",
+    "test:shard": "bun scripts/test-shard.ts"
   },
   "peerDependencies": {
     "react": ">=18 <20",
