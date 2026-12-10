@@ -278,7 +278,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 /* format version 7: words stay in ink whatever the colour of their shape; the colour is on the border, the tint and the lines */
 .is-dim { filter: saturate(.3); }
 .is-dim > * { opacity: .45; }
-.is-down > *:not(.scn-x) { opacity: .42; }
+.scn-ent.is-down > *:not(.scn-x) { opacity: .42; }
 .scn-x { stroke: var(--bad); stroke-width: 2.6; stroke-linecap: round; fill: none; }
 /* highlight for this step, and the entity whose note is open */
 .scn-ring { fill: none; stroke: var(--acc); stroke-width: 2; opacity: .9; }

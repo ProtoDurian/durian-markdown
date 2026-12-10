@@ -1,6 +1,7 @@
 /* weather: day cards or an hour line, our own icons, a units menu. Its tokens read the base tokens, so light and dark
    follow; a host sets one to restyle the part. */
-:root { --weather-hot: var(--c5); --weather-cold: var(--c6); --weather-rain: var(--c6); --weather-sun: var(--c3); --weather-moon: var(--c4); }
+/* light: a warm orange sun and heat (3:1 or more on the card), blue cold and rain. The old sun was the brown-grey c3 and the heat the dark brown c5, which looked dull on white (phone review 18). Dark keeps its colours. */
+:root { --weather-hot: color-mix(in oklab, var(--warn) 80%, var(--c5)); --weather-cold: var(--c6); --weather-rain: var(--c6); --weather-sun: color-mix(in oklab, var(--warn) 80%, var(--c5)); --weather-moon: var(--c4); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --weather-hot: var(--c5); --weather-cold: var(--c6); --weather-rain: var(--c6); --weather-sun: var(--c3); --weather-moon: var(--c4); }
 }
@@ -30,9 +31,11 @@
 .wx-hl span { color: var(--muted); font-size: 14px; }
 .wx-band { position: relative; width: 8px; height: 56px; border-radius: 4px; background: var(--surface-3); margin: 4px 0; }
 .wx-band i { position: absolute; left: 0; right: 0; border-radius: 4px; background: linear-gradient(to top, var(--weather-cold), var(--weather-hot)); }
-.wx-rain { position: relative; width: 28px; height: 34px; border-radius: 4px; background: var(--surface-3); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
-.wx-rain i { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--weather-rain) 70%, transparent); }
-.wx-rain em { position: relative; font: 500 11px/1 var(--font-sans); font-style: normal; color: var(--ink); padding-bottom: 2px; }
+/* the chance of rain: a gauge (the blue fill from the bottom) with its number BELOW it, on the card, never on the fill: ink on the card keeps 4.5:1 in light and dark whatever the fill height (phone review 18) */
+.wx-rain { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wx-gauge { position: relative; display: block; width: 28px; height: 30px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.wx-gauge i { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--weather-rain) 70%, transparent); }
+.wx-rain em { font: 500 12px/1 var(--font-sans); font-style: normal; color: var(--ink); }
 .wx-m { font: 400 12px var(--font-sans); color: var(--ink-2); white-space: nowrap; }
 .wx-note { margin-top: 2px; font: 500 11px/1.3 var(--font-sans); color: var(--warn-ink); background: var(--warn-soft); border-radius: 6px; padding: 2px 6px; }
 .wx-hours { position: relative; width: 100%; }

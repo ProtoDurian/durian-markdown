@@ -14,6 +14,16 @@ const has = (list: string[], re: RegExp) => list.some((m) => re.test(m));
 const p = (body: string, attrs: Record<string, string> = { src: "a.pdf" }, lim: any = LIMITS) => parsePdf(body, 2, attrs, 1, lim, big());
 
 describe("pdf: parse and the LLM view", () => {
+  test("ratio= hints the loading paper size; bad ratios are doccheck errors", () => {
+    expect(p("",{src:"a.pdf",ratio:"210:297"}).ratio).toEqual({w:210,h:297});
+    expect(p("").ratio).toBeUndefined();
+    expect(errorsOf(fence("",'src="a.pdf" ratio=210:297'))).toEqual([]);
+    for(const ratio of ['0:297','-1:2','1:0','1:2:3','wide','1.5:2','1e2:3','Infinity:2','1:10001',':2','1:']) {
+      expect(errorsOf(fence("",`src="a.pdf" ratio="${ratio}"`)).some(m=>m.includes('needs width:height'))).toBe(true);
+    }
+    // It reserves space; it changes none of the document's words for the LLM.
+    expect(pdfLlm(p("",{src:"a.pdf",ratio:"210:297"}))).toBe(pdfLlm(p("")));
+  });
   test("parse, the block, the plain JSON data and no problems", () => {
     const s = p("", { src: "media/q3.pdf", title: "Q3 report", page: "3", view: "scroll", height: "l" });
     expect(s.errors).toEqual([]); expect(s.page).toBe(3); expect(s.view).toBe("scroll"); expect(s.caps).toEqual({ bytes: 20 * 1024 * 1024, pages: 500 });

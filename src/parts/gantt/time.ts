@@ -235,6 +235,8 @@ export function timeTicks(min: number, max: number, tz = "UTC", maxTicks = 8, bu
   budget?.charge(out.length + 8, out.length);
   return { t: out, unit, step };
 }
+/** a month's name for the Month scale: "Dec", or "Jan 2027" with the year */
+export function monthLabel(t: number, tz = "UTC", year = false): string { return fmtTime(t, year ? "MMM yyyy" : "MMM", tz); }
 /** the label of a tick, short for the unit */
 export function tickLabel(t: number, unit: TimeUnit, tz = "UTC", first = false): string {
   switch (unit) {

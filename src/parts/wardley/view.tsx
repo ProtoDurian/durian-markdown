@@ -5,6 +5,7 @@
 import React, { useId, useMemo } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Lines, Stepper, cx, newAt, shownAt, stepKeys, useSteps } from "../kit/view";
+import { ease, lerp, placeAt, useStepGlide } from "../kit/tween";
 import type { PartViewProps } from "../types";
 import { STAGES, type Evolve, type WardleySpec } from "./part";
 import { WM, layoutWardley } from "./layout";
@@ -21,10 +22,18 @@ export default function WardleyView({ data: spec, ui, static: stp, stage }: Part
   const st = useSteps(n, stp, titles), i = st.i, { h, r, t, b } = WM, w = L.w, l = L.l;
   const by = useMemo(() => new Map(spec.comps.map((c, k) => [c.id, k])), [spec]);
   const evolvesOf = useMemo(() => { const m = new Map<string, Evolve[]>(); for (const e of spec.evolves) { const o = m.get(e.id); if (o) o.push(e); else m.set(e.id, [e]); } return m; }, [spec]);
-  // where each component is at this step: moved along its evolve arrow when the step has come
-  const at = (k: number) => {
-    const c = spec.comps[k], ev = evolvesOf.get(c.id)?.find((e) => shownAt(e.step, i, n));
+  // where each component is at step s: moved along its evolve arrow when the step has come
+  const atStep = (k: number, s: number) => {
+    const c = spec.comps[k], ev = evolvesOf.get(c.id)?.find((e) => shownAt(e.step, s, n));
     return ev ? { x: L.px(ev.to), y: L.py(c.v), moved: true, ev } : { x: L.px(c.e), y: L.py(c.v), moved: false, ev: null as Evolve | null };
+  };
+  // a step change glides: the dots, their arrows, the needs, groups and labels that follow them are drawn between the old place and the new
+  // (still when the reader asks for less motion, or the stage or the page has motion off)
+  const glide = useStepGlide(i, st.sx.on || stage.motion === "off"), gt = ease(glide.t), gliding = glide.from !== i && glide.t < 1;
+  const at = (k: number) => {
+    const to = atStep(k, i); if (!gliding) return { ...to, dx: 0, dy: 0, tm: to.moved };
+    const was = placeAt(glide.start, (s) => atStep(k, s)), wasMoved = atStep(k, glide.from), x = lerp(was.x, to.x, gt), y = lerp(was.y, to.y, gt);
+    return { x, y, moved: to.moved || wasMoved.moved, ev: to.ev ?? wasMoved.ev, dx: x - to.x, dy: y - to.y, tm: to.moved };
   };
   const lit = new Set(spec.highlights.filter((q) => n < 2 || q.step === i).map((q) => q.id));
   const stageW = (w - l - r) / 4;
@@ -64,13 +73,13 @@ export default function WardleyView({ data: spec, ui, static: stp, stage }: Part
                 <g key={c.id} data-dh-slot={c.anchor ? "anchor" : "component"} className={cx("wm-comp", c.anchor && "is-anchor", lit.has(c.id) && "is-lit", newAt(c.step, i, n) && "is-new")}>
                   {p.moved && <>
                     <circle cx={L.px(c.e)} cy={L.py(c.v)} r={5} className="wm-ghost" />
-                    <line x1={L.px(c.e) + 6} y1={L.py(c.v)} x2={p.x - 8} y2={p.y} className="wm-evolve" data-dh-slot="evolve" markerEnd={`url(#${id}-a)`} />
+                    {p.x - 8 > L.px(c.e) + 6 && <line x1={L.px(c.e) + 6} y1={L.py(c.v)} x2={p.x - 8} y2={p.y} className="wm-evolve" data-dh-slot="evolve" markerEnd={`url(#${id}-a)`} />}
                   </>}
                   {lit.has(c.id) && <circle cx={p.x} cy={p.y} r={12} className="wm-ring" />}
                   {c.anchor ? <rect x={p.x - 5} y={p.y - 5} width={10} height={10} rx={2} className="wm-dot" /> : <circle cx={p.x} cy={p.y} r={6} className="wm-dot" />}
-                  {p.moved && lab.evBox
-                    ? <text x={lab.evTx} y={lab.evBox.b - 4} textAnchor={lab.evAnchor} className="wm-label">{lab.evText}</text>
-                    : <text x={lab.tx} y={lab.ty} textAnchor={lab.anchorEnd} className="wm-label">{lab.text}</text>}
+                  {p.tm && lab.evBox
+                    ? <text x={lab.evTx! + p.dx} y={lab.evBox.b - 4 + p.dy} textAnchor={lab.evAnchor} className="wm-label">{lab.evText}</text>
+                    : <text x={lab.tx + p.dx} y={lab.ty + p.dy} textAnchor={lab.anchorEnd} className="wm-label">{lab.text}</text>}
                 </g>
               );
             })}

@@ -298,7 +298,7 @@ export function traceToFlame(spec: TraceSpec, budget: Budget = new Budget(partLi
   const depth = flameRows(spec, budget), svcColour = new Map(spec.services.map((v) => [v.id, v.colour]));
   budget.charge(spec.spans.length * 4, spec.spans.length * 2);
   const frames: Frame[] = spec.spans.map((s) => ({ id: s.id, name: `${s.service}.${s.name}`, depth: depth[s.id], parent: s.parent, start: s.start, end: s.end, self: s.self, total: lenOf(s), line: s.line, colour: s.colour ?? svcColour.get(s.service) }));
-  return { form: "chart", title: "", unit: spec.unit, dir: "down", colour: "group", frames, children: spec.children, roots: spec.roots, origin: spec.origin, span: spec.length, errors: [], warnings: [] };
+  return { form: "chart", title: "", unit: spec.unit, dir: "down", colour: "group", orient: "across", phone: "down", frames, children: spec.children, roots: spec.roots, origin: spec.origin, span: spec.length, errors: [], warnings: [] };
 }
 export { BudgetError };
 

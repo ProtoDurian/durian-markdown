@@ -1,6 +1,6 @@
-:root { --map-heat-lo:var(--c1-soft); --map-heat-mid:var(--c2-soft); --map-heat-hi:var(--c2); --map-heat-neg:var(--c1); --map-pin:var(--c1-soft); --map-pin-ink:var(--c1-ink); --map-route-w:4px; --map-route-casing:var(--surface); --map-h:420px; --map-ocean:var(--surface-2); --map-land:var(--surface); --map-border:var(--line-2); --map-graticule:var(--line); --map-region-line:var(--line-2); --map-region-hover:var(--acc); --map-arc-opacity:.7; --map-globe-h:520px; --map-halo:color-mix(in srgb,var(--acc) 20%,transparent); }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--map-arc-opacity:.8;}}
-:root[data-theme="dark"] {--map-arc-opacity:.8;}
+:root { --map-heat-lo:color-mix(in oklab,var(--c3) 78%,var(--surface)); --map-heat-mid:var(--c3-soft); --map-heat-hi:var(--c5); --map-heat-neg:var(--c6); --map-pin:var(--c1-soft); --map-pin-ink:var(--c1-ink); --map-route-w:4px; --map-route-casing:var(--surface); --map-h:420px; --map-ocean:var(--surface-2); --map-land:var(--surface); --map-border:var(--line-2); --map-graticule:var(--line); --map-region-line:var(--line-2); --map-region-hover:var(--acc); --map-arc-opacity:.7; --map-globe-h:520px; --map-halo:color-mix(in srgb,var(--acc) 20%,transparent); }
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--map-arc-opacity:.8; --map-heat-lo:color-mix(in oklab,var(--c5) 62%,var(--surface)); --map-heat-hi:var(--c3);}}
+:root[data-theme="dark"] {--map-arc-opacity:.8; --map-heat-lo:color-mix(in oklab,var(--c5) 62%,var(--surface)); --map-heat-hi:var(--c3);}
 /* Places and time (shared): what map, calendar and weather share. Colours come from the theme tokens only. */
 
 /* a colour word on an element: --map-colour is the base colour, --map-colour-soft a fill, --map-colour-ink words on that fill */

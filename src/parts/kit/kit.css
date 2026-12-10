@@ -44,3 +44,8 @@
   .dh-box .dh-inner { min-width: 0 !important; }
   .dh-static-steps details > summary { list-style: none; }
 }
+
+/* a row that scrolls sideways shows it: the side with more is faded out; the fade goes at the end (useRowMore, kit/view.tsx sets data-more) */
+.dh-rowfade[data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.dh-rowfade[data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+.dh-rowfade[data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }

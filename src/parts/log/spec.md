@@ -1,5 +1,11 @@
 #### Log
 
+Each author highlight has a short marker (`H1`, `H2`, …). The same marker appears on its lines, in the highlight options and in the key with its full reason. Tap the highlighted line or its marker (or focus the line and press Enter) to open a card with the full reason and **Show only these lines**. This action clears the other filters and keeps that highlight; **Show all lines** removes the highlight filter. Multiple markers remain available when highlights overlap. Highlight options, key entries and level chips each stay on one sideways-scrolling row. Full reasons are in the card and key, rather than repeated on every line.
+
+Opening a highlight moves keyboard focus to the card heading; **Close highlight** returns it to the line, marker or option that opened it. The card sits outside the numbered log list. Each highlighted line points to its marker's description for screen readers.
+
+`wrap=on|off` sets the author's default for log lines; default `on`. The header's **Wrap: on/off** button lets a reader change it. With wrap off, the lines scroll sideways inside the log. The LLM view states an explicit wrap setting and keeps each highlight's marker and full reason.
+
 ```log labels="app=shop" title="Checkout"
 2026-11-20T10:00:00Z info request status=200
 2026-11-20T10:00:01Z error timeout status=504

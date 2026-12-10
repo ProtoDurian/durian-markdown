@@ -16,8 +16,8 @@
 .dx-btn, .dx-chip, .dx-more { min-height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); }
 .dx-btn:hover, .dx-chip:hover { background: var(--acc-soft); }
 .dx-btn[aria-pressed="true"]{ background: var(--acc-soft); border-color: var(--acc); }
-.dx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.dx-chip { min-height: 32px; font: 12px var(--font-mono); padding: 0 10px; }
+.dx-chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; overscroll-behavior-x: contain; padding: 2px; }
+.dx-chip { flex: none; white-space: nowrap; min-height: 36px; font: 12px var(--font-mono); padding: 0 10px; }
 .dx-status{ font-size: 12px; color: var(--muted); min-height: 18px; }
 .dx-err{ color: var(--bad); font-weight: 500; }
 .dx-search { max-width: 280px; }
@@ -70,3 +70,20 @@
 .dx-raw .dx-more { margin: 6px 10px; }
 .dx[data-dh-static] .dx-switch { display: none; }
 @media print { .dx-switch { display: none !important; } }
+.dx-columns summary,.dx-filters summary { cursor:pointer; min-height:36px; display:list-item; align-content:center; }
+.dx-column-options { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.dx-column-options label { display:flex; align-items:center; gap:8px; min-height:40px; overflow-wrap:anywhere; }
+.dx-column-options input { width:20px; height:20px; accent-color:var(--acc); }
+.dx-filter { display:flex; align-items:center; gap:8px; margin:6px 0; min-width:0; }
+.dx-filter label { flex:0 1 26%; overflow-wrap:anywhere; }
+.dx-filter select { min-height:40px; background:var(--surface); color:var(--ink); border:1px solid var(--line-2); border-radius:6px; }
+.dx-sort { min-height:40px; padding:0; background:transparent; border:0; white-space:nowrap; }
+.dx[data-dh-static] .dx-columns,.dx[data-dh-static] .dx-filters { display:none; }
+@media print { .dx-columns,.dx-filters { display:none!important; } }
+@container (max-width:600px) {
+ .dx-sort,.dx-filter select,.dx-columns summary,.dx-filters summary,.dx-column-options label,.dx-input,.dx-btn,.dx-chip,.dx-more { min-height:44px; }
+}
+@media (pointer:coarse) {
+ .dx-sort,.dx-filter select,.dx-columns summary,.dx-filters summary,.dx-column-options label,.dx-input,.dx-btn,.dx-chip,.dx-more { min-height:44px; }
+ .dx-input,.dx-filter select { font-size:16px; }
+}

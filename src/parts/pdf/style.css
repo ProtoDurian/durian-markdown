@@ -12,7 +12,7 @@
 }
 :root[data-theme="dark"] { --pdf-page-bg: white; }
 
-.pv { border: 1px solid var(--part-border, var(--line)); border-radius: var(--pdf-radius); background: var(--pdf-bg); overflow: hidden; box-shadow: var(--part-shadow, var(--shadow-sm)); position: relative; }
+.pv { container-type: inline-size; border: 1px solid var(--part-border, var(--line)); border-radius: var(--pdf-radius); background: var(--pdf-bg); overflow: hidden; box-shadow: var(--part-shadow, var(--shadow-sm)); position: relative; }
 .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .pv-bar .m-ctl { background: transparent; } .pv-bar .m-ctl:hover:not(:disabled) { background: var(--surface-3); } .pv-bar .m-ctl[aria-pressed="true"], .pv-bar .m-ctl[aria-expanded="true"] { background: var(--acc-soft); }
 .pv-pn { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }

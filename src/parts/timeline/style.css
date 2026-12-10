@@ -32,3 +32,14 @@
   .is-across .timeline-date { text-align: right; padding: 4px 0 0; }
   .is-across .timeline-card { margin-left: 22px; }
 }
+/* a narrow stage (a phone): the date is no column of its own. It sits above its card, on the same side as the item; the line and its dots
+   keep the left edge. (Before, a 6 em column held the dates and the cards got what was left.) */
+@container (max-width: 600px) {
+  .timeline-list, .is-across .timeline-list { padding: 12px 14px 4px 12px; }
+  .timeline-item, .is-across .timeline-item { display: block; flex: none; padding: 0 0 14px 28px; border-top: 0; }
+  .timeline-item::before, .is-across .timeline-item::before { display: block; left: 6px; top: 13px; bottom: -13px; }
+  .timeline-item:last-child::before, .is-across .timeline-item:last-child::before { display: none; }
+  .timeline-item::after, .is-across .timeline-item::after { left: 0; top: 3px; }
+  .timeline-date, .is-across .timeline-date { display: block; text-align: left; padding: 0 0 3px; }
+  .timeline-card, .is-across .timeline-card { margin-left: 0; }
+}

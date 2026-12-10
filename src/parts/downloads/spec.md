@@ -7,7 +7,7 @@ media/requests.csv "Raw data" note="one row per request"
 ```
 ````
 
-- A line: `<address> "label" [size] [sha256=|sha512=<hex>] [note=...]`. Each card has a type icon from the extension (document, sheet, archive, image, audio, video, code, text, other), the label, the file name, the size, a Download link (a plain `<a download>`; nothing is fetched, nothing is counted) and the checksum as a short chip that copies the whole value, with how to check it (`shasum -a 256 <file>`). `//` starts a comment line.
+- A line: `<address> "label" [size] [sha256=|sha512=<hex>] [note=...]`. Each card has a type icon from the extension (document, sheet, archive, image, audio, video, code, text, other), the label, the file name, the size, a Download link (a plain `<a download>`; nothing is fetched, nothing is counted) and the checksum as a short chip that copies the whole value, without changing the card height. A check and a spoken status confirm a Download tap; the browser owns the transfer, so this marks its start, not its completion. `//` starts a comment line.
 - **Addresses:** every address goes through the host's `urlPolicy` when the card is drawn; a refused one shows a plain note instead of the link. The parser itself never allows `data:`, `blob:`, `javascript:`, `file:`, any other scheme, a protocol-relative `//` address, or a space or control character.
 - **LLM view:** `Downloads: <title>.` then `- <label>: <address> (PDF, 2.4 MB, sha256 9f86d0...0a08)` a line each, with the whole checksum on the next line.
 - **Caps:** `downloadsFiles` (100; 40 in UNTRUSTED_LIMITS) files in one list, and `downloadsCheckBytes` (64 MB; 16 MB) the most the Node entry reads of one file to check its checksum.

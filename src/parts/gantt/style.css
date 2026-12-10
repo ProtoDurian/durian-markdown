@@ -27,6 +27,8 @@
 .gantt.is-phone .gantt-scroll { border-top: 1px solid var(--line); }
 .gt-tick { font: 400 12px var(--font-sans); fill: var(--muted); }
 .gt-grid { stroke: var(--gantt-grid); stroke-width: 1; }
+.gt-minor { opacity: .45; }
+.gt-tick.gt-minor-t { font-size: 11px; opacity: .8; }
 .gt-weekend { fill: var(--gantt-weekend); opacity: .7; }
 .gt-sec-bg { fill: var(--surface-2); }
 .gt-sec-text { font: 600 12px var(--font-sans); fill: var(--muted); text-transform: uppercase; letter-spacing: .06em; }

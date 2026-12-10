@@ -25,14 +25,30 @@ describe("log: the key", () => {
     const k = key(html(LOG));
     expect(k).toContain('aria-label="Key"');
     const it = items(k);
-    expect(it.slice(0, 3)).toEqual(["info|normal progress", "warn|worth a look", "error|something failed"]);
+    expect(it.filter((x) => !/^(H\d|words)/.test(x))).toEqual(["info|normal progress", "warn|worth a look", "error|something failed"]);
     expect(k).not.toContain("lv-debug"); expect(k).not.toContain("detail for developers");
   });
   test("names each author highlight with its colour and its reason", () => {
     const k = key(html(LOG));
     expect(k).toContain("lg-key-edge tone-bad"); expect(k).toContain("lg-key-edge tone-warn");
-    expect(items(k)).toContain("Marked by the author|: the request timed out");
-    expect(items(k)).toContain("Marked by the author|: the first sign");
+    // numbered in line order: "line 2" comes before the timeout on line 3
+    expect(items(k)).toContain("H1| the first sign");
+    expect(items(k)).toContain("H2| the request timed out");
+  });
+  test("the highlight entries come first in the key, each with its reason", () => {
+    const it = items(key(html(LOG)));
+    expect(it.slice(0, 2)).toEqual(["H1| the first sign", "H2| the request timed out"]);
+  });
+  test("tags are numbered in line order, in the options, the key and on the lines", () => {
+    const h = html(LOG);
+    expect(h).toContain("<b>H1</b> · line 2");
+    expect(h.indexOf("<b>H1</b> · line 2")).toBeLessThan(h.indexOf("<b>H2</b> · line 3"));
+    expect(h).toContain('aria-label="Highlight H1: the first sign"');
+    expect(h).toContain('aria-label="Highlight H2: the request timed out"');
+  });
+  test("every sideways row is marked to fade at its cut edge", () => {
+    const h = html(LOG);
+    for (const c of ["lg-hl-list dh-rowfade", "lg-levels dh-rowfade", "lg-key-list dh-rowfade"]) expect(h).toContain(c);
   });
   test("a log with no highlights and one level names only that level, and the search mark", () => {
     const it = items(key(html("info a\ninfo b")));

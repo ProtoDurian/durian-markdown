@@ -4,7 +4,7 @@
 }
 :root[data-theme="dark"] { --flame-frame: var(--acc-softer); }
 .flame { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); padding: 14px 16px; position: relative; min-width: 0; }
-.flame svg { display: block; max-width: none; }
+.flame svg { display: block; max-width: 100%; height: auto; } /* before the page is hydrated the drawing is the desktop width: scale it down rather than scroll */
 .flame .chart-title { font-weight: 600; margin-bottom: 8px; }
 
 /* flame */
@@ -16,7 +16,8 @@
 .flame-found { margin: 0 0 8px; font-size: var(--fs-xs); color: var(--muted); }
 .flame-box { overflow-x: auto; border-radius: var(--r-s); }
 .fl-frame { cursor: pointer; transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease); outline: none; }
-.fl-rect { transition: width var(--dur) var(--ease); }
+.fl-rect { transition: width var(--dur) var(--ease), height var(--dur) var(--ease); }
+.flame-turn { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
 .fl-frame.is-dim { opacity: .38; }
 .fl-frame.is-hit { opacity: 1; }
 .fl-frame:hover .fl-rect { filter: brightness(1.06); stroke: var(--ink); }
@@ -30,6 +31,12 @@
 .flame .table-wrap { overflow-x: auto; }
 .flame .chart-table th, .flame .chart-table td { padding: 4px 8px; overflow-wrap: anywhere; }
 @container (max-width: 600px) { .flame { padding: 12px; } .flame-crumb { min-height: 32px; } }
+/* the Turn button is new: a thumb-sized target on a phone (a narrow box, or a coarse pointer) */
+@container (max-width: 600px) { .flame-turn { min-height: 44px; min-width: 44px; } }
+@media (pointer: coarse) { .flame-turn { min-height: 44px; min-width: 44px; } }
+/* before the page is hydrated a phone-sized box holds the height the down layout will take (the server wrote it); 100cqw is the stage's width */
+@container (max-width: 585px) { .flame[data-reserve] .flame-box { min-height: clamp(0px, calc((100cqw - var(--fl-need)) * 1000), var(--fl-down-h)); } }
 @media (prefers-reduced-motion: reduce) { .fl-frame, .fl-rect { transition: none; } }
 [data-dh-motion="off"] .fl-frame, [data-dh-motion="off"] .fl-rect, .flame[data-dh-static] * { transition: none; animation: none; }
-@media print { .flame-bar, .flame .part-hint { display: none; } .fl-frame, .fl-rect { transition: none; } }
+@media print { .flame-turn, .flame-bar, .flame .part-hint { display: none; } .fl-frame, .fl-rect { transition: none; } }
+@media (pointer:coarse) { .flame-search input { font-size:16px; } }

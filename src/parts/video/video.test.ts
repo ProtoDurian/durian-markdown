@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
-import video, { parseVideo, videoLlm, isStreamHost } from "./part";
+import video, { parseVideo, videoLlm, videoFiles, isStreamHost } from "./part";
 
 const fence = (body: string, info = "") => `# Page\n\n\`\`\`video${info ? " " + info : ""}\n${body}\n\`\`\`\n`;
 const big = () => new Budget({ steps: 1e12, values: 1e12, chars: 1e12 });
@@ -22,6 +22,20 @@ chapter 1:30 The result`;
 const attrs = { src: "media/c.mp4", poster: "media/c.jpg", title: "Creating a project", duration: "1:58" };
 
 describe("video: parse and the LLM view", () => {
+  test("stream= keeps an MP4 fallback, is in the LLM view and file checks, and rejects unsafe or clip streams", () => {
+    const attrs = {src:"media/a.mp4", stream:"media/hls/a/index.m3u8", title:"A streamed film"};
+    const v = p("", attrs);
+    expect(v.errors).toEqual([]);
+    expect(v.stream).toBe(attrs.stream);
+    expect(videoLlm(v)).toContain("HLS stream: media/hls/a/index.m3u8. MP4 fallback and download: media/a.mp4.");
+    expect(videoFiles(v, 3)).toEqual([{path:attrs.src,line:3},{path:attrs.stream,line:3}]);
+    for(const stream of ["", "a.mp4", "javascript:evil.m3u8", "data:application/vnd.apple.mpegurl,a.m3u8", "file:///a.m3u8"]) {
+      expect(p("", {...attrs,stream}).errors.some(e=>e.msg.includes("allowed .m3u8"))).toBe(true);
+    }
+    expect(p("", {...attrs,src:"a.webm"}).errors.some(e=>e.msg.includes("MP4 in src="))).toBe(true);
+    expect(p("", {...attrs,clip:"true"}).errors.some(e=>e.msg.includes("without a Play tap") && e.msg.includes("use src="))).toBe(true);
+    expect(check(parse(fence("",'src="media/a.mp4" stream="media/a.m3u8"'),{path:"p.dh.md"}))).toEqual([]);
+  });
   test("parse, the block, the plain JSON data and no problems", () => {
     const v = p(body, attrs);
     expect(v.errors).toEqual([]);

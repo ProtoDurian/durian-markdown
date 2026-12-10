@@ -1,6 +1,6 @@
 {
   "name": "durian-markdown",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "DurianMarkdown: Markdown with rich parts for people and a plain view for LLMs. The format, a pure parser, the LLM view, the checks and a React renderer.",
   "type": "module",
   "sideEffects": [
@@ -17,7 +17,8 @@
     "CHANGELOG.md",
     "ADOPT.md",
     "THEME.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "exports": {
     ".": {
@@ -168,6 +169,7 @@
     "diff": "9.0.0",
     "entities": "8.1.0",
     "github-slugger": "2.0.0",
+    "hls.js": "1.7.4",
     "katex": "0.19.1",
     "linkify-it": "6.1.0",
     "lottie-web": "5.13.0",

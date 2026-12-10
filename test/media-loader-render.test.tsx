@@ -24,6 +24,14 @@ const draw = (loader?: LoadMedia, props: Record<string, unknown> = {}, text = PA
   renderToStaticMarkup(<DhDocument doc={parse(text, parseOpts)} {...(loader ? { loadMedia: loader, mediaPrefixes: ["media:", "@"] } : {})} {...props} />);
 
 describe("media parts with a loader, on the server", () => {
+  test("streamed video never shows the raw MP4 download before the host loader answers", () => {
+    const asked:string[]=[];
+    const html=draw(async q=>{asked.push(q.url);return {useDefault:true}}, {}, '```video src="/private.mp4" stream="/private.m3u8" download\n```\n', {path:"p.dh.md"});
+    expect(asked).toEqual([]);
+    expect(html).not.toContain('href="/private.mp4"');
+    expect(html).not.toContain('src="/private.mp4"');
+    expect(html).not.toContain('src="/private.m3u8"');
+  });
   test("the loader is not called while drawing on the server, and no claimed address reaches the page", () => {
     const asked: string[] = [];
     const html = draw(async (q) => { asked.push(q.url); return { refused: "x" }; });
@@ -45,6 +53,14 @@ describe("media parts with a loader, on the server", () => {
 });
 
 describe("no loader: what 0.7.0 drew", () => {
+  test("an HLS full player waits for Play but keeps an MP4 download; an older native HLS clip keeps its source", () => {
+    const stream = draw(undefined, {}, '```video src="media/a.mp4" stream="media/a.m3u8" title="Stream" download\n```\n', {path:"p.dh.md"});
+    expect(stream).not.toContain('src="media/a.mp4"');
+    expect(stream).not.toContain('src="media/a.m3u8"');
+    expect(stream).toContain('href="media/a.mp4"');
+    const clip = draw(undefined, {}, '```video src="media/a.m3u8" title="Native clip" clip\n```\n', {path:"p.dh.md"});
+    expect(clip).toContain('src="media/a.m3u8"');
+  });
   const SAFE = [
     "# Media", "", "![Elsewhere](https://img.example/a.png)", "", "![Here](media/a.png)", "",
     '```video src="media/clip.mp4" poster="media/clip.jpg" title="A clip"', "```", "",

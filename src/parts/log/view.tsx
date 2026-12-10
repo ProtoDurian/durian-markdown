@@ -4,13 +4,13 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { filterEntries, type Entry } from "./logql";
 import { Budget } from "../../core/budget";
 import type { PartViewProps } from "../types";
-import { useSteps } from "../kit/view";
+import { useSteps, useRowMore } from "../kit/view";
 import type { QueryCaps } from "./query";
 
 
 type Hl = { text: string; kind: "filter" | "lines"; query?: string; from?: number; to?: number; colour: string; why: string; matched: number[] };
 type E = Entry & { last?: number };
-type D = { title: string; entries: E[]; labels: Record<string, string>; highlights: Hl[]; filter: string; lines: number; time: string; caps: QueryCaps };
+type D = { title: string; entries: E[]; labels: Record<string, string>; highlights: Hl[]; filter: string; lines: number; time: string; caps: QueryCaps; wrap?:boolean };
 const LEVELS = ["debug", "info", "warn", "error"];
 // what a level word means to a reader (the key names only the levels that occur in the log)
 const LEVEL_MEANS: Record<string, string> = { error: "something failed", warn: "worth a look", info: "normal progress", debug: "detail for developers" };
@@ -39,15 +39,24 @@ function pieces(body: string, marks: [number, number][], shift: number): React.R
   return out;
 }
 
+/** Tag numbers in line order: H1 is the highlight whose first line comes first (ties: the order written). num[i] is the number of highlight i. */
+export function hNumbers(hs: Hl[]): number[] {
+  const first = (h: Hl) => Math.min(...h.matched, h.from ?? Infinity);
+  const order = hs.map((_, i) => i).sort((a, b) => first(hs[a]) - first(hs[b]) || a - b);
+  const num: number[] = []; order.forEach((i, r) => { num[i] = r + 1; }); return num;
+}
+
 /** The key: what the colours and marks of this log mean. Only what occurs in this log is named. */
 export function LogKey({ counts, highlights, folded, search }: { counts: Record<string, number>; highlights: Hl[]; folded: boolean; search: boolean }) {
+  const num = hNumbers(highlights), hOrder = highlights.map((_, i) => i).sort((a, b) => num[a] - num[b]);
+  const row = useRef<HTMLUListElement>(null); useRowMore(row);
   const levels = [...LEVELS, ...Object.keys(counts).filter((l) => !LEVELS.includes(l))].filter((l) => (counts[l] ?? 0) > 0);
   return (
     <div className="lg-key" role="group" aria-label="Key" data-dh-slot="key">
       <div className="lg-key-h">Key</div>
-      <ul className="lg-key-list">
+      <ul ref={row} className="lg-key-list dh-rowfade" tabIndex={0} aria-label="Scroll the key sideways">
+        {hOrder.map((i) => <li key={`h${i}`} className="lg-key-i"><span className={`lg-key-edge tone-${highlights[i].colour}`} aria-hidden="true" /><span className="lg-key-t"><b>H{num[i]}</b> {highlights[i].why}</span></li>)}
         {levels.map((l) => <li key={l} className="lg-key-i"><span className={`lg-key-lv lv-${l}`}>{l}</span><span className="lg-key-t">{LEVEL_MEANS[l] ?? "a line of this level"}</span></li>)}
-        {highlights.map((h, i) => <li key={`h${i}`} className="lg-key-i"><span className={`lg-key-edge tone-${h.colour}`} aria-hidden="true" /><span className="lg-key-t"><b>Marked by the author</b>: {h.why}</span></li>)}
         {search ? <li className="lg-key-i"><span className="lg-key-mark lg-m">words</span><span className="lg-key-t">the words your search matched</span></li> : null}
         {folded ? <li className="lg-key-i"><span className="chip lg-rep">×3</span><span className="lg-key-t">the same line, repeated that many times in a row</span></li> : null}
       </ul>
@@ -62,37 +71,48 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
   const [on, setOn] = useState<Record<string, boolean>>({ debug: true, info: true, warn: true, error: true });
   const [mode, setMode] = useState<"as-written" | "relative">(d.time === "relative" ? "relative" : "as-written");
   const [note, setNote] = useState<number | null>(null);
-  const [jump, setJump] = useState<number | null>(null);
-  const rows = useRef<Record<number, HTMLLIElement | null>>({});
+  const [activeLine,setActiveLine]=useState<number|null>(null);
+  const cardHeading=useRef<HTMLElement>(null);
+  const opener=useRef<HTMLElement|null>(null);
+  useEffect(()=>{if(note!==null)cardHeading.current?.focus();},[note,activeLine]);
+  const closeNote=()=>{
+    setNote(null);setActiveLine(null);
+    const target=opener.current?.isConnected?opener.current:document.getElementById(`${uid}option-${note}`);
+    target?.focus();
+  };
+  const openNote=(index:number,line:number|null,from:HTMLElement)=>{
+    opener.current=from;setNote(index);setActiveLine(line);
+    // Opening the same card from its line again still takes the reader to its heading.
+    if(note===index&&activeLine===line)cardHeading.current?.focus();
+  };
+  const num = useMemo(() => hNumbers(d.highlights), [d]);
+  const hOrder = useMemo(() => d.highlights.map((_, i) => i).sort((a, b) => num[a] - num[b]), [d, num]);
+  const hlRow = useRef<HTMLOListElement>(null), lvRow = useRef<HTMLDivElement>(null);
+  useRowMore(hlRow); useRowMore(lvRow);
+  const [only,setOnly]=useState<number|null>(null);
+  const [wrap,setWrap]=useState(d.wrap!==false);
   const res = useMemo(() => (filter.trim() ? filterEntries(filter, d.entries, d.labels, new Budget({steps:d.caps.steps,values:d.caps.values,chars:d.caps.chars},null,null,"the log query"), d.caps) : null), [filter, d]);
   const out = res && res.ok ? res.out : null;
-  const lit = (e: E) => d.highlights.map((h, i) => ({ h, i })).filter(({ h }) => h.matched.some((n) => n >= e.n && n <= (e.last ?? e.n)));
+  const lit = (e: E) => hOrder.map((i) => ({ h: d.highlights[i], i })).filter(({ h }) => h.matched.some((n) => n >= e.n && n <= (e.last ?? e.n)));
   const counts: Record<string, number> = {}; for (const e of d.entries) { const l = e.level ?? "info"; counts[l] = (counts[l] ?? 0) + e.repeat; }
   const t0 = useMemo(() => { for (const e of d.entries) { const t = ms(e.time); if (!Number.isNaN(t)) return t; } return NaN; }, [d]);
-  const shown = d.entries.map((e, i) => ({ e, i })).filter(({ e, i }) => (on[e.level ?? "info"] ?? true) && (!out || out.keep[i]));
-  const hiddenBy = (e: E) => !(on[e.level ?? "info"] ?? true);
-  useEffect(() => { if (jump !== null) { const el = rows.current[jump]; if (el) { el.scrollIntoView?.({ block: "center" }); el.focus?.(); } setJump(null); } }, [jump, shown.length]);
-  const goto = (h: Hl) => {
-    const n = h.matched[0]; if (n === undefined) return;
-    const e = d.entries.find((x) => n >= x.n && n <= (x.last ?? x.n))!;
-    if (hiddenBy(e) || (out && !out.keep[d.entries.indexOf(e)])) { setFilter(""); setOn({ debug: true, info: true, warn: true, error: true }); }
-    setJump(e.n);
-  };
+  const shown = d.entries.map((e, i) => ({ e, i })).filter(({ e, i }) => (on[e.level ?? "info"] ?? true) && (!out || out.keep[i]) && (only===null||d.highlights[only].matched.some(n=>n>=e.n&&n<=(e.last??e.n))));
   const timeText = (e: E) => {
     if (!e.time) return "";
     if (mode === "relative") { const t = ms(e.time); if (!Number.isNaN(t) && !Number.isNaN(t0)) return `+${((t - t0) / 1000).toFixed(t - t0 < 10000 ? 2 : 1)}s`; }
     return e.time;
   };
+  const card=(i:number)=><div className="lg-note" role="region" aria-labelledby={`${uid}heading`}><b id={`${uid}heading`} role="heading" aria-level={3} aria-describedby={`${uid}reason`} tabIndex={-1} ref={cardHeading}>H{num[i]} · {hlName(d.highlights[i])}</b><p id={`${uid}reason`}>{d.highlights[i].why}</p><button type="button" className="lg-btn" onClick={()=>{setOnly(i);setFilter('');setOn({debug:true,info:true,warn:true,error:true});}}>Show only these lines</button> <button type="button" className="lg-btn" onClick={closeNote}>Close highlight</button></div>;
   return (
-    <div className="lg" data-dh-static={sx.on || undefined}>
-      <div className="lg-head">{d.title ? <span className="lg-title">{d.title}</span> : null}{Object.entries(d.labels).map(([k, v]) => <span key={k} className="chip lg-label">{k}={v}</span>)}</div>
+    <div className="lg" data-wrap={wrap?'on':'off'} data-dh-static={sx.on || undefined}>
+      <div className="lg-head">{d.title ? <span className="lg-title">{d.title}</span> : null}{Object.entries(d.labels).map(([k, v]) => <span key={k} className="chip lg-label">{k}={v}</span>)}<button className="lg-btn lg-wrap" type="button" aria-pressed={wrap} onClick={()=>setWrap(!wrap)}>Wrap: {wrap?'on':'off'}</button></div>
       {d.highlights.length ? (
         <div className="lg-hls" data-dh-slot="highlight">
           <div className="lg-hls-h">Highlights</div>
-          <ol className="lg-hl-list">{d.highlights.map((h, i) => (
-            <li key={i}><button type="button" className={`lg-hl tone-${h.colour}`} aria-pressed={note === i} onClick={() => { setNote(note === i ? null : i); goto(h); }}><b>{hlName(h)}</b> {h.why}</button></li>
-          ))}</ol>
-          {note !== null ? <div className="lg-note" role="status" aria-live="polite"><b>{hlName(d.highlights[note])}</b> {d.highlights[note].kind === "filter" ? <code>{d.highlights[note].query}</code> : null} {d.highlights[note].why}</div> : null}
+          <ol ref={hlRow} className="lg-hl-list dh-rowfade" tabIndex={0} aria-label="Highlight options">{hOrder.map((i) => { const h = d.highlights[i]; return (
+            <li key={i}><button id={`${uid}option-${i}`} type="button" className={`lg-hl tone-${h.colour}`} aria-pressed={note === i} aria-label={`H${num[i]}: ${h.why}`} onClick={ev => { if(note===i&&activeLine===null)closeNote();else openNote(i,null,ev.currentTarget); }}><b>H{num[i]}</b> · {hlName(h)}</button></li>
+          ); })}</ol>
+          {note !== null && activeLine===null ? card(note) : null}
         </div>
       ) : null}
       <div className="lg-bar" data-dh-slot="filter">
@@ -101,7 +121,7 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
         {filter ? <button type="button" className="lg-btn" onClick={() => setFilter("")} aria-label="Clear the filter">Clear</button> : null}
       </div>
       <div className="lg-bar2">
-        <div className="lg-levels" role="group" aria-label="Levels" data-dh-slot="levels">{LEVELS.map((l) => (
+        <div ref={lvRow} className="lg-levels dh-rowfade" role="group" aria-label="Levels" data-dh-slot="levels" tabIndex={0}>{LEVELS.map((l) => (
           <button key={l} type="button" className={`lg-lvbtn lv-${l}`} aria-pressed={on[l]} onClick={() => setOn((s) => ({ ...s, [l]: !s[l] }))}>{l} <span className="lg-n">{counts[l] ?? 0}</span></button>
         ))}</div>
         <button type="button" className="lg-btn" aria-pressed={mode === "relative"} onClick={() => setMode(mode === "relative" ? "as-written" : "relative")}>{mode === "relative" ? "Times: from the first line" : "Times: as written"}</button>
@@ -109,22 +129,24 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
       <div id={`${uid}s`} className="lg-status" role="status" aria-live="polite">
         {res && !res.ok ? <span className="lg-err">{res.message}</span> : <span>{shown.reduce((n, { e }) => n + e.repeat, 0)} of {d.lines} lines{out ? ` match ${filter.trim()}` : ""}</span>}
       </div>
+      {only!==null?<button className="lg-btn" type="button" onClick={()=>setOnly(null)}>Show all lines (H{num[only]} filter on)</button>:null}
       <ol className="lg-lines" data-dh-slot="lines" start={1}>
         {shown.map(({ e, i }) => {
           const hl = lit(e); const cut = e.time ? e.raw.indexOf(e.time) + e.time.length : 0;
           const body = e.raw.slice(cut).replace(/^\s+/, ""); const shift = e.raw.length - body.length;
           return (
-            <li key={e.n} ref={(el) => { rows.current[e.n] = el; }} tabIndex={0} data-trace={e.fields.trace} data-span={e.fields.span} className={`lg-line lv-${e.level ?? "info"}${hl.length ? ` is-lit tone-${hl[0].h.colour}` : ""}`} data-n={e.n} data-hl={hl.length ? hl[0].h.colour : undefined}>
+            <li key={e.n} tabIndex={0} aria-describedby={hl.length?hl.map(({i:hi})=>`${uid}line-${e.n}-h${hi}`).join(' '):undefined} onClick={ev=>{if(hl.length&&!(ev.target as HTMLElement).closest('button'))openNote(hl[0].i,e.n,ev.currentTarget);}} onKeyDown={ev=>{if(ev.target===ev.currentTarget&&hl.length&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openNote(hl[0].i,e.n,ev.currentTarget);}}} data-trace={e.fields.trace} data-span={e.fields.span} className={`lg-line lv-${e.level ?? "info"}${hl.length ? ` is-lit tone-${hl[0].h.colour}` : ""}`} data-n={e.n} data-hl={hl.length ? hl[0].h.colour : undefined}>
               <span className="lg-no" data-dh-slot="time">{e.n}{e.last && e.last !== e.n ? `–${e.last}` : ""}</span>
+              {hl.map(({ h, i: hi }) => <button key={hi} id={`${uid}line-${e.n}-h${hi}`} type="button" className={`lg-why tone-${h.colour}`} aria-label={`Highlight H${num[hi]}: ${h.why}`} aria-expanded={note===hi&&activeLine===e.n} onClick={ev => {if(note===hi&&activeLine===e.n)closeNote();else openNote(hi,e.n,ev.currentTarget);}}>H{num[hi]}</button>)}
               {e.time ? <span className="lg-time"><span className="lg-t-full">{timeText(e)}</span><span className="lg-t-short">{mode === "relative" ? timeText(e) : shortTime(e.time)}</span></span> : null}
               <span className="lg-msg" data-dh-slot="message">{pieces(body, out?.marks[i] ?? [], shift)}</span>
               {e.repeat > 1 ? <span className="chip lg-rep" data-dh-slot="fold" title={`lines ${e.n}–${e.last}`}>×{e.repeat}</span> : null}
               {e.fields.span ? <button type="button" className="lg-trace-link" data-dh-slot="trace-link" aria-label={`Show span ${e.fields.span} in the trace`} onClick={() => document.dispatchEvent(new CustomEvent("dh-trace-focus", { detail: { trace: e.fields.trace ?? "", span: e.fields.span } }))}>Show span</button> : null}
-              {hl.map(({ h, i: hi }) => <button key={hi} type="button" className={`lg-why tone-${h.colour}`} aria-label={`Highlight: ${h.why}`} onClick={() => setNote(note === hi ? null : hi)}>{h.why}</button>)}
             </li>
           );
         })}
       </ol>
+      {note!==null&&activeLine!==null?<div className="lg-card">{card(note)}</div>:null}
       <LogKey counts={counts} highlights={d.highlights} folded={d.entries.some((e) => e.repeat > 1)} search={!sx.on} />
       {!shown.length ? <p className="lg-empty">No line matches. Clear the filter or turn a level back on.</p> : null}
       <details className="lg-subset"><summary>What the filter understands (LogQL subset)</summary>

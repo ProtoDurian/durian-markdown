@@ -9,6 +9,7 @@ import { Icon, STR, clamp } from "../downloads/media-ui";
 import { refusedText, useMediaSrcs, useSeen } from "../../react/media-loader";
 import type { GallerySpec } from "./part";
 import { useStatic } from "../kit/static";
+import { useExpandedHistory } from "../kit/expanded-history";
 
 
 type Im = GallerySpec["images"][number] & { href: string };
@@ -150,10 +151,12 @@ function GalleryLoaded({ data: spec, stage, static: stp, hrefs, why }: PartViewP
   const rootRef = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(Math.min(Math.max(0, spec.start - 1), Math.max(0, imgs.length - 1))), [lb, setLb] = useState<number | null>(null), [drag, setDrag] = useState(0);
   const ds = useRef<{ x: number; y: number; moved: boolean; w: number; t: number; axis: "" | "x" | "y" } | null>(null), openerRef = useRef<HTMLElement | null>(null);
+  const { open: openHistory, close: closeHistory } = useExpandedHistory(() => { setLb(null); window.setTimeout(() => openerRef.current?.focus?.(), 0); });
+  useEffect(() => { if (sx.on && lb !== null) closeHistory(); }, [sx.on, lb, closeHistory]);
   const n = imgs.length;
   void stage;
   const step = (d: number) => setI((k) => (spec.loop ? (k + d + n) % n : clamp(k + d, 0, n - 1)));
-  const open = (k: number, el: HTMLElement) => { openerRef.current = el; setLb(k); };
+  const open = (k: number, el: HTMLElement) => { if (openHistory()) { openerRef.current = el; setLb(k); } };
   const cap = (im: Im) => (extra(im) ? <figcaption data-dh-slot="caption"><b>{im.alt}</b><span>{im.caption}</span></figcaption> : <figcaption data-dh-slot="caption" className="is-alt"><span>{im.alt}</span></figcaption>);
   const box = n === 0 ? null : (
     sx.on && n > 1 ? (
@@ -211,7 +214,7 @@ function GalleryLoaded({ data: spec, stage, static: stp, hrefs, why }: PartViewP
       {spec.title ? <p className="gl-title">{spec.title}</p> : null}
       {box}
       {refused ? <p className="m-err" role="note">{why}{refused === all.length ? "" : ` (${refused})`}</p> : null}
-      {lb !== null && !sx.on ? <Portal root={rootRef}><Lightbox images={imgs} index={lb} onIndex={(k) => { setLb(k); setI(k); }} onClose={() => { setLb(null); window.setTimeout(() => openerRef.current?.focus?.(), 0); }} /></Portal> : null}
+      {lb !== null && !sx.on ? <Portal root={rootRef}><Lightbox images={imgs} index={lb} onIndex={(k) => { setLb(k); setI(k); }} onClose={closeHistory} /></Portal> : null}
     </div>
   );
 }

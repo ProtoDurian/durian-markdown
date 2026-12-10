@@ -376,9 +376,28 @@ describe("gantt: the layout", () => {
     const auto = layoutGantt(g, s0, 1000, null);
     expect(auto.timeW).toBeLessThanOrEqual(1000);
     const day = layoutGantt(g, s0, 1000, "day"), month = layoutGantt(g, s0, 1000, "month");
-    expect(day.ppd).toBe(32); expect(month.ppd).toBe(5);
+    expect(day.ppd).toBe(32); expect(month.ppd).toBeGreaterThanOrEqual(5); expect(month.timeW).toBeLessThanOrEqual(1000);
     expect(day.weekends.length).toBeGreaterThan(0); expect(month.weekends).toEqual([]);
     expect(layoutGantt(g, s0, 390, null).timeW).toBeLessThanOrEqual(390);
+  });
+  test("Month is a month view: month names at the month starts, weeks as light lines with no names; Week and Day keep their ticks", () => {
+    for (const w of [390, 1000]) {
+      const m = layoutGantt(g, s0, w, "month"), wk = layoutGantt(g, s0, w, "week"), d = layoutGantt(g, s0, w, "day");
+      expect(m.months.length).toBeGreaterThanOrEqual(1);
+      expect(m.months.filter((x) => x.label).map((x) => x.label)).toContain("Dec"); // the plan is 1..15 Dec; Nov is a one-day sliver and has no name
+      expect(m.weeks.length).toBeGreaterThan(0); expect(m.weeks.some((x) => x.label)).toBe(true); // the day of the month, where there is room
+      // names never touch: each named month's band holds its name
+      const named = m.months.filter((x) => x.label);
+      for (let k = 0; k + 1 < named.length; k++) expect(((named[k + 1].t - named[k].t) / DAY) * m.ppd).toBeGreaterThanOrEqual(named[k].label!.length * 6.8);
+      expect(wk.months).toEqual([]); expect(wk.weeks).toEqual([]); expect(d.months).toEqual([]);
+      expect(wk.ticks.unit).toBe("week");
+    }
+  });
+  test("Month over a long plan names the months, with the year on January", () => {
+    const long = { ...g, extent: { min: Date.UTC(2026, 10, 20), max: Date.UTC(2027, 3, 10) } };
+    const m = layoutGantt(long, s0, 1000, "month");
+    const names = m.months.filter((x) => x.label).map((x) => x.label);
+    expect(names).toContain("Jan 2027"); expect(names).toContain("Feb"); expect(names[0]).toMatch(/Nov/);
   });
   test("a very long span draws few ticks and no weekend bands, however the scale is chosen", () => {
     const long = { ...g, extent: { min: Date.UTC(2026, 0, 1), max: Date.UTC(2026, 0, 1) + 3600 * DAY } };
