@@ -47,3 +47,10 @@ eu-central,55,180,830000
 ap-south,70,260,410000
 ```
 
+
+```csv explore title="Slowest regions, by SQL" sql="SELECT region, p95 FROM data WHERE p95 > 100 ORDER BY p95 DESC LIMIT 10"
+region,p50,p95,requests
+us-west,42,120,1200000
+eu-central,55,180,830000
+ap-south,70,260,410000
+```

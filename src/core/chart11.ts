@@ -8,16 +8,16 @@ import { BudgetError } from "./budget";
 import { charge, lim, withChartBudget } from "./chart-work";
 import { parseTime, validZone, fmtTime, isoOf, isDateOnly } from "./chart-time";
 import type { Val } from "./expr";
-import { pcPrepare, pcStripSeries, pcDeepCheck, calcLines, tickCountError, pcAnnLogError, PC_KEYS, type PcExt } from "./pagecharts"; // p11 pagecharts
+import { pcPrepare, pcStripSeries, pcDeepCheck, calcLines, tickCountError, PC_KEYS, type PcExt } from "./pagecharts"; // p11 pagecharts
+import { readChartAnns, type ChartAnn } from "./chart-ann";
+import { flattenLayers, isFlat, checkLayers, nearestName, readLegend, layerWords, type LayerDesc, type LegendWord } from "./chart-layers";
 
 export const FORMATS = ["number", "percent", "money", "duration", "duration-ms", "bytes"];
 export const ANN_TONES = [...CHART_TONES, "acc", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"];
-export const CHART11_KEYS = [...CHART_KEYS, "tz", "steps", "annotations", ...PC_KEYS];
+export const CHART11_KEYS = [...CHART_KEYS, "tz", "steps", "annotations", "layers", "legend", "annotations-on", ...PC_KEYS];
 export const CHART11_KINDS = [...CHART_KINDS, "heatmap"];
-export const ANN_KINDS = ["bar", "line", "area", "scatter", "candlestick"]; // where annotations are drawn
 export const TIME_KINDS = ["bar", "line", "area", "candlestick"];
-export const ANN_KEYS = ["at", "from", "to", "y", "goal", "axis", "label", "text", "tone", "fill"];
-export const STEP_KEYS = ["title", "series", "annotations", "y"];
+export const STEP_KEYS = ["title", "series", "annotations", "y", "hidden", "off"];
 export const STEP_SERIES_KEYS = ["name", "data", "add", "kind", "tone", "axis", "line", "marker"];
 export const HEAT_SERIES_KEYS = ["name", "data", "tone", "diverge"];
 export const AXIS11_KEYS = ["format", "currency"];
@@ -28,24 +28,16 @@ export const isCurrency = (s: unknown): s is string => { if (typeof s !== "strin
 const isObj = (v: any) => v && typeof v === "object" && !Array.isArray(v);
 const num = (v: any) => typeof v === "number" && Number.isFinite(v);
 
-export interface Ann {
-  kind: "event" | "range" | "threshold";
-  label: string; text: string; tone: string;
-  /** event: at; range: from and to (a time in ms, or the index of a category, or a number on a scatter's x) */
-  from?: number; to?: number;
-  /** threshold: y (a line) or [y, y2] (a band) */
-  y?: number; y2?: number; axis: "y" | "y2"; fill?: "above" | "below";
-  /** the time or place in words, in the chart's zone */
-  when: string;
-  /** a goal line or band (p11 pagecharts): a threshold with the goal word, drawn between from and to when it has them */
-  goal?: boolean;
-}
+/** one annotation as read (core/chart-ann.ts): event, range, threshold, and the new point, label and note */
+export type Ann = ChartAnn;
 export interface Ext {
   tz: string; time: boolean; timePoints: boolean; timesMs: number[]; dateOnly: boolean;
   formats: { x?: { format: string; currency?: string }; y?: { format: string; currency?: string }; y2?: { format: string; currency?: string } };
   anns: Ann[];
   heat?: { diverge?: number; tone?: string };
   step: number; steps: number; stepTitle?: string;
+  /** B25 (chart-layers.ts): the `layers:` the chart was written with (none for the old syntax), its `legend:` words and the `annotations-on:` switch */
+  layers?: LayerDesc[]; legend?: LegendWord; annOn?: boolean; /** the layers (0-based) a step has taken off: drawn as nothing, still fitted */ layersOff?: number[];
   /** p11 pagecharts: series styles, the scale toggle, the time axis bounds, the calculator */
   pc?: PcExt;
 }
@@ -53,8 +45,23 @@ export interface Prepared { base: any; ext: Ext; errors: string[]; warnings: str
 
 const xValuesOf = (d: any): any[] | undefined => (Array.isArray(d?.x) ? d.x : isObj(d?.x) && Array.isArray(d.x.values) ? d.x.values : undefined);
 
+/** a step's `off: [2]`: 1-based layer numbers to take off (draws nothing, the scales do not move) */
+function readOff(v: any, layers: LayerDesc[] | undefined, errors: string[]): number[] {
+  if (!layers) { errors.push(`off takes layers off, and this chart has no layers: write the chart with layers: ..., or remove off`); return []; }
+  if (!Array.isArray(v) || v.some((n) => !Number.isInteger(n) && typeof n !== "string")) { errors.push(`off must be a list of layer numbers or names (off: [2], or off: [Margin])`); return []; }
+  const at: number[] = [];
+  for (const n of v) {
+    // a number is the layer's place (1 is the first); a name is one of the layer's series
+    const i = typeof n === "number" ? n - 1 : layers.findIndex((l) => l.names?.includes(n));
+    if (i < 0 || i >= layers.length) { errors.push(typeof n === "number" ? `off: layer ${n} does not exist (the chart has ${layers.length}); use 1 to ${layers.length}` : `off: no layer has a series named "${n.length > 60 ? n.slice(0, 59) + "…" : n}"; name a series of the layer, or use its number`); return []; }
+    at.push(i);
+  }
+  if (new Set(at).size >= layers.length) { errors.push(`off takes every layer off; leave at least one on`); return []; }
+  return [...new Set(at)].sort((a, b) => a - b);
+}
 /** the chart as written, without its steps (series copied, so a step never changes the one before it) */
-function baseSpec(d: any): any {
+function baseSpec(d0: any): any {
+  const d = flattenLayers(d0); // a `layers:` chart as the plain chart the evaluator knows
   const series: any[] = Array.isArray(d?.series) ? d.series : [];
   charge(2 + series.length, series.length);
   const spec: any = { ...d }; delete spec.steps;
@@ -101,6 +108,8 @@ function applyStep(prev: any, st: any, i: number, errors: string[]): any {
     if (missing > MISSING_SHOWN) errors.push(`step ${i + 1}: and ${missing - MISSING_SHOWN} more series are not in the chart`);
   }
   if (st.annotations !== undefined) spec.annotations = st.annotations;
+  if (st.hidden !== undefined) spec.hidden = st.hidden;
+  if (st.off !== undefined) spec.off = st.off; // the layers taken off from this step on // the legend's hidden names from this step on
   if (st.y !== undefined) spec.y = isObj(st.y) ? { ...(isObj(spec.y) ? spec.y : {}), ...st.y } : st.y;
   return spec;
 }
@@ -123,7 +132,12 @@ export function prepareOne(d: any, step = 0, steps = 0, title?: string): Prepare
   const out = (base: any): Prepared => { pcStripSeries(base); return { base, ext, errors, warnings }; };
   if (!isObj(d)) return out(d);
   const base: any = { ...d };
-  delete base.tz; delete base.annotations; delete base.steps;
+  delete base.tz; delete base.annotations; delete base.steps; delete base.layers; delete base.legend; delete base["annotations-on"]; delete base.hidden; delete base.off;
+  // ---- B25: layers, the legend's words, the annotations switch (chart-layers.ts)
+  if (isFlat(d.layers)) { errors.push(...d.layers.errors); if (!d.layers.errors.length) errors.push(...checkLayers(d.layers, d.kind)); ext.layers = d.layers.list; }
+  if (d.off !== undefined) ext.layersOff = readOff(d.off, ext.layers, errors);
+  if (d.legend !== undefined || d.hidden !== undefined) ext.legend = readLegend(d.legend, d.hidden, errors);
+  if (d["annotations-on"] !== undefined) { if (typeof d["annotations-on"] !== "boolean") errors.push(`annotations-on must be true or false`); else ext.annOn = d["annotations-on"]; }
   const heat = d.kind === "heatmap";
   // ---- zone
   if (d.tz !== undefined) { if (typeof d.tz !== "string" || !validZone(d.tz)) errors.push(`tz must be an IANA zone name such as America/Los_Angeles (got ${JSON.stringify(d.tz)})`); else ext.tz = d.tz; }
@@ -241,7 +255,6 @@ export function prepareOne(d: any, step = 0, steps = 0, title?: string): Prepare
   if (heat) {
     for (const k of ["stacked", "horizontal", "controls"] as const) if (d[k] !== undefined) errors.push(`a heatmap takes no ${k}; remove it`);
     ext.heat = {};
-    if (d.annotations !== undefined) errors.push(`a heatmap has no annotations; remove them`);
     if (d.y2 !== undefined) errors.push(`a heatmap has no second axis; remove y2`);
     for (const name of ["x", "y"] as const) { const a = d[name]; if (isObj(a)) for (const k of Object.keys(a)) if (k !== "label" && k !== "values" && k !== "format" && k !== "currency") errors.push(`heatmap ${name}: unknown key "${k}" (keys: label, values)`); }
     const xs = xValuesOf(d), ys = isObj(d.y) && Array.isArray(d.y.values) ? d.y.values : undefined;
@@ -271,94 +284,11 @@ export function prepareOne(d: any, step = 0, steps = 0, title?: string): Prepare
       base.y = { label: isObj(d.y) ? d.y.label : undefined };
       base.series = (s0.data as any[]).map((row, i) => ({ name: String(ys[i]), data: row }));
     }
+    if (!errors.length) readChartAnns(d, base, ext, tz, errors, warnings); // a heatmap takes a point, label or note on a cell (at: [x, row])
     return out(base);
   }
-  // ---- annotations
-  if (d.annotations !== undefined) {
-    const list = d.annotations;
-    if (!Array.isArray(list)) errors.push(`annotations must be a list (each with at, from and to, or y)`);
-    else if (!ANN_KINDS.includes(d.kind)) errors.push(`annotations are drawn on kind line, area, bar, scatter or candlestick (this chart is ${d.kind}); remove them`);
-    else if (d.horizontal === true) errors.push(`annotations need a chart that runs left to right; remove horizontal or the annotations`);
-    else {
-      if (list.length > caps().annotations) errors.push(`at most ${caps().annotations} annotations (this chart has ${list.length}); keep the ones that matter`);
-      const xs = ext.time ? ext.timesMs : (xValuesOf(d) ?? []);
-      const lo = ext.time ? (ext.pc?.time?.min ?? Math.min(...ext.timesMs)) : 0, hi = ext.time ? (ext.pc?.time?.max ?? Math.max(...ext.timesMs)) : xs.length - 1;
-      const pointsKind = d.kind === "scatter";
-      // category look-ups through one map (the first x value with that text), charged for building it
-      const catAt = new Map<string, number>();
-      if (!ext.time && !pointsKind) { charge(xs.length + 1, xs.length); xs.forEach((x: any, i: number) => { const k = String(x); if (!catAt.has(k)) catAt.set(k, i); }); }
-      const cat = (v: any): number | null => catAt.get(String(v)) ?? null;
-      const pos = (v: any, what: string, i: number): number | null => {
-        if (ext.time) {
-          const t = parseTime(v instanceof Date ? v.toISOString() : v, tz);
-          if (t === null) { errors.push(`annotation ${i + 1}: ${what} ${JSON.stringify(v)} is not an ISO time; write 2026-11-20T10:08`); return null; }
-          if (t < lo || t > hi) { errors.push(`annotation ${i + 1}: ${what} ${JSON.stringify(v)} is outside the x axis (${isoOf(lo, tz, ext.dateOnly)} to ${isoOf(hi, tz, ext.dateOnly)}); move it inside, or add data that covers it`); return null; }
-          return t;
-        }
-        if (pointsKind) { if (!num(v)) { errors.push(`annotation ${i + 1}: ${what} must be a number on a scatter chart's x axis`); return null; } return v; }
-        const c = cat(v);
-        if (c === null) { errors.push(`annotation ${i + 1}: ${what} ${JSON.stringify(v)} is not one of the x values (${xs.slice(0, 6).map(String).join(", ")}${xs.length > 6 ? ", ..." : ""}); name one of them`); return null; }
-        return c;
-      };
-      charge(list.length * 4, list.length); // before the loop that reads every annotation
-      list.forEach((a: any, i: number) => {
-        if (!isObj(a)) { errors.push(`annotation ${i + 1} must be an object with at, from and to, or y`); return; }
-        for (const k of Object.keys(a)) if (!ANN_KEYS.includes(k)) errors.push(`annotation ${i + 1}: unknown key "${k}" (keys: ${ANN_KEYS.join(", ")})`);
-        const hasGoal = a.goal !== undefined; // p11 pagecharts: a goal is a threshold that may stop at a time
-        const hasAt = a.at !== undefined, hasRange = !hasGoal && (a.from !== undefined || a.to !== undefined), hasY = a.y !== undefined || hasGoal;
-        if (hasGoal && a.y !== undefined) { errors.push(`annotation ${i + 1} has both goal and y; a goal is a line or band of its own: keep one`); return; }
-        const kinds = [hasAt, hasRange, hasY].filter(Boolean).length;
-        if (kinds !== 1) { errors.push(kinds === 0 ? `annotation ${i + 1} needs one of at (an event), from and to (a range) or y (a threshold)` : `annotation ${i + 1} has more than one of at, from and to, and y; an annotation is one kind`); return; }
-        if (a.tone !== undefined && !ANN_TONES.includes(String(a.tone))) errors.push(`annotation ${i + 1}: tone must be c1 to c8 (or 1 to 8), acc, good, warn, bad or muted (got ${JSON.stringify(a.tone)})`);
-        if (a.label !== undefined && typeof a.label !== "string") errors.push(`annotation ${i + 1}: label must be text`);
-        if (a.text !== undefined && typeof a.text !== "string") errors.push(`annotation ${i + 1}: text must be text`);
-        if (typeof a.label === "string" && a.label.length > caps().label) warnings.push(`annotation ${i + 1}: the label "${a.label.slice(0, 30)}..." is ${a.label.length} characters; keep it to ${caps().label} (put the rest in text)`);
-        const tone = String(a.tone ?? (hasGoal ? "good" : "acc"));
-        const axis = a.axis === undefined ? "y" : a.axis;
-        if (axis !== "y" && axis !== "y2") errors.push(`annotation ${i + 1}: axis must be y or y2`);
-        else if (a.axis !== undefined && !hasY) errors.push(`annotation ${i + 1}: axis goes with y (a threshold); an event or range sits on the x axis`);
-        else if (axis === "y2" && !isObj(d.y2)) errors.push(`annotation ${i + 1}: axis: y2 needs a second axis; add y2: { label: ... } to the chart, or use axis: y`);
-        if (a.fill !== undefined && !hasY) errors.push(`annotation ${i + 1}: fill goes with y (a threshold)`);
-        else if (a.fill !== undefined && a.fill !== "above" && a.fill !== "below") errors.push(`annotation ${i + 1}: fill must be above or below`);
-        const label = typeof a.label === "string" ? a.label : "";
-        const text = typeof a.text === "string" ? a.text : "";
-        const whenOf = (p: number) => (ext.time ? fmtTime(p, ext.dateOnly ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm", tz) : String(xs[p] ?? p));
-        const rangeOf = (f: number, t: number) => (ext.time && !ext.dateOnly && fmtTime(f, "yyyy-MM-dd", tz) === fmtTime(t, "yyyy-MM-dd", tz) ? `${whenOf(f)} to ${fmtTime(t, "HH:mm", tz)}` : `${whenOf(f)} to ${whenOf(t)}`);
-        if (hasAt) {
-          const p = pos(a.at, "at", i);
-          if (p !== null) ext.anns.push({ kind: "event", label: label || whenOf(p), text, tone, from: p, to: p, axis: "y", when: whenOf(p) });
-        } else if (hasRange) {
-          if (a.from === undefined || a.to === undefined) { errors.push(`annotation ${i + 1}: a range needs both from and to`); return; }
-          const f = pos(a.from, "from", i), t = pos(a.to, "to", i);
-          if (f !== null && t !== null) {
-            if (f > t) errors.push(`annotation ${i + 1}: from ${JSON.stringify(a.from)} is after to ${JSON.stringify(a.to)}; swap them`);
-            else ext.anns.push({ kind: "range", label: label || rangeOf(f, t), text, tone, from: f, to: t, axis: "y", when: rangeOf(f, t) });
-          }
-        } else {
-          const word = hasGoal ? "goal" : "y", yv = hasGoal ? a.goal : a.y;
-          const ys = Array.isArray(yv) ? yv : [yv];
-          if (!ys.every(num) || ys.length > 2 || ys.length === 0) { errors.push(`annotation ${i + 1}: ${word} is a number (a line) or [low, high] (a band)`); return; }
-          if (ys.length === 2 && ys[0] >= ys[1]) { errors.push(`annotation ${i + 1}: ${word}: [low, high] needs low below high`); return; }
-          if (ys.length === 2 && a.fill !== undefined) { errors.push(`annotation ${i + 1}: a band ${word}: [low, high] is already tinted; remove fill`); return; }
-          const fo = axis === "y2" ? ext.formats.y2 : ext.formats.y, vt = (v: number) => (fo ? fmtValue(v, fo.format, fo.currency) : fmtValue(v));
-          const when = hasGoal ? (ys.length === 2 ? `goal ${vt(ys[0])} to ${vt(ys[1])}` : `goal ${vt(ys[0])}`) : ys.length === 2 ? `${axis} from ${ys[0]} to ${ys[1]}` : `${axis} = ${ys[0]}`;
-          const ann: Ann = { kind: "threshold", label: label || (hasGoal ? when[0].toUpperCase() + when.slice(1) : when), text, tone, y: ys[0], y2: ys.length === 2 ? ys[1] : undefined, axis: axis === "y2" ? "y2" : "y", fill: a.fill, when };
-          if (hasGoal) {
-            ann.goal = true;
-            if (a.from !== undefined || a.to !== undefined) {
-              if (a.from === undefined || a.to === undefined) { errors.push(`annotation ${i + 1}: a goal that stops at a time needs both from and to (leave both out for the whole chart)`); return; }
-              const f = pos(a.from, "from", i), t = pos(a.to, "to", i);
-              if (f === null || t === null) return;
-              if (f > t) { errors.push(`annotation ${i + 1}: from ${JSON.stringify(a.from)} is after to ${JSON.stringify(a.to)}; swap them`); return; }
-              ann.from = f; ann.to = t; ann.when = `${when}, ${rangeOf(f, t)}`;
-            }
-          }
-          ext.anns.push(ann);
-        }
-      });
-      { const le = pcAnnLogError(ext.anns, base, ext.pc); if (le) errors.push(le); } // p11 pagecharts
-    }
-  }
+  // ---- annotations (core/chart-ann.ts)
+  readChartAnns(d, base, ext, tz, errors, warnings);
   return out(base);
 }
 
@@ -412,6 +342,21 @@ function prepareChartIn(d: any): { base: any; errors: string[]; warnings: string
       if (k > 0 && !p.errors.length && !es.length) { const r = evalChart(p.base); if (r.error) addE(`step ${k + 1}: ${r.error}`); }
     }
   }
+  // B25: the names a legend starts hidden are series (or, in a pie, doughnut or polar chart, categories) the chart has at some step
+  if (isObj(d) && out.some((p) => p.ext.legend?.hidden.length)) {
+    const round = ["pie", "doughnut", "polar"].includes(out[0].base?.kind), known = new Set<string>();
+    let sure = true;
+    for (const p of out) {
+      if (round) { const xs = xValuesOf(p.base); if (xs) for (const x of xs) known.add(String(x)); else sure = false; }
+      else for (const s of Array.isArray(p.base?.series) ? p.base.series : []) if (isObj(s)) known.add(String(s.name ?? s.label));
+    }
+    charge(2 + known.size, known.size);
+    if (out[0].base?.kind === "heatmap") { if (out[0].ext.legend?.hidden.length) addE(`legend.hidden does not apply to a heatmap (its key is a colour ramp: nothing to hide); remove it`); }
+    else if (sure) out.forEach((p, k) => {
+      for (const h of p.ext.legend?.hidden ?? []) if (!known.has(h)) addE(`${k > 0 && steps[k]?.hidden !== undefined ? `step ${k + 1}: hidden` : "legend.hidden"} names "${h.length > 60 ? h.slice(0, 59) + "…" : h}", which is not a ${round ? "category (an x value)" : "series"} of the chart (${[...known].slice(0, 8).map((x) => x.length > 30 ? x.slice(0, 29) + "…" : x).join(", ")}${known.size > 8 ? ", ..." : ""}); ${(() => { const nr = nearestName(h, [...known]); return nr ? `did you mean "${nr.length > 30 ? nr.slice(0, 29) + "…" : nr}"? ` : ""; })()}name one of them`);
+    });
+  }
+  if (isObj(d) && d["annotations-on"] !== undefined && !out.some((p) => p.ext.anns.length)) { const m = `annotations-on does nothing: the chart has no annotations; add annotations, or remove annotations-on`; if (!seenW.has(m)) { seenW.add(m); warnings.push(m); } }
   if (dropped) errors.push(`and ${dropped} more problems in the steps`);
   return { base: out[0].base, errors, warnings, steps: out, schema1 };
 }
@@ -426,7 +371,7 @@ function chart11CheckIn(d: any): { base: any; errors: string[]; warnings: string
   for (const k of Object.keys(d)) if (!CHART11_KEYS.includes(k)) errors.push(`unknown key "${k}" (keys: ${CHART11_KEYS.join(", ")})`);
   return { base: p.base, errors, warnings: p.warnings, first: p.schema1 ?? [] };
 }
-export const usesChart11 = (d: any) => isObj(d) && (d.kind === "heatmap" || d.steps !== undefined || d.annotations !== undefined || d.tz !== undefined || d.layout !== undefined || d.inputs !== undefined || d.formulas !== undefined || d.calc !== undefined || [d.x, d.y, d.y2].some((a) => isObj(a) && (a.format !== undefined || a.currency !== undefined || a.scale === "time" || a.toggle !== undefined)) || (Array.isArray(d.series) && d.series.some((s: any) => isObj(s) && (s.line !== undefined || s.marker !== undefined))));
+export const usesChart11 = (d: any) => isObj(d) && (d.kind === "heatmap" || d.steps !== undefined || d.annotations !== undefined || d.layers !== undefined || d.legend !== undefined || d["annotations-on"] !== undefined || d.tz !== undefined || d.layout !== undefined || d.inputs !== undefined || d.formulas !== undefined || d.calc !== undefined || [d.x, d.y, d.y2].some((a) => isObj(a) && (a.format !== undefined || a.currency !== undefined || a.scale === "time" || a.toggle !== undefined)) || (Array.isArray(d.series) && d.series.some((s: any) => isObj(s) && (s.line !== undefined || s.marker !== undefined))));
 
 export interface Eval11 { x: Val[]; series: ChartSeries[]; vars: Record<string, Val>; error?: string; limit?: "part" | "page"; ext: Ext }
 export const EMPTY_EXT: Ext = { tz: "UTC", time: false, timePoints: false, timesMs: [], dateOnly: false, formats: {}, anns: [], step: 0, steps: 0 };
@@ -487,10 +432,11 @@ export function unitOf(f?: { format: string; currency?: string }): string {
 
 // ---------------------------------------------------------------- the LLM view (4.1 to 4.5)
 const cell = (v: any): string => (Array.isArray(v) ? (v.length === 2 && v.every(num) ? `${v[0]} to ${v[1]}` : v.join(", ")) : v == null ? "" : String(v));
-function annLines(anns: Ann[], ext: Ext): string[] {
+export function annLines(anns: Ann[], ext?: Ext): string[] {
   return anns.map((a) => {
     if (a.kind === "event") return `- ${a.when} ${a.label} (event)${a.text ? `: ${a.text}` : ""}`;
     if (a.kind === "range") return `- ${a.when} ${a.label} (range)${a.text ? `: ${a.text}` : ""}`;
+    if (a.kind === "point" || a.kind === "label" || a.kind === "note") return `- ${a.when} ${a.label} (${a.kind})${a.text ? `: ${a.text}` : ""}`;
     const side = a.fill ? `; ${a.fill === "above" ? "above" : "below"} it is marked` : a.y2 !== undefined ? (a.goal ? "; band" : " (band)") : "";
     return `- ${a.when} ${a.label} (${a.goal ? "goal" : "threshold"}${side})${a.text ? `: ${a.text}` : ""}`;
   });
@@ -550,6 +496,8 @@ function chartTable11In(d: any): string | null {
   if (e0.steps > 1) lines.push(`Step 1: ${first.ext.stepTitle ?? ""}`.trimEnd(), "");
   if (e0.time) lines.push(`Time axis, shown in ${e0.tz}.`, "");
   if (e0.pc?.toggle) lines.push(`The reader can switch the ${e0.pc.toggle.axes.join(" and ")} axis between log and linear; it starts as ${e0.pc.toggle.start}.`, "");
+  if (e0.layers && e0.layers.length > 1) lines.push(layerWords(e0.layers, (first.base.series ?? []).map((s: any) => String(s.name ?? s.label))), "");
+  if (e0.legend?.hidden.length) lines.push(`The legend starts with these hidden (they are in the table): ${e0.legend.hidden.join(", ")}.`, "");
   lines.push(table);
   if (e0.anns.length) lines.push("", "Annotations:", ...annLines(e0.anns, e0));
   // later steps: the series each one changed
@@ -559,6 +507,9 @@ function chartTable11In(d: any): string | null {
     const rc = evalChart(cur.base);
     if (rc.error || rp.error) return null;
     lines.push("", `Step ${k + 1}: ${cur.ext.stepTitle ?? ""}`.trimEnd());
+    const offNow = JSON.stringify(cur.ext.layersOff ?? []);
+    if (offNow !== JSON.stringify(prev.ext.layersOff ?? [])) lines.push("", (cur.ext.layersOff ?? []).length ? `Layers taken off (not drawn): ${(cur.ext.layersOff ?? []).map((i) => i + 1).join(", ")}.` : "All layers are drawn again.");
+    if (JSON.stringify(cur.ext.legend?.hidden ?? []) !== JSON.stringify(prev.ext.legend?.hidden ?? [])) lines.push("", cur.ext.legend?.hidden.length ? `Hidden in the legend: ${cur.ext.legend.hidden.join(", ")}.` : "Nothing is hidden in the legend.");
     const changed = rc.series.filter((s) => { const o = rp.series.find((q) => q.name === s.name); return !o || JSON.stringify(o.data) !== JSON.stringify(s.data); });
     if (d.kind === "heatmap") {
       if (changed.length) lines.push("", plainTable([`${isObj(d.y) && d.y.label ? d.y.label : "y"} \\ ${isObj(d.x) && d.x.label ? d.x.label : "x"}`, ...rc.x.map(String)], changed.map((s) => [s.name, ...s.data.map(cell)])));

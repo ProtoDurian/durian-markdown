@@ -6,7 +6,7 @@ import { runReaderQuery, JQ_SUBSET, type J } from "../log/jq";
 
 import { Budget, BudgetError } from "../../core/budget";
 import type { PartViewProps } from "../types";
-import { useSteps, useRowMore } from "../kit/view";
+import { useSteps, useRowMore, usePopover, type PopData } from "../kit/view";
 import type { ExploreData as D, ExploreCaps } from "./part";
 import { CsvTable } from './table-view';
 export const asQuery=(text:string)=>/^[.|]/.test(text.trim())?text:'. | '+text;
@@ -20,6 +20,9 @@ const isObj = (v: J): v is { [k: string]: J } => !!v && typeof v === "object" &&
 const isCont = (v: J) => Array.isArray(v) || isObj(v);
 const keyPath = (base: string, k: string | number) => (typeof k === "number" ? `${base}[${k}]` : /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? `${base}.${k}` : `${base}[${JSON.stringify(k)}]`);
 const kindOf = (v: J) => (v === null ? "null" : typeof v === "boolean" ? "bool" : typeof v === "number" ? "number" : typeof v === "string" ? "string" : Array.isArray(v) ? "array" : "object");
+/** what "Copy value" puts on the clipboard: the text of a scalar (a string without its quotes), the JSON of an array or object */
+export const valueText = (v: J): string => (isCont(v) ? JSON.stringify(v, null, 2) : typeof v === "string" ? v : String(v));
+const preview = (v: J, max = 80): string => { if (isCont(v)) return countOf(v); const t = valueText(v); return t.length > max ? t.slice(0, max) + "…" : t; };
 const countOf = (v: J) => (Array.isArray(v) ? `${v.length} item${v.length === 1 ? "" : "s"}` : `${Object.keys(v as object).length} key${Object.keys(v as object).length === 1 ? "" : "s"}`);
 
 // every path that holds the needle (key or scalar text), and every ancestor of one
@@ -51,7 +54,14 @@ function Scalar({ v, hit }: { v: J; hit: boolean }) {
   return <span className={`dx-v dx-${kind}${hit ? " is-hit" : ""}`} data-dh-slot="value" title={cut ? String(v) : undefined}>{text}</span>;
 }
 
-function Tree({ roots, search, hits, forced, copy }: { roots: J[]; search: string; hits: Set<string>; forced: Set<string>; copy: (p: string) => void }) {
+type CopyFn = (text: string, what: string) => void;
+/** the card a row's copy button opens: the path and a short look at the value, and the two copies (path, value) */
+const copyCard = (path: string, v: J, copy: CopyFn): PopData => ({
+  title: path, meta: kindOf(v), text: preview(v),
+  actions: [{ label: "Copy path", run: () => copy(path, "path") }, { label: "Copy value", run: () => copy(valueText(v), "value") }],
+});
+type PopBind = ReturnType<typeof usePopover>["bind"];
+function Tree({ roots, search, hits, forced, copy, bind }: { roots: J[]; search: string; hits: Set<string>; forced: Set<string>; copy: CopyFn; bind: PopBind }) {
   const d=useData(), EXPLORER_LIMITS=d.display, budget=fresh(d);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [more, setMore] = useState<Record<string, number>>({});
@@ -63,11 +73,11 @@ function Tree({ roots, search, hits, forced, copy }: { roots: J[]; search: strin
     const label = k === null ? <span className="dx-root">{root(path)}</span> : <span className={`dx-k${keyHit ? " is-hit" : ""}`} data-dh-slot="key">{typeof k === "number" ? k : k}</span>;
     const shownPath = path.replace(/^#\d+/, "") || ".";
     const row = (
-      <div className="dx-row" data-dh-slot="node">
+      <div className={`dx-row${cont ? " is-cont" : ""}`} data-dh-slot="node" onClick={cont ? (e) => { if (!(e.target as Element).closest("button, a")) setOpen((s) => ({ ...s, [path]: !o })); } : undefined}>
         {cont ? <button type="button" className="dx-tog" aria-expanded={o} aria-label={`${o ? "Fold" : "Unfold"} ${shownPath}`} onClick={() => setOpen((s) => ({ ...s, [path]: !o }))}><span aria-hidden="true">{o ? "▾" : "▸"}</span></button> : <span className="dx-tog dx-leaf" aria-hidden="true" />}
         {label}<span className="dx-colon" aria-hidden="true">{k === null ? "" : ":"}</span>
         {cont ? <span className="dx-sum">{Array.isArray(v) ? "[" : "{"}{!o ? ` ${countOf(v)} ` : ""}{!o ? (Array.isArray(v) ? "]" : "}") : ""}{o && k !== null ? <span className="dx-count"> {countOf(v)}</span> : null}</span> : <Scalar v={v} hit={hits.has(path + "\u0000v")} />}
-        <button type="button" className="dx-copy" data-dh-slot="path" aria-label={`Copy path ${shownPath}`} title={shownPath} onClick={() => copy(shownPath)}><svg className="dx-copy-i" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg><span className="dx-copy-t">{shownPath}</span></button>
+        <button type="button" className="dx-copy" data-dh-slot="path" aria-label={`Copy ${shownPath}`} aria-haspopup="dialog" {...bind(`c${path}`, copyCard(shownPath, v, copy))}><svg className="dx-copy-i" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg></button>
       </div>
     );
     if (!cont || !o) return <li key={path} className="dx-li">{row}</li>;
@@ -131,11 +141,12 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
   const roots: J[] = run && !fallback ? (run.ok ? run.results : []) : [d.value];
   const needle = mode==='search'||fallback?searchText(q).toLowerCase():'';
   const found = useMemo(() => (needle ? findMatches(roots, needle, d.display, fresh(d)) : null), [needle, run, d.value]);  // eslint-disable-line
-  const copy = (p: string) => {
-    try { navigator.clipboard?.writeText(p).then(() => setMsg(`Copied ${p}`), () => setMsg(`Path: ${p}`)); } catch { setMsg(`Path: ${p}`); }
-    if (!navigator.clipboard) setMsg(`Path: ${p}`);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMsg(""), 2500);
+  const host = useRef<HTMLDivElement>(null);
+  const pop = usePopover(host);
+  const say = (m: string) => { setMsg(m); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(""), 2500); };
+  const copy: CopyFn = (text, what) => {
+    pop.hide();
+    try { if (!navigator.clipboard) throw 0; navigator.clipboard.writeText(text).then(() => say(`Copied the ${what}`), () => say(`Could not copy the ${what}`)); } catch { say(`Could not copy the ${what}`); }
   };
   useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
   const v = d.value;
@@ -145,32 +156,34 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
     else if (isObj(v)) { s.push("keys"); for (const k of Object.keys(v).slice(0, 3)) s.push(isCont(v[k]) ? `.${/^[A-Za-z_]\w*$/.test(k) ? k : `["${k}"]`} | length` : `.${/^[A-Za-z_]\w*$/.test(k) ? k : `["${k}"]`}`); }
     return s.slice(0, 4);
   }, [v]);
+  const copyAll = <button type="button" className="dx-copyall" data-dh-slot="copy-all" aria-label={view === "raw" ? "Copy the whole source" : roots.length > 1 ? "Copy all results as JSON" : "Copy the whole object as JSON"} onClick={() => copy(view === "raw" ? d.raw : JSON.stringify(roots.length === 1 ? roots[0] : roots, null, 2), view === "raw" ? "source" : "object")}><svg className="dx-copy-i" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg><span>Copy all</span></button>;
   const tableRows = roots.length === 1 && Array.isArray(roots[0]) && roots[0].length > 1 && (roots[0] as J[]).every(isObj) ? (roots[0] as { [k: string]: J }[]) : null;
   return (
-    <div className="dx" data-lang={d.lang} data-dh-static={staticOn || undefined}>
+    <div ref={host} className="dx dh-pop-host" data-lang={d.lang} data-dh-static={staticOn || undefined}>
       <div className="dx-head">{d.title ? <span className="dx-title">{d.title}</span> : null}<span className="chip dx-lang">{d.lang}</span>
         <div className="dx-switch" role="group" aria-label="View" data-dh-slot="switch">
           <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
           <button type="button" className="dx-sw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
         </div></div>
-      {view === "raw" ? <RawView text={d.raw} lang={d.lang} /> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?<p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p>:<><p className="dx-note">Legacy query result</p><pre>{JSON.stringify(d.results??d.value,null,2)}</pre></>}</div> : <>
+      {view === "raw" ? <><div className="dx-meta"><span className="dx-status">{d.raw.split("\n").length} lines</span>{copyAll}</div><RawView text={d.raw} lang={d.lang} /></> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?<p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p>:<><p className="dx-note">Legacy query result</p><pre>{JSON.stringify(d.results??d.value,null,2)}</pre></>}</div> : <>
       <div className="dx-q" data-dh-slot="query">
         <label className="dx-lab" htmlFor={`${uid}q`}>{mode==='jq'&&!fallback?'jq':'Search'}</label>
         <input id={`${uid}q`} className="dx-input" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} />
         {q ? <button type="button" className="dx-btn" onClick={() => setQ("")} aria-label="Clear search or query">Clear</button> : null}
       </div>
       {starters.length ? <div ref={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(asQuery(s))}>{s}</button>)}</div> : null}
-      <div className="dx-status" id={`${uid}h`} role="status" aria-live="polite" data-dh-slot="result">
+      <div className="dx-meta"><div className="dx-status" id={`${uid}h`} role="status" aria-live="polite" data-dh-slot="result">
         {fallback ? <span>Not jq; {found?.n??0} text match{found?.n===1?'':'es'}{found?.cut?' (stopped early)':''}. <span className="dx-note">{err?.message}</span></span> : err ? <span className={`dx-err dx-err-${err.kind}`}>{err.message}</span> : run ? <span>{roots.length} result{roots.length === 1 ? "" : "s"}</span> : <span>Search keys and values. Start with . or | for jq. Start with " for text.</span>}
-      </div>
-      <div className="dx-tools">
+      </div>{copyAll}</div>
+      {found || tableRows ? <div className="dx-tools">
         {found ? <span className="dx-count-hits" role="status">{found.n} match{found.n === 1 ? "" : "es"}{found.cut ? " (stopped early)" : ""}</span> : null}
         {tableRows ? <button type="button" className="dx-btn" aria-pressed={table} onClick={() => setTable(!table)}>{table ? "Tree" : "Table"}</button> : null}
-      </div>
+      </div> : null}
       <div className="dx-body">
-        {err && !fallback ? null : table && tableRows ? <TableView rows={tableRows} /> : roots.length ? <Tree roots={roots} search={needle} hits={found?.hits ?? new Set()} forced={found?.open ?? new Set()} copy={copy} /> : <p className="dx-note">The query gives no result.</p>}
+        {err && !fallback ? null : table && tableRows ? <TableView rows={tableRows} /> : roots.length ? <Tree roots={roots} search={needle} hits={found?.hits ?? new Set()} forced={found?.open ?? new Set()} copy={copy} bind={pop.bind} /> : <p className="dx-note">The query gives no result.</p>}
       </div>
       <div className="dx-copied" role="status" aria-live="polite">{msg}</div>
+      {pop.node}
       <details className="dx-subset"><summary>What the query box understands (jq subset)</summary><p><b>Has:</b> {JQ_SUBSET.has}.</p><p><b>Missing:</b> {JQ_SUBSET.lacks}.</p></details>
       </>}
     </div>

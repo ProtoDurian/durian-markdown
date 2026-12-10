@@ -16,7 +16,7 @@ import { isStagePart, stageOf, stageTexts } from "./core/stage-part";
 import { BudgetError as StageBudgetError } from "./core/stage-budget";
 import { pageBudget, withBudget } from "./core/budget";
 import { animPageBudget, withAnimBudget, animOverMessage } from "./core/work";
-import { stepTextSize, columnWidths } from "./core/dh-lib";
+import { stepTextSize, columnWidths, columnLayout } from "./core/dh-lib";
 import { withEngine, engineTexts } from "./engine/page";
 import type { EngineMode } from "./engine/bridge";
 import { diagramOf } from "./core/diagrams";
@@ -26,7 +26,7 @@ import { finishInlines, inlineLlmHead, prepareInlines } from "./parts/inline-run
 import type { AnimationBlock, Block, Document, Problem, ErrorBlock, LlmKind, HostBlock } from "./types";
 import { RefSession, fencedSource, type ResolveReference } from "./refs";
 
-export const FORMAT_VERSION = 12;
+export const FORMAT_VERSION = 13;
 /** check() evaluates every chart at several control values: its budget is this many times the page's */
 const CHECK_FACTOR = 8;
 // check() reads a page's YAML texts again (about once more each): its YAML page totals are this many times the page's
@@ -277,7 +277,7 @@ function parseWith(text: string, opts: ParseOptions): Document {
           const items = p.items.map((it, k) => (countHeading(it.heading, ctx), { title: it.title, id: `${p.attrs.id ? idPrefix + p.attrs.id : `${idPrefix}${p.name}-${p.line}`}-${k}`, body: walk(it.nodes) }));
           return { type: p.name, items, ...base(p) } as Block;
         }
-        if (p.name === "columns") return { type: "columns", widths: columnWidths(p.attrs.widths, p.items.length), items: p.items.map((it) => ({ body: walk(it.nodes) })), ...base(p) } as Block;
+        if (p.name === "columns") return { type: "columns", widths: columnWidths(p.attrs.widths, p.items.length), ...((l) => (l ? { layout: l } : {}))(columnLayout(p.attrs, p.attrs.widths !== undefined)), items: p.items.map((it) => ({ body: walk(it.nodes) })), ...base(p) } as Block;
         if (p.name === "human") return { type: "human", body: walk(p.nodes), ...base(p) } as Block;
         return refuse(p, `:::${p.name} stands alone here`);
       }

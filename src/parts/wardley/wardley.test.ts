@@ -108,6 +108,49 @@ describe("wardley: every refusal names the line and the fix", () => {
 });
 
 describe("wardley: the label placer", () => {
+  test("notes keep their whole plate off needs before and after a component moves", () => {
+    const spec = wm('component sched "Scheduler" visible=0.45 evolution=0.4\ncomponent compute "Compute" visible=0.1 evolution=0.85\nsched -> compute\nnote "Compute is rented" visible=0.25 evolution=0.62\n@step Today\nhighlight sched\n@step Hosted\nevolve sched 0.65 "hosted scheduler"');
+    for (const width of [300, 311, 340, 640]) {
+      const L = layoutWardley(spec, undefined, width), note = L.notes[0];
+      const plate = { l: note.x - 2, r: note.x + note.w + 2, t: note.y - 16, b: note.y - 14 + note.lines.length * 15 + 10 };
+      expect(plate.l).toBeGreaterThanOrEqual(0);
+      expect(plate.r).toBeLessThanOrEqual(L.w);
+      for (const moved of [false, true]) {
+        const a = moved ? L.labels[0].ex! : L.labels[0], b = L.labels[1];
+        let hits = 0;
+        for (let k = 0; k <= 1000; k++) {
+          const t = k / 1000, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+          if (x > plate.l && x < plate.r && y > plate.t && y < plate.b) hits++;
+        }
+        expect(hits).toBe(0);
+      }
+    }
+  });
+  test("component words clear painted highlight rings and every need, including after a move", () => {
+    const spec = wm('anchor developer "Developer" visible=0.95 evolution=0.6\ncomponent deploy "Deploy service" visible=0.8 evolution=0.5\ncomponent builds "Build runner" visible=0.6 evolution=0.8\ncomponent sched "Scheduler" visible=0.45 evolution=0.4\ncomponent compute "Compute" visible=0.1 evolution=0.85\ndeveloper -> deploy\ndeploy -> builds\ndeploy -> sched\nsched -> compute\n@step Today\nhighlight sched\n@step Hosted\nevolve sched 0.65 "hosted scheduler"');
+    for (const width of [300, 311, 340, 640]) {
+      const L = layoutWardley(spec, undefined, width);
+      for (const moved of [false, true]) {
+        const points = L.labels.map(p => moved && p.ex ? p.ex : { x: p.x, y: p.y });
+        for (const label of L.labels) {
+          const box = moved && label.evBox ? label.evBox : label.box;
+          for (const [i, dot] of points.entries()) {
+            const distance = Math.hypot(Math.max(box.l - dot.x, 0, dot.x - box.r), Math.max(box.t - dot.y, 0, dot.y - box.b));
+            const radius = spec.highlights.some(h => h.id === L.labels[i].id) ? 13.25 : 7;
+            expect(distance - radius).toBeGreaterThanOrEqual(3);
+          }
+          for (const need of spec.needs) {
+            const a = points[spec.comps.findIndex(c => c.id === need.a)], b = points[spec.comps.findIndex(c => c.id === need.b)];
+            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            for (let d = 0; d <= length; d += .5) {
+              const t = d / length, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+              expect(x > box.l && x < box.r && y > box.t && y < box.b).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
   test("no label over another label or over a dot (checked with my own box maths)", () => {
     const w = wm(SRC), L = layoutWardley(w);
     const boxes = L.labels.map((l) => l.box);

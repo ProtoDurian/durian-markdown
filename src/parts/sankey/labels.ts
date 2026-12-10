@@ -2,8 +2,8 @@ import { layoutSankey, type LNode, type SankeyLayout } from "./layout";
 import type { SankeySpec } from "./part";
 
 export type Measure = (text: string) => number;
-/** `lead`: a thin line from the label down to its node (top-to-bottom layout), drawn when the label does not sit right over it */
-export type Label = { x: number; y: number; w: number; h: number; lines: string[]; lead?: { x: number; y0: number; y1: number } };
+/** `key`: words that do not fit beside a node go in a numbered real-text list below the picture. */
+export type Label = { x: number; y: number; w: number; h: number; lines: string[]; key?: number };
 const gap = 4, lineHeight = 16;
 /** Wrap at spaces, keeping every word intact, including a word wider than the requested room. */
 export function labelLines(text: string, room: number, measure: Measure): string[] {
@@ -32,9 +32,9 @@ function columns(nodes: LNode[], vertical: boolean): LNode[][] {
 export function labelledLayout(spec: SankeySpec, availableWidth: number, measure: Measure): { layout: SankeyLayout; labels: Map<string, Label> } {
   let longestWord = 0;
   for (const n of spec.nodes) for (const word of n.label.split(/\s+/)) longestWord = Math.max(longestWord, measure(word));
-  const width = Math.max(availableWidth, Math.ceil(longestWord) + 24);
-  const probe = layoutSankey(spec, width, 320, false);
-  const vertical = availableWidth < 520 && (probe.columns > 3 || (probe.columns > 2 && spec.nodes.some(n => measure(n.label) > width * .22)));
+  const probe = layoutSankey(spec, availableWidth, 320, false);
+  const vertical = availableWidth < 520 && probe.columns > 2;
+  const width = vertical ? availableWidth : Math.max(availableWidth, Math.ceil(longestWord) + 24);
   const groups = columns(probe.nodes, false);
   const maxCol = Math.max(1, ...groups.map(g => g.length));
   const labels = new Map<string, Label>();
@@ -67,59 +67,49 @@ export function labelledLayout(spec: SankeySpec, availableWidth: number, measure
     }
     return { layout, labels };
   }
-  // Above each node row, pack full labels into shelves. Actual coordinates group justified sinks correctly.
-  const provisional = layoutSankey(spec, width, Math.max(360, probe.columns * 96), true, 14, 14);
-  const rowPlans = columns(provisional.nodes, true).map(row => {
-    const shelves: { right: number; height: number }[] = [];
-    const plans = row.sort((a, b) => a.x - b.x).map(n => {
-      const p = size(n.label, Math.max(longestWord + 8, Math.min(200, width / Math.min(row.length, 2) - 12)), measure);
-      p.x = clamp(n.x + n.w / 2 - p.w / 2, gap, width - p.w - gap);
-      let shelf = shelves.findIndex(s => s.right + gap <= p.x);
-      if (shelf < 0) { shelf = shelves.length; shelves.push({ right: 0, height: 0 }); }
-      shelves[shelf].right = p.x + p.w;
-      shelves[shelf].height = Math.max(shelves[shelf].height, p.h);
-      labels.set(n.id, p);
-      return { id: n.id, shelf };
+  // A word beside a node must clear the whole band, not only its centre line. Keep a small slot before each
+  // node for a number when the words cannot fit. The matching real-text key is outside the picture.
+  const height = Math.max(360, probe.columns * 96);
+  // At high node counts keep the number slots wide enough, instead of letting d3 squeeze their gaps closed.
+  const drawWidth = Math.max(width, 24 + maxCol * 32);
+  const layout = layoutSankey(spec, drawWidth, height, true, 14, 30, { l: 24, r: 0, t: 22, b: 8 });
+  const slots = layout.nodes.map(n => ({ x: n.x - 20, y: n.y, w: 16, h: n.h }));
+  const obstacles: { x: number; y: number; w: number; h: number }[] = [];
+  for (const link of layout.links) {
+    const [x0, y0, , cy0, x1, cy1, , y1] = link.d.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number);
+    const rad = link.width / 2 + gap;
+    // Both coordinates are monotone on these cubics. Endpoints bound each short piece, including its stroke.
+    const point = (t: number) => {
+      const u = 1 - t;
+      return { x: x0 * (u * u * u + 3 * u * u * t) + x1 * (3 * u * t * t + t * t * t),
+        y: y0 * u * u * u + 3 * cy0 * u * u * t + 3 * cy1 * u * t * t + y1 * t * t * t };
+    };
+    let a = point(0);
+    for (let k = 1; k <= 32; k++) {
+      const b = point(k / 32);
+      // Clip the cap to the ends: bands have butt caps and never extend into a node's row.
+      const top = Math.max(y0, Math.min(a.y, b.y) - rad), bottom = Math.min(y1, Math.max(a.y, b.y) + rad);
+      obstacles.push({ x: Math.min(a.x, b.x) - rad, y: top, w: Math.abs(b.x - a.x) + 2 * rad, h: bottom - top });
+      a = b;
+    }
+  }
+  const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  let key = 0;
+  for (const n of layout.nodes) {
+    const p = size(n.label, Math.max(longestWord + 8, Math.min(200, width / 2 - 12)), measure);
+    p.y = clamp(n.y + n.h / 2 - p.h / 2, gap, height - p.h - gap);
+    const sides = [n.x - p.w - gap, n.x + n.w + gap];
+    if (drawWidth - n.x - n.w > n.x) sides.reverse();
+    const x = sides.find(x => {
+      const box = { ...p, x };
+      return x >= gap && x + p.w <= drawWidth - gap && !obstacles.some(b => overlaps(box, b)) &&
+        !layout.nodes.some(b => overlaps(box, b)) && ![...labels.values()].some(b => overlaps(box, b)) &&
+        !slots.some((b, i) => layout.nodes[i].id !== n.id && overlaps(box, b));
     });
-    return { plans, shelves, height: shelves.reduce((h, s) => h + s.height + gap, 0) };
-  });
-  const band = Math.max(...rowPlans.map(r => r.height));
-  const height = Math.max(360, probe.columns * (band + 38));
-  const layout = layoutSankey(spec, width, height, true, 14, 14, { l: 0, r: 0, t: band + gap, b: 8 });
-  const byId = new Map(layout.nodes.map(n => [n.id, n]));
-  for (const row of rowPlans) {
-    for (const plan of row.plans) {
-      const n = byId.get(plan.id)!, p = labels.get(plan.id)!;
-      p.x = clamp(n.x + n.w / 2 - p.w / 2, gap, width - p.w - gap);
-      p.y = n.y - gap - row.shelves.slice(0, plan.shelf + 1).reduce((h, s) => h + s.height + gap, 0) + gap;
-    }
-    // A label that sits on a higher shelf, or off to one side of its node, is tied to it by a thin line, so no label can be read
-    // as the name of the node beside it. The line must not cross another label of the row: that label moves aside (left of
-    // the line, else right of it) when it has room.
-    const ids = row.plans.map(plan => plan.id);
-    for (const id of ids) {
-      const n = byId.get(id)!, p = labels.get(id)!, cx = n.x + n.w / 2;
-      if (p.y + p.h + gap + 2 < n.y || cx < p.x + 6 || cx > p.x + p.w - 6) p.lead = { x: clamp(cx, p.x + 6, p.x + p.w - 6), y0: p.y + p.h, y1: n.y };
-    }
-    const mid = (a: Label, b: Label) => a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-    for (const id of ids) {
-      const a = labels.get(id)!;
-      if (!a.lead) continue;
-      for (const other of ids) {
-        const b = labels.get(other)!;
-        if (other === id || b.y + b.h <= a.lead.y0 || b.y >= a.lead.y1 || a.lead.x < b.x - 2 || a.lead.x > b.x + b.w + 2) continue;
-        for (const x of [a.lead.x - 3 - b.w, a.lead.x + 3]) {
-          const old = b.x; b.x = x;
-          const ok = x >= gap && x + b.w <= width - gap && ids.every(o => o === other || mid(labels.get(o)!, b));
-          if (ok) break;
-          b.x = old;
-        }
-      }
-    }
-    for (const id of ids) {
-      const n = byId.get(id)!, p = labels.get(id)!, cx = n.x + n.w / 2;
-      if (!p.lead && (cx < p.x + 6 || cx > p.x + p.w - 6)) p.lead = { x: clamp(cx, p.x + 6, p.x + p.w - 6), y0: p.y + p.h, y1: n.y };
-    }
+    if (x !== undefined) p.x = x;
+    else { p.key = ++key; p.x = n.x - 20; p.y = n.y; p.w = 16; p.h = n.h; }
+    labels.set(n.id, p);
   }
   return { layout, labels };
 }

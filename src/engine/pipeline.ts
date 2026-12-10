@@ -205,6 +205,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
   };
   const whole: Rect = { x: 0, y: 0, w: root.w, h: root.h };
   const caption = (step: number) => [...placed.values()].flatMap((p) => p.caption?.(step) ?? []);
+  const key = (step: number) => [...placed.values()].flatMap((p) => p.key?.(step) ?? []);
   const focus = (step: number) => { const r = rects(step); return focusRect((motions[step]?.touched ?? []).map((id) => r[id]).filter(Boolean), whole, phone); };
   // eng-scenes: a nested scene has its own plan (its own size, over the whole story); at a step inside it, frame, rects,
   // focus and caption are that scene's (in its own coordinates: the renderer frames it into the stage, which keeps the
@@ -226,6 +227,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     frame: (k) => { const step = near(k); return at(step)?.frame(step) ?? frame(step); },
     rects: (k) => { const step = near(k); return at(step)?.rects(step) ?? rects(step); },
     caption: (k) => { const step = near(k); return at(step)?.caption(step) ?? caption(step); },
+    key: (k) => { const step = near(k); return at(step)?.key?.(step) ?? key(step); },
     words: root.words,
     focus: (k) => { const step = near(k); return at(step)?.focus(step) ?? focus(step); },
     ...(Object.keys(model.scenes).length ? { scene } : {}),

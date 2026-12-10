@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
 import sequence, { declLine, lostLine, msgLine, noteLine, parseSequence, seqLlm } from "./part";
-import { layoutSequence } from "./layout";
+import { SEQ, layoutSequence } from "./layout";
+import { textW } from "../kit/text";
 
 const fence = (body: string, info = 'title="T"') => `# Page\n\n\`\`\`sequence ${info}\n${body}\n\`\`\`\n`;
 const SRC = `actor dev "developer"\nparticipant cli "CLI"\nparticipant tc "template container"\ndev -> cli: scaffold create\ncli -> tc: init call, all answers\ntc --> cli: question reply\nnote tc: the script stopped at a question\nloop until no question is left\n  cli -> tc: init call, one more answer\n  tc --> cli: question reply\nend\ncli --> dev: project written`;
@@ -121,6 +122,15 @@ describe("sequence: layout", () => {
     expect(L.acts.map((a) => a.col)).toEqual([1, 2]);   // b from a's call to its reply, c from b's call; the last call has no reply
     expect(L.acts[0].y2).toBeGreaterThan(L.acts[1].y2);
     expect(L.acts.every((a) => a.y2 > a.y1)).toBe(true);
+  });
+  test("pass 19: a frame's label stops short of an open activation bar, and a free one keeps the full width", () => {
+    const frame = (before: string, after: string) => layoutSequence(seq(`participant a\nparticipant b\nparticipant c\n${before}loop until no question is left or the time is out\nb -> c: x\nc --> b: y\nend\n${after}`));
+    const label = (L: ReturnType<typeof layoutSequence>) => L.rows.find((r) => r.item.t === "open")!;
+    const busy = frame("a -> b: go\n", "b --> a: done"), free = frame("", "a -> b: go\nb --> a: done");
+    const room = busy.cols[1] - SEQ.actW / 2 - 6 - 12; // the bar of b starts here, the label starts at x 12
+    for (const l of label(busy).lines) expect(textW(l, SEQ.font)).toBeLessThanOrEqual(room + 1);
+    expect(label(busy).lines.length).toBeGreaterThan(label(free).lines.length - 1);
+    expect(Math.max(...label(free).lines.map((l) => textW(l, SEQ.font)))).toBeGreaterThan(room); // with no bar open it may run past it
   });
   test("a layout of small input that does large work is refused by its budget", () => {
     const s = seq("participant a\nparticipant b\n" + "a -> b: x\n".repeat(150));

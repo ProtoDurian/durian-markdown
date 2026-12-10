@@ -1,6 +1,6 @@
 // The diff part (format version 11): a real diff view for a unified diff (what `git diff` prints). Pure.
 //
-//   ```diff view=split
+//   ```diff view=split wrap=on
 //   diff --git a/src/a.ts b/src/a.ts
 //   --- a/src/a.ts
 //   +++ b/src/a.ts
@@ -17,7 +17,7 @@ import { definePart } from "../types";
 import { isSpace, type Err } from "../kit/text";
 import type { Budget } from "../../core/budget";
 
-export const DIFF_KEYS = ["id", "title", "view", "static", "llm"];
+export const DIFF_KEYS = ["id", "title", "view", "wrap", "static", "llm"];
 /** a run of unchanged lines longer than FOLD folds to KEEP lines at each end; a tap opens the middle */
 export const DIFF_FOLD = 10, DIFF_KEEP = 3;
 
@@ -28,6 +28,8 @@ export interface DiffData {
   title: string;
   /** "split" or "unified" when the fence fixes it; "" lets the part's own width decide */
   view: "" | "split" | "unified";
+  /** "on" or "off" when the fence fixes it; "" wraps on a wide part and not on a narrow one */
+  wrap: "" | "on" | "off";
   files: DFile[];
   adds: number;
   dels: number;
@@ -92,9 +94,12 @@ function nameOf(s: string): string {
 }
 
 export function parseDiff(body: string, baseLine: number, attrs: Record<string, string>, lim: Lim, budget?: Budget): DiffData {
-  const out: DiffData = { title: attrs.title ?? "", view: attrs.view === "split" || attrs.view === "unified" ? attrs.view : "", files: [], adds: 0, dels: 0, plain: false, src: "", errors: [], warnings: [] };
-  for (const k of Object.keys(attrs)) if (!DIFF_KEYS.includes(k)) out.errors.push({ line: baseLine - 1, msg: `unknown key "${k.slice(0, 40)}" (keys: title, view, static)` });
+  // wrap=on or wrap=off fixes it; anything else is refused below and reads as not set
+  const wrap = attrs.wrap === "on" || attrs.wrap === "off" ? attrs.wrap : "";
+  const out: DiffData = { title: attrs.title ?? "", view: attrs.view === "split" || attrs.view === "unified" ? attrs.view : "", wrap, files: [], adds: 0, dels: 0, plain: false, src: "", errors: [], warnings: [] };
+  for (const k of Object.keys(attrs)) if (!DIFF_KEYS.includes(k)) out.errors.push({ line: baseLine - 1, msg: `unknown key "${k.slice(0, 40)}" (keys: title, view, wrap, static)` });
   if (attrs.view && attrs.view !== "split" && attrs.view !== "unified") out.errors.push({ line: baseLine - 1, msg: "view= is split or unified" });
+  if (attrs.wrap !== undefined && !wrap) out.errors.push({ line: baseLine - 1, msg: "wrap= is on or off" });
   budget?.charge(1 + (body.length >> 4));
   if (!looksLikeDiff(body)) { out.plain = true; out.src = body; out.warnings.push({ line: baseLine - 1, msg: `this diff block has no "@@ -a,b +c,d @@" hunk, so it stays a plain code block` }); return out; }
   const stop = (line: number, msg: string, keep: boolean): DiffData => { out.errors.push({ line: baseLine + line - 1, msg }); out.plain = true; out.src = keep ? body : ""; out.files = []; out.adds = out.dels = 0; return out; };

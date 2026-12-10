@@ -35,6 +35,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+## pdf.js (pdfjs-dist) 6.5.438
+
+https://github.com/mozilla/pdf.js
+
+Licence: Apache License 2.0 (the full text follows below; the installed package ships it as LICENSE). Copyright Mozilla Foundation and the pdf.js contributors.
+
+The PDF viewer loads pdf.js and its worker module only when a PDF part is first near the screen: about 136 KB (pdf.min.mjs) and 378 KB (pdf.worker.min.mjs) gzipped (gzip -9). The same library draws the pages, builds the text layer and the form layer, and writes a reader's edits into a copy of the file (saveDocument); no second PDF library is used. The text-layer and form-field style rules in src/parts/pdf/style.css are adapted from pdf.js's own pdf_viewer.css.
+
 ## Apache License 2.0
 
 

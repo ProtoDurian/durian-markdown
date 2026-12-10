@@ -79,7 +79,8 @@ describe("the sample charts of the five kinds", () => {
     const draw = KINDS.find((k) => k.kind === f.kind)!;
     expect(draw.llm(spec, values).join("\n")).toBe(llmText(f.kind, f.title, [{ errors: [], warnings: [], view: f.views[s] }]));
   });
-  for (const f of all) test(`${f.name}: the height is the same at every width of a class`, () => {
+  // a funnel is the exception: its legend wraps in rows that depend on the width, and it reserves exactly their height (test/engine/core-charts/p5-partition.test.ts)
+  for (const f of all.filter((x) => x.kind !== "funnel")) test(`${f.name}: the height is the same at every width of a class`, () => {
     const { spec } = specOfView(f.views[0]);
     expect(kindHeight(spec, 350)).toBe(kindHeight(spec, 479)); expect(kindHeight(spec, 640)).toBe(kindHeight(spec, 1280));
     expect(kindHeight(spec, 390)).toBe(kindHeight(spec, 1280));

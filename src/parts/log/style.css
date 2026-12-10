@@ -11,7 +11,7 @@
 .lg-title{ font-weight: 600; margin-right: auto; }
 .lg .chip{ display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill, 999px); background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .lg-input { flex: 1; min-width: 0; min-height: 40px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: var(--r-s, 8px); background: var(--surface); color: var(--ink); font: 14px/1.4 var(--font-mono); }
-.lg-bar, .lg-bar2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lg-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lg-lab { font: 600 12px var(--font-mono); color: var(--muted); }
 .lg-btn { min-height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); }
 .lg-btn:hover { background: var(--acc-soft); }
@@ -32,11 +32,12 @@
 .lg .tone-acc { --log-highlight: var(--acc); } .lg .tone-good { --log-highlight: var(--good); } .lg .tone-warn { --log-highlight: var(--warn); } .lg .tone-bad { --log-highlight: var(--bad); } .lg .tone-muted { --log-highlight: var(--muted); }
 .lg-levels { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x:auto; overscroll-behavior-x:contain; min-width:0; max-width:100%; padding:2px; }
 .lg-levels button { flex:none; white-space:nowrap; }
-.lg-lvbtn { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+/* the level chips are small (they sit in the options menu): a short word and its count */
+.dh-opt.lg-lvbtn { min-height: 28px; padding: 0 9px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .lg-lvbtn[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .lg-n { font-weight: 400; color: var(--muted); }
-.lg .lv-debug { --log-level: var(--log-debug); } .lg .lv-info { --log-level: var(--log-info); } .lg .lv-warn { --log-level: var(--log-warn); } .lg .lv-error { --log-level: var(--log-error); }
-.lg-lvbtn[aria-pressed="true"] { color: var(--log-level); border-color: color-mix(in oklab, var(--log-level) 55%, var(--line)); }
+.lg .lv-debug, .lg-menu .lv-debug { --log-level: var(--log-debug); } .lg .lv-info, .lg-menu .lv-info { --log-level: var(--log-info); } .lg .lv-warn, .lg-menu .lv-warn { --log-level: var(--log-warn); } .lg .lv-error, .lg-menu .lv-error { --log-level: var(--log-error); }
+.dh-opt.lg-lvbtn[aria-pressed="true"] { color: var(--log-level); border-color: color-mix(in oklab, var(--log-level) 55%, var(--line)); }
 .lg-lines { list-style: none; margin: 0; padding: 0; font: 13px/1.5 var(--font-mono); border: 1px solid var(--line); border-radius: var(--r-s, 8px); max-height: 460px; overflow: auto; }
 .lg-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 3px 10px 3px 8px; border-left: 4px solid transparent; border-bottom: 1px solid var(--line); }
 .lg-line:last-child { border-bottom: 0; }
@@ -56,18 +57,21 @@
 .lg-key-list { list-style: none; margin: 0; padding: 2px; display: flex; flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; max-width:100%; gap: 6px 16px; }
 .lg-key-i { display: flex; flex:none; white-space:nowrap; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
 .lg-key-t { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); } .lg-key-t b { font-weight: 600; color: var(--ink); }
-.lg-key-lv { flex: none; min-width: 5.2em; text-align: center; padding: 1px 8px; border: 1px solid color-mix(in oklab, var(--log-level) 55%, var(--line)); border-radius: var(--r-pill, 999px); background: var(--surface); color: var(--log-level); font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: .03em; }
+.lg-key-lv { flex: none; min-width: 3.8em; text-align: center; padding: 0 6px; border: 1px solid color-mix(in oklab, var(--log-level) 55%, var(--line)); border-radius: var(--r-pill, 999px); background: var(--surface); color: var(--log-level); font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .03em; }
 .lg-key-edge { flex: none; width: 34px; height: 18px; border-left: 4px solid var(--log-highlight, var(--warn)); border-radius: 3px; background: color-mix(in oklab, var(--log-highlight, var(--warn)) 14%, var(--surface)); box-shadow: inset 0 0 0 1px var(--line); }
 .lg-key-mark { flex: none; padding: 0 4px; font: 12px var(--font-mono); }
 .lg-key .lg-rep { flex: none; }
 .lg-subset { font-size:12px; color:var(--muted); } .lg-subset summary { min-height:24px; cursor:pointer; }
+/* in the Options menu the help is one more section; its summary is a full-size tap target on a phone */
+.lg-menu .lg-subset summary { display: flex; align-items: center; }
+@media (max-width: 600px), (pointer: coarse) { .lg-menu .lg-subset summary { min-height: 44px; } }
 .lg-trace-link { display:none; min-height:24px; color:var(--acc); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-s); }
 .lg-line[data-trace-linked="1"] .lg-trace-link { display:inline-flex; }
 .lg-line[data-linked="1"] { outline:2px solid var(--acc); background:var(--acc-soft); }
 @container (max-width:600px) { .lg { padding:10px; } .lg-t-full { display:none; } .lg-t-short { display:inline; } .lg-msg { flex-basis:100%; } }
 
-.lg[data-dh-static] .lg-bar, .lg[data-dh-static] .lg-bar2 { display:none; }
-@media print { .lg-bar, .lg-bar2, .lg-trace-link { display:none !important; } }
+.lg[data-dh-static] .lg-bar { display:none; }
+@media print { .lg-bar, .lg-trace-link { display:none !important; } }
 .lg-title, .lg-hl, .lg-why, .lg-note { min-width:0; max-width:100%; overflow-wrap:anywhere; } .lg .lg-label { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 .lg-hl { white-space:nowrap; }
 .lg-line.is-lit { cursor:pointer; }
@@ -79,12 +83,35 @@
 .lg-note p { margin:6px 0; }
 .lg[data-wrap="off"] .lg-line { width:max-content; min-width:100%; box-sizing:border-box; }
 .lg[data-wrap="off"] .lg-msg { flex:0 0 auto; white-space:pre; overflow-wrap:normal; }
-.lg[data-dh-static] .lg-wrap { display:none; }
-@media print { .lg-wrap,.lg-note { display:none!important; } .lg-key-list { flex-wrap:wrap; overflow:visible; } }
+@media print { .lg-note { display:none!important; } .lg-key-list { flex-wrap:wrap; overflow:visible; } }
 @container (max-width:600px) {
- .lg-hl,.lg-btn,.lg-lvbtn { min-height:44px; }
+ .lg-hl,.lg-btn { min-height:44px; }
 }
 @media (pointer:coarse) {
- .lg-hl,.lg-btn,.lg-lvbtn { min-height:44px; }
+ .lg-hl,.lg-btn { min-height:44px; }
  .lg-bar input { font-size:16px; }
 }
+
+/* pass 19 (B10): the settings live in one options menu (kit/menu.tsx); the part is the search and the lines.
+   The menu's own content is drawn in the document root on a phone, so its rules do not hang on .lg. */
+.lg-bar .lg-opts { flex: none; }
+.lg { position: relative; }
+.lg-menu { display: grid; gap: 12px; }
+.lg-menu button { font: inherit; }
+.lg-menu .lg-key { background: var(--surface-2); }
+.lg-menu .lg-key-list { flex-wrap: wrap; overflow: visible; flex-direction: column; gap: 6px; padding: 0; }
+.lg-menu .lg-key-i { white-space: normal; align-items: flex-start; }
+.lg-menu .lg-key-h { display: none; }
+.lg-menu .lg-key .chip, .lg-menu .lg-rep { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.lg-hl-menu { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lg-hl-menu .lg-hl { width: 100%; white-space: normal; min-height: 36px; font: 13px var(--font-sans); color: var(--ink); cursor: pointer; text-align: left; border: 1px solid color-mix(in oklab, var(--log-highlight) 55%, var(--line)); border-left-width: 4px; border-radius: var(--r-s, 8px); background: color-mix(in oklab, var(--log-highlight) 12%, var(--surface)); padding: 4px 12px; }
+.lg-menu .tone-c1 { --log-highlight: var(--c1); } .lg-menu .tone-c2 { --log-highlight: var(--c2); } .lg-menu .tone-c3 { --log-highlight: var(--c3); } .lg-menu .tone-c4 { --log-highlight: var(--c4); } .lg-menu .tone-c5 { --log-highlight: var(--c5); } .lg-menu .tone-c6 { --log-highlight: var(--c6); } .lg-menu .tone-c7 { --log-highlight: var(--c7); } .lg-menu .tone-c8 { --log-highlight: var(--c8); }
+.lg-menu .tone-acc { --log-highlight: var(--acc); } .lg-menu .tone-good { --log-highlight: var(--good); } .lg-menu .tone-warn { --log-highlight: var(--warn); } .lg-menu .tone-bad { --log-highlight: var(--bad); } .lg-menu .tone-muted { --log-highlight: var(--muted); }
+.lg-menu .lg-key-lv.lv-debug { --log-level: var(--log-debug); }
+.lg-card-top { position: static; width: auto; padding: 0; }
+.lg-bar .lg-input { min-width: 8ch; }
+@media (max-width: 600px) { .lg-hl-menu .lg-hl { min-height: 44px; } .lg-lab { display: none; } }
+.lg-hl-why { font-weight: 400; color: var(--ink-2); }
+.lg-bar .lg-btn { padding: 0 10px; }
+/* on a phone the small level chips are 36 px high with a 44 px hit box (they sit in one row, so it overlaps nothing) */
+@media (max-width: 600px), (pointer: coarse) { .dh-opt.lg-lvbtn { min-height: 36px; position: relative; } .dh-opt.lg-lvbtn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 44px; transform: translate(-50%, -50%); } }

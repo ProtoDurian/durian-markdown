@@ -1,6 +1,8 @@
 // radar (lane chradial): the x list names the axes (at least three), each series is one outline. The scale starts at 0 (or
 // `min`), tops at a round number (or `max`), and has up to four rings. A series outline is one path with the same
 // commands whatever its numbers, and each point a dot with its own key, so a change glides.
+// B25: cut in pieces (geometry, decor, data, ring numbers, key) so the radar preset (core/presets/round.ts) and the old ChartDraw
+// below draw with the same code, in the same order.
 import type { ChartDraw, ChartSpec, Prim, Rect } from "../../types";
 import { type DrawCtx, optN, TAU, cats, key, legend, legendCols, niceTicks, num, polyPath, pt, roleOf, tickText } from "./common";
 
@@ -14,38 +16,66 @@ function lines(name: string, w: number, ctx: DrawCtx): string[] {
   return out.length > 2 ? [out[0], out.slice(1).join(" ")] : out;
 }
 
-function draw(spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx): Prim[] {
+export interface RadarGeom {
+  n: number; names: string[]; rows: number[][]; lo: number; ticks: number[]; span: number; many: boolean; keyH: number;
+  maxLabel: number; R: number; cx: number; cy: number; rect: Rect; hidden: Set<number>;
+}
+export const radarAng = (g: Pick<RadarGeom, "n">, i: number): number => (i / g.n) * TAU;
+const radarAt = (g: RadarGeom, v: number, i: number): [number, number] => pt(g.cx, g.cy, ((v - g.lo) / g.span) * g.R, radarAng(g, i));
+const seriesName = (spec: ChartSpec, s: number): string => spec.series[s]?.name ?? `series ${s + 1}`;
+/** the radar's axes, scale, room for the axis names and the key, and where its centre is */
+export function radarGeom(spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx, o: { hidden?: Set<number>; noKey?: boolean } = {}): RadarGeom {
   const n = Math.max(3, spec.x.length, ...values.map((v) => v.length)), names = cats(spec, n), rows = values.length ? values : [[]];
   const all = rows.flat().map((v) => num(v)), lo = Math.min(optN(spec, "min", 0), ...all), top0 = Math.max(optN(spec, "max", -Infinity), ...all, ...ctx.max.flat(), lo + 1e-9);
   const ticks = niceTicks(lo, top0, 4), hiT = ticks[ticks.length - 1], span = hiT - lo || 1;
-  const prims: Prim[] = [], many = rows.length > 1;
-  const keyH = many ? Math.ceil(rows.length / legendCols(rows.map((_, s) => spec.series[s]?.name ?? `series ${s + 1}`), rect.w - 2 * PAD, ctx, 3)) * PITCH + PAD : 0;
+  const many = rows.length > 1;
+  const keyH = many && !o.noKey ? Math.ceil(rows.length / legendCols(rows.map((_, s) => seriesName(spec, s)), rect.w - 2 * PAD, ctx, 3)) * PITCH + PAD : 0;
   // room for the axis names round the outline: as wide as the widest name (at most a third of the width), two lines tall
   const maxLabel = Math.min(rect.w / 3, Math.max(...names.map((nm) => ctx.measure(nm, "sub"))));
   const lw = lines(names.reduce((a, b) => (ctx.measure(b, "sub") > ctx.measure(a, "sub") ? b : a), ""), maxLabel, ctx);
   const ph = (lw.length - 1) * LH, R = Math.max(40, Math.min(rect.w / 2 - PAD - maxLabel - 6, (rect.h - keyH) / 2 - PAD - LH - ph - 4));
-  const cx = rect.x + rect.w / 2, cy = rect.y + PAD + LH + ph + R, ang = (i: number) => (i / n) * TAU, at = (v: number, i: number) => pt(cx, cy, ((v - lo) / span) * R, ang(i));
-  // rings and spokes
-  ticks.slice(1).forEach((t, i) => prims.push({ k: "path", key: key("ring", i), d: polyPath(Array.from({ length: n }, (_, i) => pt(cx, cy, ((t - lo) / span) * R, ang(i)))), role: null, width: "thin", fill: "none", cls: "ch-grid" }));
-  for (let i = 0; i < n; i++) { const [x, y] = pt(cx, cy, R, ang(i)); prims.push({ k: "path", key: key("spoke", i), d: `M${cx} ${cy}L${x} ${y}`, role: null, width: "thin", fill: "none", cls: "ch-grid" }); }
-  // axis names
-  names.forEach((nm, i) => {
-    const [x, y] = pt(cx, cy, R + 8, ang(i)), s = Math.sin(ang(i)), c = Math.cos(ang(i)), ls = lines(nm, maxLabel, ctx);
+  return { n, names, rows, lo, ticks, span, many, keyH, maxLabel, R, cx: rect.x + rect.w / 2, cy: rect.y + PAD + LH + ph + R, rect, hidden: o.hidden ?? new Set<number>() };
+}
+/** the rings, the spokes and the axis names (behind the outlines) */
+export function radarDecor(g: RadarGeom, ctx: DrawCtx): Prim[] {
+  const prims: Prim[] = [], { cx, cy, R, n } = g;
+  g.ticks.slice(1).forEach((t, i) => prims.push({ k: "path", key: key("ring", i), d: polyPath(Array.from({ length: n }, (_, i) => pt(cx, cy, ((t - g.lo) / g.span) * R, radarAng(g, i)))), role: null, width: "thin", fill: "none", cls: "ch-grid" }));
+  for (let i = 0; i < n; i++) { const [x, y] = pt(cx, cy, R, radarAng(g, i)); prims.push({ k: "path", key: key("spoke", i), d: `M${cx} ${cy}L${x} ${y}`, role: null, width: "thin", fill: "none", cls: "ch-grid" }); }
+  g.names.forEach((nm, i) => {
+    const a = radarAng(g, i), [x, y] = pt(cx, cy, R + 8, a), s = Math.sin(a), c = Math.cos(a), ls = lines(nm, g.maxLabel, ctx);
     const anchor = s > 0.3 ? "start" : s < -0.3 ? "end" : "middle", dy = c > 0.5 ? -(ls.length - 1) * LH : c < -0.5 ? LH - 2 : -((ls.length - 1) * LH) / 2 + 4;
     prims.push({ k: "text", key: key("axis", i), x, y: y + dy, lines: ls, font: "sub", anchor, ink: "ink" });
   });
-  // one outline and its points per series
-  rows.forEach((row, s) => {
-    const role = spec.series[s]?.role ?? roleOf(s), ps = names.map((_, i) => at(num(row[i], lo), i));
+  return prims;
+}
+/** one outline and its points per series */
+export function radarData(spec: ChartSpec, g: RadarGeom): Prim[] {
+  const prims: Prim[] = [];
+  g.rows.forEach((row, s) => {
+    if (g.hidden.has(s)) return; // the scale stays fitted to every series; a hidden outline is not drawn
+    const role = spec.series[s]?.role ?? roleOf(s), ps = g.names.map((_, i) => radarAt(g, num(row[i], g.lo), i));
     prims.push({ k: "path", key: key("area", s), d: polyPath(ps), role, fill: "soft", cls: "ch-area" });
     ps.forEach((p, i) => prims.push({ k: "dot", key: key("pt", s, i), x: p[0], y: p[1], r: 3.5, role }));
   });
-  // charts2: the ring numbers sit half way between the first two spokes, on the ring's edge, drawn over the outlines (a point is on a
-  // spoke, so a number on the first spoke hid under it)
-  const half = Math.PI / n;
-  ticks.slice(1).forEach((t, i) => { const [x, y] = pt(cx, cy, ((t - lo) / span) * R * Math.cos(half), half); prims.push({ k: "text", key: key("tick", i), x: x + 2, y: y + 4, lines: [tickText(spec, t, ctx)], font: "sub", anchor: "start", ink: "muted", cls: "ch-halo" }); });
-  if (many) prims.push(...legend(rows.map((_, s) => ({ id: String(s), label: spec.series[s]?.name ?? `series ${s + 1}`, role: spec.series[s]?.role ?? roleOf(s) })), { x: rect.x + PAD, y: cy + R + 2 * LH + 10, w: rect.w - 2 * PAD, h: keyH }, legendCols(rows.map((_, s) => spec.series[s]?.name ?? `series ${s + 1}`), rect.w - 2 * PAD, ctx, 3), ctx, PITCH).prims);
   return prims;
+}
+/** charts2: the ring numbers sit half way between the first two spokes, on the ring's edge, drawn over the outlines (a point is on a
+ *  spoke, so a number on the first spoke hid under it) */
+export function radarTicks(spec: ChartSpec, g: RadarGeom, ctx: DrawCtx): Prim[] {
+  const half = Math.PI / g.n, prims: Prim[] = [];
+  g.ticks.slice(1).forEach((t, i) => { const [x, y] = pt(g.cx, g.cy, ((t - g.lo) / g.span) * g.R * Math.cos(half), half); prims.push({ k: "text", key: key("tick", i), x: x + 2, y: y + 4, lines: [tickText(spec, t, ctx)], font: "sub", anchor: "start", ink: "muted", cls: "ch-halo" }); });
+  return prims;
+}
+/** the key of a radar of several series (none for one) */
+export function radarKey(spec: ChartSpec, g: RadarGeom, ctx: DrawCtx): Prim[] {
+  if (!g.many) return [];
+  const names = g.rows.map((_, s) => seriesName(spec, s));
+  return legend(g.rows.map((_, s) => ({ id: String(s), label: names[s], role: spec.series[s]?.role ?? roleOf(s) })), { x: g.rect.x + PAD, y: g.cy + g.R + 2 * LH + 10, w: g.rect.w - 2 * PAD, h: g.keyH }, legendCols(names, g.rect.w - 2 * PAD, ctx, 3), ctx, PITCH).prims;
+}
+
+function draw(spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx): Prim[] {
+  const g = radarGeom(spec, values, rect, ctx);
+  return [...radarDecor(g, ctx), ...radarData(spec, g), ...radarTicks(spec, g, ctx), ...radarKey(spec, g, ctx)];
 }
 
 export const RADAR: ChartDraw = {
@@ -55,3 +85,11 @@ export const RADAR: ChartDraw = {
     return [`Radar${spec.title ? `: ${spec.title}` : ""}, ${n} axes (${names.join(", ")}).`, ...values.map((row, s) => `${spec.series[s]?.name ?? `Series ${s + 1}`}: ${names.map((nm, i) => `${nm} ${num(row[i])}`).join(", ")}.`)];
   },
 };
+
+/** where each axis' name is for the annotations' `on:`: the first shown outline's point on that axis */
+export function radarAnchors(g: RadarGeom): Record<string, { x: number; y: number }> {
+  const s = g.rows.findIndex((_, k) => !g.hidden.has(k)), out: Record<string, { x: number; y: number }> = {};
+  if (s < 0) return out;
+  g.names.forEach((nm, i) => { if (nm in out) return; const [x, y] = radarAt(g, num(g.rows[s][i], g.lo), i); out[nm] = { x, y }; });
+  return out;
+}

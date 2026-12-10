@@ -7,7 +7,7 @@ import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, newAt, shownAt, stepKeys, usePopover, useSteps } from "../kit/view";
 import type { PartViewProps } from "../types";
 import { bits, regionText, regionWords, type VennSpec } from "./part";
-import { VENN, fitSetLabel, layoutVenn, regionDraw, type RegionDraw } from "./layout";
+import { VENN, clearSetLabel, fitSetLabel, layoutVenn, regionDraw, type RegionDraw } from "./layout";
 
 // a layout made while drawing pays from a budget of its own (made per spec): the page's budget was charged when the
 // page was parsed, and a render (every step click) must never spend it
@@ -43,7 +43,7 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
                 ? <circle key={k} cx={e.cx} cy={e.cy} r={e.rx} stroke={colBase(s.colour)} {...common} />
                 : <ellipse key={k} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} transform={`rotate(${(e.rot * 180) / Math.PI} ${e.cx} ${e.cy})`} stroke={colBase(s.colour)} {...common} />;
             })}
-            {sets.map((s, k) => { const fl = fitSetLabel(s.label, L.labels[k], L.w); return shownAt(s.step, i, n) && <text key={`l${k}`} x={fl.x} y={L.labels[k].y} textAnchor={fl.anchor} data-dh-slot="set-label" className="venn-set-label" fill={colInk(s.colour)}>{s.label}</text>; })}
+            {sets.map((s, k) => { const fl = clearSetLabel(s.label, { ...fitSetLabel(s.label, L.labels[k], L.w), y: L.labels[k].y }, L.shapes, k, L.w, L.h); return shownAt(s.step, i, n) && <text key={`l${k}`} x={fl.x} y={fl.y} textAnchor={fl.anchor} data-dh-slot="set-label" className="venn-set-label" fill={colInk(s.colour)}>{s.label}</text>; })}
             {spec.regions.map((r) => {
               if (!shownAt(r.step, i, n) || !sets.every((s, k) => !(r.mask & (1 << k)) || shownAt(s.step, i, n))) return null;
               const a = L.anchors.get(r.mask), d = draws.get(r.mask);

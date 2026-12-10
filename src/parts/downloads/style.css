@@ -51,7 +51,12 @@
 .m-vol input[type="range"]::-webkit-slider-thumb, .lt-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--acc); border: 2px solid var(--surface); box-shadow: var(--shadow-sm); }
 .m-vol input[type="range"]::-moz-range-track, .lt-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--surface-3); }
 .m-vol input[type="range"]::-moz-range-thumb, .lt-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--acc); border: 2px solid var(--surface); }
-.vm .m-vol input[type="range"]::-webkit-slider-runnable-track { background: rgba(255,255,255,.3); }
+/* the volume: the part up to the thumb is filled with the player's played colour, like its seek bar (--p is the volume, 0 to 1, set by the view; the fill stops under the thumb's middle) */
+.m-vol input[type="range"] { --downloads-fill-a: var(--audio-played, var(--acc)); --downloads-fill-b: var(--audio-played-2, var(--acc)); }
+.vm .m-vol input[type="range"] { --downloads-fill-a: var(--video-played, var(--acc)); --downloads-fill-b: var(--video-played-2, var(--acc)); }
+.m-vol input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--downloads-fill-a), var(--downloads-fill-b)) 0 0 / calc(8px + (100% - 16px) * var(--p, 0)) 100% no-repeat, var(--surface-3); }
+.m-vol input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--downloads-fill-a); }
+.vm .m-vol input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--downloads-fill-a), var(--downloads-fill-b)) 0 0 / calc(8px + (100% - 16px) * var(--p, 0)) 100% no-repeat, rgba(255,255,255,.3); }
 
 
 /* ---- downloads ---- */

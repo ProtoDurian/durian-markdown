@@ -17,6 +17,11 @@ const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = 
 const COL_MIN = 44; // down: a column is at least this wide (a thumb, and room for a label)
 const CH = 6.9; // 12 px mono, about this wide a character
 
+/** the Turn button's own icon: an arrow that bends a quarter turn (not the circular arrow of a refresh). It shows where the chart will go: its tip points down when the button turns the chart to run down, across when it turns it back. */
+function TurnIcon({ toDown }: { toDown: boolean }) {
+  return <svg className="flame-turn-i" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d={toDown ? "M2 3h6a4 4 0 0 1 4 4v6M9 10l3 3 3-3" : "M3 2v6a4 4 0 0 0 4 4h6M10 9l3 3-3 3"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
 export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec | null; error: string | null; ui: Ui; stage: PartStage; static?: string | false }) {
   const w = W11(ui);
   const host = useRef<HTMLDivElement>(null);
@@ -113,10 +118,12 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
           <button type="button" className="flame-crumb" onClick={() => setZoom(-1)} aria-current={zoom < 0 ? "true" : undefined}>{w.root}</button>
           {chain.map((id) => <React.Fragment key={id}><span aria-hidden="true">›</span><button type="button" className="flame-crumb" onClick={() => setZoom(id)} aria-current={id === zoom ? "true" : undefined}>{spec.frames[id].name}</button></React.Fragment>)}
         </nav>
-        <label className="flame-search" data-dh-slot="search"><span className="sr-only">{w.search}</span>
-          <input type="search" value={q} placeholder={w.search} onChange={(e) => setQ(e.currentTarget.value)} />
-        </label>
-        {canDown && <button type="button" className="flame-turn" onClick={() => setTurned(!turned)} aria-label={vertical ? w.turnAcross : w.turnDown} title={vertical ? w.turnAcross : w.turnDown}><span aria-hidden="true">↻</span> {w.turn}</button>}
+        <div className="flame-tools" data-dh-slot="tools">
+          <label className="flame-search" data-dh-slot="search"><span className="sr-only">{w.search}</span>
+            <input type="search" value={q} placeholder={w.search} onChange={(e) => setQ(e.currentTarget.value)} />
+          </label>
+          {canDown && <button type="button" className="flame-turn" data-dh-slot="turn" onClick={() => setTurned(!turned)} aria-label={vertical ? w.turnAcross : w.turnDown} title={vertical ? w.turnAcross : w.turnDown}><TurnIcon toDown={!vertical} /><span className="flame-turn-t">{w.turn}</span></button>}
+        </div>
       </div>
       }
       {q.trim() && <p className="flame-found" aria-live="polite">{found.err || (found.ids.size === 1 ? w.matchOne : w.matches).replace("{n}", String(found.ids.size)).replace("{p}", String(pct(found.total, total)))}</p>}
@@ -129,14 +136,19 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
             const dim = ancestor(f.id) || (found.ids.size > 0 && !found.ids.has(f.id));
             const hit = found.ids.has(f.id);
             const d = { title: f.name, meta: `${w.self} ${fmtNum(f.self)}${unit} · ${w.total} ${fmtNum(f.total)}${unit} · ${pct(f.total, total)}%`, text: f.parent >= 0 ? `${pct(f.total, spec.frames[f.parent].total)}% ${w.of} ${spec.frames[f.parent].name}` : "" };
-            const room = Math.floor((wd - 8) / CH);
-            const label = room >= 3 && ht >= 14 ? (f.name.length > room ? f.name.slice(0, Math.max(1, room - 1)) + "…" : f.name) : "";
+            // across: the words run along the bar, which is wd long and ht (a row) tall. down: the bar is a column, wd wide and ht long, and the words turn
+            // with it (read top to bottom), so they run along its length instead of being cut at the column's width
+            const run = vertical ? ht : wd, thick = vertical ? wd : ht;
+            const room = Math.floor((run - 8) / CH);
+            const label = room >= 3 && thick >= 14 ? (f.name.length > room ? f.name.slice(0, Math.max(1, room - 1)) + "…" : f.name) : "";
             return (
               <g key={f.id} data-fid={f.id} className={`fl-frame${dim ? " is-dim" : ""}${hit ? " is-hit" : ""}${f.id === zoom ? " is-zoomed" : ""}`} data-dh-slot="frame" role="button" tabIndex={still ? undefined : f.id === focus || (focus >= spec.frames.length && f.id === 0) ? 0 : -1}
                 aria-label={`${d.title}: ${d.meta}`} style={{ transform: `translate(${x0}px, ${y0}px)` }} {...(still ? {} : pop.bind(`f${f.id}`, d))}
                 onClick={still ? undefined : (e) => { setFocus(f.id); if (e.detail >= 0) setZoom(f.id); (pop.bind(`f${f.id}`, d) as any).onClick(e); }}>
                 <rect width={wd} height={ht} rx={3} fill={fill(f)} stroke={edge(f)} strokeWidth={hit ? 2 : 1} style={{ width: wd, height: ht }} className="fl-rect" />
-                {label && <text x={5} y={vertical ? Math.min(ht / 2, 14) : rowH / 2} dominantBaseline="central" className="fl-label" data-dh-slot="frame-label">{label}</text>}
+                {label && (vertical
+                  ? <text x={5} y={0} transform={`translate(${wd / 2} 0) rotate(90)`} dominantBaseline="central" className="fl-label is-turned" data-dh-slot="frame-label">{label}</text>
+                  : <text x={5} y={rowH / 2} dominantBaseline="central" className="fl-label" data-dh-slot="frame-label">{label}</text>)}
               </g>
             );
           })}

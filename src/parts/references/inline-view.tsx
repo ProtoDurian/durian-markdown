@@ -15,7 +15,7 @@ const SHEET_W = 640, HOVER_MS = 150, LEAVE_MS = 250;
 // one card at a time on a page: a mark that opens tells the one that was open to close
 let closeOpen: (() => void) | null = null;
 
-function Mark({ use }: { use: CiteUse }) {
+function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const { urlPolicy } = useDh(), link = (h: string) => applyUrlPolicy(h, "link", urlPolicy);   // a reference's link goes through the host's urlPolicy like every other link
   const mark = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), timer = useRef(0), leave = useRef(0);
   const [open, setOpen] = useState(false);
@@ -60,13 +60,13 @@ function Mark({ use }: { use: CiteUse }) {
         onPointerEnter={(e) => { if (e.pointerType === "touch") return; clearTimeout(timer.current); timer.current = window.setTimeout(show, HOVER_MS); }}
         onPointerLeave={() => { clearTimeout(timer.current); leave.current = window.setTimeout(() => { if (!card.current?.matches(":hover")) close(); }, LEAVE_MS); }}
         onClick={() => (open ? close() : show())}
-        onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{use.label}</button>
+        onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{shown}</button>
       {host && createPortal(
         <div ref={card} id={cardId} className={`dh-pop cite-card${pos === "sheet" ? " dh-pop-sheet" : ""}`} role="dialog" aria-label={W.entry} data-dh-slot="popover"
           style={pos === "sheet" ? { position: "fixed" } : { position: "fixed", left: pos.left, top: pos.top }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
-          <div className="dh-pop-title">{use.label}</div>
+          <div className="dh-pop-title">{shown}</div>
           <p className="dh-pop-text cite-entry">{use.card.segs.map((s, k) => (s.href && link(s.href) ? <a key={k} href={link(s.href)!} rel="noreferrer">{s.t}</a> : s.href ? <span key={k} className="dh-link-off">{s.t}</span> : s.i ? <i key={k}>{s.t}</i> : <React.Fragment key={k}>{s.t}</React.Fragment>))}</p>
           <div className="dh-pop-actions">
             {use.card.link && link(use.card.link) && <a href={link(use.card.link)!} className="dh-pop-act" rel="noreferrer">{W.open}</a>}
@@ -79,6 +79,8 @@ function Mark({ use }: { use: CiteUse }) {
 
 export default function ReferencesInline({ data, text }: InlineViewProps<CiteMark>) {
   if (!data.cites.length) return <>{text}</>;
-  const marks = data.cites.map((c, k) => <React.Fragment key={c.id}>{k > 0 && (data.style === "ieee" ? "], [" : "; ")}<Mark use={c} /></React.Fragment>);
-  return <span className="cite" data-dh-slot="cite-group">{data.style === "ieee" ? "[" : "("}{marks}{data.style === "ieee" ? "]" : ")"}</span>;
+  // numbered (the default): each mark is its own short button, "[1]", the brackets inside the button so the tap area is wider; apa and chicago keep the parentheses
+  const num = data.style === "ieee";
+  const marks = data.cites.map((c, k) => <React.Fragment key={c.id}>{k > 0 && (num ? " " : "; ")}<Mark use={c} shown={num ? `[${c.label}]` : c.label} /></React.Fragment>);
+  return <span className="cite" data-dh-slot="cite-group">{num ? null : "("}{marks}{num ? null : ")"}</span>;
 }

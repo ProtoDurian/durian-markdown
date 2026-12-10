@@ -51,11 +51,29 @@
 .cmp-none { color: var(--faint); }
 .cmp-star { flex: none; display: inline-flex; width: 16px; height: 16px; color: var(--good); }
 .cmp-star svg { width: 100%; height: 100%; }
-.cmp-switch, .cmp-tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); }
-.cmp-switch button, .cmp-tabs button { min-height: 40px; padding: 0 16px; border-radius: var(--ctl-radius, var(--r-pill)); border: 1px solid var(--line-2); background: var(--ctl-bg, var(--surface-2)); color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-s) var(--font-sans); cursor: pointer; }
-.cmp-switch button[aria-pressed="true"], .cmp-tabs button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+/* one row: the All | One switch (a joined, squared control with a raised thumb) and, with One, the options as pills that slide sideways */
+.cmp-ctls { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); min-width: 0; }
+.cmp-switch { flex: none; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--line-2); }
+.cmp-switch button { min-height: 32px; min-width: 44px; padding: 0 12px; border-radius: 7px; border: 0; background: transparent; color: var(--ink-2); font: 600 var(--fs-s) var(--font-sans); cursor: pointer; }
+.cmp-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px color-mix(in oklab, var(--ink) 28%, transparent), 0 0 0 1px var(--line-2); }
+.cmp-tabs { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: var(--s-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 1px; }
+.cmp-tabs::-webkit-scrollbar { display: none; }
+.cmp-tabs button { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--ctl-radius, var(--r-pill)); border: 1px solid var(--line-2); background: var(--ctl-bg, var(--surface-2)); color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-s) var(--font-sans); white-space: nowrap; cursor: pointer; }
+.cmp-tabs button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
 .cmp-tabs button[aria-pressed="true"][data-c] { background: var(--compare-opt); border-color: var(--compare-opt); }
+/* a fade where more options are out of sight */
+.cmp-tabs[data-more="r"] { -webkit-mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent); }
+.cmp-tabs[data-more="l"] { -webkit-mask-image: linear-gradient(90deg, transparent, black 32px); mask-image: linear-gradient(90deg, transparent, black 32px); }
+.cmp-tabs[data-more="lr"] { -webkit-mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent); }
 .cmp-switch button:focus-visible, .cmp-tabs button:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+/* the legend: every symbol the table uses, once */
+.cmp-legend { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 var(--fs-xs) var(--font-sans); color: var(--muted); }
+.cmp-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cmp-legend .cmp-ico { width: 16px; height: 16px; }
+.cmp-legend .cmp-i { margin-left: 0; width: 16px; height: 16px; font-size: 10px; }
+.cmp-bar-key { display: inline-block; width: 22px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.cmp-bar-key i { display: block; width: 60%; height: 100%; border-radius: 3px; background: var(--compare-bar); }
+.cmp-none-key { display: inline-grid; place-items: center; width: 16px; color: var(--faint); }
 .cmp-hint { margin-top: 8px; font: 400 var(--fs-xs) var(--font-sans); color: var(--muted); text-align: center; }
 /* a shaded edge says there is more to see inside the box */
 .cmp-wrap { position: relative; }
@@ -66,3 +84,10 @@
 @container (max-width: 560px) { .cmp-table th.cmp-crit { padding: 10px; } .cmp-cell, .cmp-note { padding: 8px 10px; } .cmp-table thead th { padding: 10px; } }
 @media (prefers-reduced-motion: reduce) { .cmp-wrap::after { transition: none; } }
 [data-dh-motion="off"] .cmp-wrap::after { transition: none; }
+/* the legend's marks keep the colours they have in the table, so each is recognised at once */
+.cmp-legend .cmp-ico[data-k="yes"] { color: var(--compare-yes); } .cmp-legend .cmp-ico[data-k="no"] { color: var(--compare-no); } .cmp-legend .cmp-ico[data-k="partial"] { color: var(--compare-partial); }
+
+/* pass 19 (M8): the All | One switch and the option chips are 44 px high on a phone and on a touch screen (where they show) */
+@media (pointer: coarse), (max-width: 600px) {
+  .cmp-switch button, .cmp-tabs button { min-height: 44px; }
+}

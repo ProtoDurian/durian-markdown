@@ -21,6 +21,7 @@
 // (site/src/anim3d.ts) stacks them as planes it can pull apart. One scene, two renderers.
 // Version 9 adds the story words (tools/story.ts): a token splits into pieces and merges back, waits in a container,
 // is dropped; several things move together; a closed thing shows its inside when the story zooms into it.
+import { paceOk, PACE_SAYS } from "./pace";
 import { MAX_PIECES, piecesOf, moveToken, splitToken, mergeTokens, applyStory, stepChecks, hiddenBy, openSet, llmLines, type Ctx } from "./story";
 import { recordFields, recordLayout, fieldFont, fieldText, fieldLlm, parseField, RECORD_AS, type Field } from "./record";
 import { endsOf, glyphRect, glyphOf, markAt, END_CLEAR, type Ends } from "./line-ends";
@@ -167,7 +168,7 @@ export function parseScene(head: string, steps: { title: string; raw: string; li
   if (info.layout && ![...LAYOUTS, "auto"].includes(info.layout)) errors.push({ line: base - 1, msg: `layout=${info.layout} is not a layout (${LAYOUTS.join(", ")})` });
   if (info.dir && !["right", "down"].includes(info.dir)) errors.push({ line: base - 1, msg: `dir=${info.dir}: dir is right or down` });
   if (info.size && !(SIZE_NAMES as readonly string[]).includes(info.size)) errors.push({ line: base - 1, msg: `size=${info.size}: a size is s, m or l (small, medium, large)` });
-  if (info.pace && !(PACES as readonly string[]).includes(info.pace)) errors.push({ line: base - 1, msg: `pace=${info.pace}: pace is slow, normal or fast` });
+  if (info.pace && !paceOk(info.pace)) errors.push({ line: base - 1, msg: `pace=${info.pace}: ${PACE_SAYS}` });
   // format version 10: ```animation 3d only (no flat form); labels=all keeps every label in 3D while a step plays
   if (info.only) { if (info.only === "3d" && (info.view ?? "3d") === "3d") { scene.attrs.only3d = true; scene.attrs.view = "3d"; } else errors.push({ line: base - 1, msg: `only goes after 3d: \`\`\`animation 3d only (a scene without it can always be opened flat or in 3D)` }); }
   if (info.labels) { if ((LABELS as readonly string[]).includes(info.labels)) scene.attrs.labels = info.labels; else errors.push({ line: base - 1, msg: `labels=${info.labels}: labels is part (the default: in 3D, while a step plays, only who takes part shows a label) or all` }); }
@@ -202,7 +203,7 @@ export function parseScene(head: string, steps: { title: string; raw: string; li
       }
       const pm = x.match(/^pace\b\s*(.*)$/);
       if (pm) {
-        if (!(PACES as readonly string[]).includes(pm[1])) errors.push({ line: ln, msg: `pace is slow, normal or fast: pace slow` });
+        if (!paceOk(pm[1])) errors.push({ line: ln, msg: `${PACE_SAYS}: pace slow` });
         else pace = pm[1];
         return;
       }

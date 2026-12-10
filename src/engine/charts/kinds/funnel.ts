@@ -6,7 +6,9 @@ import type { View } from "../../../parts/chart-kinds/compute";
 import { fullOf, paint, pct, r2 } from "./axisframe";
 import type { KMark, KindImpl } from "./common";
 
-type F = Extract<View, { kind: "funnel" }>;
+type F = Extract<View, { kind: "funnel" }> & { shown?: Shown };
+/** a funnel with stages hidden (the legend): the stages that show, their own numbers (keys and colours), how many there are in all and the first stage's value (widths stay as they were) */
+export interface Shown { ids: number[]; n: number; first: number }
 /** each stage is a band of this height with the same gap under it (the drop from the stage above sits in the gap) */
 const BAND = 48, GAP = 26, MAX_W = 760; // at most 760 px wide, centred
 /** charts2: a stage's width is the square root of its share of the first (100% is the full width, 25% half of it, 2.8% a sixth), so a
@@ -41,15 +43,16 @@ export function stageLabel(name: string, value: string, share: string, top: numb
 
 export const funnel: KindImpl = {
   kind: "funnel",
+  // pfix: 0.10.0's height; a legend (above) grows the chart by its own room (core/partition.ts), so `legend: off` leaves no empty band
   height: (view) => { const n = (view as F).stages.length; return n * BAND + (n - 1) * GAP + 8; },
   build(view, rect, ctx) {
     const v = view as F, n = v.stages.length, w = rect.w, mid = rect.x + w / 2, p = paint(v.tone);
-    const cw = Math.min(w - 8, MAX_W), max = v.stages[0].value || 1;
+    const cw = Math.min(w - 8, MAX_W), max = (v.shown?.first ?? v.stages[0]?.value) || 1, all = v.shown?.n ?? n;
     const wd = (x: number): number => stageWidth(x, max, cw); // charts2
     const prims: Prim[] = [], texts: Prim[] = [], marks: KMark[] = [];
     v.stages.forEach((s, i) => {
       const y0 = rect.y + i * (BAND + GAP), top = wd(s.value), bot = i < n - 1 ? wd(v.stages[i + 1].value) : top * 0.84; // charts2: to the next stage's width
-      const K = `stage:${i}`, t = n > 1 ? i / (n - 1) : 0;
+      const id = v.shown?.ids[i] ?? i, K = `stage:${id}`, t = all > 1 ? id / (all - 1) : 0;
       prims.push({ k: "path", key: K, d: `M${r2(mid - top / 2)} ${r2(y0)}H${r2(mid + top / 2)}L${r2(mid + bot / 2)} ${r2(y0 + BAND)}H${r2(mid - bot / 2)}Z`, role: p.role, width: "thin", fill: "soft", cls: `kd-fun kd-r${Math.round(46 - t * 22)} ${p.cls}` });
       const val = fullOf(v.fmt, s.value), lab = stageLabel(s.name, val, pct(s.ofFirst), top, bot, w); // charts2: the share on a phone too (stageLabel drops it when it does not fit)
       const dy = y0 + BAND / 2 + 4.5, X = rect.x + lab.x, gapW = 8;

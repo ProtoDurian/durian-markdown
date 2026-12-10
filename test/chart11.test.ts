@@ -183,8 +183,7 @@ ${extra}`;
     expect(one(`  - y: 5\n    axis: y2\n`)).toMatch(/axis: y2 needs a second axis/);
     expect(one(`  - y: 5\n    fill: left\n`)).toMatch(/fill must be above or below/);
     expect(one(`  - at: 2026-11-20T10:08\n    colour: red\n`)).toMatch(/unknown key "colour"/);
-    expect(chart11Check(yaml(`kind: pie\nx: [a, b]\nseries:\n  - name: s\n    data: [1, 2]\nannotations:\n  - y: 1\n`)).errors.join()).toMatch(/annotations are drawn on kind/);
-    expect(chart11Check(yaml(T(ANN).replace("kind: line", "kind: bar\nhorizontal: true"))).errors.join()).toMatch(/horizontal/);
+    expect(chart11Check(yaml(`kind: pie\nx: [a, b]\nseries:\n  - name: s\n    data: [1, 2]\nannotations:\n  - y: 1\n`)).errors.join()).toMatch(/a pie chart takes a point, label or note on a slice/);
   });
   test("a label over 40 characters is a warning, not a refusal", () => {
     fresh();
@@ -259,7 +258,7 @@ series:
     bad(H + "  - name: more\n    data: [[1, 2, 3], [4, 5, 6]]\n", /draws one series; this one has 2/);
     bad(H + "stacked: true\n", /takes no stacked/);
     bad(H + "horizontal: true\n", /takes no horizontal/);
-    bad(H + "annotations:\n  - y: 1\n", /no annotations/);
+    bad(H + "annotations:\n  - y: 1\n", /takes a point, label or note/);
     bad(H.replace("y: { label: day, values: [Mon, Tue] }", "y: { label: day }"), /needs y.values/);
     expect(evalChart11(yaml(H.replace("[0, 1, 4]", "[0, a, 4]"))).error).toMatch(/not a number/);
   });

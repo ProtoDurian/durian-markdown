@@ -17,14 +17,34 @@
 
 /* the one popover card (kit/popover.tsx): it sits in the part's own box (position: relative), above or below what opened it; in a narrow part a sheet at the bottom */
 .dh-pop-host { position: relative; }
-.dh-pop { position: absolute; z-index: 20; background: var(--pop-bg, var(--surface)); color: var(--pop-ink, var(--ink)); border: 1px solid var(--pop-border, var(--line-2)); border-radius: var(--pop-radius, var(--r-m)); box-shadow: var(--pop-shadow, var(--shadow-md)); padding: 10px 12px; font-size: var(--fs-s); line-height: 1.4; pointer-events: auto; }
-.dh-pop-title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+/* THE tooltip look (0.11.0): every card or tip that appears on hover, focus or tap (the popover below, the citation and glossary cards, the audio flag tip,
+   the video thumbnail tip, a sparkline's values, .chart-tip) reads these tokens, so they look alike: one surface, edge, corner, shadow, text size, arrow and motion.
+   A host restyles all of them by setting the --tip-* tokens (or the older --pop-* ones, which --tip-* follows). Light and dark follow the base tokens. */
+:root {
+  --tip-bg: var(--pop-bg, var(--surface)); --tip-ink: var(--pop-ink, var(--ink)); --tip-border: var(--pop-border, var(--line-2));
+  --tip-radius: var(--pop-radius, 10px); --tip-radius-s: 8px;
+  --tip-shadow: var(--pop-shadow, 0 10px 28px rgba(0, 8, 28, .16), 0 2px 6px rgba(0, 8, 28, .08));
+  --tip-pad: 10px 12px; --tip-pad-s: 5px 9px; --tip-max-w: 340px; --tip-arrow: 9px; --tip-dur: 140ms;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tip-bg: var(--pop-bg, var(--surface-2)); --tip-shadow: var(--pop-shadow, 0 12px 32px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35)); } }
+:root[data-theme="dark"] { --tip-bg: var(--pop-bg, var(--surface-2)); --tip-shadow: var(--pop-shadow, 0 12px 32px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35)); }
+.dh-pop { position: absolute; z-index: 20; box-sizing: border-box; max-width: min(var(--tip-max-w), calc(100vw - 16px)); background: var(--tip-bg); color: var(--tip-ink); border: 1px solid var(--tip-border); border-radius: var(--tip-radius); box-shadow: var(--tip-shadow); padding: var(--tip-pad); font-size: var(--fs-s); line-height: 1.45; pointer-events: auto; animation: dh-tip-in var(--tip-dur) var(--ease, ease-out) both; }
+/* the arrow points at what opened the card: the popover sets --tip-arrow-x (its distance from the card's left edge) and data-side (above: the card is over it, below: under it) */
+.dh-pop[data-side]::after, .am-flag-tip::after, .vm-tip::after { content: ""; position: absolute; left: var(--tip-arrow-x, 50%); width: var(--tip-arrow); height: var(--tip-arrow); background: var(--tip-bg); border: 1px solid var(--tip-border); transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+.dh-pop[data-side="above"]::after, .am-flag-tip::after, .vm-tip::after { bottom: calc(var(--tip-arrow) / -2 - 1px); border-top-color: transparent; border-left-color: transparent; }
+.dh-pop[data-side="below"]::after { top: calc(var(--tip-arrow) / -2 - 1px); border-bottom-color: transparent; border-right-color: transparent; }
+.dh-pop[data-side="below"] { --tip-from: -4px; }
+@keyframes dh-tip-in { from { opacity: 0; transform: translateY(var(--tip-from, 4px)); } to { opacity: 1; transform: none; } }
+@keyframes dh-tip-sheet { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dh-pop, .dh-pop-sheet, .am-flag-tip, .vm-tip { animation: none; transition: none; } }
+[data-dh-motion="off"] .dh-pop, [data-dh-motion="off"] .dh-pop-sheet { animation: none; }
+.dh-pop-title { font-weight: 600; color: var(--tip-ink); overflow-wrap: anywhere; }
 .dh-pop-meta { font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .dh-pop-text { margin-top: 6px; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; }
 .dh-pop-actions { display: flex; gap: 8px; margin-top: 8px; }
 .dh-pop-act { min-height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .dh-pop-act:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
-.dh-pop-sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; }
+.dh-pop-sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none; animation-name: dh-tip-sheet; }
 .dh-pop-sheet .dh-pop-act { min-height: 40px; }
 
 /* static: one state drawn whole, no motion of any kind inside it */
@@ -49,3 +69,40 @@
 .dh-rowfade[data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .dh-rowfade[data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
 .dh-rowfade[data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+
+/* the options menu (kit/menu.tsx): a button, and a panel under it (a popover) or a modal sheet at the bottom on a phone.
+   The sheet is drawn into the document's root, so none of these rules may hang on a part's own class. */
+.dh-menu-host { position: relative; display: inline-flex; }
+.dh-menu-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); color: var(--ink); font: 500 13px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.dh-menu-btn:hover, .dh-menu-btn[aria-expanded="true"] { background: var(--acc-soft); }
+.dh-menu-btn:focus-visible, .dh-menu button:focus-visible, .dh-menu select:focus-visible, .dh-menu [tabindex]:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+.dh-menu-i { flex: none; }
+.dh-menu-badge { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--acc); color: var(--on-acc, #fff); font: 600 11px/18px var(--font-sans); text-align: center; }
+.dh-menu { z-index: 30; background: var(--pop-bg, var(--surface)); color: var(--ink); border: 1px solid var(--pop-border, var(--line-2)); border-radius: var(--pop-radius, var(--r-m, 12px)); box-shadow: var(--pop-shadow, var(--shadow-md)); font: 400 14px/1.4 var(--font-sans); box-sizing: border-box; }
+.dh-menu:focus { outline: none; }
+.dh-menu:not(.dh-menu-sheet) { position: absolute; top: calc(100% + 6px); right: 0; width: min(340px, calc(100cqw - 16px)); max-height: min(70vh, 540px); overflow: auto; overscroll-behavior: contain; }
+.dh-menu-layer { position: fixed; inset: 0; z-index: 1000; }
+.dh-menu-back { position: absolute; inset: 0; background: rgb(0 0 0 / .42); touch-action: none; }
+.dh-menu-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86vh; max-height: 86dvh; overflow: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dh-sheet-in var(--dur, .18s) var(--ease, ease-out) both; }
+@keyframes dh-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dh-menu-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; background: inherit; border-bottom: 1px solid var(--line); border-radius: inherit; }
+.dh-menu-title { font-weight: 600; }
+.dh-menu-x { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--ink-2); border-radius: 50%; cursor: pointer; }
+.dh-menu-x:hover { background: var(--surface-2); }
+.dh-menu-body { display: grid; gap: 12px; padding: 10px 14px 14px; }
+.dh-menu-sec { display: grid; gap: 6px; min-width: 0; }
+.dh-menu-h { font: 600 11px var(--font-sans); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.dh-menu-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.dh-opt { min-height: 32px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); color: var(--ink); font: 500 13px var(--font-sans); cursor: pointer; text-align: left; }
+.dh-opt:hover { background: var(--acc-soft); }
+.dh-opt[aria-pressed="true"], .dh-opt[aria-checked="true"] { background: var(--acc-soft); border-color: var(--acc); color: var(--acc-ink, var(--ink)); }
+.dh-opt:disabled { opacity: .45; cursor: default; }
+.dh-menu select { min-height: 36px; max-width: 100%; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-s, 8px); background: var(--surface); color: var(--ink); font: 400 13px var(--font-sans); }
+.dh-menu select:disabled { opacity: .45; }
+.dh-menu-note { margin: 0; font-size: 12px; color: var(--muted); }
+.dh-menu-foot { display: flex; justify-content: space-between; gap: 8px; }
+@media (pointer: coarse) { .dh-menu-btn, .dh-opt, .dh-menu select, .dh-menu-x { min-height: 44px; } .dh-menu-x { width: 44px; } .dh-menu select { font-size: 16px; } }
+@media (max-width: 600px) { .dh-menu-btn, .dh-opt, .dh-menu select, .dh-menu-x { min-height: 44px; } .dh-menu-x { width: 44px; } .dh-menu select { font-size: 16px; } }
+@media print { .dh-menu-host { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dh-menu-sheet { animation: none; } }
+@media (max-width: 600px) { .dh-menu-btn:has(.dh-menu-lab) { padding: 0 12px; } .dh-menu-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }

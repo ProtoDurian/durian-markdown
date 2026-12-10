@@ -87,7 +87,7 @@ describe("drawing", () => {
     const b = xyBuild(c, [[10, 14, 9, 12, 12, 13, 8, 9]], { x: 0, y: 0, w: 400, h: 300 }, ctx());
     const cs = b.prims.filter((p) => p.k === "rect" && p.key.startsWith("c:")) as Extract<Prim, { k: "rect" }>[];
     expect(cs[0].role).toBe("good"); expect(cs[1].role).toBe("bad");
-    expect(b.marks.find((m) => m.kind === "candle")!.text).toContain("Open: 10");
+    expect(b.marks.find((m) => m.key.startsWith("cat:"))!.text).toContain("Open: 10");
   });
   test("a heatmap: one cell per value, a gap for null, the number only when the cell is big", () => {
     const h = spec("heatmap", ["00", "04"], [[1, NaN], [3, 4]]);

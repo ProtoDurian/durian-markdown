@@ -3,7 +3,7 @@ import type { ChartSpec, Prim, Rect } from "../../types";
 import { keyOf, tickText, clip } from "../axis";
 import { makeFrame, r2, wrapWords, LINE_PX, type Ctx } from "./frame";
 import { readXy } from "./model";
-import { annotations, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
+import { annotations, tagsOffData, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
 import { linePoints, linePrims } from "./category";
 
 // ------------------------------------------------------------------ scatter and bubble
@@ -56,6 +56,7 @@ export function buildCandles(spec: ChartSpec, values: number[][], rect: Rect, ct
     prims.push({ k: "rect", key: `c:${ck}`, rect: { x: r2(x - bw / 2), y: r2(top), w: r2(bw), h: r2(hh) }, fill: up ? "soft" : "role", role, edge: "role", r: 2, cls: `xy-candle ${up ? "xy-up" : "xy-down"}${litCls(ctx, m.x[i])}` });
   });
   for (const s of lines) if (!s.hidden) prims.push(...linePrims(f, s, linePoints(m, f, s), null, false, false));
+  tagsOffData(m, f, ctx, an, prims); // B1: a goal's tag keeps off the data drawn
   prims.push(...an.over, ...kp.prims);
   marks.push(...an.marks);
   m.x.forEach((_, i) => {

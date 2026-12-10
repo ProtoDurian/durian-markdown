@@ -227,10 +227,37 @@ describe("compare: the view", () => {
   });
   test("narrow: a switcher; with view=single one option and its buttons", () => {
     const h = html(CMP, { view: "single" }, 390);
-    expect(h).toContain("One at a time");
+    expect(h).toContain(">One<");
     expect(h).toContain('class="cmp-tabs"');
     expect((h.match(/class="cmp-opt"/g) ?? []).length).toBe(1);
     expect((html(CMP, {}, 800).match(/class="cmp-opt"/g) ?? []).length).toBe(3);
+  });
+  test("narrow: the All | One switch uses the short words and shares one row with the option chips", () => {
+    const h = html(CMP, { view: "single" }, 390);
+    expect(h).toMatch(/<div class="cmp-ctls"><div class="cmp-switch"[^>]*><button[^>]*>All<\/button><button[^>]*>One<\/button><\/div><div class="cmp-tabs"/);
+    expect(h).toContain('aria-label="One option at a time"');   // the full words stay for a screen reader and the tooltip
+    expect(html(CMP, {}, 390)).toContain(">All<");   // two or more options: the switch shows
+    expect(html(CMP, {}, 800)).not.toContain("cmp-switch");
+  });
+  test("a legend names every symbol the table uses, and only those", () => {
+    const h = html(CMP, { winner: "on" });
+    const legend = h.slice(h.indexOf('class="cmp-legend"'));
+    for (const w of ["Yes", "Partial", "No", "Best in this row", "Bar: the number", "Note: tap or hover"]) expect(legend).toContain(`<span>${w}</span>`);
+    expect(legend).not.toContain("No data");   // no cell is empty
+    expect(h).toContain('data-dh-slot="legend"');
+    // without winner=on there is no star; with an empty cell there is a dash
+    const plain = html("options: A, B\nx: yes, n/a\ny: 3, 4", {});
+    expect(plain).not.toContain("Best in this row</span></li>");
+    expect(plain).toContain("<span>No data</span>");
+    expect(plain).toContain("<span>Bar: the number</span>");
+    expect(plain).not.toContain("Note: tap or hover");
+    // text-only and tone rows have no symbol: no legend at all
+    expect(html("options: A, B\nx: fast, slow\ny: good, bad", {})).not.toContain("cmp-legend");
+  });
+  test("legend=off hides it; legend= must be on or off", () => {
+    expect(html(CMP, { legend: "off" })).not.toContain("cmp-legend");
+    expect(joined(CMP, 'title="T" legend=maybe')).toContain("legend= is on or off");
+    expect(joined(CMP, 'title="T" legend=off')).toBe("");
   });
   test("a body that does not read draws the first message, not a table", () => {
     const h = html("options: A, B\nx: yes");

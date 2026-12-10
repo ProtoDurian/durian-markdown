@@ -1686,6 +1686,16 @@ function narrowConnectors(m: Model, rects: Map<string, Rect & { lane: number }>,
       const cxT = Math.max(t.x + 12, t.x + t.w - 22 - 12 * slotOf(e.to + "c"));
       const tail: [number, number][] = sideT ? [[cx, ts], [(tc ?? t).x + (tc ?? t).w, ts]] : [[cx, y2], [cxT, y2], [cxT, ty]];
       pts = [...head0, ...tail]; curve = "round";
+      // router pass (B1): the last level stretch, along the gap over (or under) the target, never runs through a card's tag
+      // shown in its steps (gt 11 at 356: request 3 ran through the cache's "expired"): it takes a level farther from the
+      // target where the level, its drop into the target and the other lines are clear
+      if (!sideT) { const on2 = edgeSteps(m, e.step, e), dir = down ? -1 : 1;
+        if (hitsTag(cx, y2, cxT, y2, 3, on2)) { const s0 = sideF ? fs : y1, stop = dir < 0 ? (s0 < y2 ? s0 + 4 : y2 - 48) : (s0 > y2 ? s0 - 4 : y2 + 48); // a source in the target's row: the channel comes back, so up to 48 px
+          for (let y = y2 + 2 * dir; dir < 0 ? y > stop : y < stop; y += 2 * dir) {
+            if (hitsTag(cx, y, cxT, y, 3, on2) || hitsCard(cx, y, cxT, y, [e.from, e.to], 4) || hitsText(cx, y, cxT, y, 3, on2) || hitsOcc(cx, y, cxT, y, on2)) continue;
+            if (hitsCard(cxT, y, cxT, ty, [e.from, e.to], 2) || hitsTag(cxT, y, cxT, ty, 1, on2) || hitsOcc(cxT, y, cxT, ty, on2)) continue;
+            pts = [...head0, [cx, y], [cxT, y], [cxT, ty]]; break;
+          } } }
       // a side-channel route that ends in a stub under 8 px or runs closer than 4 px along a card
       // takes the gap instead where that is clear: down, across under the source's row, down into the target
       const faulty = (ps: [number, number][]) => {
@@ -2170,7 +2180,10 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     // a free row across the lanes in between: the free height nearest the straight line
     const want = (ay + by) / 2, cands: number[] = [];
     const ys = mid.map(([, r]) => r).sort((a, b) => a.y - b.y);
-    cands.push(ys[0].y - 12); for (let i = 0; i + 1 < ys.length; i++) if (ys[i + 1].y - (ys[i].y + ys[i].h) > 12) cands.push((ys[i].y + ys[i].h + ys[i + 1].y) / 2); cands.push(ys.at(-1)!.y + ys.at(-1)!.h + 12);
+    // router pass (B1): a card's tag stands on the strip 20 px over it; a level that would run through a tag shown in the line's
+    // steps goes over the strip instead (gt 11: "same query x6" ran through the cache's "expired")
+    const onW = edgeSteps(m, p.e.step, p.e), tagHit = (y: number) => [...live].some(([id, r]) => { if (skip.includes(id)) return false; const ts = m.steps.flatMap((s0, k0) => (k0 + 1 <= Math.max(...onW) ? s0.tags.filter(([ids]) => ids.includes(id)).map(([, tx]) => tx) : [])); if (!ts.length) return false; const tw = Math.max(...ts.map((tx) => measure(tx, "chip") + 18)), cx = Math.min(r.x + r.w - tw / 2 - 6, w - PAD - tw / 2); return y > r.y - 23 && y < r.y + 3 && Math.max(lo, hi) > cx - tw / 2 - 3 && Math.min(lo, hi) < cx + tw / 2 + 3; });
+    cands.push(tagHit(ys[0].y - 12) ? ys[0].y - 26 : ys[0].y - 12); for (let i = 0; i + 1 < ys.length; i++) if (ys[i + 1].y - (ys[i].y + ys[i].h) > 12) cands.push((ys[i].y + ys[i].h + ys[i + 1].y) / 2); cands.push(ys.at(-1)!.y + ys.at(-1)!.h + 12);
     const cy = cands.filter((c) => !crossesH(c, lo, hi, skip)).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0] ?? want;
     const x1 = Math.min(...mid.map(([, r]) => r.x)) - 8, x2 = Math.max(...mid.map(([, r]) => r.x + r.w)) + 8;
     p.pts = ax < bx ? [p.a, [x1, cy], [x2, cy], [bx, by]] : [p.a, [x2, cy], [x1, cy], [bx, by]]; p.curve = "h";

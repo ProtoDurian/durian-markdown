@@ -24,6 +24,6 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Test
-        run: bun test ./test/
+        run: bun run test
       - name: Benchmark (time and memory budgets)
         run: bun run bench

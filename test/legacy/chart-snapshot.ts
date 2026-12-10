@@ -12,7 +12,7 @@ export async function chartSnapshot(root: string, fixturesRoot = root) {
     for (const f of readdirSync(join(fixturesRoot, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const path = join(dir, f.name);
       if (f.isDirectory()) scan(path);
-      else if (f.name.endsWith(".md") && !/format\/8[2-9]-chart-/.test(path)) files.push(path); // fixtures 82 and up are newer than the baseline
+      else if (f.name.endsWith(".md") && !/format\/8[2-9]-chart-/.test(path) && !/fixtures\/charts13\//.test(path)) files.push(path); // fixtures 82 and up, and the 0.11.0 chart framework fixtures (charts13), are newer than the baseline
     }
   };
   scan("fixtures"); scan("test");

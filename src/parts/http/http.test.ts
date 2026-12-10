@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
 import http, { OPEN_BODY_ROWS, OPEN_HEADERS, bodyRows, curlOf, editedReq, encodeParam, joinTarget, jsonTree, looksLikeHttp, parseHttp, secretHeaders, splitTarget, statusClass } from "./part";
-import HttpView from "./view";
+import HttpView, { NAME_COL } from "./view";
 
 // Key-shaped header values are put together at run time, so the source holds no literal that a secret scanner flags.
 const HEX32 = Array.from({ length: 32 }, (_, i) => "0123456789abcdef"[(i * 7 + 5) % 16]).join("");
@@ -298,6 +298,50 @@ describe("http: sections that open and close, values that edit", () => {
     expect(c("GET /a HTTP/2\nHost: h.example")).toBe("curl --http2 'https://h.example/a'");
     expect(c("GET /a HTTP/1.0\nHost: h.example")).toBe("curl --http1.0 'https://h.example/a'");
     expect(c("POST /a HTTP/1.1\nHost: h.example\nX-Q: it's $HOME `id` \"q\"\n\n$(rm -rf x); 'a'")).toBe("curl -X POST 'https://h.example/a' -H 'X-Q: it'\\''s $HOME `id` \"q\"' --data-raw '$(rm -rf x); '\\''a'\\'''");
+  });
+});
+
+describe("http: compact (nothing the part does is lost)", () => {
+  const css = readFileSync(join(import.meta.dir, "style.css"), "utf8");
+  const LONG = ["GET /a?x=1 HTTP/1.1", "Host: x.example", "Accept: */*", "X-Content-Type-Options: nosniff", "Content-Security-Policy: default-src 'self'", "", '{ "a": 1 }', "", "HTTP/1.1 200 OK", "Retry-After: 5", "X-Frame-Options: DENY"].join("\n");
+  test("the note is one short line that keeps both facts", () => {
+    expect(html("GET /a?b=1 HTTP/1.1\nHost: x.example")).toMatch(/<p class="http-hint">Values are editable\. Nothing is sent\.<\/p>/);
+  });
+  test("in the request line the Copy button comes last: on a wide part it shares a row with the note, on a phone it sits beside the method", () => {
+    const line = html(MSG).slice(html(MSG).indexOf('class="http-line"'), html(MSG).indexOf("http-sec"));
+    const at = ["http-method", "http-url", "http-ver", "http-hint", "http-acts"].map((c) => line.indexOf(c));
+    expect(at.every((x) => x >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(css).toMatch(/\.http-line \{[^}]*padding: 8px 12px; flex-wrap: wrap; \}/);
+    expect(css).toMatch(/@container \(max-width: 520px\) \{\s*\.http-url \{ order: 3; flex-basis: 100%; \}\s*\.http-hint \{ order: 4; flex-basis: 100%; \}/);
+  });
+  test("a header keeps its value beside its name on a phone too; a name of more than 15 characters has it under it", () => {
+    expect(NAME_COL).toBe(15);
+    expect(html(MSG)).toContain('data-dh-slot="headers" style="--http-name-w:12ch"');   // Content-Type is the widest name that stays
+    expect(html(MSG)).not.toContain("is-long");
+    const h = html(LONG);
+    expect(h).toContain('data-dh-slot="headers" style="--http-name-w:6ch"');   // Host, Accept: the long names do not widen the column
+    expect(h.match(/<div class="is-long"><dt>([^<]*)<\/dt>/g)?.map((x) => x.replace(/.*<dt>([^<]*)<\/dt>/, "$1"))).toEqual(["X-Content-Type-Options", "Content-Security-Policy"]);
+    expect(h).toContain('data-dh-slot="headers" style="--http-name-w:15ch"');   // X-Frame-Options (15 characters) in the response: the longest name that still keeps its value beside it
+    expect(css).toMatch(/\.http-heads dl > div \{ grid-template-columns: var\(--http-name-w, 8em\) minmax\(0, 1fr\); gap: 2px 8px; \}/);
+    expect(css).toMatch(/\.http-heads dl > div\.is-long \{ grid-template-columns: 1fr; gap: 0; margin-bottom: 4px; \}/);
+    expect(css).toMatch(/@container \(max-width: 280px\) \{\s*\.http-heads dl > div \{ grid-template-columns: 1fr;/);
+  });
+  test("the response card follows the request card; there is no arrow between them", () => {
+    expect(html(MSG)).not.toContain("http-arrow");
+    expect(css).not.toContain(".http-arrow");
+  });
+  test("on touch the buttons a finger lands on are 44 px; the boxes are tighter and the text stays readable", () => {
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.http-sec-h, \.http-copy, \.http-reset \{ min-height: 44px; \} \}/);
+    expect(css).toMatch(/\.http-body \{[^}]*padding: 8px 12px;[^}]*font: 400 13px\/1.5 var\(--font-mono\)/);
+    expect(css).toMatch(/\.http-url \{ font: 500 13px\/1.45 var\(--font-mono\)/);
+    expect(css).toMatch(/\.j-row \{[^}]*\}/);
+    expect(css.match(/\.j-row \{[^}]*\}/)![0]).not.toContain("min-height");
+    expect(css).toMatch(/\.http-hint \{[^}]*font: 400 12px var\(--font-sans\)/);
+  });
+  test("still there: the Copy button, the sections that open and close, the fields, the JSON tree, the status chip (Reset edits after an edit: test/diff-http-browser.test.ts)", () => {
+    const h = html(MSG);
+    for (const w of ["Copy as curl", 'class="http-sec-h"', 'aria-expanded="true"', 'aria-expanded="false"', "j-fold", 'data-dh-slot="status"']) expect(h).toContain(w);
   });
 });
 

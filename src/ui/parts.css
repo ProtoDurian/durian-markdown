@@ -15,6 +15,9 @@
 .btn { font: 500 var(--fs-xs) var(--font-sans); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--acc); color: var(--acc-ink); }
 .btn:disabled { opacity: .4; cursor: default; }
+/* Replay: a play triangle with a bar at the start ("play it again from the start"), never a circular arrow, which reads as refresh */
+.btn-replay { display: inline-flex; align-items: center; gap: 7px; }
+.btn-replay-ico { flex: none; }
 .btn-go { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 .btn-go:hover:not(:disabled) { color: var(--on-acc); filter: brightness(1.08); }
 .btn-play { min-width: 6.4em; }

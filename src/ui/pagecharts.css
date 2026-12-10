@@ -68,8 +68,6 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
 
 /* inputs: label (value in the label, slider only) and formulas: worked (one outlined panel of text lines) */
 .pc-calc[data-inputs="label"], .pc-calc[data-formulas="worked"] { grid-template-columns: minmax(0, 1fr); width: 100%; }
-.pc-calc[data-inputs="label"] .pc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--s-5); }
-@container (max-width: 640px) { .pc-calc[data-inputs="label"] .pc-fields { grid-template-columns: minmax(0, 1fr); } }
 .pc-lab-v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .pc-panel { border: 1px solid var(--line-2); border-radius: var(--r-s); padding: 10px 14px; display: grid; gap: 4px; margin: 6px 0; }
 .pc-line { margin: 0; font: 400 var(--fs-s) var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
@@ -88,9 +86,6 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
 /* a wide band: the block takes the whole column; inputs left, formulas and units right as one band, the key to the right of the tiles */
 .chart[data-dh-layout="calculator"] { width: 100%; max-width: none; box-sizing: border-box; }
 @container (min-width: 900px) {
-  .pc-calc[data-inputs="label"], .pc-calc[data-formulas="worked"] { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .pc-calc[data-inputs="label"] .pc-fields { grid-template-columns: minmax(0, 1fr); }
-  .pc-calc .pc-presets { grid-column: 1 / -1; }
   .pc-units { flex-wrap: nowrap; align-items: flex-start; }
   .pc-units .pc-tiles { flex: 1 1 auto; }
   .pc-units-key { flex: 0 0 auto; flex-direction: column; flex-wrap: nowrap; gap: 4px; }
@@ -99,3 +94,32 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
 /* full width: a calculator's figure leaves the text column like the stage's does (site/src/pagecharts.tsx sets the two variables) */
 figure:has(> .chart[data-dh-layout="calculator"]), figure:has(.chart[data-dh-layout="calculator"]) { max-width: none; width: var(--pc-fig-w, auto); margin-left: var(--pc-fig-ml, 0); position: relative; z-index: 2; }
 @media print { figure:has(.chart[data-dh-layout="calculator"]) { width: auto; margin-left: 0; } }
+
+/* compact calculator (0.11.0). Each slider is two lines: the name and the number with its unit on one line, the slider under it; a choice and a
+   switch are one line each (name left, control right); Reset sits on the Inputs heading. Wide boxes put the working beside the inputs from 640 px
+   and the inputs in two columns when their panel has the room. Touch sizes stay (the number box is 44 px for a coarse pointer). */
+.pc-calc { gap: var(--s-3) var(--s-5); }
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin-bottom: 4px; }
+.pc-head .pc-h { margin: 0; }
+.pc-in { container-type: inline-size; }
+.pc-fields { gap: 8px 20px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 30rem) { .pc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pc-f-slider { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lab box" "rng rng"; align-items: center; gap: 0 10px; }
+.pc-f-slider > .pc-ctl { display: contents; }
+.pc-f-slider .pc-lab { grid-area: lab; }
+.pc-f-slider .pc-box { grid-area: box; justify-self: end; }
+.pc-f-slider .pc-range { grid-area: rng; width: 100%; min-width: 0; flex: none; margin: 0; }
+.pc-f-slider .pc-num { width: 9ch; min-width: 84px; }
+.pc-f-select { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }
+.pc-f-select .pc-ctl { flex-wrap: nowrap; gap: 8px; }
+.pc-f-toggle { align-items: center; }
+.pc-calc .pc-rows > .pc-result { margin: 8px 0 0; padding: 10px 14px; }
+.pc-row { padding: 6px 0; }
+.pc-panel { margin: 4px 0; padding: 8px 12px; }
+.pc-h { margin-bottom: 6px; }
+.pc-presets { gap: 6px; }
+@media (pointer: coarse) { .pc-calc { --pc-input-h: 44px; } .pc-calc .pc-range { min-height: 32px; } }
+@container (min-width: 640px) {
+  .pc-calc[data-inputs="label"], .pc-calc[data-formulas="worked"] { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .pc-calc .pc-presets { grid-column: 1 / -1; }
+}

@@ -1,6 +1,7 @@
 // The diff part: parse (files, hunks, both line numbers, word marks by jsdiff), the LLM view (as written), every
 // refusal, its caps in both sets, the doubling test (budget charges counted at n and 2n, never time), the drawn view
-// (live and static, both layouts, the sticky columns of a narrow one) and the hostile fixtures.
+// (live and static, both layouts, the sticky columns of a narrow one) and the hostile fixtures. The wrap and its Wrap
+// button: wrap.test.tsx.
 import { describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -214,12 +215,13 @@ describe("diff: the view", () => {
     expect(html(D, undefined, { title: "A change" })).toContain("A change");
   });
   test("a narrow diff keeps its signs and numbers in view (sticky columns) and does not wrap", () => {
+    // the rules of wrap and of the sticky columns are in wrap.test.tsx; here the whole of it
     const css = readFileSync(join(import.meta.dir, "style.css"), "utf8");
     const narrow = css.slice(css.indexOf("@container (max-width: 640px)"));
-    expect(narrow).toMatch(/\.diff-n[^{]*\{[^}]*position: sticky/);
-    expect(narrow).toMatch(/\.diff-s[^{]*\{[^}]*position: sticky/);
-    expect(narrow).toMatch(/\.diff-stick[^{]*\{[^}]*position: sticky/);
-    expect(narrow).toMatch(/white-space: pre;/);
+    expect(narrow).toMatch(/--diff-t-space: pre;/);
+    expect(css).toMatch(/\.diff-stick[^{]*\{[^}]*position: sticky/);
+    expect(css).toMatch(/\.diff-u \.diff-n[^{]*\{[^}]*position: sticky/);
+    expect(css).toMatch(/\.diff-u \.diff-s[^{]*\{[^}]*position: sticky/);
   });
   test("no HTML string sink", () => {
     const src = readFileSync(join(import.meta.dir, "view.tsx"), "utf8");

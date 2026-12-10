@@ -343,7 +343,7 @@ export function Terminal({ steps, ui, title, prefixes, static: stp }: { steps: {
       <div className="term-body" ref={body} style={{ ["--rows" as any]: rows }} role="log" aria-label={ui.terminal}>{out}</div>
       {prefixes && Object.keys(prefixes).length > 0 && <ul className="t-key" aria-label={ui.marksKey ?? "Prompts"}>{Object.entries(prefixes).map(([k, m]) => <li key={k}><span className={`t-pr t-own tone-${m.colour}`}>{k}</span> <b>{m.label}</b>{m.means ? <span> {m.means}</span> : null}</li>)}</ul>}
       {sx.on ? null : steps.length > 1 ? <Controls ui={ui} i={k} n={steps.length} onGo={go} playing={playing} speed={speed} onSpeed={cycleSpeed} onPlay={() => { if (!playing) { instant.current = true; const done = typed === Infinity || typed >= total(k); if (k === steps.length - 1 && done) go(0); else if (done) { setK(k + 1); setTyped(0); setStarted(true); } else setStarted(true); } setPlaying(!playing); }} />
-        : <div className="ctl ctl-one"><button type="button" className="btn" onClick={() => go(0)}>{ui.replay}</button></div>}
+        : <div className="ctl ctl-one"><button type="button" className="btn btn-replay" onClick={() => go(0)} title={ui.replayHint ?? ui.replay}><svg className="btn-replay-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 2.5v11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M6.6 3.4v9.2a.7.7 0 0 0 1.1.6l6.6-4.6a.7.7 0 0 0 0-1.2L7.7 2.8a.7.7 0 0 0-1.1.6z" fill="currentColor" /></svg>{ui.replay}</button></div>}
     </div>
   );
 }

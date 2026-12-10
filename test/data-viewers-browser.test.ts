@@ -51,10 +51,11 @@ beforeAll(async()=>{
  page=await launch();await page.viewport(390,844,true);await page.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
 },90000);
 afterAll(async()=>{await page?.close();server?.stop(true);if(dir)rmSync(dir,{recursive:true,force:true});});
-async function load(){await page!.goto(`http://127.0.0.1:${server!.port}/`);for(let i=0;i<40;i++){if(await page!.eval<any>('!!document.querySelector(".lg-wrap")'))return;await page!.sleep(50);}throw Error('viewer did not render');}
+async function load(){await page!.goto(`http://127.0.0.1:${server!.port}/`);for(let i=0;i<40;i++){if(await page!.eval<any>('!!document.querySelector(".dh-menu-btn")'))return;await page!.sleep(50);}throw Error('viewer did not render');}
 async function tap(selector:string){const box=await page!.eval<{x:number;y:number}>(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('missing '+${JSON.stringify(selector)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await page!.touch('touchStart',[box]);await page!.touch('touchEnd',[]);await page!.sleep(80);}
 async function input(selector:string,value:string){await tap(selector);await page!.send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await page!.send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await page!.send('Input.insertText',{text:value});await page!.sleep(80);}
 const csv='.dx[data-lang="csv"]';
+const toggleWrap=async()=>{await tap('.lg .dh-menu-btn');await tap('.dh-menu .lg-wrap');await tap('.dh-menu-x');};
 const cells=()=>page!.eval<string[][]>(`[...document.querySelectorAll('${csv} tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))`);
 describe.skipIf(!enabled)('data viewers: 390px browser touch',()=>{
  test('CSV has table controls; tap cycles sorting and picks columns; numeric and text filters work',async()=>{
@@ -98,7 +99,7 @@ describe.skipIf(!enabled)('data viewers: 390px browser touch',()=>{
   await load();
   await tap(`${csv} .dx-columns summary`);await tap(`${csv} .dx-filters summary`);
   const sizes=async(selector:string)=>page!.eval<number[]>(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(e=>e.getBoundingClientRect().height)`);
-  for(const selector of ['.dx-sort','.dx-filter select','.dx-columns summary','.dx-filters summary','.dx-column-options label','.dx-input','.dx-chip','.lg-btn','.lg-hl']){
+  for(const selector of ['.dx-sort','.dx-filter select','.dx-columns summary','.dx-filters summary','.dx-column-options label','.dx-input','.dx-chip','.dh-menu-btn']){
    const values=await sizes(selector);expect(values.length).toBeGreaterThan(0);
    for(const h of values)expect(h).toBeGreaterThanOrEqual(44);
   }
@@ -136,22 +137,23 @@ describe.skipIf(!enabled)('data viewers: 390px browser touch',()=>{
    await tap('.lg-note .lg-btn:last-child');
    expect(await page!.eval<any>(`document.activeElement===document.querySelector('${origin}')`)).toBe(true);
   }
-  await tap('.lg-hl');expect(await page!.eval<any>('document.activeElement===document.querySelector(".lg-note [role=heading]")')).toBe(true);
-  await tap('.lg-note .lg-btn:last-child');expect(await page!.eval<any>('document.activeElement===document.querySelector(".lg-hl")')).toBe(true);
+  // the highlight options live in the options menu now: opening one closes the sheet and focus returns to the Options button when the card closes
+  await tap('.lg .dh-menu-btn');await tap('.dh-menu .lg-hl');expect(await page!.eval<any>('document.activeElement===document.querySelector(".lg-note [role=heading]")')).toBe(true);
+  await tap('.lg-note .lg-btn:last-child');expect(await page!.eval<any>('document.activeElement===document.querySelector(".lg .dh-menu-btn")')).toBe(true);
  },30000);
  test('compact log markers open a reason card; show-only and wrap toggles work by touch',async()=>{
   await load();expect(await page!.eval<any>(`document.querySelector('.lg').dataset.wrap`)).toBe('off');expect(await page!.eval<any>(`document.querySelector('.lg-lines').scrollWidth>document.querySelector('.lg-lines').clientWidth`)).toBe(true);
-  await tap('.lg-wrap');expect(await page!.eval<any>(`document.querySelector('.lg').dataset.wrap`)).toBe('on');expect(await page!.eval<any>(`document.querySelector('.lg-lines').scrollWidth<=document.querySelector('.lg-lines').clientWidth+1`)).toBe(true);
+  await toggleWrap();expect(await page!.eval<any>(`document.querySelector('.lg').dataset.wrap`)).toBe('on');expect(await page!.eval<any>(`document.querySelector('.lg-lines').scrollWidth<=document.querySelector('.lg-lines').clientWidth+1`)).toBe(true);
   expect(await page!.eval<any>(`document.querySelector('.lg-why').textContent`)).toBe('H1');
   await tap('.lg-line[data-n="2"] .lg-msg');expect(await page!.eval<any>(`document.querySelector('.lg-note').textContent`)).toContain('the first sign');
   await tap('.lg-note .lg-btn');expect(await page!.eval<any>(`document.querySelectorAll('.lg-line').length`)).toBe(1);
   await tap('.lg-status + .lg-btn');expect(await page!.eval<any>(`document.querySelectorAll('.lg-line').length`)).toBe(4);
-  await tap('.lg-wrap');await tap('.lg-line[data-n="3"] .lg-why');
+  await toggleWrap();await tap('.lg-line[data-n="3"] .lg-why');
   const card=await page!.eval<{x:number;right:number;reason:string}>(`(()=>{const el=document.querySelector('.lg-card'),r=el.getBoundingClientRect();return {x:r.x,right:r.right,reason:el.textContent};})()`);
   expect(card.reason).toContain('the request timed out');expect(card.x).toBeGreaterThanOrEqual(0);expect(card.right).toBeLessThanOrEqual(390);
  },30000);
- test('chips, options, key and levels each stay on one scrolling row without page overflow',async()=>{
-  await load();const seen=await page!.eval<{rows:number[];overflow:boolean}>(`(()=>{const rows=['.dx-chips','.lg-hl-list','.lg-key-list','.lg-levels'].map(s=>new Set([...document.querySelector(s).children].map(e=>Math.round(e.getBoundingClientRect().top))).size);return {rows,overflow:document.documentElement.scrollWidth>390};})()`);
-  expect(seen.rows).toEqual([1,1,1,1]);expect(seen.overflow).toBe(false);
+ test('the starter chips stay on one scrolling row without page overflow (the log options, key and levels moved into the options menu)',async()=>{
+  await load();const seen=await page!.eval<{rows:number[];overflow:boolean}>(`(()=>{const rows=['.dx-chips'].map(s=>new Set([...document.querySelector(s).children].map(e=>Math.round(e.getBoundingClientRect().top))).size);return {rows,overflow:document.documentElement.scrollWidth>390};})()`);
+  expect(seen.rows).toEqual([1]);expect(seen.overflow).toBe(false);
  },15000);
 });

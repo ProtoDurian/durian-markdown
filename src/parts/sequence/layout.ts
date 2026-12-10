@@ -16,8 +16,22 @@ export function layoutSequence(s: SeqSpec, budget?: Budget): SeqLayout {
   const cols = s.participants.map((_, k) => k * P + P / 2);
   const heads = s.participants.map((p, k) => ({ x: cols[k], w: P - 16, lines: wrap(p.label, P - 32, f, 2) }));
   const rows: SeqRow[] = [];
+  // pass 19: the columns whose activation bar is open at each item (a call whose reply comes later): a frame's label stops
+  // short of the first such bar, so the bar never paints over its words
+  const open: number[][] = s.items.map(() => []), later = new Map<number, number>();
+  budget?.charge(2 * s.items.length + 1, s.items.length);
+  for (let k = s.items.length - 1; k >= 0; k--) {
+    const m = s.items[k];
+    if (m.t !== "msg") continue;
+    if (m.arrow === "call" && m.from !== m.to) { const j = later.get(m.to * 65536 + m.from); if (j !== undefined) for (let q = k + 1; q < j; q++) open[q].push(m.to); }
+    if (m.arrow === "reply") later.set(m.from * 65536 + m.to, k);
+  }
+  const labelRoom = (k: number, depth: number) => {
+    const full = Math.max(60, w - 60 - depth * 12), x0 = 12 + depth * 6;
+    return open[k].length ? Math.max(60, Math.min(full, Math.min(...open[k].map((c) => cols[c] - SEQ.actW / 2 - 6 - x0)))) : full;
+  };
   let y = 8, depth = 0;
-  for (const it of s.items) {
+  for (const [k, it] of s.items.entries()) {
     budget?.charge(3 + s.participants.length, 8);
     if (it.t === "msg") {
       const a = cols[it.from], b = cols[it.to], self = it.from === it.to;
@@ -27,11 +41,11 @@ export function layoutSequence(s: SeqSpec, budget?: Budget): SeqLayout {
       rows.push({ item: it, y, h, lines, x1: Math.min(a, b), x2: Math.max(a, b), depth, self });
       y += h;
     } else if (it.t === "open") {
-      const lines = wrap(`${it.block}${it.text ? ` ${it.text}` : ""}`, Math.max(60, w - 60 - depth * 12), f, 2);
+      const room = labelRoom(k, depth), lines = wrap(`${it.block}${it.text ? ` ${it.text}` : ""}`, room, f, room < Math.max(60, w - 60 - depth * 12) ? 3 : 2);
       const h = lines.length * lh + 8;
       rows.push({ item: it, y, h, lines, x1: 0, x2: w, depth, self: false }); y += h; depth++;
     } else if (it.t === "else") {
-      const lines = wrap(`${it.word}${it.text ? ` ${it.text}` : ""}`, Math.max(60, w - 60 - depth * 12), f, 2);
+      const room = labelRoom(k, depth - 1), lines = wrap(`${it.word}${it.text ? ` ${it.text}` : ""}`, room, f, room < Math.max(60, w - 60 - (depth - 1) * 12) ? 3 : 2);
       const h = lines.length * lh + 10;
       rows.push({ item: it, y, h, lines, x1: 0, x2: w, depth: depth - 1, self: false }); y += h;
     } else if (it.t === "end") {

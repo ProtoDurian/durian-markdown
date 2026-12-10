@@ -12,6 +12,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // hydrate: Suspense
 import type { Compiled, Event, Id, Plan, Prim, Rect, TextRun, Tone } from "../types";
 import type { Ui } from "../../ui/ui";
+import { PACE_MIN_MS, PACE_MAX_MS } from "../../core/pace";
 import type { StaticProp } from "../../parts/kit/static";
 import { useStatic, StaticSteps } from "../../parts/kit/static";
 import { Controls } from "../../ui/parts";
@@ -411,6 +412,12 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const fx: React.ReactNode[] = [];
   const whole = wholeOf(P), blockers = things;
   const words = [...wordBoxes, ...placedLabels];
+  // pass 19: the lines of this frame as points, so a say's bubble can keep off them (it is opaque: a line under it looks cut)
+  const wires: Pt[][] = []; for (const p of paths.values()) if (p.key.startsWith("rel:")) wires.push(pathPoints(p.d));
+  const wiresThrough = (b: { x: number; y: number; w: number; h: number }) => wires.reduce((n, pts) => {
+    for (let j = 1; j < pts.length; j++) { const { x: x0, y: y0 } = pts[j - 1], { x: x1, y: y1 } = pts[j], L = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(L / 4)); for (let u = 0; u <= k; u++) { const x = x0 + ((x1 - x0) * u) / k, y = y0 + ((y1 - y0) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return n + 1; } }
+    return n;
+  }, 0);
   for (const [i, e] of events.entries()) {
     if (e.k === "send") {
       const p = paths.get(`rel:${e.rel}`); if (!p) continue;
@@ -447,7 +454,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       const spot = (sd: string) => { const [side, sh] = sd.split(":"), dx = (+sh || 0) * w; return side === "right" ? { x: r.x + r.w + 10, y: r.y + r.h / 2 - h / 2 } : side === "left" ? { x: r.x - 10 - w, y: r.y + r.h / 2 - h / 2 } : side === "below" ? { x: r.x + r.w / 2 - w / 2 + dx, y: r.y + r.h + 10 } : { x: r.x + r.w / 2 - w / 2 + dx, y: r.y - h - 10 }; };
       const base = ["above", "right", "below", "left"], first = e.side ? [e.side] : [];
       const sides = [...first, ...base.filter((x) => x !== e.side), ...[0.15, -0.15, 0.3, -0.3, 0.45, -0.45].flatMap((d) => [`above:${d}`, `below:${d}`])];
-      const cost = (q: { x: number; y: number }) => { const b = { x: q.x, y: q.y, w, h }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !within(x, r) && !within(x, b) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3; };
+      const cost = (q: { x: number; y: number }) => { const b = { x: q.x, y: q.y, w, h }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !within(x, r) && !within(x, b) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
       let best = spot(sides[0]), bc = cost(best);
       for (const sd of sides.slice(1)) { if (bc === 0) break; const q = spot(sd), k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } }
       if (bc < bestAll - 0.5) { bestAll = bc; lines = ls; bx = best.x; by = best.y; }
@@ -536,6 +543,7 @@ const PACE: Record<string, number> = { slow: 1.8, normal: 1, fast: 0.55 };
 /** a step's motion length at speed 1: longer with a send or a move, each beat that long again */
 export function stepMs(c: Compiled, k: number): number {
   const mo = c.motions[k]; if (!mo) return 850;
+  if (mo.ms != null) return Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, mo.ms)); // the writer's own time (pace 1.5s): the step's whole length
   const busy = mo.events.some((e) => e.k === "send") || mo.move.length > 0 || mo.values.length > 0;
   const fence = c.model.fence.pace && c.model.fence.pace !== "normal" ? c.model.fence.pace : null;
   return (busy ? 1500 : 850) * Math.max(1, mo.beats) * (PACE[mo.pace !== "normal" ? mo.pace : fence ?? "normal"] ?? 1);
@@ -567,7 +575,23 @@ function ServerPlans({ c, k }: { c: Compiled; k: number }) {
  *  them the CSS shows the nearest narrower one (engine.css, data-ew), until the live plan comes. Each stage drew 15 plans: 19 MB of
  *  HTML on the 87-stage sample page. */
 export const ENG_SSR_W = [286, 341, 356, 380, 730, 1178] as const;
-const ssrPlans = (c: Compiled, k: number) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className="stg-plan stg-plan-ssr eng-plan-ssr" data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /></div>; });
+const ssrPlans = (c: Compiled, k: number) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className="stg-plan stg-plan-ssr eng-plan-ssr" data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /><ChipKey plan={p} k={k} n={c.model.steps.length} /></div>; });
+/** B1 finish (router pass): the numbered key under the picture. A line's words that had no free spot by their line are drawn there
+ *  as a small number (in the picture, which is aria-hidden); here they are real text, in number order, for the current step. The
+ *  keys of every step are laid in one cell, hidden, so the tallest keeps its room and stepping never moves the page. */
+export function ChipKey({ plan, k, n, label }: { plan: Plan; k: number; n: number; label?: string }) {
+  if (!plan.key) return null;
+  const all = Array.from({ length: Math.max(1, n) }, (_, i) => plan.key!(i + 1));
+  if (!all.some((x) => x.length)) return null;
+  const row = (e: { n: number; s: string }) => <li key={e.n}><span className="eng-chipkey-n">{e.n}</span>{" "}<span>{e.s}</span></li>;
+  const cur = plan.key(k);
+  return (
+    <div className="eng-chipkey-box">
+      <ol className="eng-chipkey" aria-label={label ?? "Words on the lines"}>{cur.map(row)}</ol>
+      {all.map((x, i) => (x.length ? <ol key={i} className="eng-chipkey eng-chipkey-room" aria-hidden="true">{x.map(row)}</ol> : null))}
+    </div>
+  );
+}
 
 // ------------------------------------------------------------------ the part
 export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string; animation3d?: "available" }) {
@@ -799,6 +823,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
         : plan ? <div className="stg-plan"><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} /></div>
           : ssr ?? serverPlans /* hydrate */}
       </div>
+      {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
       {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}

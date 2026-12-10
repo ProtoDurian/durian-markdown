@@ -1,3 +1,4 @@
+import { buildChart } from "../../../src/engine/charts/build";
 // charts2: the sunburst and the calendar fill their frame (the sample charts of the showcase page)
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
@@ -15,8 +16,8 @@ const viewOf = (yaml: string): View => {
 };
 const draw = (v: View, w: number) => {
   const phone = w < 480; setPhoneFont(phone);
-  const { spec } = specOfView(v), h = kindHeight(spec, w), rect = { x: 0, y: 0, w, h };
-  return { rect, ...kindBuild(spec, rect, { phone, look: "stage" as const, measure, step: 0, prev: null, max: [], lit: [] }) };
+  const { spec, values } = specOfView(v), h = kindHeight(spec, w), rect = { x: 0, y: 0, w, h };
+  return { rect, ...buildChart(spec, values, rect, { phone, look: "stage" as const, measure, step: 0, prev: null, max: [], lit: [] }) };
 };
 const SUN = `kind: sunburst
 title: Lines of code by team and area (thousands)
@@ -45,8 +46,10 @@ describe("sunburst", () => {
     const b = draw(viewOf(SUN), w);
     const arcs = b.marks.filter((m) => m.kind === "arc");
     const top = Math.min(...arcs.map((m) => m.rect.y)), bot = Math.max(...arcs.map((m) => m.rect.y + m.rect.h));
-    expect(top).toBeLessThan(b.rect.h * 0.04); expect(b.rect.h - bot).toBeLessThan(b.rect.h * 0.04);
-    expect(b.rect.h).toBeLessThanOrEqual(Math.max(240, w));
+    // the legend of the top-level groups sits under a narrow frame (beside a wide one): the ring fills the room above it
+    const keys = b.marks.filter((m) => m.kind === "key"), below = keys.length && keys[0].rect.y > b.rect.h / 2, legendH = below ? b.rect.h - Math.min(...keys.map((m) => m.rect.y)) : 0, ringH = b.rect.h - legendH;
+    expect(top).toBeLessThan(ringH * 0.04); expect(ringH - bot).toBeLessThan(ringH * 0.04);
+    expect(ringH).toBeLessThanOrEqual(Math.max(240, w));
   });
   test("every name is on a phone, Docs too", () => {
     const names = draw(viewOf(SUN), 390).prims.flatMap((p) => (p.k === "text" && /^arc:\d+:n$/.test(p.key) ? p.lines : []));

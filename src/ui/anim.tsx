@@ -18,6 +18,7 @@ import type { Compiled } from "../core/scene"; // (tokenIds' cache)
 import { cueAt, moreSides, rideHeads } from "../core/edge10";
 import { Controls, reducedMotion } from "./parts";
 import { useSpeed } from "./speed";
+import { paceTime, PACE_MIN_MS, PACE_MAX_MS } from "../core/pace";
 import type { Ui } from "./ui";
 import type { Stage3, View3, Item3, Pick } from "./anim3d";
 import { lerpRoute } from "../core/route";
@@ -264,7 +265,9 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   }, [mode, st.on]);
   // a step's length: longer with sends (or a token that moves or is dropped); each beat (a "then" line) is that long again; pace slow or fast (format version 9)
   const PACE: Record<string, number> = { slow: 1.8, normal: 1, fast: 0.55 };
-  const dur = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
+  // a written time (pace 1.5s, pace=1.5s on the fence) is the step's whole length; the words scale the usual one
+  const dur = (k: number) => { const own = c.fx[k]?.pace, t = paceTime(own && own !== "normal" ? own : src.info.pace); return t != null ? Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, t)) : dur0(k); };
+  const dur0 = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
 
   const go = (k: number, keepCam = false) => {
     const to = Math.max(0, Math.min(n - 1, k));

@@ -23,6 +23,10 @@
 .sk-node.is-hidden { opacity: 0; pointer-events: none; }
 .sk-node.is-dim { opacity: var(--sankey-node-dim); }
 .sk-label { font: 500 12px var(--font-sans); fill: var(--ink); pointer-events: none; }
+.sk-key-marker { font: 600 10px var(--font-sans); fill: var(--ink); pointer-events: none; }
+.sankey-key { margin: 8px 0 0; padding-left: 24px; font-size: var(--fs-s); color: var(--ink); }
+.sankey-key li { padding-left: 4px; overflow-wrap: anywhere; }
+.sankey-key li[aria-hidden="true"] { visibility: hidden; }
 .sk-plate { fill: var(--surface); stroke: none; pointer-events: none; }
 .sk-lead { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
 .sk-flow:focus-visible .sk-band, .sk-node:focus-visible .sk-rect { stroke: var(--ink); stroke-width: 2px; }

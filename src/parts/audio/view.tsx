@@ -86,7 +86,16 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
     if (a.readyState >= 1) onMeta();
     return () => { on.forEach((n) => a.removeEventListener(n, onMeta)); a.removeEventListener("timeupdate", onTime); a.removeEventListener("progress", onProg); a.removeEventListener("play", pl); a.removeEventListener("pause", pa); a.removeEventListener("ended", pa); a.removeEventListener("error", er); };
   }, [spec.src, spec.start]);
-  useEffect(() => { const a = audioEl.current; if (a) { a.playbackRate = rate; a.muted = muted; a.volume = vol; } }, [rate, muted, vol]);
+  // The speed is also the element's default speed: loading a file (with a host loader the file loads on Play) puts the speed back to the default, so a speed picked
+  // before Play played at 1x while the button said 2x. It is set again when the file's data arrives and when play starts, and the pitch stays as it was.
+  const rateRef = useRef(rate); rateRef.current = rate;
+  useEffect(() => {
+    const a = audioEl.current; if (!a) return;
+    const apply = () => { if (a.defaultPlaybackRate !== rateRef.current) a.defaultPlaybackRate = rateRef.current; if (a.playbackRate !== rateRef.current) a.playbackRate = rateRef.current; a.preservesPitch = true; (a as any).webkitPreservesPitch = true; };
+    apply(); const ev = ["loadstart", "loadedmetadata", "play", "playing"]; ev.forEach((n) => a.addEventListener(n, apply));
+    return () => ev.forEach((n) => a.removeEventListener(n, apply));
+  }, [src]);
+  useEffect(() => { const a = audioEl.current; if (a) { a.defaultPlaybackRate = rate; a.playbackRate = rate; a.muted = muted; a.volume = vol; } }, [rate, muted, vol, src]);
 
   // ---- peaks: a peaks file, else decode the file when it is on our own origin and small, else a flat line until it plays
   useEffect(() => {
@@ -275,7 +284,7 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
         {spec.volume ? (
           <span className="m-vol" data-dh-slot="volume">
             <button type="button" className="m-ctl" onClick={() => setMuted((m) => !m)} aria-label={muted ? STR.unmute : STR.mute} aria-pressed={muted} title={muted ? STR.unmute : STR.mute}><Icon n={muted || vol === 0 ? "mute" : "vol"} /></button>
-            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
+            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} style={{ "--p": muted ? 0 : vol } as React.CSSProperties} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
           </span>
         ) : null}
         {spec.download && src ? <a className="m-ctl" href={src} download aria-label={STR.download} title={STR.download}><Icon n="dl" /></a> : null}

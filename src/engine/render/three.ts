@@ -18,6 +18,7 @@
 // - Labels: only who takes part (SPEC 6.11) while a step plays and for a moment after; then all.
 // - Packets: one send per `a -> b: words` event, at a fixed index, with one eased progress, so a packet never jumps.
 import type { CamView } from "../../core/camera";
+import { PACE_MIN_MS, PACE_MAX_MS, PACE_SCALE } from "../../core/pace";
 import { FAINT } from "../../core/story";
 import { mount3d as mountStage, type Item3, type Stage3, type View3 } from "../../ui/anim3d";
 import { modelAt, scenePath } from "../core/scenes";
@@ -314,7 +315,11 @@ export interface Mounted3 { step(k: number): void; jump(k: number): void; dispos
 
 /** the 3D stage for a compiled story, drawn in `el` (it fetches nothing: three.js is already in the page's 3D chunk) */
 /** how long a step's move takes at a speed (the Speed control: 0.5, 1, 1.5, 2): 760 ms at 1x, divided by the speed (eng-3d3) */
-export const tweenMs = (speed = 1): number => DUR / Math.max(0.25, speed || 1);
+export const tweenMs = (speed = 1, mo?: { pace?: string; ms?: number }): number => {
+  // (pass 19) the writer's pace reaches the glide: a time (`pace 1.5s`) is its length, the words scale the usual 760 ms (as the 2D stage's)
+  const base = mo?.ms != null ? Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, mo.ms)) : DUR * (PACE_SCALE[mo?.pace ?? "normal"] ?? 1);
+  return base / Math.max(0.25, speed || 1);
+};
 
 export function mount3d(el: HTMLElement, c: Compiled, width: number, opts: { still?: boolean; labels?: "part" | "all"; /** the page's step speed, read at each step */ speed?: () => number } = {}): Mounted3 {
   const stage = mountStage(el, { pick: () => {}, user: () => {} }, { still: opts.still });
@@ -326,7 +331,7 @@ export function mount3d(el: HTMLElement, c: Compiled, width: number, opts: { sti
     k = Math.max(0, Math.min(c.states.length - 1, k));
     const from = cur; stop(); cur = k;
     if (opts.still || from === k) { draw(k, { quiet: false }); return; }
-    const t0 = performance.now(), dur = tweenMs(opts.speed?.()); // eng-3d3: the move follows the Speed control, as the 2D stage's does
+    const t0 = performance.now(), dur = tweenMs(opts.speed?.(), c.motions[k]); // eng-3d3: the move follows the Speed control, as the 2D stage's does
     const tick = () => {
       if (gone) return;
       const t = clamp01((performance.now() - t0) / dur);

@@ -33,8 +33,9 @@
 .am-flag.tone-acc { color: var(--acc); } .am-flag.tone-good { color: var(--good); } .am-flag.tone-warn { color: var(--warn); } .am-flag.tone-bad { color: var(--bad); } .am-flag.tone-muted { color: var(--muted); }
 .am-flag.tone-c1 { color: var(--c1); } .am-flag.tone-c2 { color: var(--c2); } .am-flag.tone-c3 { color: var(--c3); } .am-flag.tone-c4 { color: var(--c4); } .am-flag.tone-c5 { color: var(--c5); } .am-flag.tone-c6 { color: var(--c6); } .am-flag.tone-c7 { color: var(--c7); } .am-flag.tone-c8 { color: var(--c8); }
 .am-flag svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
-.am-flag-tip { position: absolute; bottom: calc(100% + 2px); left: 0; z-index: 5; padding: 3px 9px; border-radius: var(--r-s); background: var(--ink); color: var(--surface); font-size: 12px; width: max-content; max-width: 12em; white-space: normal; opacity: 0; pointer-events: none; transform: translateY(3px); transition: opacity var(--dur-fast), transform var(--dur-fast); }
-.am-flag.is-right .am-flag-tip { left: auto; right: -4px; } /* a tip in the right half opens to the left: it never widens the page */
+.am-flag-tip { position: absolute; bottom: calc(100% + 8px); left: -6px; z-index: 5; box-sizing: border-box; padding: var(--tip-pad-s); border: 1px solid var(--tip-border); border-radius: var(--tip-radius-s); background: var(--tip-bg); color: var(--tip-ink); box-shadow: var(--tip-shadow); font-size: 12.5px; line-height: 1.35; width: max-content; max-width: 14em; white-space: normal; opacity: 0; pointer-events: none; transform: translateY(3px); transition: opacity var(--tip-dur), transform var(--tip-dur); }
+.am-flag.is-right .am-flag-tip { left: auto; right: -6px; } /* a tip in the right half opens to the left: it never widens the page */
+.am-flag .am-flag-tip::after { left: 14px; } .am-flag.is-right .am-flag-tip::after { left: calc(100% - 14px); } /* the tip arrow points at the flag (kit.css draws it) */
 .am-flag:hover .am-flag-tip, .am-flag:focus-visible .am-flag-tip { opacity: 1; transform: none; }
 .am-chapters { display: flex; flex-wrap: wrap; gap: 6px; }
 .am-transcript { border-top: 1px solid var(--line); padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }

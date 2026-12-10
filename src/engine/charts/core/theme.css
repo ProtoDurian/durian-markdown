@@ -1,0 +1,3 @@
+/* B25 chart framework: the annotation tokens (design 4). They take the page's own tokens, so dark mode follows by itself.
+   A tone given to an annotation sets them on its element (P7: core/annotations.ts). Owner: core; P7 may tune the values. */
+:root{--chart-ann-line:var(--muted);--chart-ann-band:var(--faint);--chart-ann-ink:var(--ink);--chart-ann-pin:var(--c1)}

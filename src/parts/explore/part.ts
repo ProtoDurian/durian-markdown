@@ -5,10 +5,12 @@ import { runAuthorQuery, type J } from "../log/jq";
 import type { QueryCaps } from "../log/query";
 import { readCsv, guardData, type DataError } from "./data";
 import { readToml } from "./toml";
-import { readTableOptions, selectTable, tableColumns, tableMarkdown, type Row, type TableOptions } from './table';
+import { asTable, readTableOptions, selectTable, tableColumns, tableMarkdown, type Row, type TableOptions } from './table';
+import { runSql } from "./sql";
+import { sqlProblem } from "./sql-parse";
 import type { LIMITS } from "./limits";
 export interface ExploreCaps { rowsPerNode:number;searchNodes:number;tableRows:number;tableCols:number;stringCut:number }
-export interface ExploreData { lang:string;title:string;value:J;query:string;results:J[]|null;queryError:string|null;errors:DataError[];text:string;raw:string;caps:QueryCaps;display:ExploreCaps;csv?:{rows:Row[];headers:string[];options:TableOptions};warnings?:DataError[] }
+export interface ExploreData { lang:string;title:string;value:J;query:string;results:J[]|null;queryError:string|null;errors:DataError[];text:string;raw:string;caps:QueryCaps;display:ExploreCaps;csv?:{rows:Row[];headers:string[];options:TableOptions;sql?:{query:string;columns:string[];rows:(string|number|null)[][];total:number}};warnings?:DataError[] }
 export const exploreCaps=(l:typeof LIMITS):QueryCaps=>({maxQueryChars:l.exploreQueryChars,readerQueryChars:l.exploreReaderQueryChars,maxDepth:l.exploreQueryDepth,maxResults:l.exploreQueryResults,regexChars:l.exploreRegexChars,regexProgram:l.exploreRegexProgram,regexRepeat:l.exploreRegexRepeat,jsonChars:l.exploreQueryJsonChars,steps:l.exploreReaderSteps,values:l.exploreReaderValues,chars:l.exploreReaderChars});
 export function readExplore(input:PartInput,ctx:PartContext):ExploreData {
  const a=input.attrs,lang=a.lang??"json",l=ctx.limits,b=ctx.budget,errors:DataError[]=[],caps=exploreCaps(l);let value:J=null,results:J[]|null=null,queryError:string|null=null;
@@ -16,7 +18,7 @@ export function readExplore(input:PartInput,ctx:PartContext):ExploreData {
  if(!["json","yaml","toml","csv"].includes(lang))throw new Error(`unknown data language "${lang}"; use json, yaml, toml or csv`);
  if(input.body.length>l.exploreChars)throw new Error(`the data is ${input.body.length} characters; at most ${l.exploreChars} characters`);
  b.charge(input.body.length);
- for(const k of Object.keys(a)){b.charge(k.length+1);if(!["id","title","query","llm","lang","explore","static",...(lang==='csv'?['columns','sort','where']:[])].includes(k))errors.push({line:input.line,msg:`unknown option "${k}" (options: id, title, query, llm${lang==='csv'?', columns, sort, where':''})`});}
+ for(const k of Object.keys(a)){b.charge(k.length+1);if(!["id","title","query","llm","lang","explore","static",...(lang==='csv'?['columns','sort','where','sql']:[])].includes(k))errors.push({line:input.line,msg:`unknown option "${k}" (options: id, title, query, llm${lang==='csv'?', columns, sort, where, sql':''})`});}
  try {
   if(lang==="json")value=JSON.parse(input.body);
   else if(lang==="yaml"){const raw=yamlParse(input.body);chargeYaml(raw,b);value=JSON.parse(JSON.stringify(raw??null));}
@@ -37,8 +39,16 @@ export function readExplore(input:PartInput,ctx:PartContext):ExploreData {
    try{const rows=candidate as Row[], cols=a.query&&rows.length?tableColumns(rows,b):csvHeaders;const options=readTableOptions(a,cols,b);csv={rows,headers:cols,options};
     const selected=selectTable(rows,options,b);
     text='CSV table'+(a.query?' after legacy query '+JSON.stringify(a.query):'')+': columns='+JSON.stringify(options.columns.join(','))+' sort='+JSON.stringify(options.sort)+' where='+JSON.stringify(a.where??'')+'\n\n'+tableMarkdown(selected,options.columns,b);
+    if(a.sql!==undefined){
+     const problem=sqlProblem(a.sql,cols,caps.maxQueryChars);
+     if(problem)errors.push({line:input.line,msg:'sql=: '+problem});
+     else{const r=runSql(a.sql,{columns:cols,rows},b.part('the SQL query'),caps.maxQueryChars);
+      if(!r.ok)errors.push({line:input.line,msg:'sql=: '+r.message});
+      else{csv.sql={query:a.sql,columns:r.columns,rows:r.rows,total:r.total};const shown=asTable(r.columns,r.rows.slice(0,l.exploreTableRows));
+       text+='\n\nSQL (read only, table data) '+JSON.stringify(a.sql)+' gives '+r.total+' row'+(r.total===1?'':'s')+(r.total>l.exploreTableRows?', the first '+l.exploreTableRows+' shown':'')+':\n\n'+tableMarkdown(shown.rows,shown.headers,b);}}
+    }
    }catch(e){if(e instanceof BudgetError)throw e;errors.push({line:input.line,msg:(e as Error).message});}
-  }else if(['columns','sort','where'].some(k=>a[k]!==undefined)&&!errors.length)errors.push({line:input.line,msg:'columns=, sort= and where= need CSV rows; the legacy query returned another value'});
+  }else if(['columns','sort','where','sql'].some(k=>a[k]!==undefined)&&!errors.length)errors.push({line:input.line,msg:'columns=, sort=, where= and sql= need CSV rows; the legacy query returned another value'});
  }
  b.charge(text.length+raw.length,0,text.length+raw.length);
  return{lang,title:a.title??"",value,query:a.query??"",results,queryError,errors,text,raw,caps,...(csv?{csv}:{}),...(warnings.length?{warnings}:{}),display:{rowsPerNode:l.exploreRowsPerNode,searchNodes:l.exploreSearchNodes,tableRows:l.exploreTableRows,tableCols:l.exploreTableCols,stringCut:l.exploreStringCut}};
