@@ -4,12 +4,13 @@
 // `coreBuild` returns null when a chart's presets are not all ported yet: the caller (../build.ts, ../xy.ts) then draws it the old way.
 // Owner: lane core. The cartesian composition below is the worked example a coordinate system follows.
 import type { Prim } from "../../types";
-import { LINE_PX, type Ctx } from "../xy/frame";
+import { KEY_GAP, LINE_PX, type Ctx } from "../xy/frame";
 import { keyOf } from "../axis";
 import { readMax, readXy, type XyModel } from "../xy/model";
-import { catTitle, tagsOffData } from "../xy/shared";
+import { catTitle, dataObstacles, footMarksOff, placeTags, primBox } from "../xy/shared";
+import { ANN_ROW } from "../xy/frame";
 import type { Frame } from "../xy/frame";
-import { cartesianFrame } from "./cartesian";
+import { cartesianFrame, type CartesianIn } from "./cartesian";
 import { cartesianLegend, cartesianLegendRoom } from "./legend";
 import { cartesianAnnotations, wordBoxes } from "./annotations";
 import { chartOpts, keyPrefix, layersOf, ownLayers } from "./read";
@@ -91,15 +92,46 @@ export function buildCartesian(model: ChartModel, rect: Rect, ctx0: CoreCtx): Bu
   const offSer = new Set(model.layers.filter(isOff).flatMap((l) => l.series));
   // pfix: a legend that needs more room than 0.10.0's key (44 px rows on a phone, a "Show all" row) grows the chart by that much: the plot keeps its size and its axis
   let R = rect, room = cartesianLegendRoom(m, rect, ctx, model.opts?.legend, offSer);
-  const grow = Math.max(0, room.placed ? room.placed.grow ?? 0 : room.h - (room.plain ?? room.h));
+  // p19 wf: a key 0.10.0 did not draw at all (a waterfall's Rise, Fall and Total; a `layers:` chart) grows the chart by all its room, the gap too
+  const fresh = model.layers[0].kind === "waterfall" || ownLayers(spec);
+  const gap = model.layers[0].kind === "waterfall" ? 6 : KEY_GAP; // the gap under the key: axisFrame (kinds) 6, the xy frame KEY_GAP
+  const grow = Math.max(0, fresh ? (room.frame ? rect.h - room.frame.h : room.h ? room.h + gap : 0) : room.placed ? room.placed.grow ?? 0 : room.h - (room.plain ?? room.h));
   if (grow > 0) { R = { ...rect, h: rect.h + grow }; room = cartesianLegendRoom(m, R, ctx, model.opts?.legend, offSer); }
   const slotsOf = layers.map((x) => x.p.slots?.(x.l, m) ?? 0), totalSlots = slotsOf.reduce((a, b) => a + b, 0);
   // a chart of lines only does not force 0 into its value axis; bars, areas, stacks and any chart that moves (mx) do
   const stacked = !!m.stacked || model.layers.some((l) => !!l.stacked);
   const linesOnly = !mx && !stacked && m.sers.length > 0 && layers.every((x) => x.p.zero === false);
   const extent = (mm: XyModel, axis: AxisId) => layers.flatMap((x) => x.p.extent?.(x.l, mm, axis) ?? []);
-  const fin = { m, mx, rect: room.frame ?? R, ctx, keyH: room.h, zeroBase: !linesOnly, bandBars: totalSlots > 0, extent };
-  const f = layers[0].p.frame ? layers[0].p.frame(fin) : cartesianFrame(fin);
+  const R0 = R, room0 = room;
+  // pass 19 TAGS: drawn once; a tag that finds no free spot by its place gets a row above the plot, and the chart is drawn again with it
+  const pass = (tagRows: number) => drawCartesian(model, layers, m, mx, ctx, R0, room0, offSer, { linesOnly, totalSlots, slotsOf, extent, tagRows });
+  let out = pass(0), rows = 0;
+  // rows are added until every tag has a free spot: at most one per annotation (the format caps them), one row each is always free
+  while (out.stuck > 0 && rows < m.anns.length) { rows = Math.min(m.anns.length, rows + out.stuck); out = pass(rows); }
+  // a stepped chart keeps the tallest step's height (ctx.keepH): a shorter step's rest is empty tag rows above its plot (each row adds ANN_ROW)
+  if (ctx0.keepH !== undefined && ctx0.keepH > out.R.h + 0.5) { rows += (ctx0.keepH - out.R.h) / ANN_ROW; out = pass(rows); }
+  return { prims: out.prims, marks: out.marks, ...(out.R.h > rect.h ? { h: out.R.h } : {}), ...(rows ? { tagRows: rows } : {}) };
+}
+
+/** the cartesian chart in its rect: frame, layers, annotations (their tags kept off the data), legend; `stuck`: tags with no free spot */
+function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: Preset<CartesianFrame, XyModel> }[], m: XyModel, mx: XyModel | undefined, ctx: Ctx & CoreCtx, R0: Rect, room0: ReturnType<typeof cartesianLegendRoom>, offSer: Set<number>,
+  o: { linesOnly: boolean; totalSlots: number; slotsOf: number[]; extent: (mm: XyModel, axis: AxisId) => number[]; tagRows: number }): { prims: Prim[]; marks: Mark[]; R: Rect; stuck: number } {
+  const { spec } = model, { linesOnly, totalSlots, slotsOf, extent, tagRows } = o;
+  let R = R0, room = room0;
+  let fin: CartesianIn = { m, mx, rect: room.frame ?? R, ctx, keyH: room.h, zeroBase: !linesOnly, bandBars: totalSlots > 0, extent, tagRows };
+  const frameOf = (i: CartesianIn): CartesianFrame => (layers[0].p.frame ? layers[0].p.frame(i) : cartesianFrame(i));
+  let f = frameOf(fin), strip: { top: number; rows: number } | undefined;
+  // p19 wf: a frame that needs a row over its plot (a waterfall value with no room) grows the chart by that row: the plot keeps its height
+  if (f.growTop) { R = { ...R, h: R.h + f.growTop }; room = cartesianLegendRoom(m, R, ctx, model.opts?.legend, offSer); fin = { ...fin, rect: room.frame ?? R, keyH: room.h, topRow: f.growTop }; f = frameOf(fin); }
+  // pass 19 TAGS: the rows of tags above the plot grow the chart by their height, as the legend does: the plot keeps 0.10.0's size
+  // (a kind with its own frame, the histogram, keeps its own event rows in its height as before: only the extra rows grow it)
+  const g = layers[0].p.frame ? tagRows * ANN_ROW : f.annH ?? 0;
+  if (g > 0) {
+    R = { ...R, h: R.h + g }; room = cartesianLegendRoom(m, R, ctx, model.opts?.legend, offSer);
+    fin = { ...fin, rect: room.frame ?? R, keyH: room.h }; f = frameOf(fin);
+    // a kind whose own frame keeps no tag rows (the heatmap): it draws below them, and the rows are the grown rect's top
+    if (tagRows && layers[0].p.frame && (f.annH ?? 0) < tagRows * ANN_ROW) { const r3 = fin.rect; f = frameOf({ ...fin, rect: { ...r3, y: r3.y + g, h: r3.h - g } }); strip = { top: r3.y + g - Math.floor(tagRows + 1e-6) * ANN_ROW, rows: Math.floor(tagRows + 1e-6) }; }
+  }
   const leg = cartesianLegend(m, room, R, model.opts?.legend);
   let first = 0;
   const outs = layers.map((x, j) => {
@@ -111,7 +143,12 @@ export function buildCartesian(model: ChartModel, rect: Rect, ctx0: CoreCtx): Bu
   const own = byZ(outs.flatMap((o) => o.marks)).map((t) => t.v);
   // a note's pin keeps off the words the layers drew (r1b)
   const an = cartesianAnnotations(m, f, ctx, model.opts.annotationsOn, wordBoxes([...data, ...labels], ctx));
-  tagsOffData(m, f as unknown as Frame, ctx, an, [...data, ...labels]); // B1 (router pass): a goal's tag keeps off the data drawn
+  // B1 (router pass), pass 19 TAGS: every annotation's tag keeps off the data drawn; the rows above the plot are its margin
+  // pass 19 TAGS: an event line's foot diamond keeps off the bars (under the axis line, or left out)
+  const obs = dataObstacles([...data, ...labels], ctx), words = f.decor.filter((q) => q.k === "text").map((q) => primBox(q, ctx)!);
+  an.over = footMarksOff(an.over, obs, words, f.plot.y + f.plot.h, ctx);
+  const aH = f.annH ?? 0, stuck = placeTags(an, obs, { x: f.plot.x, y: f.plot.y - aH, w: f.plot.w, h: f.plot.h + aH }, ctx,
+    { row: strip ?? (aH ? { top: f.plot.y - aH, rows: Math.floor(aH / ANN_ROW + 1e-6) } : undefined), grid: tagRows > 0 }).length;
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];
@@ -124,5 +161,5 @@ export function buildCartesian(model: ChartModel, rect: Rect, ctx0: CoreCtx): Bu
     }
   }
   void LINE_PX;
-  return { prims, marks: [...leg.marks, ...an.marks, ...cats, ...own], ...(grow > 0 ? { h: R.h } : {}) };
+  return { prims, marks: [...leg.marks, ...an.marks, ...cats, ...own], R, stuck };
 }

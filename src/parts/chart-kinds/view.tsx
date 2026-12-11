@@ -70,6 +70,14 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
     if (!annSw.on) o["annotations-on"] = "0";
     return Object.keys(o).length ? { ...d, spec: { ...d.spec, opts: { ...d.spec.opts, ...o } } } : d;
   }, [v, zoom, legend.hidden, legend.touched, annSw.on, cur]);
+  // pass 19 TAGS: every step's drawing, with the reader's switches as now: the canvas keeps the tallest step's height in every step
+  const steps = useMemo(() => (n > 1 && !st.sx.on ? data.steps.filter((s) => !!s.view).map((s) => {
+    const d = specOfView(s.view!, { zoom }), o: Record<string, string> = legendOpts(s.legend, undefined);
+    if (s.anns?.length) o.ann = JSON.stringify(s.anns);
+    if (legend.hidden.length || legend.touched) o.hidden = legend.hidden.join(",");
+    if (!annSw.on) o["annotations-on"] = "0";
+    return { spec: { ...d.spec, opts: { ...d.spec.opts, ...o } }, values: d.values };
+  }) : undefined), [data, n, st.sx.on, zoom, legend.hidden, legend.touched, annSw.on]);
   const maxv = useMemo(() => {
     if (!data.steps.length) return undefined;
     const out: number[][] = [];
@@ -88,7 +96,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         ? <React.Fragment key={c.id}><button type="button" className="ck-crumb" onClick={() => setZoom(c.id)}>{c.name}</button><span aria-hidden="true">›</span></React.Fragment>
         : <span key={c.id} className="ck-crumb-now" aria-current="true">{c.name}</span>)}</nav>}
       <div className="ck-box">
-        <ChartCanvas spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} />
+        <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} />
       </div>
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
       <Stepper n={n} titles={titles} st={st} ui={ui} />

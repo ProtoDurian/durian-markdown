@@ -11,12 +11,12 @@ import { roundMarks } from "./core/polar-frame";
 
 /** a popover place: `kind` says what it is; `series` a key item's series; `zoom` a tree's node to open; `skip` is not walked by the arrow keys */
 export type PMark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string } };
-export type BuildCtx = Omit<ChartCtx, "step" | "prev" | "max" | "lit"> & Partial<Pick<ChartCtx, "step" | "prev" | "max" | "lit">> & { zoom?: number };
+export type BuildCtx = Omit<ChartCtx, "step" | "prev" | "max" | "lit"> & Partial<Pick<ChartCtx, "step" | "prev" | "max" | "lit">> & { zoom?: number; keepH?: number };
 export const XY_NAMES: string[] = ["bar", "line", "area", "scatter", "bubble", "candlestick", "heatmap"];
 export const isKindsChart = (k: string): boolean => KIND_NAMES.includes(k as ChartKind);
 
 /** `h` (when set): the height the chart needs, more than `rect.h` (a legend that grows the chart, so the plot keeps its size) */
-export function buildChart(spec: ChartSpec, values: number[][], rect: Rect, ctx: BuildCtx): { prims: Prim[]; marks: PMark[]; h?: number } {
+export function buildChart(spec: ChartSpec, values: number[][], rect: Rect, ctx: BuildCtx): { prims: Prim[]; marks: PMark[]; h?: number; tagRows?: number } {
   // B25: a chart whose layers are all ported draws through the core (core/build.ts); the rest below, unchanged
   const viaCore = coreBuild(spec, values, rect, ctx);
   if (viaCore) return viaCore;

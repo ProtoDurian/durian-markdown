@@ -5,6 +5,7 @@
 import type { Rect } from "../../types";
 import { calDecor, calGeom, type CalGeom } from "../kinds/calendar";
 import type { CoordBuild } from "./build";
+import { ANN_ROW } from "../xy/frame";
 import { annotate, composeLayers } from "./partition";
 import { PRESETS } from "./presets/index";
 import type { CalendarFrame, CoreCtx, Preset } from "./types";
@@ -23,7 +24,14 @@ export function calendarFrame(v: CalView, rect: Rect, ctx: CoreCtx): CalFrame {
 export const buildCalendar: CoordBuild = (model, rect, ctx) => {
   const p0 = PRESETS[model.layers[0].kind] as Preset<CalFrame, { view: CalView }>;
   const m = p0.model!(model.spec, model.values);
-  const frame = calendarFrame(m.view, rect, ctx);
   // the calendar keeps its colour ramp key (design 3: a ramp is a key, not buttons); annotations `on:` a day or a `<from>|<to>` band are drawn by `annotate` (P7)
-  return annotate(model, frame, composeLayers(model, frame, m, ctx), ctx);
+  // pass 19 TAGS: a pin with no free spot off the days takes a row above the calendar (the chart grows by it), at most one per annotation
+  // (a chart in steps keeps the tallest step's height, ctx.keepH: a shorter step's rest is empty rows)
+  const draw = (rows: number) => { const g = rows * ANN_ROW, r = Math.floor(rows + 1e-6), frame = calendarFrame(m.view, g ? { ...rect, y: rect.y + g } : rect, ctx); return annotate(model, frame, composeLayers(model, frame, m, ctx), ctx, r ? { top: rect.y + g - r * ANN_ROW, rows: r } : undefined); };
+  let rows = 0, out = draw(0);
+  const n = (JSON.parse(model.spec.opts.ann ?? "[]") as unknown[]).length;
+  while ((out.stuck ?? 0) > 0 && rows < n) { rows = Math.min(n, rows + (out.stuck ?? 0)); out = draw(rows); }
+  if (ctx.keepH !== undefined && ctx.keepH > rect.h + rows * ANN_ROW + 0.5) { rows = (ctx.keepH - rect.h) / ANN_ROW; out = draw(rows); }
+  const { stuck: _s, ...b } = out; void _s;
+  return rows ? { ...b, h: rect.h + rows * ANN_ROW } : b;
 };

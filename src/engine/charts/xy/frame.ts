@@ -119,12 +119,12 @@ export function wrapWords(text: string, w: number, ctx: Ctx, maxLines: number): 
 const text = (k: string, x: number, y: number, s: string, anchor: "start" | "middle" | "end", cls: string): Prim => ({ k: "text", key: k, x, y, lines: [s], font: "sub", anchor, ink, cls });
 const line = (k: string, d: string, cls: string): Prim => ({ k: "path", key: k, d, role: null, width: "thin", cls });
 
-export interface FrameIn { m: XyModel; /** the model of the largest numbers over the whole story: the scale never changes per step */ mx?: XyModel; rect: Rect; ctx: Ctx; keyH: number; /** scatter and bubble: both axes are numbers */ numbers?: boolean; /** the value axis keeps 0 in: every axis, or per axis (a candle chart with a volume bar layer on y2: 0 on y2 only) */ zeroBase?: boolean | ((axis: AxisId) => boolean); bandBars?: boolean; /** B25 core: the layers' extents (see Extent) */ extent?: Extent }
+export interface FrameIn { m: XyModel; /** the model of the largest numbers over the whole story: the scale never changes per step */ mx?: XyModel; rect: Rect; ctx: Ctx; keyH: number; /** scatter and bubble: both axes are numbers */ numbers?: boolean; /** the value axis keeps 0 in: every axis, or per axis (a candle chart with a volume bar layer on y2: 0 on y2 only) */ zeroBase?: boolean | ((axis: AxisId) => boolean); bandBars?: boolean; /** B25 core: the layers' extents (see Extent) */ extent?: Extent; /** pass 19 TAGS: extra rows of tags above the plot (a tag with no free spot by its place) */ tagRows?: number }
 
 /** charts2: a log axis' room past the data: a fifth more, but none past a power of ten the data already sits on (format/24: points from 1
  *  drew a whole empty decade from 0.1) */
 export const logPad = (v: number, dir: -1 | 1): number => (v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : dir < 0 ? v / 1.2 : v * 1.2);
-export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars, extent }: FrameIn): Frame {
+export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars, extent, tagRows = 0 }: FrameIn): Frame {
   const zeroOn = (axis: AxisId): boolean => (typeof zeroBase === "function" ? zeroBase(axis) : !!zeroBase);
   const phone = ctx.phone, horizontal = m.horizontal;
   const decor: Prim[] = [];
@@ -134,7 +134,7 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars,
   const chartTitleH = m.title ? LINE_PX + 4 : 0;
   // charts2: event and range tags sit in their own band above the plot (one 22 px row each, at most 3), never on the data (format/44: the
   // "Deploy v1.4" and "Incident 42" tags hid the peak)
-  const annH = horizontal ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW;
+  const annH = (horizontal ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + tagRows * ANN_ROW;
   const topPad = chartTitleH + keyH + (keyH ? KEY_GAP : 0) + titleH + annH + 6;
   const gap = ctx.phone ? 4 : 6;
 

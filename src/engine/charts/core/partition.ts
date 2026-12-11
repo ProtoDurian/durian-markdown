@@ -12,6 +12,8 @@ import { PRESETS } from "./presets/index";
 import { buildLegend, legendAt } from "./legend";
 import { legendItemsOf, type KindModel } from "./presets/partition";
 import { annotationsOf, drawAnnotations, wordBoxes, type Anchor } from "./annotations";
+import { dataObstacles, placeTags } from "../xy/shared";
+import { ANN_ROW } from "../xy/frame";
 import type { AnyFrame, Annotation, Built, ChartModel, CoordFrame, CoreCtx, LayerOut, LegendOpts, LegendOut, Mark, PartitionFrame, Preset, Rect, Tagged } from "./types";
 
 /** the partition frame: the whole rect is the plot, there is nothing to draw once */
@@ -51,9 +53,21 @@ export const buildPartition: CoordBuild = (model, rect0, ctx) => {
   let lg = items.length ? buildLegend({ items, rect, ctx, opts: model.opts.legend }) : { prims: [], marks: [], h: 0, w: 0 } as LegendOut;
   // pfix: a treemap or funnel had no legend in 0.10.0: its legend (above or below) grows the chart by its whole height, so the blocks and bands keep their room
   if (lg.h > 0 && legendAt(model.opts.legend) !== "right") { rect = { ...rect, h: rect.h + lg.h }; lg = buildLegend({ items, rect, ctx, opts: model.opts.legend }); }
-  const frame = partitionFrame(carve(rect, lg, model.opts.legend));
-  const b = annotate(model, frame, composeLayers(model, frame, m, ctx), ctx);
-  return { prims: [...b.prims, ...lg.prims], marks: [...lg.marks, ...b.marks], ...(rect.h > rect0.h ? { h: rect.h } : {}) };
+  // pass 19 TAGS: a funnel's tag with no free spot off the stages takes a row above them (the chart grows by it), at most one per annotation;
+  // a chart in steps keeps the tallest step's height (ctx.keepH: a shorter step's rest is empty rows)
+  const rect1 = rect;
+  const draw = (rows: number) => {
+    const g = rows * ANN_ROW, r = Math.floor(rows + 1e-6), R = g ? { ...rect1, h: rect1.h + g } : rect1;
+    const L = g && items.length ? buildLegend({ items, rect: R, ctx, opts: model.opts.legend }) : lg, c = carve(R, L, model.opts.legend);
+    const frame = partitionFrame(g ? { ...c, y: c.y + g, h: c.h - g } : c);
+    return { R, L, b: annotate(model, frame, composeLayers(model, frame, m, ctx), ctx, r ? { top: c.y + g - r * ANN_ROW, rows: r } : undefined) };
+  };
+  let rows = 0, out = draw(0);
+  const n = annotationsOf(model.spec.opts).length;
+  while (model.layers[0].kind === "funnel" && (out.b.stuck ?? 0) > 0 && rows < n) { rows = Math.min(n, rows + (out.b.stuck ?? 0)); out = draw(rows); }
+  if (ctx.keepH !== undefined && ctx.keepH > out.R.h + 0.5) { rows += (ctx.keepH - out.R.h) / ANN_ROW; out = draw(rows); }
+  const { R, L, b } = out;
+  return { prims: [...b.prims, ...L.prims], marks: [...L.marks, ...b.marks], ...(R.h > rect0.h ? { h: R.h } : {}) };
 };
 
 // ------------------------------------------------------------------ annotations (P7's drawAnnotations; design 4)
@@ -94,7 +108,7 @@ export function anchorsOf(model: ChartModel, built: Built, anns: Annotation[]): 
 }
 
 /** the annotations drawn on a built chart: those under the data go first, those over it last, their marks before the layers' marks (the core's mark order) */
-export function annotate(model: ChartModel, frame: CoordFrame & { coord: "partition" | "calendar" }, built: Built, ctx: CoreCtx): Built {
+export function annotate(model: ChartModel, frame: CoordFrame & { coord: "partition" | "calendar" }, built: Built, ctx: CoreCtx, row?: { top: number; rows: number }): Built & { stuck?: number } {
   let anns = annotationsOf(model.spec.opts);
   if (!anns.length) return built;
   // a calendar band from the old words (`from`/`to`: day numbers, `x: [a, b]`) is `on: "<date>|<date>"` for the drawer
@@ -103,5 +117,8 @@ export function annotate(model: ChartModel, frame: CoordFrame & { coord: "partit
     anns = anns.map((a) => { if (a.kind !== "band" || a.on !== undefined || !Array.isArray(a.x)) return a; const f = dateOf(a.x[0]), t = dateOf(a.x[1]); return f && t ? { ...a, on: `${f}|${t}` } : a; });
   }
   const an = drawAnnotations(frame as AnyFrame, anns, ctx, anchorsOf(model, built, anns), model.opts.annotationsOn, wordBoxes(built.prims, ctx));
-  return { prims: [...an.under, ...built.prims, ...an.over], marks: [...an.marks, ...built.marks] };
+  // pass 19 TAGS: a calendar's or a funnel's pin, tag or label keeps off the days and stages (a treemap's, a sunburst's mark sits on its node):
+  // a calendar's with no free spot takes a row above (buildCalendar opens it), a funnel's goes to the nearest free spot beside the stages
+  const k = model.layers[0].kind, stuck = k === "calendar" || k === "funnel" ? placeTags(an, dataObstacles(built.prims, ctx), frame.plot, ctx, { row, grid: !!row }).length : 0;
+  return { prims: [...an.under, ...built.prims, ...an.over], marks: [...an.marks, ...built.marks], ...(stuck ? { stuck } : {}) };
 }

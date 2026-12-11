@@ -141,7 +141,10 @@ describe("annotations `on:` a stage, a node, a day or a day range (P7's drawer)"
   test("a funnel note on a stage name gets a pin and a popover place before the stages'", () => {
     const view = views.find((v) => v.view.kind === "funnel")!.view as Extract<View, { kind: "funnel" }>;
     const { spec, values } = withAnn(view, [{ kind: "note", on: view.stages[1].name, label: "Pricing change", text: "We raised the price." }]);
-    const b = draw(spec, values), plain = draw(specOfView(view).spec, values);
+    // pass 19 TAGS: the stages fill the width, so the pin takes a row above them (the chart grows by it): the plain funnel compared is drawn that much lower
+    const b = draw(spec, values), H = kindHeight(spec, 800), dy = (b.h ?? H) - H, ps = specOfView(view).spec;
+    expect([0, 22]).toContain(dy);
+    const plain = buildChart({ ...ps, opts: { ...ps.opts, "legend.off": "1" } }, values, { x: 0, y: dy, w: 800, h: kindHeight(ps, 800) }, at(800));
     expect(b.marks[0].key).toBe("ann:0");
     expect(b.marks[0].kind).toBe("ann");
     expect(b.marks.slice(1)).toEqual(plain.marks);

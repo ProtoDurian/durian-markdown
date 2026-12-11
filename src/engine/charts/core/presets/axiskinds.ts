@@ -74,7 +74,7 @@ const histogram: Preset<CartesianFrame, KModel> = {
       if (need > 1) { rows = need; fr = make(rows); }
     }
     const kgeo: HistDrawGeo = { e, n, plot: fr.plot, mx: fr.px, y: (c) => fr.val("y", c), word: (x) => (bare ? String(x) : tickOf(f, x)), rect: i.rect };
-    return { ...fr, annH: rows * ANN_ROW, annPack: true, kgeo } as KFramed<HistDrawGeo>;
+    return { ...fr, annH: (rows + (i.tagRows ?? 0)) * ANN_ROW, annPack: true, kgeo } as KFramed<HistDrawGeo>;
   },
   draw({ model: m, frame, ctx }: LayerIn<CartesianFrame, KModel>): LayerOut {
     const g = (frame as KFramed<HistDrawGeo>).kgeo;
@@ -111,9 +111,22 @@ const waterfall: Preset<CartesianFrame, KModel> = {
   extent: (_l: LayerSpec, m: KModel) => [0, ...(m.view as W).rows.flatMap((r) => [r.from, r.to])],
   frame(i: CartesianIn): CartesianFrame {
     const v = (i.m as KModel).view as W, ctx = k(i.ctx), names = v.rows.map((r) => r.name), r = wfRange(v, ctx.max);
-    const look: KindsLook = { fmt: v.fmt, zero: !r.cut, lines: nameLines(names), x: { names, keys: uniqKeys(names) } };
-    const fr = kindsFrame({ ...i, mx: undefined, extent: () => [r.lo, r.hi] }, look);
-    return { ...fr, kgeo: wfGeoOf(v, fr.plot, (x) => fr.val("y", x), ctx, r.cut, i.rect) } as KFramed<WfDrawGeo>;
+    // p19 wf: `topRow`: the row over the plot this frame asked for (below), in a chart the core made that much taller
+    const row = i.topRow ?? 0, look: KindsLook = { fmt: v.fmt, zero: !r.cut, lines: nameLines(names), x: { names, keys: uniqKeys(names) } };
+    const at = (extra: number, rect: Rect) => {
+      const fr = kindsFrame({ ...i, rect, mx: undefined, extent: () => [r.lo, r.hi] }, { ...look, topExtra: extra });
+      return { fr, kgeo: wfGeoOf(v, fr.plot, (x) => fr.val("y", x), ctx, r.cut, rect, extra) }; // the row is label room for the values
+    };
+    const { fr, kgeo } = at(row, i.rect);
+    // a value with no room over, under or beside its bar (nor in a free row of its column, inside the card) asks for one 14 px row over the
+    // plot, but only when that row places more values (a dry run in the chart the core would make, 14 px taller): the chart grows by it and
+    // the plot keeps its height. A chart whose values all fit, or that the row does not help, is laid out as before; a value still left out
+    // is in its bar's card and in the table.
+    const hid = new Set((i.m as KModel).sers.filter((x) => x.hidden).map((x) => x.i)), total = v.rows.filter((x) => !hid.has(wfItem(x))).length;
+    const placed = (g: WfDrawGeo): number => wfDraw(v, g, ctx, false, hid).prims.filter((p) => p.k === "text" && /^wf:.*:v$/.test(p.key)).length;
+    let need = false;
+    if (!row) { const n0 = placed(kgeo); if (n0 < total) need = placed(at(14, { ...i.rect, h: i.rect.h + 14 }).kgeo) > n0; }
+    return { ...fr, kgeo, ...(need ? { growTop: 14 } : {}) } as KFramed<WfDrawGeo>;
   },
   draw({ model: m, frame, ctx }: LayerIn<CartesianFrame, KModel>): LayerOut { return out(wfDraw(m.view as W, (frame as KFramed<WfDrawGeo>).kgeo, k(ctx), false, new Set(m.sers.filter((x) => x.hidden).map((x) => x.i)))); },
 };

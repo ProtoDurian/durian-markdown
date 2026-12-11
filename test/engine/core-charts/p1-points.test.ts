@@ -46,14 +46,17 @@ describe("old syntax through the core draws exactly as 0.10.0", () => {
       expect(ported(sp)).toBe(true);
       const values = sp.series.map((x) => x.values);
       const ctx = at(w, moving ? { max: values.map((r) => r.map((v) => v * 1.5)) } : {});
-      const core = coreBuild(sp, values, rect(w), ctx);
-      expect(core).not.toBeNull();
+      const built = coreBuild(sp, values, rect(w), ctx);
+      expect(built).not.toBeNull();
+      // 0.11.0, on purpose (pass 19, lane tags): a band of event tags above the plot grows the chart by its height (the plot keeps its size):
+      // compared with the old drawing of the grown chart
+      const { h: grownH, ...core } = built!, R = grownH ? { ...rect(w), h: grownH } : rect(w);
       // 0.11.0, on purpose (pass 19, M6): a legend that wraps on a phone gives each row a 44 px slot, so the plot starts lower; the same chart then is not the 0.10.0 one
       // (the rows of buttons, "Show all" included: its room is kept from the start)
       const room = cartesianLegendRoom(readXy(sp, values), rect(w), ctx, { off: false, at: "auto", hidden: [] });
       const rowsAt = [...new Set([...room.items.filter((it) => it.i < FIXED_FROM).map((it) => it.rect.y), ...(room.all ? [room.all.y] : [])])].sort((a, b) => a - b);
       if (w < 480 && rowsAt.length > 1) { for (let i = 1; i < rowsAt.length; i++) expect(rowsAt[i] - rowsAt[i - 1]).toBeGreaterThanOrEqual(44 - 0.01); return; }
-      const old = (how === "points" ? buildPoints : buildCandles)(sp, values, rect(w), ctx);
+      const old = (how === "points" ? buildPoints : buildCandles)(sp, values, R, ctx);
       // better on purpose: a hidden line on a candlestick chart leaves the category popover too (0.10.0 still listed it; bar charts do not)
       if (hide && how === "candles") for (const m of old.marks) if (m.text) m.text = m.text.split("\n").filter((l) => !l.startsWith(`${sp.series[1].name}: `)).join("\n");
       const drop = (b: { prims: { key: string }[]; marks: { key: string }[] }) => ({ prims: b.prims.filter((x) => !x.key.startsWith("key:all")), marks: b.marks.filter((x) => !x.key.startsWith("key:all")) });

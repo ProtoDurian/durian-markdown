@@ -60,6 +60,8 @@ export interface CoordFrame { coord: CoordName; plot: Rect; decor: Prim[] }
 /** cartesian (implemented: ./cartesian.ts). Same fields as ../xy/frame.ts Frame, so every xy drawing helper takes it. */
 export interface CartesianFrame extends CoordFrame {
   coord: "cartesian";
+  /** p19 wf: a row (px) the frame needs over its plot (a waterfall value with no room): the core grows the chart by it and lays the frame out again with `topRow` */
+  growTop?: number;
   horizontal: boolean;
   /** the category axis: `n` bands; `mid(i)` and `size` in px along the category direction (x, or y when horizontal) */
   n: number; mid(i: number): number; size: number;
@@ -95,7 +97,8 @@ export type AnyFrame = CartesianFrame | PolarFrame | PartitionFrame | CalendarFr
  *  arrow keys; `hit` a tap shape (SVG path d in the mark's own box); `help` a bigger tap shape under the rest (a mark too small for a finger) */
 export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string } };
 /** `h`: the chart's height when it needs more than its rect (pfix: a legend that needs more room than 0.10.0's grows the chart instead of shrinking the plot) */
-export interface Built { prims: Prim[]; marks: Mark[]; h?: number }
+/** `tagRows` (pass 19 TAGS): the rows of tags the chart opened above its plot for tags with no free spot */
+export interface Built { prims: Prim[]; marks: Mark[]; h?: number; tagRows?: number }
 
 // ------------------------------------------------------------------ layers
 /** one layer as the chart's words give it (design 5a `layers:` or the old syntax, mapped by ./read.ts): which preset, which series
@@ -171,7 +174,9 @@ export interface Preset<F extends CoordFrame = AnyFrame, M = unknown> {
 }
 
 /** the chart context the core passes on: ChartCtx (phone, measure, step, prev, max, lit) and the chart part's extras */
-export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number };
+/** `keepH` (pass 19 TAGS): a stepped chart's height, the tallest step's (the page decides it once): a shorter step fills the rest with empty
+ *  rows of tags above its plot, so no step changes the height and the plot keeps its size */
+export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number; keepH?: number };
 
 // ------------------------------------------------------------------ legend (P6: ./legend.ts)
 export type LegendShape = "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "slice" | "more";

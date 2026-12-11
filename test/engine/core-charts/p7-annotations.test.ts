@@ -115,7 +115,7 @@ describe("drawing through the core", () => {
   test("a scatter takes an x line and a point at numbers", () => {
     const { ann, marks, b } = build(`kind: scatter\nseries:\n  - name: s\n    data: [[1, 2], [4, 9], [8, 3]]\nannotations:\n  - { at: 4, label: Four }\n  - { at: [8, 3], label: Last }\n  - { x: [1, 4], label: Early }\n`);
     expect(marks.length).toBe(3);
-    expect(ann.every((p) => inside(p, 640, 340))).toBe(true);
+    expect(ann.every((p) => inside(p, 640, b.h ?? 340))).toBe(true); // pass 19 TAGS: the band of tags above the plot grows the chart
     expect(b.prims.some((p) => p.key === "ann:0:l")).toBe(true);
   });
   test("a point on y2 sits on the y2 scale", () => {
@@ -126,7 +126,9 @@ describe("drawing through the core", () => {
   });
   test("old words alone: the old drawer's prims and marks, unchanged", () => {
     const { ann, marks } = build(BAR(`  - { at: Tue, label: Ev }\n  - { from: Wed, to: Thu, label: R }\n  - { y: 25, label: G }\n`));
-    expect(ann.map((p) => p.key)).toEqual(["ann:1:r", "ann:0:l", "ann:0:m", "ann:0:c", "ann:1:l", "ann:1:m", "ann:1:c", "ann:2:l", "ann:2:c"].sort((a, b) => ann.findIndex((p) => p.key === a) - ann.findIndex((p) => p.key === b)));
+    // pass 19 TAGS: the Tue event's foot diamond sat on the Tue bar with "Tue" under the axis: it is left out (its line and tag stay)
+    expect(ann.some((p) => p.key === "ann:0:m")).toBe(false);
+    expect(ann.map((p) => p.key)).toEqual(["ann:1:r", "ann:0:l", "ann:0:c", "ann:1:l", "ann:1:m", "ann:1:c", "ann:2:l", "ann:2:c"].sort((a, b) => ann.findIndex((p) => p.key === a) - ann.findIndex((p) => p.key === b)));
     expect(marks.length).toBe(3);
     expect(ann.every((p) => !String((p as any).cls ?? "").includes("ca-"))).toBe(true);
   });

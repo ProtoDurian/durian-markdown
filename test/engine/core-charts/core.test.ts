@@ -40,8 +40,11 @@ describe("old syntax through the core draws exactly as before", () => {
       expect(ported(s)).toBe(true);
       const values = s.series.map((x) => x.values);
       const ctx = at(w, moving ? { max: values.map((r) => r.map((v) => v * 1.5)) } : {});
-      const core = coreBuild(s, values, rect(w), ctx)!;
-      const old = buildCategory(s, values, rect(w), ctx);
+      const { h: grownH, ...core } = coreBuild(s, values, rect(w), ctx)!;
+      // 0.11.0, on purpose (pass 19, lane tags): a band of event tags above the plot grows the chart by its height, so the plot keeps its size;
+      // the same as the old drawing of the grown chart
+      const old = buildCategory(s, values, grownH ? { ...rect(w), h: grownH } : rect(w), ctx);
+      if (/ann/.test(name)) expect(grownH).toBeGreaterThan(rect(w).h);
       expect(core).not.toBeNull();
       if (name === "hidden") {
         // 0.11.0: a hidden series adds the legend's "Show all" button (P6); everything else draws as before

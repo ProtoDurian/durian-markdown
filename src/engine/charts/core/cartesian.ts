@@ -12,7 +12,7 @@ import { keyOf, linearScale, tickText, type Scale } from "../axis";
 import { durationText } from "../../../parts/chart-kinds/fmt";
 import { fitTicks, niceTicks } from "../../../parts/chart-kinds/layout";
 import type { Fmt } from "../../../parts/chart-kinds/compute";
-import { domain, makeFrame, wrapWords, type Ctx, type Extent } from "../xy/frame";
+import { ANN_ROW, domain, makeFrame, wrapWords, type Ctx, type Extent } from "../xy/frame";
 import type { AxisId, KindsLook, XyModel } from "../xy/model";
 import type { CartesianFrame } from "./types";
 
@@ -26,6 +26,8 @@ export interface CartesianIn {
   rect: Rect; ctx: Ctx;
   /** room the legend takes above the plot */
   keyH: number;
+  /** p19 wf: the row over the plot the frame asked for (`CartesianFrame.growTop`), now in a chart that is that much taller */
+  topRow?: number;
   /** x is a number axis (scatter, bubble). Absent: a scatter or bubble chart's model says so */
   numbers?: boolean;
   /** the value axis keeps 0 in (bars, areas, stacks, any chart that moves). The kinds' look takes its own (`KindsLook.zero`) */
@@ -34,6 +36,8 @@ export interface CartesianIn {
   bandBars: boolean;
   /** the values every layer needs to fit, per axis (the core sums the layers' `extent`) */
   extent: Extent;
+  /** pass 19 TAGS: extra rows of tags above the plot (a tag with no free spot by its place; buildCartesian grows the chart for them) */
+  tagRows?: number;
 }
 
 /** the frame of a chart in the kinds' look: a CartesianFrame plus what those presets read besides (the y title's line, bare ms ticks) */
@@ -62,7 +66,7 @@ export function kindsFrame(i: CartesianIn, look: KindsLook): KindsFrame {
   const d = domain(m, "y", mx, extent);
   const fr = axisFrame({
     rect, ctx, fmt: look.fmt, lo: d.lo, hi: d.hi, zero: look.zero, whole: look.whole, yLabel: m.ax.y.label, xLabel: m.ax.x.label,
-    topExtra: look.topExtra, keyH, lines: look.lines, tick: look.tick === "number" ? (t) => tickOf({ format: "number" }, t) : undefined,
+    topExtra: (look.topExtra ?? 0) + (i.tagRows ?? 0) * ANN_ROW, keyH, lines: look.lines, tick: look.tick === "number" ? (t) => tickOf({ format: "number" }, t) : undefined,
   });
   const { plot } = fr, under = plot.y + plot.h + LINE, decor = [...fr.decor];
   const x = look.x;
@@ -83,7 +87,7 @@ export function kindsFrame(i: CartesianIn, look: KindsLook): KindsFrame {
   const y = fr.scale;
   return {
     coord: "cartesian", look: "kinds", plot, decor, horizontal: false, n, mid, size: band, time: null,
-    scale: { y, y2: null }, val: (_a, v) => fr.y(v), xs, px, annH: 0, top: fr.top, bare: fr.bare, under,
+    scale: { y, y2: null }, val: (_a, v) => fr.y(v), xs, px, annH: (i.tagRows ?? 0) * ANN_ROW, top: fr.top, bare: fr.bare, under,
   };
 }
 
