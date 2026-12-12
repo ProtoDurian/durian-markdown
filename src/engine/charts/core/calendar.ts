@@ -31,6 +31,7 @@ export const buildCalendar: CoordBuild = (model, rect, ctx) => {
   let rows = 0, out = draw(0);
   const n = (JSON.parse(model.spec.opts.ann ?? "[]") as unknown[]).length;
   while ((out.stuck ?? 0) > 0 && rows < n) { rows = Math.min(n, rows + (out.stuck ?? 0)); out = draw(rows); }
+  for (let r = rows - 1; r >= 1; r--) { const o2 = draw(r); if ((o2.stuck ?? 0) > (out.stuck ?? 0)) break; out = o2; rows = r; } // pass 20 ANNOT: no empty rows
   if (ctx.keepH !== undefined && ctx.keepH > rect.h + rows * ANN_ROW + 0.5) { rows = (ctx.keepH - rect.h) / ANN_ROW; out = draw(rows); }
   const { stuck: _s, ...b } = out; void _s;
   return rows ? { ...b, h: rect.h + rows * ANN_ROW } : b;

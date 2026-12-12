@@ -21,7 +21,7 @@ export const DIFF_KEYS = ["id", "title", "view", "wrap", "static", "llm"];
 /** a run of unchanged lines longer than FOLD folds to KEEP lines at each end; a tap opens the middle */
 export const DIFF_FOLD = 10, DIFF_KEEP = 3;
 
-export interface DLine { k: " " | "+" | "-"; text: string; old: number | null; new: number | null; marks?: [number, number][] }   // marks: [from, to) in text
+export interface DLine { k: " " | "+" | "-"; text: string; old: number | null; new: number | null; marks?: [number, number][]; hl?: import("../../core/source").SourceToken[] }   // marks: [from, to) in text
 export interface Hunk { oldStart: number; oldLen: number; newStart: number; newLen: number; head: string; lines: DLine[] }
 export interface DFile { oldName: string; newName: string; note: string; hunks: Hunk[] }
 export interface DiffData {

@@ -1,7 +1,7 @@
 /* the composed stage (site/src/stage.tsx). Every value comes from these tokens; roles from --cN (theme.css). */
 :root {
   --stg-bg: var(--surface); --stg-bar-bg: var(--surface-2); --stg-edge: var(--line); --stg-radius: 14px;
-  --stg-line-w: 1.6px; --stg-line-hot-w: 2.2px; --stg-dim: .38; --stg-off-line: .92; --stg-thick: 2.4px; --stg-hot-w: 3.2px; --stg-halo: rgba(15, 23, 42, .28);
+  --stg-line-w: 1.6px; --stg-line-hot-w: 2.2px; --stg-dim: .38; --stg-off-line: 1; --stg-thick: 2.4px; --stg-hot-w: 3.2px; --stg-halo: rgba(15, 23, 42, .28);
   --stg-dash: 6 4; --stg-fade: .25s; --stg-flow: 1.6s; --stg-gap: 10px; --stg-unknown: var(--muted);
   --stg-struck-fade: 1; --stg-struck-line: var(--bad); --stg-struck-w: 1.6px; --stg-cross-w: 2.6px; --stg-cross-fade: .6; --stg-corner-w: 3.6px; /* a corner x: the original's big bold x */ /* a crossed card: a large X in the struck line's colour */ /* struck words: in their tone (not faded: the originals), a line in the bad tone across them */
   --stg-note-line: var(--line); --stg-note-w: 1px; /* a step note strip's border: solid, one pixel, in the theme's line colour (a page may set its own) */
@@ -34,6 +34,7 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 .stg-play > span { grid-area: 1 / 1; }
 .stg-play > [aria-hidden="true"] { visibility: hidden; }
 .stg-play { position: relative; overflow: hidden; }
+.stg-tick-mask { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 /* the time left before Play takes the next step (owner feedback 17) */
 .stg-tick { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--acc); transform-origin: left; animation: dh-stg-tick linear forwards; pointer-events: none; }
 @keyframes dh-stg-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -42,6 +43,11 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 .stg-btn:disabled { opacity: .45; cursor: default; }
 .stg-btn:focus-visible, .stg-stepbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .stg-count { font: 12px var(--font-mono); color: var(--muted); min-width: 3.5em; text-align: right; }
+@media screen and (pointer: coarse) {
+  .stg-ctl { padding-block: 6px; }
+  .stg-ctl > .stg-btn { position: relative; overflow: visible; }
+  .stg-ctl > .stg-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+}
 .stg-box-wrap { width: 100%; container: stgbox / inline-size; }
 .stg-plan { width: 100%; }
 .stg-svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -65,7 +71,8 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 @container stgbox (min-width: 968px) { .stg-plan-ssr[data-w="880"] { display: none; } .stg-plan-ssr[data-w="968"] { display: block; } }
 @container stgbox (min-width: 1063px) { .stg-plan-ssr[data-w="968"] { display: none; } .stg-plan-ssr[data-w="1178"] { display: block; } }
 @media (max-width: 720px) { .stg-stepname { display: none; } }
-.stg-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 14px 0; padding: 0; }
+.stg-steps { display: flex; flex-wrap: nowrap; gap: 6px; list-style: none; margin: 8px 14px 0; padding: 0; }
+.dh-selector-line > .stg-steps[data-dh-selector] { max-width: calc(100% - 28px); }
 .stg-stepbtn { border: 1px solid var(--stg-btn-edge); background: var(--stg-btn-bg); color: var(--ink-2); border-radius: 999px; padding: 4px 11px; min-height: 30px; font: inherit; font-size: 12.5px; cursor: pointer; }
 /* a phone's step buttons are 32 px tall (the stage floor; WCAG 2.5.8 asks 24). After the base rule:
  the old 40 px rule above it never applied (same weight, earlier), so the buttons measured 30 */
@@ -143,6 +150,7 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
   .stg-btn { min-height: 32px; min-width: 34px; padding: 2px 8px; }   /* 32 px tall on a phone: the stage floor (WCAG 2.5.8 asks 24) */
   .stg-pause-symbol { display: none; }
   .stg-steps { gap: 4px; margin: 4px 8px 0; }
+  .dh-selector-line > .stg-steps[data-dh-selector] { max-width: calc(100% - 16px); }
   .stg-cap { margin: 6px 8px 0; font-size: 14px; line-height: 1.4; }
   .stg .dh-static-steps { margin: 6px 8px 0; }
   .stg .stg-bar .stg-title b { font-size: 14px; }

@@ -2,8 +2,7 @@
 // <text>), steps that build the bands up, the one popover on every flow and node (hover, tap, focus), and a narrow layout
 // that runs top to bottom. Static draws one step whole.
 // The drawing is as wide as the card holds (innerWidth), the end columns keep the room their labels need (found from where
-// the columns really sit). On a phone, words sit beside nodes when there is room, otherwise in a numbered key below.
-// Positions and key numbers are planned across every step.
+// the columns really sit). Full labels wrap on backing plates, with their positions planned across every step.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Stepper, colBase, stepKeys, useSteps, usePopover } from "../kit/view";
 import type { PartViewProps } from "../types";
@@ -84,23 +83,14 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
                   onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "node", k }); }} onPointerLeave={() => setHover(null)} onFocus={(e) => { setHover({ kind: "node", k }); pop.bind(`n${k}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`n${k}`, d).onBlur(e); }}>
                   <rect x={n.x} y={n.y} width={Math.max(n.w, 2)} height={Math.max(n.h, 2)} rx={3} fill={colBase(n.colour)} className="sk-rect" />
                   <rect x={n.x - 6} y={n.y - 4} width={Math.max(24, n.w + 12)} height={Math.max(24, n.h + 8)} fill="transparent" />
-                  {a.key
-                    ? <text x={a.x + a.w / 2} y={a.y + a.h / 2} dy=".35em" textAnchor="middle" className="sk-key-marker" aria-hidden="true">{a.key}</text>
-                    : <>
-                      <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={4} className="sk-plate" />
-                      <text x={a.x + 4} y={a.y + 14} className="sk-label" data-dh-slot="node-label">{a.lines.map((line, i) => <tspan key={i} x={a.x + 4} dy={i ? 16 : 0}>{line}{i < a.lines.length - 1 ? " " : ""}</tspan>)}</text>
-                    </>}
+                  {a.lead && <line x1={a.lead.x} x2={a.lead.x} y1={a.lead.y0} y2={a.lead.y1} className="sk-lead" />}
+                  <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={4} className="sk-plate" />
+                  <text x={a.x + 4} y={a.y + 14} className="sk-label" data-dh-slot="node-label">{a.lines.map((line, i) => <tspan key={i} x={a.x + 4} dy={i ? 16 : 0}>{line}{i < a.lines.length - 1 ? " " : ""}</tspan>)}</text>
                 </g>
               );
             })}
           </g>
         </svg>
-        {[...planned.labels.values()].some(a => a.key) && <ol className="sankey-key">
-          {lay.nodes.map(n => {
-            const a = planned.labels.get(n.id)!;
-            return a.key ? <li key={n.id} value={a.key} aria-hidden={nodeShown(n.id) ? undefined : true}>{n.label}</li> : null;
-          })}
-        </ol>}
       </div>
       );
       })}

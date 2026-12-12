@@ -1,4 +1,4 @@
-:root { --log-debug: var(--faint); --log-info: color-mix(in oklab, var(--c6) 75%, var(--ink)); --log-warn: color-mix(in oklab, var(--warn) 80%, var(--ink)); --log-error: var(--bad); --log-time: var(--muted); --log-highlight: var(--warn); --log-level: var(--ink); }
+:root { --log-debug: var(--faint); --log-info: color-mix(in oklab, var(--c6) 75%, var(--ink)); --log-warn: color-mix(in oklab, var(--warn) 80%, var(--ink)); --log-error: var(--err-ink, var(--bad)); --log-time: var(--muted); --log-highlight: var(--warn); --log-level: var(--ink); }
 @media (prefers-color-scheme: dark) {
  :root:not([data-theme="light"]) { --log-time: var(--muted); }
 }
@@ -17,7 +17,7 @@
 .lg-btn:hover { background: var(--acc-soft); }
 .lg-btn[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc); }
 .lg-status { font-size: 12px; color: var(--muted); min-height: 18px; }
-.lg-err { color: var(--bad); font-weight: 500; }
+.lg-err { color: var(--err-ink, var(--bad)); font-weight: 500; }
 /* log */
 .lg-label { font: 12px var(--font-mono); }
 .lg-hls { border: 1px solid var(--line); border-radius: var(--r-s, 8px); padding: 8px 10px; background: var(--surface-2); }
@@ -33,7 +33,7 @@
 .lg-levels { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x:auto; overscroll-behavior-x:contain; min-width:0; max-width:100%; padding:2px; }
 .lg-levels button { flex:none; white-space:nowrap; }
 /* the level chips are small (they sit in the options menu): a short word and its count */
-.dh-opt.lg-lvbtn { min-height: 28px; padding: 0 9px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.dh-opt.lg-lvbtn { min-height: 32px; padding: 0 9px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .lg-lvbtn[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .lg-n { font-weight: 400; color: var(--muted); }
 .lg .lv-debug, .lg-menu .lv-debug { --log-level: var(--log-debug); } .lg .lv-info, .lg-menu .lv-info { --log-level: var(--log-info); } .lg .lv-warn, .lg-menu .lv-warn { --log-level: var(--log-warn); } .lg .lv-error, .lg-menu .lv-error { --log-level: var(--log-error); }
@@ -65,7 +65,7 @@
 /* in the Options menu the help is one more section; its summary is a full-size tap target on a phone */
 .lg-menu .lg-subset summary { display: flex; align-items: center; }
 @media (max-width: 600px), (pointer: coarse) { .lg-menu .lg-subset summary { min-height: 44px; } }
-.lg-trace-link { display:none; min-height:24px; color:var(--acc); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-s); }
+.lg-trace-link { display:none; min-height:24px; color:var(--acc-text, var(--acc)); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-s); }
 .lg-line[data-trace-linked="1"] .lg-trace-link { display:inline-flex; }
 .lg-line[data-linked="1"] { outline:2px solid var(--acc); background:var(--acc-soft); }
 @container (max-width:600px) { .lg { padding:10px; } .lg-t-full { display:none; } .lg-t-short { display:inline; } .lg-msg { flex-basis:100%; } }
@@ -109,9 +109,19 @@
 .lg-menu .tone-acc { --log-highlight: var(--acc); } .lg-menu .tone-good { --log-highlight: var(--good); } .lg-menu .tone-warn { --log-highlight: var(--warn); } .lg-menu .tone-bad { --log-highlight: var(--bad); } .lg-menu .tone-muted { --log-highlight: var(--muted); }
 .lg-menu .lg-key-lv.lv-debug { --log-level: var(--log-debug); }
 .lg-card-top { position: static; width: auto; padding: 0; }
-.lg-bar .lg-input { min-width: 8ch; }
+.lg-bar .dh-tap-field { min-width: 8ch; font: 13px/1.4 var(--font-mono); }
 @media (max-width: 600px) { .lg-hl-menu .lg-hl { min-height: 44px; } .lg-lab { display: none; } }
 .lg-hl-why { font-weight: 400; color: var(--ink-2); }
 .lg-bar .lg-btn { padding: 0 10px; }
 /* on a phone the small level chips are 36 px high with a 44 px hit box (they sit in one row, so it overlaps nothing) */
 @media (max-width: 600px), (pointer: coarse) { .dh-opt.lg-lvbtn { min-height: 36px; position: relative; } .dh-opt.lg-lvbtn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 44px; transform: translate(-50%, -50%); } }
+
+/* Compact reader controls, including touch. */
+.lg .lg-input { min-height:32px; padding:2px 8px; font-size:13px; }
+.lg .lg-btn, .lg .dh-menu-btn { min-height:32px; padding:0 9px; font-size:12px; }
+@media (pointer:coarse) { .lg .lg-input, .lg-bar .dh-tap-field { font-size:16px; } }
+@media screen and (pointer: coarse) {
+ .lg :is(.lg-btn, .dh-menu-btn) { position: relative; overflow: visible; margin-block: 6px; }
+ .lg :is(.lg-btn, .dh-menu-btn)::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+ .lg-head:has(.lg-why) { min-height: 44px; }
+}

@@ -29,6 +29,8 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
 .pc-num { width: 8ch; min-width: 72px; min-height: var(--pc-input-h); padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--pc-input-bg); color: var(--ink); font: 500 var(--fs-s) var(--font-mono); text-align: right; }
 .pc-select { min-height: var(--pc-input-h); padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--pc-input-bg); color: var(--ink); font: 500 var(--fs-s) var(--font-sans); }
 .pc-unit { font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
+/* pass 20 ANNOT: a number box's unit takes one width in every row, so the boxes of a form line up (GB, USD per GB, million) */
+.pc-box .pc-unit { min-width: 6.5em; }
 .pc-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--pc-input-h); font: 500 var(--fs-s) var(--font-sans); cursor: pointer; }
 .pc-check input { width: 20px; height: 20px; accent-color: var(--acc); }
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }

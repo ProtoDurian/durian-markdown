@@ -13,6 +13,7 @@ import { cx } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { Header, HttpData, JNode } from "./part";
 import { OPEN_BODY_ROWS, OPEN_HEADERS, bodyRows, curlOf, editedReq, splitTarget, statusClass } from "./part";
+import { SourceTokens } from "../../ui/source";
 
 const PARAMS = 200, FIELD_MAX = 1000;
 /** on a phone, a header name of at most this many characters keeps its value beside it; a longer one has the value under it */
@@ -88,7 +89,7 @@ function Json({ n, last, depth, all }: { n: JNode; last: boolean; depth: number;
 
 function Body({ text, tree, all }: { text: string; tree: JNode | null; all: boolean }) {
   if (!text) return null;
-  return <div className="http-body" data-dh-slot="body" tabIndex={0} role="region" aria-label={W.body}>{tree ? <Json n={tree} last depth={0} all={all} /> : <pre>{text}</pre>}</div>;
+  return <div className="http-body" data-dh-slot="body" tabIndex={0} role="region" aria-label={W.body}>{tree ? <Json n={tree} last depth={0} all={all} /> : <pre><SourceTokens text={text} lang="http" /></pre>}</div>;
 }
 
 const CopyIcon = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M10.5 3.5v-.4A1.6 1.6 0 0 0 8.9 1.5H3.6A1.6 1.6 0 0 0 2 3.1v6.3a1.6 1.6 0 0 0 1.6 1.6h.4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>;
@@ -109,7 +110,7 @@ export default function HttpView({ data, ui, static: stp }: PartViewProps<HttpDa
     return (
       <div className="http http-plain" data-dh-static={sx.on || undefined}>
         {data.errors[0] && <div className="cw-error">{W.cannot} {data.errors[0].msg}</div>}
-        {data.src && <pre className="http-src" tabIndex={0}>{data.src}</pre>}
+        {data.src && <pre className="http-src" tabIndex={0}><SourceTokens text={data.src} lang="http" /></pre>}
       </div>
     );
   }
@@ -144,7 +145,7 @@ export default function HttpView({ data, ui, static: stp }: PartViewProps<HttpDa
           </div>
           {req.headers.length > 0 && <Section name={u(ui, "httpHeaders", "Headers")} size={String(req.headers.length)} open={req.headers.length <= OPEN_HEADERS} on={live}><Headers list={req0.headers} edit={hEdit} onEdit={setH} on={live} /></Section>}
           {req.body && <Section name={u(ui, "httpBody", "Body")} size={lines(rows(req.body, data.reqTree))} open={rows(req.body, data.reqTree) <= OPEN_BODY_ROWS} on={live}><Body text={req.body} tree={data.reqTree} all={sx.on} /></Section>}
-          {curl && live && <Section name="curl" size={u(ui, "httpCurlSize", "as edited")} open={false} on={live}><pre className="http-curl" tabIndex={0} aria-label="curl command" data-dh-slot="curl">{curl}</pre></Section>}
+          {curl && live && <Section name="curl" size={u(ui, "httpCurlSize", "as edited")} open={false} on={live}><pre className="http-curl" tabIndex={0} aria-label="curl command" data-dh-slot="curl"><SourceTokens text={curl} lang="bash" /></pre></Section>}
         </section>
       )}
       {res && (

@@ -95,7 +95,7 @@ export type AnyFrame = CartesianFrame | PolarFrame | PartitionFrame | CalendarFr
 // ------------------------------------------------------------------ marks (one popover list for every layer)
 /** a popover place: `kind` says what it is; `series` a legend item's series; `zoom` a tree's node to open; `skip` is not walked by the
  *  arrow keys; `hit` a tap shape (SVG path d in the mark's own box); `help` a bigger tap shape under the rest (a mark too small for a finger) */
-export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string } };
+export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string } };
 /** `h`: the chart's height when it needs more than its rect (pfix: a legend that needs more room than 0.10.0's grows the chart instead of shrinking the plot) */
 /** `tagRows` (pass 19 TAGS): the rows of tags the chart opened above its plot for tags with no free spot */
 export interface Built { prims: Prim[]; marks: Mark[]; h?: number; tagRows?: number }
@@ -205,7 +205,8 @@ export interface Annotation {
   /** old words kept: `goal` (a solid named line), `fill` above/below a y line, `when` (the words of its place) */
   goal?: boolean; fill?: "above" | "below"; when?: string;
 }
-export interface AnnOut { under: Prim[]; over: Prim[]; marks: Mark[] }
+/** `to` (pass 20 ANNOT): what each annotation's tag points at, by its index (../xy/shared.ts pointTags draws the pointer) */
+export interface AnnOut { under: Prim[]; over: Prim[]; marks: Mark[]; to?: Record<number, import("../xy/shared").Target> }
 
 // ------------------------------------------------------------------ theme (./theme.css; the page tokens only)
 /** the tokens the core's classes use: the series and palette colours of the page, plus the annotation tokens of design 4 */

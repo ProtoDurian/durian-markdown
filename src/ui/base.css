@@ -46,7 +46,7 @@ body.lang-zh-Hans { --font-sans: "Poppins", "Noto Sans SC", system-ui, sans-seri
 body.lang-hi { --font-sans: "Poppins", "Noto Sans Devanagari", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
 body.lang-bn { --font-sans: "Poppins", "Noto Sans Bengali", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Noto Sans Bengali", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
 a { color: var(--acc-ink); text-underline-offset: 3px; }
-a:hover { color: var(--acc); }
+a:hover { color: var(--acc-text, var(--acc)); }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
 strong, b { font-weight: var(--w-strong); color: var(--ink); }
 code { font-family: var(--font-mono); font-size: .86em; background: var(--surface-2); border: 1px solid var(--line); padding: .05em .35em; border-radius: 5px; color: var(--ink); overflow-wrap: anywhere; }
@@ -150,8 +150,8 @@ blockquote { margin: 0 0 20px; padding: 4px 16px; border-left: 3px solid var(--l
 .ch-row > div { flex: 1; }
 .ch-focus { background: var(--ch-17); box-shadow: inset 3px 0 var(--acc); }
 .ch-unfocus { opacity: .45; }
-.ch-add { background: var(--ch-12); } .ch-add::before { content: "+"; color: var(--good); position: absolute; margin-left: -1em; }
-.ch-del { background: var(--ch-11); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); } .ch-del::before { content: "−"; color: var(--hot); position: absolute; margin-left: -1em; }
+.ch-add { background: var(--ch-12); } .ch-add::before { content: "+"; color: var(--term-good, var(--good)); position: absolute; margin-left: -1em; }
+.ch-del { background: var(--ch-11); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); } .ch-del::before { content: "−"; color: var(--term-hot); position: absolute; margin-left: -1em; }
 
 /* ---- parts ---- */
 .part { margin: 28px 0; }

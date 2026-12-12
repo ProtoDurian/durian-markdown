@@ -83,7 +83,8 @@ export function polarData(g: PolarGeom): Prim[] {
 /** the ring numbers on the first spoke, over the wedges */
 export function polarTicks(spec: ChartSpec, g: PolarGeom, ctx: DrawCtx): Prim[] {
   const f = g.box;
-  return g.ticks.slice(1).map((t, i) => ({ k: "text", key: key("tick", i), x: f.cx + 3, y: f.cy - (t / g.top) * f.R + 12, lines: [tickText(spec, t, ctx)], font: "sub", anchor: "start", ink: "muted", cls: "ch-halo" }) as Prim);
+  // pass 20 ANNOT: a number sits just under its ring, clear of it (the ring bends down to the right of the spoke: the number's far end is the lowest point)
+  return g.ticks.slice(1).map((t, i) => { const words = tickText(spec, t, ctx), r = (t / g.top) * f.R, far = Math.min(r, 3 + ctx.measure(words, "sub")); return { k: "text", key: key("tick", i), x: f.cx + 3, y: f.cy - Math.sqrt(r * r - far * far) + 13, lines: [words], font: "sub", anchor: "start", ink: "muted", cls: "ch-halo" } as Prim; });
 }
 
 const drawPie = (kind: "pie" | "doughnut", spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx): Prim[] => {

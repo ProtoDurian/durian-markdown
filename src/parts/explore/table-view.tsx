@@ -1,8 +1,11 @@
+import { SelectorRow } from "../kit/selector";
+import { TapField } from "../kit/tap";
 import React,{useId,useMemo,useRef,useState} from 'react';
 import {Budget} from '../../core/budget';
 import type {ExploreData} from './part';
 import {asTable,selectTable,type Condition,type Row,type TableOptions} from './table';
 import {useRowMore} from '../kit/view';
+import {SourceTokens} from '../../ui/source';
 import {runSql} from './sql';
 import type {J} from '../log/jq';
 
@@ -38,13 +41,14 @@ function SqlBox({d,onShow,active,onReset}:{d:ExploreData;onShow:(s:SqlShown)=>vo
  return <details className="dx-sql" ref={box} open={csv.sql?true:undefined} onKeyDown={key}>
   <summary>SQL{active?' (showing a result)':''}</summary>
   <p className="dx-note" id={`${id}-h`}>The table is called <code>data</code>. Columns: {csv.headers.map((h,i)=><React.Fragment key={h}>{i?', ':''}<code>{h}</code></React.Fragment>)}. Read only: one <b>SELECT</b> (WHERE, ORDER BY, LIMIT, GROUP BY, COUNT, SUM, AVG, LIKE and more).</p>
-  <div ref={chips} className="dx-chips dh-rowfade" role="group" aria-label="SQL starters" tabIndex={0}>{starters.map(s=><button key={s} type="button" className="dx-chip" onClick={()=>{setQ(s);run(s);}}>{s}</button>)}</div>
+  <SelectorRow rowRef={chips} className="dx-chips dh-rowfade" role="group" aria-label="SQL starters" tabIndex={0}>{starters.map(s=><button key={s} type="button" className="dx-chip" onClick={()=>{setQ(s);run(s);}}><SourceTokens text={s} lang="sql" /></button>)}</SelectorRow>
   <form className="dx-sql-form" onSubmit={e=>{e.preventDefault();run(q);}}>
    <label className="dx-lab" htmlFor={`${id}-q`}>SQL</label>
-   <input id={`${id}-q`} ref={input} className="dx-input" type="text" enterKeyHint="go" spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" value={q} placeholder="SELECT * FROM data LIMIT 10" maxLength={d.caps.readerQueryChars} aria-describedby={`${id}-h`} aria-invalid={err?true:undefined} onChange={e=>{setQ(e.target.value);setErr('');}}/>
+   <TapField><input id={`${id}-q`} ref={input} className="dx-input" type="text" enterKeyHint="go" spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" value={q} placeholder="SELECT * FROM data LIMIT 10" maxLength={d.caps.readerQueryChars} aria-describedby={`${id}-h`} aria-invalid={err?true:undefined} onChange={e=>{setQ(e.target.value);setErr('');}}/></TapField>
    <button className="dx-btn dx-run" type="submit" disabled={!q.trim()}>Run</button>
    {active||q||err?<button className="dx-btn" type="button" onClick={()=>{setQ('');setErr('');onReset();}}>Reset</button>:null}
   </form>
+  {q ? <pre className="dx-query-source" aria-label="SQL query"><SourceTokens text={q} lang="sql" /></pre> : null}
   {err?<p className="dx-err dx-sql-err" role="alert">{err}</p>:null}
  </details>;
 }
@@ -71,11 +75,11 @@ function TableControls({d,tbl,staticOn,sql,note}:{d:ExploreData;tbl:Tbl;staticOn
  const update=(column:string,op:Condition['op'],value:string)=>setConditions(s=>[...s.filter(c=>c.column!==column),...(value?[{column,op,value}]:[])]);
  const toggleSort=(column:string)=>setSort(s=>s===column?'-'+column:s==='-'+column?'':column);
  return <>
-  <details className="dx-columns"><summary>Columns ({columns.length} of {all.length})</summary><div className="dx-column-options">{all.map(c=><label key={c}><input type="checkbox" checked={columns.includes(c)} onChange={()=>setColumns(s=>s.includes(c)?s.filter(x=>x!==c):[...s,c])}/>{c}</label>)}</div></details>
+  <details className="dx-columns"><summary>Columns ({columns.length} of {all.length})</summary><SelectorRow className="dx-column-options">{all.map(c=><label key={c}><input type="checkbox" checked={columns.includes(c)} onChange={()=>setColumns(s=>s.includes(c)?s.filter(x=>x!==c):[...s,c])}/>{c}</label>)}</SelectorRow></details>
   <details className="dx-filters"><summary>Filter rows{conditions.length?` (${conditions.length})`:''}</summary><p className="dx-note">All filters must match. Text contains ignores case.</p>{all.map((c,i)=>{
    const condition=conditions.find(x=>x.column===c),numeric=csv.rows.some(r=>typeof r[c]==='number')&&csv.rows.every(r=>typeof r[c]==='number'||r[c]===''||r[c]==null);
    const op=(Object.hasOwn(operators,c)?operators[c]:undefined)??condition?.op??(numeric?'=':'~');
-   return <div className="dx-filter" key={c}><label htmlFor={`${id}-${i}`}>{c}</label>{numeric||Object.hasOwn(operators,c)||op!=='~'?<select aria-label={`Compare ${c}`} value={op} onChange={e=>{const op=e.target.value as Condition['op'],value=condition?.value??'';setOperators(s=>({...s,[c]:op}));update(c,op,op==='~'||value===''?value:Number.isFinite(Number(value))?String(Number(value)):'');}}><option value="=">=</option><option value="<">&lt;</option><option value=">">&gt;</option><option value="~">contains</option></select>:<span className="dx-note">contains</span>}<input id={`${id}-${i}`} className="dx-input" type={op==='~'?'search':'number'} step="any" aria-label={`Filter ${c}`} value={condition?.value??''} onChange={e=>update(c,op,e.target.value)} maxLength={d.caps.readerQueryChars}/></div>;
+   return <div className="dx-filter" key={c}><label htmlFor={`${id}-${i}`}>{c}</label>{numeric||Object.hasOwn(operators,c)||op!=='~'?<TapField fit><select aria-label={`Compare ${c}`} value={op} onChange={e=>{const op=e.target.value as Condition['op'],value=condition?.value??'';setOperators(s=>({...s,[c]:op}));update(c,op,op==='~'||value===''?value:Number.isFinite(Number(value))?String(Number(value)):'');}}><option value="=">=</option><option value="<">&lt;</option><option value=">">&gt;</option><option value="~">contains</option></select></TapField>:<span className="dx-note">contains</span>}<TapField><input id={`${id}-${i}`} className="dx-input" type={op==='~'?'search':'number'} step="any" aria-label={`Filter ${c}`} value={condition?.value??''} onChange={e=>update(c,op,e.target.value)} maxLength={d.caps.readerQueryChars}/></TapField></div>;
   })}{conditions.length?<button className="dx-btn" type="button" onClick={()=>setConditions([])}>Clear filters</button>:null}</details>
   {sql}
   <p className="dx-status" role="status">{result.error||`${result.rows.length} of ${csv.rows.length} rows`}{note?<> · {note}</>:null}{sort?` · Sorted by ${sort.replace(/^-/,'')} ${sort.startsWith('-')?'descending':'ascending'}`:''}</p>

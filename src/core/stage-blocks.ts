@@ -1,5 +1,6 @@
 // This package is the source of this file: edit it here. It began as a copy of the private prototype's composed stage (0.7.0).
 import {boxTone} from "./stage-box-paint";
+import { rectThrough } from "./route";
 // The composed stage's built-in blocks: the phase strip (track), the panels a step swaps in
 // (grid, rows, map, list) and, in their own files, the worksheet (stage-sheet.ts) and time (stage-time.ts).
 // Each block: parse its lines, lay itself out in a box of a given width, list its facts for the LLM view.
@@ -60,7 +61,14 @@ registerBlock({
       for (const [k, [a, b]] of t.at) { if (i >= a && i <= b) hot.push(k); else if (i < a) done.push(k); }
       const edge=i&&journey?{edge:`phase:${i-1}>phase:${i}`,from:`phase:${i-1}`,to:`phase:${i}`}:undefined;
       if (i % per) items.push({ k: "tri", x: x - gap / 2 - 3, y: y + 13, ink: "muted",bar:edge });
-      else if(edge){const px=(per-1)*(w0+gap)+3,py=y-rowH+28;items.push({k:"path",pts:[[px,py],[px,y-8],[3,y-8],[3,y-2]],ink:"line-2",arrow:true,bar:edge});}
+      else if(edge){
+        const px=(per-1)*(w0+gap)+3,py=y-rowH+28;
+        // The carried chip can occupy the middle of this gap. Try above and below it without moving the ports.
+        const obstacles=items.flatMap(it=>it.k==="box"?[{x:it.x,y:it.y,w:it.w,h:it.h}]:[]);
+        let bend=y-8;
+        for(let yy=Math.max(py,y-22);yy>=py;yy--){if(!obstacles.some(r=>rectThrough([{x:px,y:py},{x:px,y:yy},{x:3,y:yy},{x:3,y:y-2}],r,0))){bend=yy;break;}}
+        items.push({k:"path",pts:[[px,py],[px,bend],[3,bend],[3,y-2]],ink:"line-2",arrow:true,bar:edge});
+      }
       // rc.2 MUST 4: only the step's place looks current; the last phase was thick and never faded, so two read as "now"
       items.push({ k: "box", x, y, w, h: 26, fill: `role:${p.role}:soft`, stroke: `role:${p.role}:line`, r: 8, cls: "stg-phase", id: `phase:${i}`, bar: { kind: "track", id: `phase:${i}`, label: p.name, role: p.role }, hot, dim: [...t.at.keys()].filter((k) => !hot.includes(k)) });
       items.push({ k: "text", x: x + w / 2, y: y + 17, s: wrap(p.name, w - 8, "sub", 1)[0], f: "sub", ink: "ink", anchor: "middle", hot, dim: [...t.at.keys()].filter((k) => !hot.includes(k)), tip: p.name });

@@ -690,7 +690,7 @@ registerBlock({
         }
         for(const shelf of shelves){for(const v of shelf.values)headerCaptions.get(v)!.y=headerCaptionH;headerCaptionH+=shelf.h+4;}
       }
-      const headerH=headerCells?Math.max(compactHeaders?18:24,headerCaptionH+6,...headerValues.map(v=>headerTurn(v)?(Math.ceil(measure(headerLabels.get(v)!,"chip")))*headerBands((x1-x0)*t.cells!/(a.b-a.a)):compactHeaders&&headerLines.get(v)!.length===1?18:headerLines.get(v)!.length*18+6)):0;
+      const headerH=headerCells?Math.max(compactHeaders?18:24,headerCaptionH+6,...headerValues.map(v=>headerTurn(v)?(Math.ceil(measure(headerLabels.get(v)!,"chip")*1.12+4))*headerBands((x1-x0)*t.cells!/(a.b-a.a)):compactHeaders&&headerLines.get(v)!.length===1?18:headerLines.get(v)!.length*18+6)):0;
       const tickValues=t.rulerNone?[]:headerCells?headerValues:ticks(a,x1-x0,inset?t.zoomTicks:t.ticks),tickSet=new Set(tickValues);
       const labelValues=inset?[...new Set([...tickValues,...(t.zoomLabels?.keys()||[])])].sort((a,b)=>a-b):tickValues;
       const tickLeading=box.narrow?14:18;
@@ -732,7 +732,11 @@ registerBlock({
       for (const v of t.rulerNone?[]:labelValues) {
         if(headerCells){
           const start=t.a+Math.floor((v-t.a)/t.cells!)*t.cells!,end=Math.min(t.b,start+t.cells!),left=X(start),width=X(end)-left,lines=headerLines.get(v)!;
-          under.push({k:"box",x:left,y:top-headerH,w:width,h:headerH,fill:"surface-2",stroke:"line",r:0,id:`${prefix}:header:${v}`,bar:{kind:"band",label:t.tickLabels.get(v)||fmt(t.ticks?v:start),track:axisId,value:v}});
+          // pass 20 (C3): a number on end thicker than its cell (a phone's 32 cells, ~8 px each) stood on the cell's side lines; such
+          // cells keep their fill and drop their outline, so the numbers read in their columns with no line through them; so do
+          // cells whose level number is wider than the cell (staggered in tiers over its neighbours: 390 px phones)
+          const bare=(headerTurn(v)?fontSize("chip")*.8+2:Math.max(...lines.map(l=>measure(l,"chip")))*1.12+2)>width; // on end or level
+          under.push({k:"box",x:left,y:top-headerH,w:width,h:headerH,fill:"surface-2",stroke:bare?"none":"line",r:0,id:`${prefix}:header:${v}`,bar:{kind:"band",label:t.tickLabels.get(v)||fmt(t.ticks?v:start),track:axisId,value:v}});
           const caption=headerCaptions.get(v);
           if(caption&&!headerTurn(v)){
             const tw=captionWidth(lines);
@@ -970,11 +974,11 @@ registerBlock({
               staggerTaken.push({line,l:mid-half,r:mid+half,from,to});
               {const baseline=staggerY+11+line*14;items.push({...captionMask(mid-measure(label,"chip")*.6,baseline,label,"surface"),from:s.from,to:s.to});
                 // a leader in the cell's ink from the cell's bottom edge down to its own word, under every word's backing
-                under.push({k:"path",pts:[[cx+cw/2,y+rowH],[cx+cw/2,baseline-Math.ceil(fontSize("chip")*.72)-1]],ink:token?`${token}:line`:"line-2",w:1,cls:"stg-time-leader",bar:{ignore:1},from:s.from,to:s.to});}
+                under.push({k:"path",pts:[[cx+cw/2,y+rowH],[cx+cw/2,baseline-Math.ceil(fontSize("chip")*.72)-3]],ink:token?`${token}:line`:"line-2",w:1,cls:"stg-time-leader",bar:{ignore:1},from:s.from,to:s.to});}
               items.push({k:"text",x:mid,y:staggerY+11+line*14,s:label,f:"chip",ink:s.soft?"ink":token?`${token}:ink`:"muted",anchor:"middle",from:s.from,to:s.to,tip:label});return;}
             if(!override&&onEnd(label,cw,s)){items.push({k:"text",x:cx+cw/2+fontSize("chip")*.35,y:y+rowH/2,s:label,f:"chip",ink:s.soft?"ink":token?`${token}:ink`:"muted",anchor:"middle",rotate:90,from:s.from,to:s.to,tip:label});return;}
             if(box.narrow&&!/^[-+]?\d+(?:\.\d+)?$/.test(label)&&widest(label)>cellWordRoom(cw)&&!s.after){
-              const first=a.a+Math.floor((cx-x0)/(x1-x0)*(a.b-a.a)/t.cells!+1e-6)*t.cells!,last=a.a+(Math.ceil((cx+cw-x0)/(x1-x0)*(a.b-a.a)/t.cells!-1e-6)-1)*t.cells!,ref=first===last?fmt(first):`${fmt(first)}–${fmt(last)}`,ink=s.soft?"ink":token?`${token}:ink`:"muted";
+              const first=t.cells?a.a+Math.floor((cx-x0)/(x1-x0)*(a.b-a.a)/t.cells+1e-6)*t.cells:s.a,last=t.cells?a.a+(Math.ceil((cx+cw-x0)/(x1-x0)*(a.b-a.a)/t.cells-1e-6)-1)*t.cells:s.b,/* pass 20: no `cells:`, the segment's own range (it read "NaN–NaN") */ref=first===last?fmt(first):`${fmt(first)}–${fmt(last)}`,ink=s.soft?"ink":token?`${token}:ink`:"muted";
               const room=cw-cellGap(cw),fits=measure(ref,"chip")+2<=room,rotate=!fits&&/^\d+$/.test(ref)&&fontSize("chip")*.8<=room&&measure(ref,"chip")<=rowH-4;
               if(fits||rotate)items.push({k:"text",x:cx+cw/2+(rotate?fontSize("chip")*.35:0),y:y+rowH/2+(rotate?0:4),s:ref,f:"chip",ink,anchor:"middle",...(rotate?{rotate:90 as const}:{}),from:s.from,to:s.to,tip:label});
               cellLegends.push({ref,label,ink,from:s.from,to:s.to});return;
@@ -1043,14 +1047,34 @@ registerBlock({
               break;}}items.push(...laterNums.flatMap(n=>n.lead?[n.lead]:[]),...laterNums.map(n=>n.mask),...laterNums.map(n=>n.word));}
         if(rangeCaptions.length){
           // each name centred under its bar (held inside the grid), on the first line free for its steps, 6 px from its neighbours; a leader in the bar's ink from the bar's bottom edge to the name, under every name's backing
-          const lead=box.narrow?14:18,taken:{line:number;l:number;r:number;from:number;to:number}[]=[];let used=0;
-          for(const cap of rangeCaptions){
-            charge("range caption packing");const lines=wrap(cap.label,x1-x0,"sub",Infinity),tw=captionWidth(lines)*1.12,half=Math.min(tw,x1-x0)/2,mid=Math.max(x0+half,Math.min(x1-half,cap.mid)),to=cap.to||box.steps;
-            const free=(k:number)=>lines.every((_,i)=>taken.every(o=>{charge("range caption lines");return o.line!==k+i||o.to<cap.from||to<o.from||o.r+6<=mid-half||mid+half+6<=o.l;}));
-            let line=0;while(!free(line))line++;
-            lines.forEach((_,i)=>taken.push({line:line+i,l:mid-half,r:mid+half,from:cap.from,to}));used=Math.max(used,line+lines.length);
-            const baseline=legendY+11+line*lead,lx=Math.max(mid-half+2,Math.min(mid+half-2,cap.mid));
-            under.push({k:"path",pts:[[lx,cap.bottom],[lx,baseline-Math.ceil(fontSize("sub")*.72)-1]],ink:cap.ink,w:1,cls:"stg-time-leader",bar:{ignore:1},from:cap.from,to:cap.to});
+          const lead=box.narrow?14:18;let used=0;
+          // pass 20 (C3, "ping" on its neighbour's leader): a name's leader runs down past the lines above its own, so it must not
+          // pass through a name placed there, nor may a name sit where an earlier, deeper name's leader runs. Packed left to right
+          // first; when that cannot keep every leader clear (within 6 lines), right to left; else left to right as before.
+          type Cap=typeof rangeCaptions[number];type Spot={cap:Cap;lines:string[];half:number;mid:number;to:number;lx:number;line:number};
+          const shape=(cap:Cap)=>{const lines=wrap(cap.label,x1-x0,"sub",Infinity),tw=captionWidth(lines)*1.12,half=Math.min(tw,x1-x0)/2,mid=Math.max(x0+half,Math.min(x1-half,cap.mid));return {cap,lines,half,mid,to:cap.to||box.steps,lx:Math.max(mid-half+2,Math.min(mid+half-2,cap.mid))};};
+          const pack=(order:Cap[],strict:boolean):Spot[]|null=>{
+            const taken:Spot[]=[];
+            for(const cap of order){
+              charge("range caption packing");const c=shape(cap);
+              const meet=(o:Spot)=>!(o.to<cap.from||c.to<o.cap.from);
+              const free=(k:number)=>taken.every(o=>{charge("range caption lines");if(!meet(o))return true;
+                const sameRow=o.line<k+c.lines.length&&k<o.line+o.lines.length;
+                if(sameRow&&!(o.mid+o.half+6<=c.mid-c.half||c.mid+c.half+6<=o.mid-o.half))return false;
+                if(!strict)return true;
+                if(o.line<k&&c.lx>o.mid-o.half-3&&c.lx<o.mid+o.half+3)return false; // my leader through a name above
+                if(o.line>k&&o.lx>c.mid-c.half-3&&o.lx<c.mid+c.half+3)return false; // a deeper name's leader through me
+                return true;});
+              let line=0;while(!free(line)){line++;if(strict&&line>6)return null;}
+              taken.push({...c,line});
+            }
+            return taken;
+          };
+          const spots=pack(rangeCaptions,true)??pack([...rangeCaptions].reverse(),true)??pack(rangeCaptions,false)!;
+          for(const {cap,lines,mid,line,lx} of spots){
+            used=Math.max(used,line+lines.length);
+            const baseline=legendY+11+line*lead;
+            under.push({k:"path",pts:[[lx,cap.bottom],[lx,baseline-Math.ceil(fontSize("sub")*.72)-3]],ink:cap.ink,w:1,cls:"stg-time-leader",bar:{ignore:1},from:cap.from,to:cap.to});
             lines.forEach((text,i)=>{items.push({...captionMask(mid-measure(text,"sub")*.56,baseline+i*lead,text,"surface"),from:cap.from,to:cap.to});items.push({k:"text",x:mid,y:baseline+i*lead,s:text,f:"sub",ink:"muted",anchor:"middle",from:cap.from,to:cap.to});});
           }
           legendY+=used*lead+(box.narrow?0:4);
@@ -1382,7 +1406,35 @@ registerBlock({
       // Marker dashes cross filled cells, while words and their backings remain above the strokes.
       const stateBackground=(it:Item)=>it.k==="box"&&!!it.cls?.split(" ").some(cls=>["stg-time-cell","stg-seg","stg-time-dot"].includes(cls));
       if(markerStrokes.length)charge("marker layers",items.length,items.length);
-      const ordered=markerStrokes.length?[...under,...items.filter(stateBackground),...markerStrokes,...items.filter(it=>!stateBackground(it))]:[...under,...items];
+      // pass 20 (C3, "the chips are still on lines"): an upright marker line breaks where a word lies across it (a row's name, a
+      // bar's word: the Format page's "previous tick" through "parcel 7 · old holder"), 2 px above and below the word
+      const span=(i:Item)=>[i.from||1,i.to||Infinity] as const; // to 0: no end
+      // each word's box, filed under the 32 px columns it spans, so a line looks only at the words near it
+      type WordBox={l:number;r:number;top:number;bot:number;from:number;to:number};const cols=new Map<number,WordBox[]>(),gapMemo=new Map<string,[number,number][]>();
+      if(markerStrokes.length)for(const t of items){if(t.k!=="text"||t.rotate)continue;charge("marker word boxes");
+        // (a word set beside the line, clear of it at its measured size, is the line's own label: the line keeps going)
+        const wd=measure(t.s,t.f),l=t.anchor==="middle"?t.x-wd/2:t.anchor==="end"?t.x-wd:t.x,[from,to]=span(t),b={l,r:l+wd,top:t.y-fontSize(t.f)*.78-2,bot:t.y+fontSize(t.f)*.25+2,from,to};
+        for(let c=Math.floor(b.l/32);c<=Math.floor(b.r/32);c++){const list=cols.get(c);if(list)list.push(b);else cols.set(c,[b]);}}
+      const breakAt=(m:Item):Item[]=>{
+        if(m.k!=="path"||m.pts.length!==2||Math.abs(m.pts[0][0]-m.pts[1][0])>.01)return [m];
+        const x=m.pts[0][0],lo=Math.min(m.pts[0][1],m.pts[1][1]),hi=Math.max(m.pts[0][1],m.pts[1][1]),[mf,mt]=span(m);
+        // lines at one place over the same steps (many markers at one time) share their gaps: each column is read once
+        const memo=`${x}|${mf}|${mt}|${lo}|${hi}`;let gaps=gapMemo.get(memo);
+        if(!gaps){gaps=[];gapMemo.set(memo,gaps);for(const b of cols.get(Math.floor(x/32))??[]){charge("marker word gaps");if(b.to<mf||mt<b.from)continue;
+          if(x>b.l&&x<b.r&&b.bot>lo&&b.top<hi)gaps.push([b.top,b.bot]);}gaps.sort((p,q)=>p[0]-q[0]);}
+        if(!gaps.length)return [m];
+        let y=lo;
+        const ys:[number,number][]=[];
+        for(const [g0,g1] of gaps){if(g0-y>=3)ys.push([y,g0]);y=Math.max(y,g1);}
+        if(hi-y>=3)ys.push([y,hi]);
+        // the piece at the line's own end (on the ruler) keeps its id and track, drawn the way it was; the others are plain
+        // strokes with ids of their own
+        const down=m.pts[1][1]>=m.pts[0][1],keep=down?ys.length-1:0,{bar:_bar,...rest}=m as Item&{bar?:unknown};
+        const pieces=ys.map(([y0,y1],n)=>{const pts=down?[[x,y0],[x,y1]]:[[x,y1],[x,y0]];return (n===keep?{...m,pts}:{...rest,...(m.id?{id:`${m.id}:${n}`}:{}),pts}) as Item;});
+        return [pieces[keep],...pieces.filter((_,n)=>n!==keep)]; // the line's own piece first, where its id was
+      };
+      const strokes=markerStrokes.flatMap(breakAt);
+      const ordered=markerStrokes.length?[...under,...items.filter(stateBackground),...strokes,...items.filter(it=>!stateBackground(it))]:[...under,...items];
       if(inset)ordered.unshift({k:"box",x:0,y:0,w,h:maxY+8,fill:a.tone?`${a.tone}:soft`:"none",stroke:a.tone?`${a.tone}:ink`:"none",r:0,cls:"stg-time-inset",id:`${prefix}:panel`,bar:{kind:"panel",id:`${prefix}:panel`,label:t.zoomBracket&&a.unit?a.unit:label,...(a.tone?{tone:a.tone}:{})}});
       return { h: maxY + 8, ...(inset&&unitHeight?{head:unitHeight}:{}), ...(!inset&&t.roomy&&t.cells?{footLeft:x0+cellGap((x1-x0)*t.cells/(a.b-a.a))/2}:{}), items: [...ordered, ...chipItems].map(it=>({...it,from:Math.max(t.from,it.from??1,inset?a.from??1:1,unitKeep.has(it)?1:waitFor),to:inset&&a.to?Math.min(it.to||Infinity,a.to):it.to})) };
     };

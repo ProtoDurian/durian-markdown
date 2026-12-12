@@ -47,6 +47,15 @@
 .chart-ann-ctl .cc-toggle{min-height:44px}
 .chart-anns ol{margin:6px 0 0;padding-left:1.4em}
 .chart-anns .ca-num{display:inline-block;min-width:1.4em;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:.8em;margin-right:.4em}
+/* pass 20 ANNOT: a tag's pointer to its value (xy/shared.ts pointTags), its dot on the value, the outline of the cell a pin marks */
+.ca-pointer{fill:none;stroke-linecap:round}
+.ca-pointer.ca-un{stroke:var(--chart-ann-line)}
+.ca-pointer.ca-un.ca-to-pin{stroke:var(--chart-ann-pin)}
+.ca-pointer-dot.ca-un.ca-to-pin{fill:var(--chart-ann-pin)}
+.ca-pointer-dot{stroke:var(--surface);stroke-width:1}
+.ca-pointer-dot.ca-un{fill:var(--chart-ann-line)}
+.ca-pointer-cell{stroke-width:2}
+.ca-pointer-cell.ca-un{stroke:var(--chart-ann-pin)}
 /* ---- xy/xy.css ---- */
 .xy-grid{stroke:var(--grid);stroke-width:1;fill:none}
 .xy-grid-x{stroke-dasharray:2 4}
@@ -61,7 +70,8 @@
 .xy-key-area{fill-opacity:.5}
 .xy-gap{opacity:0}
 .xy-heat.xy-empty{fill:none;stroke:var(--grid);stroke-dasharray:2 3}
-.xy-num.xy-on-hi{fill:var(--heat-lo)}
+.xy-num.xy-on-hi{fill:var(--heat-num-mid,var(--heat-lo))}
+.xy-num.xy-on-top{fill:var(--heat-num-top,var(--heat-lo))}
 .xy-num.xy-on-lo{fill:var(--ink)}
 .xy-sb-bar{fill:var(--es)}
 .xy-sb-bar.xy-sb-good{fill:var(--good);stroke:var(--good)}
@@ -204,12 +214,35 @@
 .kd-ibox { fill: var(--kd-tone); stroke: none; }
 .kd-median-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
 
-/* funnel: one band per stage, lighter towards the end (kd-r<percent of the tone in the band>) */
-.kd-fun { stroke: color-mix(in oklab, var(--kd-tone) 85%, var(--surface)); stroke-width: 1.2; stroke-linejoin: round; }
+/* funnel: one bar per stage, a little lighter towards the end (kd-b<percent of the shape colour in the bar>). The shape colour is the tone, darkened towards its ink where the tone alone is under 3:1 on the page
+   (light good and warn), so every bar fill and bar edge reaches 3:1 in light and dark. The ghost and the neck are soft fills on purpose; their edges (dashed, solid) are the 3:1 line that defines them. */
+.kd-fun { --kd-shape: var(--kd-tone); }
+.kd-fun.kd-t-good { --kd-shape: color-mix(in oklab, var(--good) 58%, var(--good-ink)); }
+.kd-fun.kd-t-warn { --kd-shape: color-mix(in oklab, var(--warn) 52%, var(--warn-ink)); }
+.kd-fun { stroke: var(--kd-shape); stroke-width: 1; stroke-linejoin: round; fill-opacity: 1; }
 .kd-st-name { fill: var(--ink); font-weight: 500; }
 .kd-st-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-st-share { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.kd-st-share { fill: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .kd-drop { fill: var(--bad-ink, var(--bad)); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-rise { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-conv { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-fun.kd-lost { fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); stroke: var(--kd-shape); stroke-dasharray: 3 3; pointer-events: none; }
+.kd-fun.kd-neck { stroke: var(--kd-shape); stroke-width: 1; stroke-dasharray: none; fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); } /* funnel style: the soft neck between two bars; its solid edge defines it (a fill, not a loss to be counted) */
+.kd-fun.kd-b86 { fill: color-mix(in oklab, var(--kd-shape) 86%, var(--surface)); }
+.kd-fun.kd-b87 { fill: color-mix(in oklab, var(--kd-shape) 87%, var(--surface)); }
+.kd-fun.kd-b88 { fill: color-mix(in oklab, var(--kd-shape) 88%, var(--surface)); }
+.kd-fun.kd-b89 { fill: color-mix(in oklab, var(--kd-shape) 89%, var(--surface)); }
+.kd-fun.kd-b90 { fill: color-mix(in oklab, var(--kd-shape) 90%, var(--surface)); }
+.kd-fun.kd-b91 { fill: color-mix(in oklab, var(--kd-shape) 91%, var(--surface)); }
+.kd-fun.kd-b92 { fill: color-mix(in oklab, var(--kd-shape) 92%, var(--surface)); }
+.kd-fun.kd-b93 { fill: color-mix(in oklab, var(--kd-shape) 93%, var(--surface)); }
+.kd-fun.kd-b94 { fill: color-mix(in oklab, var(--kd-shape) 94%, var(--surface)); }
+.kd-fun.kd-b95 { fill: color-mix(in oklab, var(--kd-shape) 95%, var(--surface)); }
+.kd-fun.kd-b96 { fill: color-mix(in oklab, var(--kd-shape) 96%, var(--surface)); }
+.kd-fun.kd-b97 { fill: color-mix(in oklab, var(--kd-shape) 97%, var(--surface)); }
+.kd-fun.kd-b98 { fill: color-mix(in oklab, var(--kd-shape) 98%, var(--surface)); }
+.kd-fun.kd-b99 { fill: color-mix(in oklab, var(--kd-shape) 99%, var(--surface)); }
+.kd-fun.kd-b100 { fill: color-mix(in oklab, var(--kd-shape) 100%, var(--surface)); }
 
 /* waterfall */
 .kd-wfbar { fill: color-mix(in oklab, var(--kd-tone) 86%, var(--surface)); stroke: var(--kd-tone); stroke-width: 1; }
@@ -217,29 +250,6 @@
 /* charts2: the break mark across a base bar when the axis does not start at 0 */
 .kd-wf-break { stroke: var(--surface); stroke-width: 4; fill: none; }
 .kd-wf-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-fun.kd-r24 { fill: color-mix(in oklab, var(--kd-tone) 24%, var(--surface)); }
-.kd-fun.kd-r25 { fill: color-mix(in oklab, var(--kd-tone) 25%, var(--surface)); }
-.kd-fun.kd-r26 { fill: color-mix(in oklab, var(--kd-tone) 26%, var(--surface)); }
-.kd-fun.kd-r27 { fill: color-mix(in oklab, var(--kd-tone) 27%, var(--surface)); }
-.kd-fun.kd-r28 { fill: color-mix(in oklab, var(--kd-tone) 28%, var(--surface)); }
-.kd-fun.kd-r29 { fill: color-mix(in oklab, var(--kd-tone) 29%, var(--surface)); }
-.kd-fun.kd-r30 { fill: color-mix(in oklab, var(--kd-tone) 30%, var(--surface)); }
-.kd-fun.kd-r31 { fill: color-mix(in oklab, var(--kd-tone) 31%, var(--surface)); }
-.kd-fun.kd-r32 { fill: color-mix(in oklab, var(--kd-tone) 32%, var(--surface)); }
-.kd-fun.kd-r33 { fill: color-mix(in oklab, var(--kd-tone) 33%, var(--surface)); }
-.kd-fun.kd-r34 { fill: color-mix(in oklab, var(--kd-tone) 34%, var(--surface)); }
-.kd-fun.kd-r35 { fill: color-mix(in oklab, var(--kd-tone) 35%, var(--surface)); }
-.kd-fun.kd-r36 { fill: color-mix(in oklab, var(--kd-tone) 36%, var(--surface)); }
-.kd-fun.kd-r37 { fill: color-mix(in oklab, var(--kd-tone) 37%, var(--surface)); }
-.kd-fun.kd-r38 { fill: color-mix(in oklab, var(--kd-tone) 38%, var(--surface)); }
-.kd-fun.kd-r39 { fill: color-mix(in oklab, var(--kd-tone) 39%, var(--surface)); }
-.kd-fun.kd-r40 { fill: color-mix(in oklab, var(--kd-tone) 40%, var(--surface)); }
-.kd-fun.kd-r41 { fill: color-mix(in oklab, var(--kd-tone) 41%, var(--surface)); }
-.kd-fun.kd-r42 { fill: color-mix(in oklab, var(--kd-tone) 42%, var(--surface)); }
-.kd-fun.kd-r43 { fill: color-mix(in oklab, var(--kd-tone) 43%, var(--surface)); }
-.kd-fun.kd-r44 { fill: color-mix(in oklab, var(--kd-tone) 44%, var(--surface)); }
-.kd-fun.kd-r45 { fill: color-mix(in oklab, var(--kd-tone) 45%, var(--surface)); }
-.kd-fun.kd-r46 { fill: color-mix(in oklab, var(--kd-tone) 46%, var(--surface)); }
 /* ---- kinds/tree-kinds.css ---- */
 /* tree and calendar chart kinds (treemap, sunburst, calendar): the looks a role cannot say. Page tokens only (var(--...)); every rule of fill and stroke carries !important so it also wins over a painter that sets them inline. */
 :root{--kd-empty:var(--surface-2);--kd-heat-lo:var(--surface-2)}
@@ -257,19 +267,19 @@
 .kd-t-bad{--kd-tone:var(--bad)}
 .kd-t-muted{--kd-tone:var(--faint)}
 /* treemap: a block's colour deepens one step a level; a branch with a header is a little stronger */
-.kd-tile.kd-l1{fill:color-mix(in oklab,var(--kd-tone) 23%,var(--surface))!important;stroke:none!important}
-.kd-tile.kd-l2{fill:color-mix(in oklab,var(--kd-tone) 32%,var(--surface))!important;stroke:none!important}
-.kd-tile.kd-l3{fill:color-mix(in oklab,var(--kd-tone) 41%,var(--surface))!important;stroke:none!important}
-.kd-tile.kd-l4{fill:color-mix(in oklab,var(--kd-tone) 50%,var(--surface))!important;stroke:none!important}
-.kd-tile.kd-l5{fill:color-mix(in oklab,var(--kd-tone) 59%,var(--surface))!important;stroke:none!important}
-.kd-tile.kd-head{fill:color-mix(in oklab,var(--kd-tone) 26%,var(--surface))!important}
-.kd-tn{font-weight:600;pointer-events:none}.kd-tv{font-variant-numeric:tabular-nums;pointer-events:none}
+.kd-tile.kd-l1{fill:color-mix(in oklab,var(--kd-tone) calc(23% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l2{fill:color-mix(in oklab,var(--kd-tone) calc(32% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l3{fill:color-mix(in oklab,var(--kd-tone) calc(41% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l4{fill:color-mix(in oklab,var(--kd-tone) calc(50% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l5{fill:color-mix(in oklab,var(--kd-tone) calc(59% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-head{fill:color-mix(in oklab,var(--kd-tone) calc(26% * var(--kd-kh,1)),var(--surface))!important}
+.kd-tn{font-weight:600;pointer-events:none}.kd-tv{fill:var(--kd-value-ink,var(--muted))!important;font-variant-numeric:tabular-nums;pointer-events:none}
 /* sunburst: a ring gets lighter the further out it is; words keep a halo of the page colour */
-.kd-arc.kd-r1{fill:color-mix(in oklab,var(--kd-tone) 71%,var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
-.kd-arc.kd-r2{fill:color-mix(in oklab,var(--kd-tone) 56%,var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
-.kd-arc.kd-r3{fill:color-mix(in oklab,var(--kd-tone) 41%,var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
-.kd-arc.kd-r4{fill:color-mix(in oklab,var(--kd-tone) 26%,var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
-.kd-arc.kd-r5{fill:color-mix(in oklab,var(--kd-tone) 11%,var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
+.kd-arc.kd-r1{fill:color-mix(in oklab,var(--kd-tone) calc(71% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
+.kd-arc.kd-r2{fill:color-mix(in oklab,var(--kd-tone) calc(56% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep2,var(--surface))!important;stroke-width:1px!important}
+.kd-arc.kd-r3{fill:color-mix(in oklab,var(--kd-tone) calc(41% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep3,var(--surface))!important;stroke-width:1px!important}
+.kd-arc.kd-r4{fill:color-mix(in oklab,var(--kd-tone) calc(26% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep4,var(--surface))!important;stroke-width:1px!important}
+.kd-arc.kd-r5{fill:color-mix(in oklab,var(--kd-tone) calc(11% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep5,var(--surface))!important;stroke-width:1px!important}
 .kd-an,.kd-cn{pointer-events:none}.chart-svg text.kd-an{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round} /* charts2: a solid halo that wins over `.chart-svg text { stroke: none }` (it never showed: light words on light rings read at about 2.3:1 in dark) */
 .kd-core{fill:var(--surface-2)!important;stroke:var(--line-2)!important;stroke-width:1px!important}.kd-cv{font-variant-numeric:tabular-nums;pointer-events:none}
 /* calendar: 20 steps of the tone mixed into the low colour; a day without data is dashed and empty */

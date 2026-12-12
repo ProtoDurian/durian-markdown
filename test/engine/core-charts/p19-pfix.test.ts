@@ -227,9 +227,9 @@ describe("tree and funnel charts at 390", () => {
     const top = Math.min(...tiles.map((m) => m.rect.y)), bot = Math.max(...tiles.map((m) => m.rect.y + m.rect.h));
     expect(bot - top).toBeGreaterThanOrEqual(h - 2);
   });
-  test("funnel with legend: off: 0.10.0's height, no empty band under it", () => {
+  test("funnel with legend: off: no empty band under it (a name that wraps grows its row by a line)", () => {
     const { h, b } = chart(FUNNEL);
-    expect(h).toBe(5 * 48 + 4 * 26 + 8);
+    expect(h).toBeGreaterThanOrEqual(5 * 52 + 4 * 22 + 4); expect((h - (5 * 52 + 4 * 22 + 4)) % 18).toBe(0);
     expect(b.h).toBeUndefined();
   });
   test("funnel: a stage's place for a note is its drawn band, not the whole row (a pin moved off the words went to the row's far end)", () => {
@@ -245,11 +245,12 @@ describe("tree and funnel charts at 390", () => {
 describe("histogram at 390: p50, p95 and p99 sit on their lines, in one row, with no empty band", () => {
   test("one row of tags, each one on its line; the plot starts where 0.10.0's did (one row of chips above it)", () => {
     const { b } = chart(HIST), chips = b.prims.filter((p) => p.k === "chip") as any[], lines = b.prims.filter((p) => /^ann:\d+:l$/.test(p.key)) as any[];
-    expect(chips.map((c) => c.words)).toEqual(["p50", "p95", "p99"]);
-    expect(new Set(chips.map((c) => c.y)).size).toBe(1);
+    // pass 20 ANNOT: each tag says where its line is ("p95 · 140"); the longer tags take a second row at 390 (the plot one row lower)
+    expect(chips.map((c) => c.words)).toEqual(["p50 · 76", "p95 · 140", "p99 · 194"]);
+    expect(new Set(chips.map((c) => c.y)).size).toBe(2);
     chips.forEach((c, i) => { const x = Number(/^M([-\d.]+)/.exec(lines[i].d)![1]), w = measure(c.words, "chip") * 1.25 * 1.15 + 24; expect(x).toBeGreaterThan(c.x - w / 2); expect(x).toBeLessThan(c.x + w / 2); });
     // 0.10.0: the plot's top at 51 px (title row, one 22 px row of chips): the line starts there
-    expect(Math.min(...lines.map((l) => Number(/^M[-\d.]+ ([-\d.]+)/.exec(l.d)![1])))).toBe(51);
+    expect(Math.min(...lines.map((l) => Number(/^M[-\d.]+ ([-\d.]+)/.exec(l.d)![1])))).toBe(51 + 22);
   });
 });
 

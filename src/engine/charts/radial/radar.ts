@@ -63,7 +63,15 @@ export function radarData(spec: ChartSpec, g: RadarGeom): Prim[] {
  *  spoke, so a number on the first spoke hid under it) */
 export function radarTicks(spec: ChartSpec, g: RadarGeom, ctx: DrawCtx): Prim[] {
   const half = Math.PI / g.n, prims: Prim[] = [];
-  g.ticks.slice(1).forEach((t, i) => { const [x, y] = pt(g.cx, g.cy, ((t - g.lo) / g.span) * g.R * Math.cos(half), half); prims.push({ k: "text", key: key("tick", i), x: x + 2, y: y + 4, lines: [tickText(spec, t, ctx)], font: "sub", anchor: "start", ink: "muted", cls: "ch-halo" }); });
+  // pass 20 ANNOT: a number sits just inside its ring's edge (it never sits on the ring line): its box's reach across the edge, 2 px more, in.
+  // Rings too close for that (a small radar on a phone): the outermost number sits just outside the outer ring, the others are left blank
+  // (their keys stay, a step still glides)
+  const ts = g.ticks.slice(1), edge = (t: number) => ((t - g.lo) / g.span) * g.R * Math.cos(half);
+  ts.forEach((t, i) => {
+    const words = tickText(spec, t, ctx), w = ctx.measure(words, "sub"), ext = (w / 2) * Math.abs(Math.sin(half)) + 5.5 * Math.abs(Math.cos(half)) + 2;
+    const e = edge(t), inner = edge(g.ticks[i]), fits = e - inner >= 2 * ext, last = i === ts.length - 1, r = fits ? Math.max(ext, e - ext) : e + ext, [x, y] = pt(g.cx, g.cy, r, half);
+    prims.push({ k: "text", key: key("tick", i), x, y: y + 4, lines: [fits || last ? words : ""], font: "sub", anchor: "middle", ink: "muted", cls: "ch-halo" });
+  });
   return prims;
 }
 /** the key of a radar of several series (none for one) */

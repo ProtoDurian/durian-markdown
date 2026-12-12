@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The weather part's view (format version 11): day cards or an hour line, our own icons, and a units menu the reader
 // switches on the part itself. The fence's units are only the default; a host may pass its own default (DocumentView partOptions.weather.units); the
 // reader's choice is remembered in their browser (one store, shared by every weather part on the page; storage in try/catch).
@@ -87,10 +88,10 @@ export function UnitsMenu({ spec, units, onChoose }: { spec: WxSpec; units: Unit
   return (
     <div className="wx-units" role="group" aria-label={WORDS.units} data-dh-slot="units">
       {GROUPS.filter((g) => has[g.key]).map((g) => (
-        <div key={g.key} className="wx-ug" role="group" aria-label={g.label}>
+        <SelectorRow key={g.key} className="wx-ug" role="group" aria-label={g.label}>
           <span className="wx-ul" aria-hidden="true">{g.label}</span>
           <span className="wx-seg">{g.options.map(([v, w]) => <button key={v} type="button" data-unit={`${g.key}:${v}`} aria-pressed={units[g.key] === v} onClick={() => onChoose(g.key, v)}>{w}</button>)}</span>
-        </div>
+        </SelectorRow>
       ))}
     </div>
   );

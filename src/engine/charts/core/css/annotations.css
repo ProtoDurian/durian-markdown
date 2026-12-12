@@ -18,3 +18,12 @@
 .chart-ann-ctl .cc-toggle{min-height:44px}
 .chart-anns ol{margin:6px 0 0;padding-left:1.4em}
 .chart-anns .ca-num{display:inline-block;min-width:1.4em;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:.8em;margin-right:.4em}
+/* pass 20 ANNOT: a tag's pointer to its value (xy/shared.ts pointTags), its dot on the value, the outline of the cell a pin marks */
+.ca-pointer{fill:none;stroke-linecap:round}
+.ca-pointer.ca-un{stroke:var(--chart-ann-line)}
+.ca-pointer.ca-un.ca-to-pin{stroke:var(--chart-ann-pin)}
+.ca-pointer-dot.ca-un.ca-to-pin{fill:var(--chart-ann-pin)}
+.ca-pointer-dot{stroke:var(--surface);stroke-width:1}
+.ca-pointer-dot.ca-un{fill:var(--chart-ann-line)}
+.ca-pointer-cell{stroke-width:2}
+.ca-pointer-cell.ca-un{stroke:var(--chart-ann-pin)}

@@ -10,7 +10,7 @@ import { runSql } from "./sql";
 import { sqlProblem } from "./sql-parse";
 import type { LIMITS } from "./limits";
 export interface ExploreCaps { rowsPerNode:number;searchNodes:number;tableRows:number;tableCols:number;stringCut:number }
-export interface ExploreData { lang:string;title:string;value:J;query:string;results:J[]|null;queryError:string|null;errors:DataError[];text:string;raw:string;caps:QueryCaps;display:ExploreCaps;csv?:{rows:Row[];headers:string[];options:TableOptions;sql?:{query:string;columns:string[];rows:(string|number|null)[][];total:number}};warnings?:DataError[] }
+export interface ExploreData { lang:string;title:string;value:J;query:string;results:J[]|null;queryError:string|null;errors:DataError[];text:string;raw:string;rawHl?:unknown;caps:QueryCaps;display:ExploreCaps;csv?:{rows:Row[];headers:string[];options:TableOptions;sql?:{query:string;columns:string[];rows:(string|number|null)[][];total:number}};warnings?:DataError[] }
 export const exploreCaps=(l:typeof LIMITS):QueryCaps=>({maxQueryChars:l.exploreQueryChars,readerQueryChars:l.exploreReaderQueryChars,maxDepth:l.exploreQueryDepth,maxResults:l.exploreQueryResults,regexChars:l.exploreRegexChars,regexProgram:l.exploreRegexProgram,regexRepeat:l.exploreRegexRepeat,jsonChars:l.exploreQueryJsonChars,steps:l.exploreReaderSteps,values:l.exploreReaderValues,chars:l.exploreReaderChars});
 export function readExplore(input:PartInput,ctx:PartContext):ExploreData {
  const a=input.attrs,lang=a.lang??"json",l=ctx.limits,b=ctx.budget,errors:DataError[]=[],caps=exploreCaps(l);let value:J=null,results:J[]|null=null,queryError:string|null=null;

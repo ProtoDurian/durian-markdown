@@ -104,9 +104,10 @@ describe("drawing through the core", () => {
     expect(annStart({ "annotations-on": "0" })).toBe(false); expect(annStart({})).toBe(true);
   });
   for (const w of [1000, 358]) test(`a horizontal bar chart takes a line, a band and a point, inside the chart (${w})`, () => {
-    const { ann, marks } = build(BAR(`  - { at: Tue, label: Ev }\n  - { from: Wed, to: Thu, label: Range }\n  - { y: 22, label: Goal }\n  - { y: [5, 12], label: Band }\n  - { on: Thu, label: P }\n`, "horizontal: true\n"), w);
+    const { b, ann, marks } = build(BAR(`  - { at: Tue, label: Ev }\n  - { from: Wed, to: Thu, label: Range }\n  - { y: 22, label: Goal }\n  - { y: [5, 12], label: Band }\n  - { on: Thu, label: P }\n`, "horizontal: true\n"), w);
     expect(marks.length).toBe(5);
-    expect(ann.every((p) => inside(p, w, w < 480 ? 300 : 340))).toBe(true);
+    // (pass 20: the tags now say their value, "Ev · Tue", and at 358 take a row above the plot: the chart grows by it, b.h)
+    expect(ann.every((p) => inside(p, w, b.h ?? (w < 480 ? 300 : 340)))).toBe(true);
     // the event is a horizontal line (the category axis runs down), the goal a vertical one
     const d = (k: string) => (ann.find((p) => p.key === k) as any).d as string;
     const ev = d("ann:0:l").match(/-?[\d.]+/g)!.map(Number), goal = d("ann:2:l").match(/-?[\d.]+/g)!.map(Number);
@@ -128,9 +129,10 @@ describe("drawing through the core", () => {
     const { ann, marks } = build(BAR(`  - { at: Tue, label: Ev }\n  - { from: Wed, to: Thu, label: R }\n  - { y: 25, label: G }\n`));
     // pass 19 TAGS: the Tue event's foot diamond sat on the Tue bar with "Tue" under the axis: it is left out (its line and tag stay)
     expect(ann.some((p) => p.key === "ann:0:m")).toBe(false);
-    expect(ann.map((p) => p.key)).toEqual(["ann:1:r", "ann:0:l", "ann:0:c", "ann:1:l", "ann:1:m", "ann:1:c", "ann:2:l", "ann:2:c"].sort((a, b) => ann.findIndex((p) => p.key === a) - ann.findIndex((p) => p.key === b)));
+    // pass 20 ANNOT: every tag has its pointer's keys under it, a line's or band's with its dot (the range's drawn: its tag sits a row above the plot)
+    expect(ann.map((p) => p.key)).toEqual(["ann:1:r", "ann:0:l", "ann:0:p", "ann:0:pd", "ann:0:c", "ann:1:l", "ann:1:m", "ann:1:p", "ann:1:pd", "ann:1:c", "ann:2:l", "ann:2:p", "ann:2:pd", "ann:2:c"].sort((a, b) => ann.findIndex((p) => p.key === a) - ann.findIndex((p) => p.key === b)));
     expect(marks.length).toBe(3);
-    expect(ann.every((p) => !String((p as any).cls ?? "").includes("ca-"))).toBe(true);
+    expect(ann.every((p) => !/ca-(?!pointer)/.test(String((p as any).cls ?? "")))).toBe(true); // (the new pointer has one look on every chart)
   });
 });
 

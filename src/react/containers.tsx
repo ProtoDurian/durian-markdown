@@ -1,3 +1,4 @@
+import { SelectorRow } from "../parts/kit/selector";
 // The prose containers: :::tabs, :::accordion, :::columns and :::human. Their content is any blocks, drawn by the same renderer.
 import React, { useEffect, useRef, useState } from "react";
 import { Blocks } from "./document";
@@ -10,12 +11,12 @@ export function TabsPart({ block }: { block: TabsBlock }) {
   const go = (k: number, focus: boolean) => { const n = (k + tabs.length) % tabs.length; setI(n); if (focus && typeof document !== "undefined") document.getElementById(`${tabs[n].id}-t`)?.focus(); };
   return (
     <div className="tabs">
-      <div className="tab-bar" role="tablist">
+      <SelectorRow className="tab-bar" role="tablist">
         {tabs.map((t, k) => (
           <button key={k} type="button" role="tab" id={`${t.id}-t`} aria-controls={`${t.id}-p`} aria-selected={k === i} tabIndex={k === i ? 0 : -1}
             onClick={() => setI(k)} onKeyDown={(e) => { if (e.key === "ArrowRight") { go(i + 1, true); e.preventDefault(); } if (e.key === "ArrowLeft") { go(i - 1, true); e.preventDefault(); } }}>{t.title}</button>
         ))}
-      </div>
+      </SelectorRow>
       {tabs.map((t, k) => <div key={k} role="tabpanel" className="tab-panel" id={`${t.id}-p`} aria-labelledby={`${t.id}-t`} data-title={t.title} hidden={k !== i}><Blocks blocks={t.body} /></div>)}
     </div>
   );

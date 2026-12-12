@@ -20,20 +20,23 @@ describe("explore: the raw source", () => {
     expect(data("toml", "# note\n[t]\nk = 'v'\n").raw).toBe("# note\n[t]\nk = 'v'");
     expect(data("csv", 'a,b\n1,"x, y"\n').raw).toBe('a,b\n1,"x, y"');
   });
-  test("the rich view is the default; the switch has two keyboard-reachable buttons", () => {
+  test("Raw opens first; Rich stays one keyboard-reachable button away", () => {
     const h = html(data("json", '{"a":1}'));
     expect(h).toContain('class="dx-switch"');
-    expect(h).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Rich<\/button>/);
-    expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Raw<\/button>/);
-    expect(h).toContain("dx-tree");
-    expect(h).not.toContain("dx-raw");
+    expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Rich<\/button>/);
+    expect(h).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Raw<\/button>/);
+    expect(h).not.toContain("dx-tree");
+    expect(h).toContain("dx-raw");
+    expect(h).toContain('aria-label="Copy the whole source"');
+    expect(h).not.toContain('<input');
   });
   test("the raw view: a read-only region, one numbered line each, no search, no query", () => {
     const h = renderToStaticMarkup(<RawView text={'{\n  "a": 1\n}'} lang="json" />);
     expect(h).toContain('role="region"'); expect(h).toContain('tabindex="0"'); expect(h).toContain("Raw json source, 3 lines");
     expect(h.match(/<li class="dx-raw-li">/g)?.length).toBe(3);
     expect(h).not.toMatch(/<input|dx-search|dx-q"/);
-    expect(h).toContain("&quot;a&quot;: 1");
+    expect(h.replace(/<[^>]*>/g, '')).toContain("&quot;a&quot;: 1");
+    expect(h).toContain('var(--syntax-key)'); expect(h).toContain('var(--syntax-number)');
   });
   test("a long source shows 1000 lines, then asks for more", () => {
     const h = renderToStaticMarkup(<RawView text={Array.from({ length: 2500 }, (_, i) => `line ${i}`).join("\n")} lang="csv" />);

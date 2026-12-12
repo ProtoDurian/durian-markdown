@@ -85,11 +85,11 @@ const read = (nth: number) => `(() => { const c = document.querySelectorAll(".cm
   const cs = (e, p) => getComputedStyle(e)[p];
   return { view: c.getAttribute("data-view"), switchText: sw ? [...sw.querySelectorAll("button")].map((b) => b.textContent) : null, pressed: sw ? [...sw.querySelectorAll("button")].map((b) => b.getAttribute("aria-pressed")) : null,
     cols: c.querySelectorAll("thead th.cmp-opt").length, oneRow: chips.length > 0 && new Set(chips.map((b) => Math.round(r(b).top))).size === 1,
-    sameRowAsSwitch: !!(sw && tabs) && Math.abs(r(sw).top + r(sw).height / 2 - (r(tabs).top + r(tabs).height / 2)) < 12,
+    separateRows: !!(sw && tabs) && r(tabs).top >= r(sw).bottom,
     tabsScrolls: tabs ? tabs.scrollWidth > tabs.clientWidth + 2 : null, more: tabs ? tabs.getAttribute("data-more") : null, overflowX: tabs ? cs(tabs, "overflowX") : null, wrap: tabs ? cs(tabs, "flexWrap") : null,
     switchRadius: sw ? cs(sw, "borderTopLeftRadius") : null, chipRadius: chips[0] ? cs(chips[0], "borderTopLeftRadius") : null,
     legend: [...c.querySelectorAll(".cmp-legend li")].map((l) => l.lastElementChild.textContent), pageScrollsX: document.documentElement.scrollWidth > document.documentElement.clientWidth }; })()`;
-type Seen = { view: string; switchText: string[] | null; pressed: string[] | null; cols: number; oneRow: boolean; sameRowAsSwitch: boolean; tabsScrolls: boolean | null; more: string | null; overflowX: string | null; wrap: string | null; switchRadius: string | null; chipRadius: string | null; legend: string[]; pageScrollsX: boolean };
+type Seen = { view: string; switchText: string[] | null; pressed: string[] | null; cols: number; oneRow: boolean; separateRows: boolean; tabsScrolls: boolean | null; more: string | null; overflowX: string | null; wrap: string | null; switchRadius: string | null; chipRadius: string | null; legend: string[]; pageScrollsX: boolean };
 
 describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", () => {
   test("390 px: six options do not fit, so it starts on One; the switch says All and One; the chips are one row that slides sideways with a fade", async () => {
@@ -100,14 +100,14 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     expect(s.pressed).toEqual(["false", "true"]);
     expect(s.cols).toBe(1);
     expect(s.oneRow).toBe(true);
-    expect(s.sameRowAsSwitch).toBe(true);
+    expect(s.separateRows).toBe(true);
     expect(s.wrap).toBe("nowrap");
     expect(s.overflowX).toBe("auto");
     expect(s.tabsScrolls).toBe(true);
     expect(["r", "lr"]).toContain(s.more as string);   // the pick (Kafka) is centred, so more may be hidden on both sides
     expect(s.switchRadius).not.toBe(s.chipRadius);   // the switch is a squared control; the chips are pills
     expect(s.pageScrollsX).toBe(false);
-  }, 60_000);
+  });
   test("390 px: All brings every column back (scrolling inside its box) and takes the chips away; One goes back", async () => {
     await open(390);
     const p = page!;
@@ -116,14 +116,14 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     expect(all.view).toBe("table"); expect(all.cols).toBe(6); expect(all.oneRow).toBe(false); expect(all.pressed).toEqual(["true", "false"]);
     await p.eval(`document.querySelectorAll(".cmp")[0].querySelectorAll(".cmp-switch button")[1].click()`); await p.sleep(300);
     expect((await p.eval<Seen>(read(0))).view).toBe("single");
-  }, 60_000);
+  });
   test("390 px: a chip picks the option; the chosen chip is scrolled into view; the page does not move sideways", async () => {
     await open(390);
     const p = page!;
     await p.eval(`(() => { const t = document.querySelector(".cmp-tabs"); [...t.querySelectorAll("button")].at(-1).click(); })()`); await p.sleep(900);
     const r = await p.eval<{ name: string; inView: boolean }>(`(() => { const c = document.querySelector(".cmp"), t = c.querySelector(".cmp-tabs"), b = t.querySelector('[aria-pressed="true"]'); const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); return { name: c.querySelector("thead th.cmp-opt .cmp-opt-name").textContent, inView: br.left >= tr.left - 1 && br.right <= tr.right + 1 }; })()`);
     expect(r.name).toBe("Pulsar"); expect(r.inView).toBe(true);
-  }, 60_000);
+  });
   test("390 px: two options with a short table that fits stay on All (no needless collapse); a view=single fence is kept", async () => {
     await open(390);
     const s = await page!.eval<Seen>(read(1));
@@ -135,13 +135,13 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     expect(pinned.view).toBe("single"); expect(pinned.cols).toBe(1); expect(pinned.pressed).toEqual(["false", "true"]);
     await open(1280);
     expect((await page!.eval<Seen>(read(2))).view).toBe("table");     // wide: single applies to a narrow stage only
-  }, 60_000);
-  test("M8: the All | One switch and the option chips are 44 px high on a phone", async () => {
+  });
+  test("M8: phone switch and option chips draw at 32 px with separate 44 px touch targets", async () => {
     await open(390);
-    const hs = await page!.eval<{ t: string; h: number }[]>(`[...document.querySelectorAll(".cmp")[0].querySelectorAll(".cmp-switch button, .cmp-tabs button")].map((b) => ({ t: b.textContent, h: b.getBoundingClientRect().height }))`);
+    const hs = await page!.eval<{ t: string; h: number; hit: number }[]>(`[...document.querySelectorAll(".cmp")[0].querySelectorAll(".cmp-switch button, .cmp-tabs button")].map((b) => ({ t: b.textContent, h: b.getBoundingClientRect().height, hit: parseFloat(getComputedStyle(b, '::after').height) }))`);
     expect(hs.length).toBe(8);   // All, One, and six chips
-    for (const x of hs) expect(x.h).toBeGreaterThanOrEqual(43.9);
-  }, 60_000);
+    for (const x of hs) { expect(x.h).toBe(32); expect(x.hit).toBeGreaterThanOrEqual(44); }
+  });
   test("S20: a mouse wheel slides the chip row of a narrow stage (a comparison in a column on a laptop); at the start the page scrolls", async () => {
     await open(1280);
     const p = page!;
@@ -157,16 +157,16 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     await p.eval(`(() => { const t = document.querySelectorAll(".cmp")[3].querySelector(".cmp-tabs"); t.scrollLeft = 0; })()`); await p.sleep(200);
     await p.wheel(box.x, box.y, 0, -120, 0); await p.sleep(300);
     expect(await p.eval<number>(`scrollY`)).toBeLessThan(y0);
-  }, 60_000);
+  });
   test("the legend names the symbols used: tick, half, cross, star, bar, note", async () => {
     await open(390);
     const s = await page!.eval<Seen>(read(0));
     expect(s.legend).toEqual(["Yes", "Partial", "No", "Best in this row", "Bar: the number", "Note: tap or hover"]);
-  }, 60_000);
+  });
   test("1280 px (a laptop): every option is a column, there is no switch, the legend shows", async () => {
     await open(1280);
     const s = await page!.eval<Seen>(read(0));
     expect(s.view).toBe("table"); expect(s.cols).toBe(6); expect(s.switchText).toBeNull(); expect(s.legend.length).toBe(6);
     expect(s.pageScrollsX).toBe(false);
-  }, 60_000);
+  });
 });

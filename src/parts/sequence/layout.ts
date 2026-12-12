@@ -1,7 +1,7 @@
 // The sequence's layout (format version 11): fixed numbers, pure, no browser needed, so the box is the same before and
 // after the script runs. Columns come from the participants, rows from the items; the cost is charged to the budget it is given.
 import type { Budget } from "../../core/budget";
-import { wrap as kitWrap } from "../kit/text";
+import { wrap as kitWrap, textW } from "../kit/text";
 import type { SeqItem, SeqSpec } from "./part";
 
 export const SEQ = { pitch: 132, font: 12, lh: 15, head: 46, pad: 14, actW: 8 };
@@ -78,4 +78,24 @@ export function layoutSequence(s: SeqSpec, budget?: Budget): SeqLayout {
   for (const a of found) if (a) acts.push(a);
   const headH = SEQ.head + 8;
   return { w, h: total, headH, cols, heads, rows, acts, minW: Math.ceil((w * 11) / f) };
+}
+
+/** the stretches of a lifeline that are drawn (pass 20, lane route): a lifeline stops at a note that covers it, and at a block's
+ *  label (`loop ...`, `else ...`) that its words run across, and goes on below: no line runs behind any word. The notes and labels
+ *  of every step count (a lifeline never changes between steps). */
+export function lifeSegments(L: Pick<SeqLayout, "rows" | "h">, x: number): [number, number][] {
+  const gaps: [number, number][] = [];
+  for (const r of L.rows) {
+    if (r.item.t === "note") { if (r.x1 <= x && x <= r.x2) gaps.push([r.y, r.y + r.h]); continue; }
+    if ((r.item.t === "open" || r.item.t === "else") && r.lines.length) {
+      const x0 = 12 + r.depth * 6, x1 = x0 + Math.max(...r.lines.map((l) => textW(l, SEQ.font)));
+      if (x0 - 4 <= x && x <= x1 + 4) gaps.push([r.y, r.y + r.lines.length * SEQ.lh + 4]);
+    }
+  }
+  gaps.sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const [a, b] of gaps) { if (a > at) out.push([at, a]); at = Math.max(at, b); }
+  if (at < L.h) out.push([at, L.h]);
+  return out;
 }

@@ -100,7 +100,8 @@ describe("p2: the kinds draw through the core", () => {
     const b = buildChart(d.spec, d.values, { x: 0, y: 0, w: 640, h: 320 }, at(640));
     const chips = b.prims.filter((p) => p.k === "chip" && /^ann:\d+:c$/.test(p.key)) as any[];
     expect(chips.length).toBe(3);
-    const top = Math.min(...b.prims.filter((p) => /^bin:/.test(p.key)).map((p: any) => p.rect.y));
-    for (const c of chips) expect(c.y).toBeLessThan(top);
+    // pass 20 ANNOT: the tags say their value ("p99 · 192"); one with no room in the row sits in a free spot by its line, never on a bar
+    const bins = b.prims.filter((p) => /^bin:/.test(p.key)).map((p: any) => p.rect), w = (c: any) => measure(c.words, "chip") * 1.15 + 24;
+    for (const c of chips) for (const r of bins) expect(c.x - w(c) / 2 < r.x + r.w && r.x < c.x + w(c) / 2 && c.y - 14 < r.y + r.h && r.y < c.y + 4).toBe(false);
   });
 });

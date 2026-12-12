@@ -86,9 +86,9 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     await load();
     const before = await diffState(0);
     expect(before.wrap).toBe('auto'); expect(before.label).toBe('Wrap: off'); expect(before.scroll).toBe(true); expect(before.wrapped).toBe(0);
-    const sizes = await page!.eval<number[]>('[...document.querySelectorAll(".diff")[0].querySelectorAll(".diff-wrap, .diff-seg button")].map(e=>e.getBoundingClientRect().height)');
+    const sizes = await page!.eval<{drawn:number;hit:number;slim:boolean}[]>('[...document.querySelectorAll(".diff")[0].querySelectorAll(".diff-wrap, .diff-seg button")].map(e=>({drawn:e.getBoundingClientRect().height,hit:Math.max(e.getBoundingClientRect().height,parseFloat(getComputedStyle(e,"::after").height)||0),slim:e.matches(".diff-seg button")}))');
     expect(sizes.length).toBe(3);
-    for (const h of sizes) expect(h).toBeGreaterThanOrEqual(44);
+    for (const size of sizes) { expect(size.hit).toBeGreaterThanOrEqual(44); if(size.slim)expect(size.drawn).toBe(32); }
     await tap('.diff-wrap', 0);
     const on = await diffState(0);
     expect(on.wrap).toBe('on'); expect(on.label).toBe('Wrap: on'); expect(on.pressed).toBe('true');
@@ -109,7 +109,7 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     expect((await diffState(1)).wrap).toBe('off');
     // static: no button
     expect(await page!.eval<any>('!!document.querySelectorAll(".diff")[2].querySelector(".diff-wrap, button")')).toBe(false);
-  }, 30000);
+  });
 
   test('the http part is compact and keeps everything: Copy, the sections, the fields, the tree, the status chip, Reset', async () => {
     await load();
@@ -142,5 +142,5 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     await tap('.http-reset');
     expect(await page!.eval<any>('!!document.querySelector(".http-reset")')).toBe(false);
     expect(await page!.eval<string>(`document.querySelector('.http-curl').textContent`)).toContain('dry_run=false');
-  }, 30000);
+  });
 });

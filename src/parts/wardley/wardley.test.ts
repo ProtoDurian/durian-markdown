@@ -7,6 +7,7 @@ import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
 import wardley, { hasBarePair, isDecimal, keyVals, needLine, parseWardley, wardleyLlm } from "./part";
 import { layoutWardley } from "./layout";
+import { textW } from "../kit/text";
 
 const fence = (body: string, info = 'title="T"') => `# Page\n\n\`\`\`wardley ${info}\n${body}\n\`\`\`\n`;
 const SRC = `anchor customer "Customer" visible=0.95 evolution=0.6\ncomponent cup "Cup of tea" visible=0.8 evolution=0.6\ncomponent tea "Tea" visible=0.6 evolution=0.8\ncomponent kettle "Kettle" visible=0.45 evolution=0.4\ncomponent power "Power" visible=0.1 evolution=0.85\ncustomer -> cup\ncup -> tea\ncup -> kettle\nkettle -> power\nnote "Kettles are a product now" visible=0.5 evolution=0.5\n@step Today the kettle is a product we buy.\nhighlight kettle\n@step A smart kettle moves it further to the right.\nevolve kettle 0.65 "smart kettle"`;
@@ -283,4 +284,15 @@ describe("wardley: fixtures", () => {
 test("the definition matches its folder", () => {
   expect(wardley.name).toBe("wardley");
   expect(wardley.steps).toBe(true);
+});
+
+describe("wardley: a note's words are inside its plate (pass 20)", () => {
+  const DEPLOY = 'anchor developer "Developer" visible=0.95 evolution=0.6\ncomponent deploy "Deploy service" visible=0.8 evolution=0.5\ncomponent sched "Scheduler" visible=0.45 evolution=0.4\ncomponent compute "Compute" visible=0.1 evolution=0.85\ndeveloper -> deploy\ndeploy -> sched\nsched -> compute\nnote "Compute is rented" visible=0.25 evolution=0.62\nnote "Hosting it moves the scheduler to the right and out of our hands for good" visible=0.6 evolution=0.2';
+  test("every line of a note, from 6 px in, ends 6 px clear of the plate's right edge at any width (the plate's edge ran across the 'd' of 'rented' at 311 px)", () => {
+    const spec = wm(DEPLOY);
+    for (const width of [300, 311, 320, 340, 360, 375, 390, 412, 480, 640]) {
+      const L = layoutWardley(spec, undefined, width);
+      for (const note of L.notes) for (const line of note.lines) expect(6 + textW(line, 12) * 1.04 + 6, `"${line}" at ${width}`).toBeLessThanOrEqual(note.w);
+    }
+  });
 });

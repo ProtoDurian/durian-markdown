@@ -124,7 +124,7 @@ describe("what a stage bar chart asks for", () => {
     const b = xyBuild(s, [[0.7, 1.4]], { x: 0, y: 0, w: 400, h: 300 }, ctx());
     const ticks = b.prims.filter((p) => p.k === "text" && p.key.startsWith("t:y:")).map((p) => (p as any).lines[0]);
     expect(ticks).toEqual(["0×", "0.5×", "1×", "1.5×"]);
-    expect(b.prims.some((p) => p.k === "chip" && p.words === "average")).toBe(true);
+    expect(b.prims.filter((p) => p.k === "chip").map((p) => (p as any).words)).toContain("average · 1×"); // (pass 20: a goal's words end with its value)
     expect(b.prims.some((p) => p.key === "title:chart")).toBe(true);
   });
 });

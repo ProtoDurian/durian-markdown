@@ -12,7 +12,7 @@ import { PRESETS } from "./presets/index";
 import { buildLegend, legendAt } from "./legend";
 import { legendItemsOf, type KindModel } from "./presets/partition";
 import { annotationsOf, drawAnnotations, wordBoxes, type Anchor } from "./annotations";
-import { dataObstacles, placeTags } from "../xy/shared";
+import { dataObstacles, placeTags, pointTags } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
 import type { AnyFrame, Annotation, Built, ChartModel, CoordFrame, CoreCtx, LayerOut, LegendOpts, LegendOut, Mark, PartitionFrame, Preset, Rect, Tagged } from "./types";
 
@@ -100,9 +100,11 @@ export function anchorsOf(model: ChartModel, built: Built, anns: Annotation[]): 
       out[a.on] = { ...centre(rect), rect };
     }
   } else if (kind === "treemap" || kind === "funnel") {
-    // pfix: a funnel stage is its drawn band, not the whole width of its row (a note's pin went to the row's far corner, away from the band)
+    // pfix: a funnel stage is its drawn bar, not the whole width of its row (a note's pin went to the row's far corner, away from the bar); the pin
+    // starts just past the bar's end and its ghost (the loss out to the stage before): a bar is wider than the pin's search ring, from its middle every spot was on the bar
     const band = (key: string): Rect | undefined => { const p = built.prims.find((q) => q.k === "path" && q.key === key); return p && p.k === "path" ? boxOf(p.d) : undefined; };
-    for (const m of built.marks) if ((m.kind === "tile" || m.kind === "stage") && !(m.title in out)) { const r = (m.kind === "stage" && band(m.key)) || m.rect; out[m.title] = { ...centre(r), rect: r }; }
+    const ghost = (key: string): number => { const g = band(`${key}:lost`); return g ? g.x + g.w : -Infinity; };
+    for (const m of built.marks) if ((m.kind === "tile" || m.kind === "stage") && !(m.title in out)) { const r = (m.kind === "stage" && band(m.key)) || m.rect; out[m.title] = m.kind === "stage" ? { ...centre(r), ...(m.pin ?? { x: Math.round((Math.max(r.x + r.w, ghost(m.key)) + 14) * 100) / 100 }), rect: r } : { ...centre(r), rect: r }; }
   }
   return out;
 }
@@ -119,6 +121,8 @@ export function annotate(model: ChartModel, frame: CoordFrame & { coord: "partit
   const an = drawAnnotations(frame as AnyFrame, anns, ctx, anchorsOf(model, built, anns), model.opts.annotationsOn, wordBoxes(built.prims, ctx));
   // pass 19 TAGS: a calendar's or a funnel's pin, tag or label keeps off the days and stages (a treemap's, a sunburst's mark sits on its node):
   // a calendar's with no free spot takes a row above (buildCalendar opens it), a funnel's goes to the nearest free spot beside the stages
-  const k = model.layers[0].kind, stuck = k === "calendar" || k === "funnel" ? placeTags(an, dataObstacles(built.prims, ctx), frame.plot, ctx, { row, grid: !!row }).length : 0;
+  const k = model.layers[0].kind, stuck = k === "calendar" || k === "funnel" ? placeTags(an, dataObstacles(built.prims, ctx), frame.plot, ctx, { row, grid: !!row || k === "calendar", to: an.to }).length : 0;
+  // pass 20 ANNOT: a pin or tag away from its day or node points at it (a funnel's: lane SF)
+  if (k !== "funnel") pointTags(an, ctx);
   return { prims: [...an.under, ...built.prims, ...an.over], marks: [...an.marks, ...built.marks], ...(stuck ? { stuck } : {}) };
 }

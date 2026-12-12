@@ -79,3 +79,11 @@ export function mixOklab(a: RGB, b: RGB, p: number): RGB {
   const x = oklabLin(lin(a)), y = oklabLin(lin(b));
   return fromOklab([x[0] * p + y[0] * (1 - p), x[1] * p + y[1] * (1 - p), x[2] * p + y[2] * (1 - p)]);
 }
+
+/** Light mode's own floors (0.11.0, pass 20 item C1, the owner: "Color on bright mode kinda sucks. Dark mode color is nice."). The
+ *  borders keep every limit above (15 apart, 8 colour-blind, 3:1 on the page, the stage, their own fill AND every other family's
+ *  fill: a border between two fills is the only thing that separates them, since pale fills are about 1.15:1 apart). What moved is the
+ *  fills: on a white page eight pale tints that are 10 apart need loud pastels (the old light fills sat at L 0.80 to 0.87 with
+ *  chroma to 0.126), so light leaf fills are 6 apart (2 colour-blind: the border and the heading carry the role) and calm
+ *  (L 0.88 to 0.965, chroma 0.03 to 0.09). */
+export const LIGHT_LIMITS = { ...LIMITS, fillNormal: 6, fillCvd: 2, c5c8Normal: 9, c5c8Cvd: 3.5 };

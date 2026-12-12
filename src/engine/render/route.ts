@@ -9,7 +9,10 @@
 //   in one frame, it keeps off the lines already drawn (no crossings where another way is free);
 // - it stops PORT_GAP short of each outline, so the arrowhead sits on the outline.
 // Output: an absolute SVG path (M, L, Q only), which pipeline.translatePath and the renderer's tween read.
-import type { Rect, Relation } from "../types";
+import type { Prim, Rect, Relation } from "../types";
+import { headCandidates } from "../../core/straight-head";
+import { LINE_H } from "../../core/stage-core";
+import { measureAt } from "./font";
 
 export const PORT_GAP = 3;     // a line stops this far from a shape
 export const FAN = 16;         // lines on one side sit about this far apart
@@ -155,8 +158,8 @@ function sidePairs(a: Rect, b: Rect): [Side, Side][] {
 }
 
 // ------------------------------------------------------------------ the search (more corners, when nothing simple is free)
-function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][], area: Rect): Pt[] | null {
-  const s0 = lead(pa, sa), t0 = lead(pb, sb);
+function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][], area: Rect, endLead = LEAD, fixedEnd = false): Pt[] | null {
+  const s0 = lead(pa, sa), t0 = lead(pb, sb, endLead);
   const xs = new Set<number>([s0.x, t0.x]), ys = new Set<number>([s0.y, t0.y]);
   const M = CLEAR + 8;
   for (const o of obst) { xs.add(o.x - M); xs.add(o.x + o.w + M); ys.add(o.y - M); ys.add(o.y + o.h + M); }
@@ -170,7 +173,8 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
   const dist = new Map<string, number>(), prev = new Map<string, string>();
   const q: [number, string][] = [];
   const push = (d: number, k: string) => { q.push([d, k]); };
-  const start = `${key(si, sj)}:${vert(sa) ? 1 : 0}`;
+  const directions: Side[] = ["r", "b", "l", "t"];
+  const start = `${key(si, sj)}:${fixedEnd ? directions.indexOf(sa) : vert(sa) ? 1 : 0}`;
   dist.set(start, 0); push(0, start);
   const crossCost = (p: Pt, r: Pt) => others.reduce((a, ln) => a + ln.slice(1).reduce((b, w, k) => b + (cross(p, r, ln[k], w) ? 60 : 0) + along(p, r, ln[k], w) * 3, 0), 0);
   let steps = 0;
@@ -180,6 +184,9 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
     if (d > (dist.get(k) ?? Infinity)) continue;
     const [cell, dir] = k.split(":").map(Number), i = cell % W, j = Math.floor(cell / W);
     if (i === ti && j === tj) {
+      // A fixed terminal lead cannot be reached heading away from its port: that would double back over the lead,
+      // and simplify() would erase the extra headroom. Keep signed directions for these finishing searches.
+      if (fixedEnd && NORM[directions[dir]].x * NORM[sb].x + NORM[directions[dir]].y * NORM[sb].y > 0) continue;
       const pts: Pt[] = []; let cur: string | undefined = k;
       while (cur) { const c = +cur.split(":")[0]; pts.unshift({ x: X[c % W], y: Y[Math.floor(c / W)] }); cur = prev.get(cur); }
       return simplify([pa, ...pts, pb]);
@@ -188,8 +195,9 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= Y.length) continue;
       const p = { x: X[i], y: Y[j] }, r = { x: X[ni], y: Y[nj] };
       if (!free(p, r)) continue;
-      const nd = dj !== 0 ? 1 : 0, nk = `${key(ni, nj)}:${nd}`;
-      const c = d + Math.hypot(r.x - p.x, r.y - p.y) + (nd !== dir ? 40 : 0) + crossCost(p, r);
+      const nd = fixedEnd ? di > 0 ? 0 : dj > 0 ? 1 : di < 0 ? 2 : 3 : dj !== 0 ? 1 : 0, nk = `${key(ni, nj)}:${nd}`;
+      if (fixedEnd && nd === (dir + 2) % 4) continue;
+      const c = d + Math.hypot(r.x - p.x, r.y - p.y) + ((fixedEnd ? nd % 2 !== dir % 2 : nd !== dir) ? 40 : 0) + crossCost(p, r);
       if (c < (dist.get(nk) ?? Infinity)) { dist.set(nk, c); prev.set(nk, k); push(c, nk); }
     }
   }
@@ -238,8 +246,31 @@ export function pathPoints(d: string): Pt[] {
   return out;
 }
 
+/** pass 20 (C2/C3): the points a drawn path really runs through: curves (C, Q) sampled, not cut short to their chord, so a
+ * moving dot rides on the line, a head points along its last stretch and words keep off the curve itself */
+export function curvePoints(d: string): Pt[] {
+  const out: Pt[] = [];
+  for (const m of d.matchAll(/([MLQHVCZ])([^MLQHVCZ]*)/g)) {
+    const n = m[2].trim() ? m[2].trim().split(/[\s,]+/).map(Number) : [];
+    const last = out[out.length - 1] ?? { x: 0, y: 0 };
+    if (m[1] === "M" || m[1] === "L") for (let i = 0; i + 1 < n.length; i += 2) out.push({ x: n[i], y: n[i + 1] });
+    else if (m[1] === "H") out.push({ x: n[0], y: last.y });
+    else if (m[1] === "V") out.push({ x: last.x, y: n[0] });
+    else if (m[1] === "Q" && n.length >= 4) { for (let k = 1; k <= 6; k++) { const u = k / 6, v = 1 - u; out.push({ x: v * v * last.x + 2 * v * u * n[0] + u * u * n[2], y: v * v * last.y + 2 * v * u * n[1] + u * u * n[3] }); } }
+    else if (m[1] === "C" && n.length >= 6) { for (let k = 1; k <= 16; k++) { const u = k / 16, v = 1 - u; out.push({ x: v * v * v * last.x + 3 * v * v * u * n[0] + 3 * v * u * u * n[2] + u * u * u * n[4], y: v * v * v * last.y + 3 * v * v * u * n[1] + 3 * v * u * u * n[3] + u * u * u * n[5] }); } }
+  }
+  // a sampled run that goes on in one direction (a straight C, the straight part of a curve) is one leg again: the words'
+  // spot finder looks for the longest legs
+  const pts = out.filter((p, i, a) => !i || Math.abs(p.x - a[i - 1].x) > 0.01 || Math.abs(p.y - a[i - 1].y) > 0.01), keep: Pt[] = [];
+  for (const p of pts) {
+    if (keep.length >= 2) { const a0 = keep[keep.length - 2], b0 = keep[keep.length - 1]; const c = (b0.x - a0.x) * (p.y - b0.y) - (b0.y - a0.y) * (p.x - b0.x), d = (b0.x - a0.x) * (p.x - b0.x) + (b0.y - a0.y) * (p.y - b0.y); if (d > 0 && Math.abs(c) <= 0.01 * Math.hypot(b0.x - a0.x, b0.y - a0.y) * Math.hypot(p.x - b0.x, p.y - b0.y)) { keep[keep.length - 1] = p; continue; } }
+    keep.push(p);
+  }
+  return keep;
+}
+
 /** A line from a to b around the other rects. Contract: render lane (ENGINE.md section 3). */
-export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): string {
+export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferHead = false): string {
   let others = framed.get(obstacles); if (!others) { others = []; framed.set(obstacles, others); }
   // the things in the way: not its ends, not what holds them (or is held by them), not a token's copy of an end
   const obst = obstacles.filter((o) => o !== a && o !== b && o.w > 2 && o.h > 2 && !inside(o, a) && !inside(o, b) && !inside(a, o) && !inside(b, o));
@@ -251,7 +282,8 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): strin
   if (rel.from === rel.to || (inside(a, b) && inside(b, a))) {
     // a line to itself: a small loop on its right
     const p = { x: a.x + a.w + PORT_GAP, y: cy(a) - 8 }, q = { x: a.x + a.w + PORT_GAP, y: cy(a) + 8 };
-    return roundedPath([p, { x: p.x + 22, y: p.y }, { x: q.x + 22, y: q.y }, q]);
+    const pts = [p, { x: p.x + 22, y: p.y }, { x: q.x + 22, y: q.y }, q];
+    return roundedPath(deferHead ? pts : extendHead(pts, [...obst, a], others));
   }
   const gaps = gapsBetween(a, b, obst);
   let best: { pts: Pt[]; score: number; hard: number } | null = null;
@@ -273,9 +305,69 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): strin
       if (pts) { const s = score(pts, obst, others); if (!best || s.score < best.score) best = { pts, ...s }; if (s.hard === 0) break; }
     }
   }
-  const pts = best!.pts;
+  const pts = deferHead ? best!.pts : extendHead(best!.pts, [...obst, a, b], others);
   others.push(pts);
   return roundedPath(pts);
+}
+
+function headRun(p: Pt[]): number {
+  const n = p.length, q = p[n - 1], c = p[n - 2];
+  if (n < 3) return Math.hypot(q.x - c.x, q.y - c.y);
+  const b = p[n - 3], l1 = Math.hypot(c.x - b.x, c.y - b.y), l2 = Math.hypot(q.x - c.x, q.y - c.y);
+  return l2 - Math.max(0, Math.min(RADIUS, (n === 3 ? l1 : l1 / 2) - 1, l2 - 7));
+}
+function extendHead(pts: Pt[], shapes: Rect[], others: Pt[][], find = false, startNeed = 0): Pt[] {
+  const oldRun = headRun(pts); if (oldRun >= 20 - 0.01 || pts.length < 3) return pts;
+  const original = curvePoints(roundedPath(pts));
+  const oldCross = others.map(ln => crossings(original, ln));
+  const oldAlong = (p: Pt[], ln: Pt[]) => p.slice(1).reduce((sum, q, i) => sum + ln.slice(1).reduce((s, v, j) => s + along(p[i], q, ln[j], v), 0), 0);
+  const oldNear = others.map(ln => oldAlong(original, ln));
+  const hits = shapes.map(o => original.slice(1).some((q, i) => segHits(original[i], q, o, -0.3)));
+  const safe = (candidate: Pt[]) => {
+    if (headRun(candidate) <= oldRun + 0.05 || headRun([...candidate].reverse()) < startNeed - 0.05) return false;
+    const drawn = curvePoints(roundedPath(candidate));
+    if (shapes.some((o, j) => !hits[j] && drawn.slice(1).some((q, i) => segHits(drawn[i], q, o, -0.3)))) return false;
+    return !others.some((ln, i) => crossings(drawn, ln) > oldCross[i] || oldAlong(drawn, ln) > oldNear[i] + 0.01);
+  };
+  for (const candidate of headCandidates(pts, RADIUS)) {
+    if (!safe(candidate)) continue;
+    pts = candidate; break;
+  }
+  if (find && headRun(pts) < 20 - 0.01) {
+    const side = (p: Pt, q: Pt): Side => Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? q.x > p.x ? "r" : "l" : q.y > p.y ? "b" : "t";
+    const pa = pts[0], pb = pts.at(-1)!, sa = side(pa, pts[1]), sb = side(pb, pts.at(-2)!);
+    const x = Math.min(...shapes.map(r => r.x), pa.x, pb.x) - 20, y = Math.min(...shapes.map(r => r.y), pa.y, pb.y) - 20;
+    const area = { x, y, w: Math.max(...shapes.map(r => r.x + r.w), pa.x, pb.x) + 20 - x, h: Math.max(...shapes.map(r => r.y + r.h), pa.y, pb.y) + 20 - y };
+    // A corridor may fit more than the old run but less than 20. Search the smaller terminal leads too,
+    // keeping the radius, so an obstructed L uses all the clear room instead of retaining its old 7 px stub.
+    const obst = shapes.filter(r => r.w > 0 && r.h > 0);
+    for (let endLead = 20 + RADIUS; endLead > headRun(pts) + RADIUS + 0.05; endLead--) {
+      const candidate = search(pa, sa, pb, sb, obst, others, area, endLead, true);
+      if (candidate && headRun(candidate) > headRun(pts) + 0.05 && safe(candidate)) { pts = candidate; break; }
+    }
+  }
+  return pts;
+}
+
+/** Extend only after every route has chosen its ports: an earlier line's longer tail must not make a later line
+ * choose a different port. All the frame's paths and words are now available to the same obstacle checks. */
+export function finishHeads(prims: Prim[], routes: { key: string; a: Rect; b: Rect }[], phone: boolean): void {
+  const paths = prims.filter((p): p is Extract<Prim, { k: "path" }> => p.k === "path" && (!p.fill || p.fill === "none") && !p.cls?.includes("eng-shared"));
+  const words = prims.flatMap(p => {
+    if (p.k !== "text") return [];
+    const w = Math.max(0, ...p.lines.map(s => measureAt(s, p.font, phone))), pitch = LINE_H[p.font] ?? 16;
+    return [{ x: p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y: p.y - pitch + 4, w, h: p.lines.length * pitch }];
+  });
+  const shapes = prims.flatMap(p => p.k === "box" && !p.container ? [p.rect] : []);
+  for (const r of routes) {
+    const p = paths.find(p => p.key === r.key); if (!p?.arrow) continue;
+    const pts = orth(pathPoints(p.d)); if (!pts) continue;
+    const others = paths.filter(q => q !== p).map(q => curvePoints(q.d));
+    const startNeed = p.arrow === "both" ? Math.min(20, headRun([...pts].reverse())) : 0;
+    let out = extendHead(pts, [...shapes, ...words, r.a, r.b], others, true, startNeed);
+    if (p.arrow === "both") out = extendHead([...out].reverse(), [...shapes, ...words, r.a, r.b], others, true, Math.min(20, headRun(out))).reverse();
+    if (out !== pts) p.d = roundedPath(out);
+  }
 }
 
 /** straight lines between a and b inside the span they share (x when one is above the other, y when side by side), at

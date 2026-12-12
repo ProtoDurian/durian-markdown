@@ -23,6 +23,7 @@
 .btn-play { min-width: 6.4em; }
 .btn-play { position: relative; overflow: hidden; }
 /* the time left before Play takes the next step (owner feedback 17): a thin bar along the button foot */
+.ctl-tick-mask { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .ctl-tick { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--acc); transform-origin: left; animation: dh-ctl-tick linear forwards; pointer-events: none; }
 @keyframes dh-ctl-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .ctl-tick { display: none; } }
@@ -49,7 +50,7 @@
 .ch-mark { background: rgba(255, 177, 122, .16); box-shadow: inset 3px 0 #FFB27A; }
 .ch-add { background: var(--ch-12); box-shadow: inset 3px 0 var(--good); }
 .ch-del { background: var(--ch-11); box-shadow: inset 3px 0 var(--hot); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
-.cw-error { padding: 14px 16px; color: var(--hot); font: 400 13px var(--font-mono); background: var(--term); }
+.cw-error { padding: 14px 16px; color: var(--term-hot); font: 400 13px var(--font-mono); background: var(--term); }
 
 /* ---- code walk: Code Hike slideshow with a step slider ---- */
 .cw { border: 1px solid var(--term-line); border-radius: var(--r-l); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-sm); }
@@ -67,11 +68,11 @@
 .ide { border: 1px solid var(--term-line); border-radius: var(--r-l); overflow: hidden; background: var(--term); box-shadow: var(--shadow-sm); color: var(--term-ink); }
 .ide-chrome, .term-chrome { display: flex; align-items: center; gap: 12px; background: var(--ch-22); padding: 9px 12px; border-bottom: 1px solid var(--term-line); }
 .ide-title, .term-title { font: 500 12px var(--font-mono); color: var(--term-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ide-body { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(var(--rows) * 1.6 * 13px + 96px); }
+.ide-body { display: grid; grid-template-columns: minmax(170px, 34%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(var(--rows) * 1.6 * 13px + 96px); }
 .ide-side { border-right: 1px solid var(--term-line); overflow: auto; background: var(--term-2); padding-bottom: 8px; }
 .ide-side-head { font: 600 11px var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--term-faint); padding: 10px 12px 6px; }
 .ide-side ul, .fx-list { list-style: none; margin: 0; padding: 0; }
-.ide-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--term-ink); font: 400 12.5px var(--font-mono); padding: 4px 10px 4px calc(10px + var(--d) * 14px); cursor: pointer; text-align: left; white-space: nowrap; }
+.ide-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--term-ink); font: 400 12.5px var(--font-mono); padding: 4px 10px 4px calc(10px + min(var(--d), 3) * 14px + max(var(--d) - 3, 0) * 8px); cursor: pointer; text-align: left; white-space: nowrap; }
 .ide-row:hover { background: rgba(127,135,255,.12); }
 .ide-row.is-cur { background: rgba(127,135,255,.26); }
 .ide-name { overflow: hidden; text-overflow: ellipsis; }
@@ -133,7 +134,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .fx-badge { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--font-sans); text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: var(--r-pill); margin-left: 4px; }
 .fx-badge b { font: 700 11px var(--font-mono); color: inherit; }
 .b-new { background: var(--good-soft); color: var(--good-ink); } .b-changed { background: var(--warn-soft); color: var(--warn-ink); }
-.b-removed { background: var(--bad-soft); color: var(--bad-ink); } .b-generated { background: var(--info-soft); color: var(--info-ink); } .b-conflict { background: var(--hot-soft); color: var(--hot); }
+.b-removed { background: var(--bad-soft); color: var(--bad-ink); } .b-generated { background: var(--info-soft); color: var(--info-ink); } .b-conflict { background: var(--hot-soft); color: var(--err-ink, var(--hot)); }
 .fx-row.is-removed { background: color-mix(in srgb, var(--bad-soft) 55%, transparent); }
 .fx-row.is-removed .fx-name { text-decoration: line-through; color: var(--muted); }
 .fx-note { color: var(--muted); font-size: var(--fs-xs); padding: 0 8px 4px 46px; flex-basis: 100%; }
@@ -240,6 +241,12 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 
 /* editor without tabs */
 .ide-crumbs { display: flex; align-items: center; gap: 8px; }
+/* pass 20 ANNOT: the file's name stays in view: the folders before it give way first, then the words "pinned at" (cut with …); the commit id stays whole */
+.ide-crumbs > .ide-dir { flex: 0 1000 auto; min-width: 1em; overflow: hidden; text-overflow: ellipsis; }
+.ide-crumbs > .ide-file { flex: 0 0 auto; max-width: 60%; min-width: 2em; overflow: hidden; text-overflow: ellipsis; color: var(--term-ink); }
+.ide-crumbs > .ide-pin { flex: 0 10 auto; display: flex; gap: 0.3em; white-space: nowrap; }
+.ide-pin > .ide-pin-w { flex: 0 1 auto; min-width: 0.8em; overflow: hidden; text-overflow: ellipsis; } /* (the words give way, the commit stays whole) */
+.ide-pin > .ide-sha { flex: none; }
 .ide-step-t { flex: 1; }
 
 /* ---- the caption under a stepped diagram ---- */
@@ -482,7 +489,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .scn-only3d p { margin: 0 0 8px; color: var(--muted); }
 .scn-only3d ol { margin: 0; padding-left: 22px; }
 .scn-only3d li + li { margin-top: 4px; }
-.scn-only3d li.is-cur { font-weight: 600; color: var(--acc); }
+.scn-only3d li.is-cur { font-weight: 600; color: var(--acc-text, var(--acc)); }
 
 /* candlestick key: up is a light body with a good edge, down a solid bad body (never colour alone) */
 .candle-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }

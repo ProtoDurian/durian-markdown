@@ -7,7 +7,7 @@ import type { Prim } from "../../types";
 import { KEY_GAP, LINE_PX, type Ctx } from "../xy/frame";
 import { keyOf } from "../axis";
 import { readMax, readXy, type XyModel } from "../xy/model";
-import { catTitle, dataObstacles, footMarksOff, placeTags, primBox } from "../xy/shared";
+import { catTitle, dataObstacles, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
 import type { Frame } from "../xy/frame";
 import { cartesianFrame, type CartesianIn } from "./cartesian";
@@ -107,7 +107,13 @@ export function buildCartesian(model: ChartModel, rect: Rect, ctx0: CoreCtx): Bu
   const pass = (tagRows: number) => drawCartesian(model, layers, m, mx, ctx, R0, room0, offSer, { linesOnly, totalSlots, slotsOf, extent, tagRows });
   let out = pass(0), rows = 0;
   // rows are added until every tag has a free spot: at most one per annotation (the format caps them), one row each is always free
+  // pass 20 ANNOT: a layout is better with fewer tags stuck, then fewer pointers left out (every way to the value passed another tag)
+  const lost = (o: { prims: Prim[] }) => o.prims.filter((q) => /ca-hid/.test(q.cls ?? "")).length, worse = (a: typeof out, b: typeof out) => a.stuck > b.stuck || (a.stuck === b.stuck && lost(a) > lost(b));
   while (out.stuck > 0 && rows < m.anns.length) { rows = Math.min(m.anns.length, rows + out.stuck); out = pass(rows); }
+  // (a pointer left out: one row more, kept if it gives every tag its pointer with no tag stuck)
+  if (lost(out) > 0 && rows < m.anns.length) { const o2 = pass(rows + 1); if (worse(out, o2)) { out = o2; rows++; } }
+  // then as few rows as do as well (rows added for tags stuck on an early try may be empty: never an empty band)
+  for (let r = rows - 1; r >= 0; r--) { const o2 = pass(r); if (worse(o2, out)) break; out = o2; rows = r; }
   // a stepped chart keeps the tallest step's height (ctx.keepH): a shorter step's rest is empty tag rows above its plot (each row adds ANN_ROW)
   if (ctx0.keepH !== undefined && ctx0.keepH > out.R.h + 0.5) { rows += (ctx0.keepH - out.R.h) / ANN_ROW; out = pass(rows); }
   return { prims: out.prims, marks: out.marks, ...(out.R.h > rect.h ? { h: out.R.h } : {}), ...(rows ? { tagRows: rows } : {}) };
@@ -146,9 +152,12 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
   // B1 (router pass), pass 19 TAGS: every annotation's tag keeps off the data drawn; the rows above the plot are its margin
   // pass 19 TAGS: an event line's foot diamond keeps off the bars (under the axis line, or left out)
   const obs = dataObstacles([...data, ...labels], ctx), words = f.decor.filter((q) => q.k === "text").map((q) => primBox(q, ctx)!);
+  obs.grid = dataObstacles(f.decor.filter((q) => q.k === "path" && /xy-grid/.test(q.cls ?? "")), ctx).lines;
   an.over = footMarksOff(an.over, obs, words, f.plot.y + f.plot.h, ctx);
   const aH = f.annH ?? 0, stuck = placeTags(an, obs, { x: f.plot.x, y: f.plot.y - aH, w: f.plot.w, h: f.plot.h + aH }, ctx,
-    { row: strip ?? (aH ? { top: f.plot.y - aH, rows: Math.floor(aH / ANN_ROW + 1e-6) } : undefined), grid: tagRows > 0 }).length;
+    { row: strip ?? (aH ? { top: f.plot.y - aH, rows: Math.floor(aH / ANN_ROW + 1e-6) } : undefined), grid: true, to: an.to }).length;
+  // pass 20 ANNOT: a tag that sits away from its value gets a pointer to it
+  pointTags(an, ctx);
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];

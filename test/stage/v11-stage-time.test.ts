@@ -290,7 +290,7 @@ test("a bottom ruler follows the state rows, with 16 px role dots and crossing m
   const p=layoutStage(c.model,w),axis=p.items.find(i=>i.k==='path'&&i.bar?.axis==='time-x'),dots=p.items.filter(i=>i.k==='box'&&i.cls?.includes('stg-time-dot')),mark=p.items.find(i=>i.k==='path'&&i.bar?.value===6&&i.bar?.edge);
   if(axis?.k!=='path'||mark?.k!=='path')throw Error('missing ruler or marker');const ay=axis.pts[0][1];
   expect(dots.length).toBe(2);for(const d of dots)if(d.k==='box'){expect(d.w).toBe(16);expect(d.h).toBe(16);expect(d.y+d.h).toBeLessThan(ay);expect(d.fill).toBe(`role:${d.bar!.role}:soft`);expect(d.stroke).toBe(`role:${d.bar!.role}:line`);const text=p.items.find(i=>i.k==='text'&&i.s===d.bar!.label);if(text?.k!=='text')throw Error('missing dot label');expect(text.x).toBeGreaterThan(d.x+d.w);expect(Math.abs(text.y-(d.y+d.h/2)-4)).toBeLessThan(.01);}
-  expect(mark.pts[0][1]).toBeLessThan(Math.min(...dots.map(d=>d.k==='box'?d.y:Infinity)));expect(mark.pts[1][1]).toBe(ay);
+  /* pass 20: a marker line breaks where a word lies across it; its pieces share its id */ const pieces=p.items.filter(i=>i.k==='path'&&!!mark.id&&(i.id===mark.id||i.id?.startsWith(mark.id+':')));expect(Math.min(...pieces.map(i=>i.k==='path'?Math.min(i.pts[0][1],i.pts[1][1]):Infinity))).toBeLessThan(Math.min(...dots.map(d=>d.k==='box'?d.y:Infinity)));expect(mark.pts[1][1]).toBe(ay);
   const zero=p.items.find(i=>i.k==='text'&&i.s==='0');expect(zero?.k==='text'&&zero.y>ay).toBe(true);bounded(p.items,w,p.h);
  }
  expect(compile('time: 0..8\ncells: 1 | headers\nruler: below',[]).errors.length).toBeGreaterThan(0);

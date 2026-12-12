@@ -1,4 +1,4 @@
-:root { --stacktrace-error: var(--bad); --stacktrace-app: var(--acc); --stacktrace-lib: var(--muted); --stacktrace-fold-bg: var(--surface-2); --stacktrace-code: var(--good); }
+:root { --stacktrace-error: var(--err-ink, var(--bad)); --stacktrace-app: var(--acc); --stacktrace-lib: var(--muted); --stacktrace-fold-bg: var(--surface-2); --stacktrace-code: var(--good-text, var(--good)); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --stacktrace-error: var(--bad); }
 }
@@ -33,8 +33,8 @@
 .st-gap, .st-omit { color: var(--faint); font-size: 12px; padding: 4px 12px; font-style: italic; }
 .st-detail { padding: 6px 12px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .st-raw { color: var(--ink-2); } .st-code { color: var(--stacktrace-code); background: var(--surface-2); padding: 3px 8px; border-radius: var(--r-s, 6px); }
-.st-link .coderef { border-bottom: 1px dotted var(--acc); color: var(--acc); }
-.st-err { color: var(--bad); }
+.st-link .coderef { border-bottom: 1px dotted var(--acc); color: var(--acc-text, var(--acc)); }
+.st-err { color: var(--err-ink, var(--bad)); }
 .st-link-note { margin: 0; color: var(--muted); font: italic 12px var(--font-sans); }
 
 @container (max-width: 600px) { .st { padding: 10px; } }

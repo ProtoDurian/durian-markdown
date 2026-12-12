@@ -24,7 +24,7 @@ import {
   LINE_H, PAD, measure, wrap, longestWord, parts, colon, chip, shift, expandIds, range, ID_RE, forbidden, textLines,
   blockFor, blockByOp, blockByMore, blockWords,
   setPhoneLines,
-  setPhoneFont, fontSize,
+  setPhoneFont, fontSize, HEAD_RUN,
 } from "./stage-core";
 import { oldWord, KEEP_WORDS, type WordScope } from "./stage-words"; // renamed words say the new one
 import { PHONE, phonePer, wholeAt, moreInFreeCell, headingRect, setPhone } from "./stage-phone"; // denser phone forms
@@ -458,6 +458,10 @@ const usesChannel = (p: Plan, w: number) => p.items.some((it) => it.k === "path"
 export function layoutStage(m: Model, w: number): Plan {
   return layoutWithGapMode(m, w, {});
 }
+/** pass 20 (C3 "arrow heads are bent too early"): the straight run a line keeps into a card before its head: HEAD_RUN plus the
+ * 8 px corner before it (pullHeadsBack). A phone's rows stay 10 px apart: growing the gaps a line crosses was tried and dropped
+ * (the lines that share the gap then lay on each other, wiresApart could not part them) */
+const HEAD_LEG = HEAD_RUN + 8;
 function layoutWithGapMode(m: Model, w: number, gapMode: { narrow?: boolean; clips?: boolean }): Plan {
   try {
     fellGaps.clear(); bandRoom = null;
@@ -1991,6 +1995,52 @@ let headObs: Item[] = [];
 let wordObs: (Rect & { on?: number[]; from?: number; to?: number })[] = []; // every word drawn before the connectors, card words too (sample 15)
 /** connectors of one step with the same words into one card, two or more, from one side,
  * where a lane stands between a source and the target: they come in over the cards, into the target's top, one label */
+type Seg = [[number, number], [number, number]];
+const segsOf = (pts: [number, number][]): Seg[] => pts.slice(1).map((q, i) => [pts[i], q]);
+/** do two axis-aligned stretches cross (or one run along the other within 6.5 px: their rounded corners would touch)? */
+function meetSegs(a: Seg, b: Seg): "cross" | "along" | null {
+  // round 2: an S-curved line is held as its two ends, a slanted stretch; it was read as a level one, so a line that merely
+  // shared an end point with it counted as running along it (the DNS lookup's bc->oc kept 17 px). A slanted stretch only
+  // crosses (strictly, ends excluded), never runs along.
+  const slant = (s: Seg) => Math.abs(s[0][0] - s[1][0]) >= 0.5 && Math.abs(s[0][1] - s[1][1]) >= 0.5;
+  if (slant(a) || slant(b)) {
+    const side = (p: [number, number], q: [number, number], o: [number, number]) => (q[0] - p[0]) * (o[1] - p[1]) - (q[1] - p[1]) * (o[0] - p[0]);
+    const d1 = side(b[0], b[1], a[0]), d2 = side(b[0], b[1], a[1]), d3 = side(a[0], a[1], b[0]), d4 = side(a[0], a[1], b[1]);
+    return d1 * d2 < -1e-6 && d3 * d4 < -1e-6 ? "cross" : null;
+  }
+  const av = Math.abs(a[0][0] - a[1][0]) < 0.5, bv = Math.abs(b[0][0] - b[1][0]) < 0.5;
+  const lo = (s: Seg, k: 0 | 1) => Math.min(s[0][k], s[1][k]), hi = (s: Seg, k: 0 | 1) => Math.max(s[0][k], s[1][k]);
+  if (av === bv) { const k = av ? 1 : 0, o = av ? 0 : 1; return Math.abs(a[0][o] - b[0][o]) < 6.5 && Math.min(hi(a, k), hi(b, k)) - Math.max(lo(a, k), lo(b, k)) > -2 ? "along" : null; }
+  const [v, h] = av ? [a, b] : [b, a];
+  return v[0][0] > lo(h, 0) + 0.5 && v[0][0] < hi(h, 0) - 0.5 && h[0][1] > lo(v, 1) + 0.5 && h[0][1] < hi(v, 1) - 0.5 ? "cross" : null;
+}
+/** pass 20 (C3): every rounded arrow whose last stretch is under HEAD_LEG gets its last turn moved back where blocked() allows
+ * (called on the finished drawing: engine/layouts/lanes/heads.ts straightHeads) */
+export function pullHeadsBack(items: Item[], blocked: (xa: number, ya: number, xb: number, yb: number, skip: string[], on: number[], level: boolean) => boolean, last = 64) {
+  type P = Extract<Item, { k: "path" }>;
+  const paths = items.filter((it): it is P => it.k === "path" && !!it.id?.includes(">"));
+  const stepsOf = (q: P) => q.on ?? Array.from({ length: Math.max(1, (q.to ?? last) - (q.from ?? 1) + 1) }, (_, i) => (q.from ?? 1) + i);
+  for (const P of paths) {
+    if (!(P as { arrow?: boolean }).arrow || P.curve !== "round" || P.pts.length < 4) continue;
+    const n = P.pts.length, T = P.pts[n - 1], Q1 = P.pts[n - 2], Q2 = P.pts[n - 3], Q3 = P.pts[n - 4];
+    const A: 0 | 1 = Math.abs(Q1[0] - T[0]) < 0.5 ? 1 : 0, B: 0 | 1 = A ? 0 : 1; // A: the axis of the last stretch
+    if (Math.abs(Q1[B] - T[B]) > 0.5 || Math.abs(Q2[A] - Q1[A]) > 0.5 || Math.abs(Q3[B] - Q2[B]) > 0.5) continue;
+    const len = Math.abs(T[A] - Q1[A]); if (len >= HEAD_LEG - 0.5 || len < 0.5) continue;
+    const dir = -Math.sign(T[A] - Q1[A]), was = Math.sign(Q2[A] - Q3[A]), [from, to] = P.id!.split(">"), on = stepsOf(P);
+    const rest = paths.filter((q) => q !== P && stepsOf(q).some((k) => on.includes(k)));
+    // the two stretches that move (the level before the turn, the last one): what they cross, and whether one runs along a line
+    const crossings = (pts: [number, number][]) => { let c = 0; for (const sg of segsOf(pts).slice(-2)) for (const q of rest) for (const t of segsOf(q.pts)) { const r = meetSegs(sg, t); if (r === "along") return Infinity; if (r) c++; } return c; };
+    const c0 = crossings(P.pts); if (!Number.isFinite(c0)) continue; // already along another line: leave it to the passes that part them
+    for (let d = Math.ceil(HEAD_LEG - len); d >= 2; d -= 1) {
+      const v = Q1[A] + dir * d; if (Math.sign(v - Q3[A]) !== was || Math.abs(v - Q3[A]) < 16) continue;
+      const q2: [number, number] = [...Q2], q1: [number, number] = [...Q1]; q2[A] = v; q1[A] = v;
+      if (blocked(q2[0], q2[1], q1[0], q1[1], [from], on, A === 1) || blocked(q1[0], q1[1], T[0], T[1], [to], on, A === 0)) continue;
+      const np = [...P.pts.slice(0, n - 3), q2, q1, T];
+      if (crossings(np) > c0) continue;
+      P.pts = np; break;
+    }
+  }
+}
 function fanInGroups(m: Model): Edge[][] {
   const g = new Map<string, Edge[]>();
   for (const st of m.steps) for (const e of st.edges) if (e.label && !e.tone) { const k = `${e.label}|${e.step}|${topCard(m, e.to)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(e); }

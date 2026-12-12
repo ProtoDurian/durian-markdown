@@ -22,7 +22,7 @@ import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: F
 import { atSizes, measureAt } from "./font";
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
-import { pathPoints } from "./route";
+import { curvePoints } from "./route";
 import { modelAt as sceneModelAt } from "../core/scenes";
 import { parseMarks, plainOf, runsOfLines } from "./marks";
 import { rotOf } from "../charts/rot"; // eng-stagebars: a chart word turned along a ring's radius
@@ -66,20 +66,32 @@ function blend(a: Prim, b: Prim, t: number): Prim | null {
   if (a.k !== b.k) return null;
   switch (b.k) {
     case "box": case "rect": { const ra = (a as typeof b).rect; return { ...b, rect: lerpRect(ra, b.rect, t) }; }
-    case "text": { const A = a as typeof b; if (A.lines.join("\n") !== b.lines.join("\n")) return null; return { ...b, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
-    case "chip": { const A = a as typeof b; if (A.words !== b.words) return null; return { ...b, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
+    // (an annotation's label says its value too: it glides like a chip, its words change half way; a funnel word that moves fades instead, so it never crosses a moving bar)
+    case "text": { const A = a as typeof b; if (A.lines.join("\n") !== b.lines.join("\n") && !b.key.startsWith("ann:")) return null; if (FUN_WORD.test(b.cls ?? "") && (Math.abs(A.x - b.x) > 0.5 || Math.abs(A.y - b.y) > 0.5 || A.anchor !== b.anchor)) return null; return { ...b, lines: t < 0.5 ? A.lines : b.lines, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
+    // (pass 20 ANNOT: an annotation's tag says its value, so its words change with the data: it glides, its words change half way, it never fades)
+    case "chip": { const A = a as typeof b; if (A.words !== b.words && !b.key.startsWith("ann:")) return null; return { ...b, words: t < 0.5 ? A.words : b.words, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
     case "dot": { const A = a as typeof b; return { ...b, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t), r: lerp(A.r, b.r, t) }; }
     case "path": { const d = lerpPath((a as typeof b).d, b.d, t); return d === null ? null : { ...b, d }; }
   }
 }
 type Drawn = { p: Prim; o: number; key: string };
+/** the funnel's words (names, counts, shares, step words): where they move between two looks they never travel through a shape */
+const FUN_WORD = /(^|\s)(kd-st-(name|val|share)|kd-drop|kd-rise|kd-conv)(\s|$)/;
+const numsOf = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+/** a funnel shape's box (a four-corner path of the funnel kind) */
+function shapeBox(d: string): [number, number, number, number] { const n = numsOf(d), xs = [n[0], n[2], n[3], n[5]], ys = [n[1], n[4]]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+/** a funnel word's box, a little generous (8.2 px a letter, a line 18 px tall, the baseline 12 px down) */
+function wordBox(t: Extract<Prim, { k: "text" }>, x: number, y: number): [number, number, number, number] {
+  const w = Math.max(...t.lines.map((l) => l.length)) * 8.2, x0 = t.anchor === "end" ? x - w : t.anchor === "middle" ? x - w / 2 : x;
+  return [x0, y - 13, x0 + w, y + 5 + (t.lines.length - 1) * 18];
+}
 /** the primitives at time t between frame A (step from) and frame B (step to) */
 export function tweenFrames(A: Prim[], B: Prim[], t: number): Drawn[] {
   if (t >= 1 || A === B) return B.map((p) => ({ p, o: 1, key: p.key }));
   const te = ease(t), fin = ease(clamp01((t - 0.35) / 0.65)), fout = 1 - ease(clamp01(t / 0.5));
   const byKey = new Map(A.map((p) => [p.key, p]));
   const inB = new Set(B.map((p) => p.key));
-  const out: Drawn[] = [];
+  const out: Drawn[] = [], hop: Drawn[] = [];
   // what goes fades out first, under the rest
   for (const p of A) if (!inB.has(p.key)) out.push({ p, o: fout, key: p.key + "~out" });
   for (const p of B) {
@@ -90,8 +102,17 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number): Drawn[] {
     else {
       // the words or the shape of the line changed: the old one fades out where it was going, the new one fades in
       const moved = blend({ ...a, ...(a.k === "text" || a.k === "chip" ? {} : {}) } as Prim, a, 1);
-      out.push({ p: moved ?? a, o: fout, key: p.key + "~was" }, { p, o: fin, key: p.key });
+      // a funnel word that moves between two looks does not travel: it fades out where it was (early) and in where it goes (late), the bars move in between
+      if (a.k === "text" && p.k === "text" && FUN_WORD.test(p.cls ?? "")) { const was = { p: a, o: 1 - ease(clamp01(t / 0.2)), key: p.key + "~was" }, now = { p, o: ease(clamp01((t - 0.8) / 0.2)), key: p.key }; out.push(was, now); hop.push(was, now); }
+      else out.push({ p: moved ?? a, o: fout, key: p.key + "~was" }, { p, o: fin, key: p.key });
     }
+  }
+  // and while a funnel's shapes move, a word is not seen over one (a word that would sit over a shape at this moment is not drawn)
+  const shapes = out.filter((d) => d.p.k === "path" && d.o > 0 && /^stage:\d+(:lost)?$/.test(d.p.key)).map((d) => shapeBox((d.p as Extract<Prim, { k: "path" }>).d));
+  if (shapes.length) for (const d of hop) {
+    if (d.p.k !== "text" || d.o <= 0) continue;
+    const w = wordBox(d.p, d.p.x, d.p.y);
+    if (shapes.some((b) => w[2] > b[0] + 0.5 && w[0] < b[2] - 0.5 && w[3] > b[1] + 0.5 && w[1] < b[3] - 0.5)) d.o = 0;
   }
   return out;
 }
@@ -100,8 +121,82 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number): Drawn[] {
 const frameCache = new WeakMap<Plan, Map<number, Prim[]>>();
 export function frameOf(plan: Plan, step: number): Prim[] {
   let m = frameCache.get(plan); if (!m) { m = new Map(); frameCache.set(plan, m); }
-  let f = m.get(step); if (!f) { f = stackTokens(plan.frame(step)); m.set(step, f); }
+  let f = m.get(step); if (!f) { f = chipsOffWires(touchEnds(stackTokens(plan.frame(step)), plan.rects(step)), plan.rects(step), plan.phone); m.set(step, f); }
   return f;
+}
+/** pass 20 (C2, "heads not touching their target"): a router that stops its lines a few px short of a shape (render/route.ts
+ * and the graph's PORT_GAP, 3 px) left a gap between the head and the box. Each step's frame moves an arrow's tip (and, for a
+ * two-headed arrow, its start) on to the outline it stopped short of, along the line's own end direction. Done on the step's
+ * frame with that step's rects, before any glide: the end point moves, the path keeps its commands, so a glide between two
+ * steps blends the touched ends smoothly (round 2: done at draw time against the destination's rects it snapped by 4 px
+ * mid-glide) */
+export function touchEnds(frame: Prim[], rects: Record<string, Rect>): Prim[] {
+  const things = Object.values(rects);
+  /** how far past point b, going along u, the nearest outline (not one b is inside) lies: 0.6 to 4.5 px, else 0 */
+  const reach = (b: Pt, ux: number, uy: number): number => {
+    let best = Infinity;
+    for (const r of things) {
+      if (b.x > r.x && b.x < r.x + r.w && b.y > r.y && b.y < r.y + r.h) continue; // a container the line runs inside
+      let t0 = 0, t1 = 4.5, ok = true;
+      for (const [d, lo, hi, o] of [[ux, r.x, r.x + r.w, b.x], [uy, r.y, r.y + r.h, b.y]] as const) {
+        if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) ok = false; continue; }
+        let ta = (lo - o) / d, tb = (hi - o) / d; if (ta > tb) [ta, tb] = [tb, ta];
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      }
+      if (ok && t0 <= t1 && t0 > 0.6 && t0 < best) best = t0;
+    }
+    return Number.isFinite(best) ? best - 0.4 : 0;
+  };
+  const NUMS = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+  let out: Prim[] | null = null;
+  frame.forEach((p, i) => {
+    if (p.k !== "path" || (p.arrow !== "end" && p.arrow !== "both")) return;
+    const pts = curvePoints(p.d); if (pts.length < 2) return;
+    const nums = p.d.match(NUMS); if (!nums || nums.length < 4) return;
+    let d = p.d;
+    const b = pts[pts.length - 1], a = pts[pts.length - 2], L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L) { const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, e = reach(b, ux, uy);
+      if (e > 0) { let k = 0; const n = nums.length; d = d.replace(NUMS, (m) => { k++; return k === n - 1 ? String(q2(b.x + ux * e)) : k === n ? String(q2(b.y + uy * e)) : m; }); } }
+    if (p.arrow === "both") {
+      const s0 = pts[0], s1 = pts[1], M = Math.hypot(s0.x - s1.x, s0.y - s1.y);
+      if (M) { const ux = (s0.x - s1.x) / M, uy = (s0.y - s1.y) / M, e = reach(s0, ux, uy);
+        if (e > 0) { let k = 0; d = d.replace(NUMS, (m) => { k++; return k === 1 ? String(q2(s0.x + ux * e)) : k === 2 ? String(q2(s0.y + uy * e)) : m; }); } }
+    }
+    if (d !== p.d) { out ??= frame.slice(); out[i] = { ...p, d }; }
+  });
+  return out ?? frame;
+}
+/** pass 20 (C3, "the chips are still on lines"): a thing's state chip (`is`, on its top edge) or a token chip that a line of the
+ * frame runs through slides along its thing's top edge, then along its foot, to the nearest place 2 px clear of every line and
+ * covering no word, no other chip and no other thing; with no such place it stays (the key stays the same: a glide still glides) */
+export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone: boolean): Prim[] {
+  const wires = frame.flatMap((p) => (p.k === "path" && (p.key.startsWith("rel:") || !!p.arrow) ? [curvePoints(p.d)] : []));
+  if (!wires.length) return frame;
+  type B = { x: number; y: number; w: number; h: number };
+  const hitsWire = (b: B) => wires.some((pts) => { for (let j = 1; j < pts.length; j++) { const p = pts[j - 1], q = pts[j], L = Math.hypot(q.x - p.x, q.y - p.y), k = Math.max(1, Math.ceil(L / 2)); for (let u = 0; u <= k; u++) { const x = p.x + ((q.x - p.x) * u) / k, y = p.y + ((q.y - p.y) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return true; } } return false; });
+  const meets = (a: B, b: B) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const words: B[] = frame.flatMap((q) => (q.k === "text" ? [textBox(q, phone)] : []));
+  const placed: B[] = frame.flatMap((q) => (q.k === "chip" ? [{ x: q.x, y: q.y, w: atSizes(phone, () => chipW(q.words)), h: CHIP_H }] : []));
+  let out: Prim[] | null = null;
+  frame.forEach((p, i) => {
+    if (p.k !== "chip" || !p.id || !/(^|\s)eng-(state|token)(\s|$)/.test(p.cls ?? "")) return;
+    const w = atSizes(phone, () => chipW(p.words)), me: B = { x: p.x, y: p.y, w, h: CHIP_H };
+    if (!hitsWire(me)) return;
+    const r = rects[p.id]; if (!r) return;
+    const others = placed.filter((b) => !(b.x === me.x && b.y === me.y)), things = Object.entries(rects).filter(([id, q]) => id !== p.id && !(q.x <= r.x && q.y <= r.y && q.x + q.w >= r.x + r.w && q.y + q.h >= r.y + r.h)).map(([, q]) => q);
+    const cands: B[] = [];
+    // along the top edge, then the foot (over the thing, or hanging past it by up to its own width less 8 px when the thing is
+    // narrower than the chip), then beside it
+    const lo = Math.min(r.x + 4, r.x + r.w - w + 8), hi = Math.max(r.x + r.w - w - 4, r.x - 8);
+    for (const y of [p.y, r.y + r.h - CHIP_H / 2]) for (let d = 0; d <= r.w + w; d += 4) for (const x of [p.x - d, p.x + d]) if (x >= lo && x <= hi) cands.push({ x, y, w, h: CHIP_H });
+    for (const x of [r.x + r.w + 4, r.x - w - 4]) cands.push({ x, y: r.y + r.h / 2 - CHIP_H / 2, w, h: CHIP_H });
+    cands.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
+    const ok = cands.find((c) => !hitsWire(c) && !words.some((b) => meets(c, b)) && !others.some((b) => meets(c, b)) && !things.some((b) => meets(c, b)));
+    if (!ok) return;
+    out ??= frame.slice(); out[i] = { ...p, x: ok.x, y: ok.y };
+    const k = placed.findIndex((b) => b.x === me.x && b.y === me.y); if (k >= 0) placed[k] = ok;
+  });
+  return out ?? frame;
 }
 /** render2: the camera before the stage has a plan (its width not measured yet): never a place a glide starts from */
 export const STAND_IN: Rect = { x: 0, y: 0, w: 1, h: 1 };
@@ -211,8 +306,10 @@ export function polyAt(pts: Pt[], f: number, back = 0): Pt {
   return pts[pts.length - 1];
 }
 /** where a line's words sit: beside its longest leg, off the line, clear of things when a spot is free */
-function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect } {
-  const w = measureAt(words, "sub", phone) + 6, h = 15;
+function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect } {
+  // pass 20: a send's words are drawn bold (weight 600), about 8% wider than measured: the pill is sized for them (the
+  // streams' "storm: every second" ran out of its pill)
+  const w = measureAt(words, "sub", phone) * (bold ? 1.08 : 1) + 6, h = 15;
   const legs = pts.slice(1).map((q, i) => ({ a: pts[i], b: q, l: Math.hypot(q.x - pts[i].x, q.y - pts[i].y) })).sort((p, q) => q.l - p.l);
   const spots: { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect }[] = [];
   // beside the middle of the longest legs first, then points along them, then a little further off the line; the words
@@ -222,7 +319,8 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     if (at !== 0.5 && g.l < w + 30) continue;
     const m = { x: g.a.x + (g.b.x - g.a.x) * at, y: g.a.y + (g.b.y - g.a.y) * at }, horiz = Math.abs(g.a.y - g.b.y) < Math.abs(g.a.x - g.b.x);
     if (horiz) { spots.push({ x: m.x, y: m.y - 6 - off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y - 6 - off - 11 - Q, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x, y: m.y + 15 + off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y + 4 + off - Q, w: w + 2 * P, h: h + 2 * Q } }); }
-    else { spots.push({ x: m.x + 11 + off, y: m.y + 4, anchor: "start", box: { x: m.x + 5 + off, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - 11 - off, y: m.y + 4, anchor: "end", box: { x: m.x - 5 - off - w - 2 * P, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }); }
+    // pass 20 (C2): the words sit in the middle of their pill (they had 6 px on the line's side and 12 on the other)
+    else { spots.push({ x: m.x + 5 + off + w / 2 + P, y: m.y + 4, anchor: "middle", box: { x: m.x + 5 + off, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - 5 - off - w / 2 - P, y: m.y + 4, anchor: "middle", box: { x: m.x - 5 - off - w - 2 * P, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }); }
   }
   // then spots snapped just clear of a thing's edge near the middle of the longest leg (a short line between two things
   // inside a container: the words sit just under or over the two things, or beside them)
@@ -236,18 +334,36 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
         for (const top of [r.y + r.h + 1, r.y - BH - 1]) if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
       } else {
         if (r.y >= m.y + BH / 2 || r.y + r.h <= m.y - BH / 2) continue;
-        for (const [left, anchor] of [[r.x + r.w + 1, "start"], [r.x - BW - 1, "end"]] as const) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: anchor === "start" ? left + P : left + BW - P, y: m.y + 4, anchor, box: { x: left, y: m.y - 8 - Q, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
+        for (const left of [r.x + r.w + 1, r.x - BW - 1]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4, anchor: "middle", box: { x: left, y: m.y - 8 - Q, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
       }
     }
     snaps.sort((p, q) => p.d - q.d);
     for (const x of snaps) spots.push(x.s);
   }
-  const out = (b: Rect) => (bound && (b.x < bound.x || b.y < bound.y || b.x + b.w > bound.x + bound.w || b.y + b.h > bound.y + bound.h) ? 3 : 0);
+  const out = (b: Rect) => (bound && (b.x < bound.x || b.y < bound.y || b.x + b.w > bound.x + bound.w || b.y + b.h > bound.y + bound.h) ? 5 : 0);
   // a container the words sit wholly inside is not in the way; a thing, a word or a chip they touch is
   // a big rect (a container) the words only cross the border of costs less than words or a thing they cover
-  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !within(r, b) ? n + (r.w * r.h > 6 * b.w * b.h ? 0.4 : 1) : n), 0) + out(b);
+  // pass 20 (C3): a line through the pill costs more than a word it touches (a snap beside a box could land on the line
+  // itself: the service mesh's "retry: 2" on its own line, once the line's last leg moved for a straight head)
+  const crossed = (b: Rect) => lines.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x + 1 && x < b.x + b.w - 1 && y > b.y + 1 && y < b.y + b.h - 1) return true; } return false; }));
+  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !within(r, b) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) ? 4 : 0);
   let best = spots[0], bh = Infinity;
   for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
+  // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
+  // within 36 px of it (at most 900 tried); the clearest wins, then the nearest the line (pods-nodes' "GET /cart" on a phone
+  // has a clean spot beside the lower turn)
+  if (bh > 0 && best && pts.length > 1) {
+    const BW = best.box.w, BH = best.box.h, xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const x0 = Math.min(...xs) - BW - 36, x1 = Math.max(...xs) + 36, y0 = Math.min(...ys) - BH - 36, y1 = Math.max(...ys) + 36;
+    const step = Math.max(6, Math.sqrt(((x1 - x0) * (y1 - y0)) / 900));
+    const samples: Pt[] = []; for (let j = 1; j < pts.length; j++) { const a = pts[j - 1], q = pts[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 4)); for (let u = 0; u <= n; u++) samples.push({ x: a.x + ((q.x - a.x) * u) / n, y: a.y + ((q.y - a.y) * u) / n }); }
+    const near = (b: Rect) => Math.min(...samples.map((p) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h))));
+    let bd = near(best.box); const start = bh;
+    for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
+      const box = { x, y, w: BW, h: BH }, dd = near(box); if (dd > 36 || dd < 2) continue;
+      const k = hits(box); if (k < bh || (k === bh && bh < start && dd < bd)) { bh = k; bd = dd; best = { x: x + BW / 2, y: y + Q + 11, anchor: "middle", box }; }
+    }
+  }
   return best ?? { x: 0, y: 0, anchor: "middle", box: { x: 0, y: 0, w: 0, h: 0 } };
 }
 
@@ -342,7 +458,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       // the paints sit on the group (a class there wins and the line inherits it); the width on the line itself
       const n = pal(p.role), col = wireOf(n), sw = p.width === "thin" ? "var(--lk-line-thin-w, 1.2px)" : p.width === "hot" || lit ? "var(--lk-line-hot-w, 2.2px)" : "var(--lk-line-w, 1.6px)";
       const pfill = p.fill === "soft" ? softOf(n) : p.fill === "role" ? lineOf(n) : "none";
-      const pts = p.arrow ? pathPoints(p.d) : [];
+      const pts = p.arrow ? curvePoints(p.d) : [];
       return (
         <g data-key={p.key} data-id={p.id} {...atomsOf({ ...paint(pfill, col, { dash: p.dashed ? "var(--lk-dash, 6 4)" : undefined, so: lit || p.width === "hot" ? 1 : "var(--lk-line-quiet, .92)" }), color: col, opacity: op }, join("eng-p", "stg-edge", p.cls))}>
           <path d={p.d} {...atomsOf(has(p.cls, OWN_W) ? undefined : { strokeWidth: sw }, "stg-line")} />
@@ -387,6 +503,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const labels: React.ReactNode[] = [];
   const wordBoxes = B.flatMap((q) => q.k === "text" ? [textBox(q, plan.phone)] : q.k === "chip" ? [{ x: q.x, y: q.y, w: atSizes(plan.phone, () => chipW(q.words)), h: CHIP_H }] : []);
   const placedLabels: Rect[] = [];
+  const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
   // what the reader sees: the camera's view within the scene (words placed outside it are cut on a phone)
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
@@ -394,7 +511,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
-    const s = labelSpot(pathPoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound), hot = said.has(rel.id);
+    const s = labelSpot(curvePoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound, drawnLines, said.has(rel.id)), hot = said.has(rel.id);
     placedLabels.push(s.box);
     const o = hot && forward ? ease(clamp01((t - 0.3) / 0.5)) : 1;
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{words}</text>;
@@ -413,7 +530,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const whole = wholeOf(P), blockers = things;
   const words = [...wordBoxes, ...placedLabels];
   // pass 19: the lines of this frame as points, so a say's bubble can keep off them (it is opaque: a line under it looks cut)
-  const wires: Pt[][] = []; for (const p of paths.values()) if (p.key.startsWith("rel:")) wires.push(pathPoints(p.d));
+  const wires: Pt[][] = []; for (const p of paths.values()) if (p.key.startsWith("rel:")) wires.push(curvePoints(p.d));
   const wiresThrough = (b: { x: number; y: number; w: number; h: number }) => wires.reduce((n, pts) => {
     for (let j = 1; j < pts.length; j++) { const { x: x0, y: y0 } = pts[j - 1], { x: x1, y: y1 } = pts[j], L = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(L / 4)); for (let u = 0; u <= k; u++) { const x = x0 + ((x1 - x0) * u) / k, y = y0 + ((y1 - y0) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return n + 1; } }
     return n;
@@ -421,7 +538,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   for (const [i, e] of events.entries()) {
     if (e.k === "send") {
       const p = paths.get(`rel:${e.rel}`); if (!p) continue;
-      let pts = pathPoints(p.d); const rel = m.relations[e.rel];
+      let pts = curvePoints(p.d); const rel = m.relations[e.rel];
       const back = p.arrow === "both" || (p.arrow === "end" && !(rel && e.from === rel.to && e.from !== rel.from)) ? HEAD_ROOM : 0; // eng-polish: the end that has a head
       if (rel && e.from === rel.to && e.from !== rel.from) pts = [...pts].reverse();
       const col = wireOf(pal(e.role ?? rel?.role ?? null));
@@ -532,7 +649,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
 }
 const overlapR = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** the box a text primitive's words take (measured: the stage's own widths) */
-function textBox(q: Prim & { k: "text" }, phone: boolean): Rect {
+export function textBox(q: Prim & { k: "text" }, phone: boolean): Rect {
   const w = Math.max(0, ...q.lines.map((l) => measureAt(l, q.font, phone))), pitch = LINE_H[q.font] ?? 16, top = q.y - pitch + 4;
   return { x: q.anchor === "middle" ? q.x - w / 2 : q.anchor === "end" ? q.x - w : q.x, y: top, w, h: q.lines.length * pitch };
 }

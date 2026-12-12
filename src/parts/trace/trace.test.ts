@@ -202,6 +202,21 @@ describe("trace: the drawing, read back from the markup", () => {
     for (const m of html.matchAll(/class="tr-bar" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) { expect(Number(m[1])).toBeGreaterThanOrEqual(0); expect(Number(m[1]) + Number(m[2])).toBeLessThanOrEqual(W + 0.5); }
     expect(html).not.toContain("Swipe");
   });
+  test("pass 20: no time line runs through words: on a phone a span's name line, and (phone and desktop) a span's length beside its bar", () => {
+    const s = parseTrace(src(BIG, { title: "POST /checkout" }));
+    for (const width of [360, 390, 430, 800]) {
+      const html = renderToStaticMarkup(React.createElement(TraceView, { spec: s, error: null, ui: UI.en, stage: { ...stage, width } }));
+      const names = [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)" dominant-baseline="central" class="tr-name">([^<]*)</g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), n: m[3].length }));
+      expect(names.length).toBeGreaterThan(5);
+      const lens = [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)" dominant-baseline="central" class="tr-len" text-anchor="(start|end)">([^<]*)</g)].map((m) => ({ x: m[3] === "end" ? Number(m[1]) - m[4].length * 6.9 : Number(m[1]), y: Number(m[2]), n: m[4].length }));
+      expect(lens.length).toBeGreaterThan(5);
+      if (width > 560) names.length = 0; // (desktop: the names sit left of the plot)
+      const segs = [...html.matchAll(/<line x1="([\d.]+)" x2="[\d.]+" y1="([\d.]+)" y2="([\d.]+)" class="tr-grid"/g)].map((q) => ({ x: Number(q[1]), y0: Number(q[2]), y1: Number(q[3]) }));
+      expect(segs.length).toBeGreaterThan(0);
+      for (const nm of names) for (const g of segs) expect(g.x > nm.x - 2 && g.x < nm.x + nm.n * 8 + 2 && g.y0 < nm.y + 8 && g.y1 > nm.y - 8).toBe(false);
+      for (const ln of lens) for (const g of segs) expect(g.x > ln.x - 2 && g.x < ln.x + ln.n * 6.9 + 2 && g.y0 < ln.y + 7 && g.y1 > ln.y - 7).toBe(false); // (the drawing's own 6.9 px a character)
+    }
+  });
   test("open=2 starts with the third level folded; a folded span says how many it hides", () => {
     const s = parseTrace(src(BIG, { open: "2" }));
     const html = draw(s);

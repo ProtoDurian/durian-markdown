@@ -116,7 +116,7 @@ export function layoutWardley(s: WardleySpec, budget?: Budget, width: number = W
   }
   const notes = s.notes.map((n) => {
     budget?.charge(4, 4);
-    const maxW = Math.min(150, Math.floor((w - l - r) * 0.45)), lns = wrap(n.text, maxW, WM.small, 99, budget);
+    const maxW = Math.min(150, Math.floor((w - l - r) * 0.45)), lns = wrap(n.text, maxW - 16, WM.small, 99, budget); // 6 px in at the start (the view) and as much clear at the end, and 4 more for the measure: the plate's edge was across the last letter (pass 20)
     const height = lns.length * 15 + 8, x = px(n.e), y = py(n.v), dx = maxW + 12, dy = height + 12;
     let best: { x: number; y: number; box: Box; cost: number } | undefined;
     // A note's whole plate, with a small gap, uses the same obstacles as component names. Prefer its written place.

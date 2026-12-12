@@ -106,3 +106,79 @@
 @media print { .dh-menu-host { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .dh-menu-sheet { animation: none; } }
 @media (max-width: 600px) { .dh-menu-btn:has(.dh-menu-lab) { padding: 0 12px; } .dh-menu-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+
+/* Selector sets reserve their own row, even when their toolbar has room for another set. */
+.dh-selector-line { display: block; flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+.dh-selector-line > [data-dh-selector] { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; white-space: nowrap; padding-block: 2px; }
+/* Shared flex layout is for screens; each part keeps its existing print visibility. */
+@media screen { .dh-selector-line > [data-dh-selector] { display: flex; } }
+.dh-selector-line > [data-dh-selector] > * { flex-shrink: 0; white-space: nowrap; }
+.dh-selector-line > [data-dh-selector] button, .dh-selector-line > [data-dh-selector] label { min-height: 32px; box-sizing: border-box; }
+.dh-selector-line > [data-dh-selector] button { padding-inline: 10px; font-size: 12px; }
+.dh-selector-line > .gl-dots, .dh-selector-line > .lb-dots { justify-content: flex-start; margin-inline: auto; }
+/* A step player is one row too. Its counter keeps its own width; long translations scroll as a last resort. */
+.dh-selector-line > .ctl[data-dh-selector] { width: 100%; flex-wrap: nowrap; gap: 6px; }
+.dh-selector-line > .ctl[data-dh-selector] > .btn { flex: none; min-height: 32px; padding: 4px 8px; }
+.dh-selector-line > .ctl[data-dh-selector] > .ctl-mid { order: 0; flex: 1 0 auto; min-width: max-content; }
+.dh-selector-line > .ctl[data-dh-selector] .ctl-range { flex: 1 1 80px; width: 80px; min-width: 80px; }
+.dh-selector-line > .ctl[data-dh-selector] .ctl-count { flex: none; min-width: 0; font-size: 11px; }
+.dh-selector-line > .ctl[data-dh-selector] > .btn:last-child { margin-left: 0; }
+.dh-selector-line > .ctl[data-dh-selector][data-compact] > .ctl-mid { flex: none; margin-inline: auto; }
+.dh-selector-line > .ctl[data-dh-selector][data-compact] .ctl-range, .dh-selector-line > .ctl[data-dh-selector][data-compact] .ctl-bands { display: none; }
+@media screen and (max-width: 560px) {
+ .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) > .ctl-mid { flex: none; margin-inline: auto; }
+ .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) .ctl-range, .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) .ctl-bands { display: none; }
+ .dh-selector-line > .ctl[data-dh-selector] { gap: 4px; padding: 4px 6px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn { padding-inline: 6px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn-play { min-width: 58px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn-speed { min-width: 32px; }
+}
+@container (max-width: 560px) {
+ .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) > .ctl-mid { flex: none; margin-inline: auto; }
+ .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) .ctl-range, .dh-selector-line > .ctl[data-dh-selector]:not([data-measured]) .ctl-bands { display: none; }
+ .dh-selector-line > .ctl[data-dh-selector] { gap: 4px; padding: 4px 6px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn { padding-inline: 6px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn-play { min-width: 58px; }
+ .dh-selector-line > .ctl[data-dh-selector] > .btn-speed { min-width: 32px; }
+}
+.dh-selector-line > [data-dh-selector]:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -2px; }
+[data-dh-selector][data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+[data-dh-selector][data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
+[data-dh-selector][data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+
+/* Replaced elements cannot draw a hit-area pseudo element. The wrapper paints their slim surface instead. */
+.dh-tap-field { --dh-tap-bg: var(--surface); --dh-tap-line: var(--line-2); --dh-tap-radius: var(--r-s, 8px); display: flex; flex: 1 1 0; align-items: center; min-width: 0; cursor: text; }
+.dh-tap-field > :is(input, select) { flex: 1 1 0; min-width: 0; width: 100%; }
+.dh-tap-field.is-fit { --dh-tap-radius: 6px; flex: none; cursor: pointer; }
+.dh-tap-field.is-fit > select { flex: none; width: auto; }
+.gr-find > .dh-tap-field { --dh-tap-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-line: var(--line); --dh-tap-radius: var(--ctl-radius, var(--r-pill)); }
+@media screen and (pointer: coarse) {
+ /* The scroll box owns the extra space, so overflow cannot clip a hit area or put it over data. */
+ .dh-selector-line > [data-dh-selector], .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
+ .dh-selector-line > [data-dh-selector] :is(button, label) { position: relative; overflow: visible; }
+ .dh-selector-line > [data-dh-selector] :is(button, label)::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: max(100%, 44px); transform: translateY(-50%);
+ }
+ /* Keep a segment's painted track at its original height while its scroll box reserves the touch space. */
+ .dh-selector-line:has(> :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch)) { --dh-tap-row-bg: var(--surface-2); --dh-tap-row-line: var(--line-2); --dh-tap-row-radius: var(--r-pill, 999px); display: grid; grid-template-columns: fit-content(100%); }
+ .dh-selector-line:has(> :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch))::before { content: ""; grid-area: 1 / 1; align-self: stretch; box-sizing: border-box; margin-block: 4px; background: var(--dh-tap-row-bg); border: 1px solid var(--dh-tap-row-line); border-radius: var(--dh-tap-row-radius); pointer-events: none; }
+ .dh-selector-line > :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch)[data-dh-selector] { grid-area: 1 / 1; background: transparent; border-color: transparent; }
+ .dh-selector-line:has(> .gr-seg) { --dh-tap-row-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-row-line: var(--line); --dh-tap-row-radius: var(--ctl-radius, var(--r-pill)); }
+ .dh-selector-line:has(> .seg) { --dh-tap-row-bg: transparent; justify-content: end; }
+ .dh-selector-line:has(> .diff-seg) { justify-content: start; }
+ .dh-selector-line:has(> .cmp-switch) { --dh-tap-row-bg: var(--surface-3); --dh-tap-row-radius: 10px; }
+ /* The native field itself is 44 px. A transparent label alone is not reliable: touch adjustment may choose a nearby control. */
+ .dh-tap-field { position: relative; min-height: 44px; }
+ .dh-tap-field::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 32px; box-sizing: border-box; transform: translateY(-50%); border: 1px solid var(--dh-tap-line); border-radius: var(--dh-tap-radius); background: var(--dh-tap-bg); pointer-events: none; }
+ .dh-tap-field:not(.is-fit) > input, .dh-tap-field.is-fit > select { position: relative; height: 44px; min-height: 44px; border-color: transparent; background: transparent; }
+ .dh-tap-field:not(.is-fit) > input { padding-block: 8px; }
+ .dh-tap-field.is-fit > select { appearance: none; padding: 6px 18px 6px 2px; }
+ .dh-tap-field.is-fit::after { content: ""; position: absolute; right: 7px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+ .dh-tap-field:not(.is-fit) > input:focus-visible, .dh-tap-field.is-fit > select:focus-visible { outline: none; }
+ .dh-tap-field:has(> :focus-visible)::before { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+ .dh-tap-field:has(> :disabled)::before { opacity: .55; }
+}
+
+/* Source on a data surface follows the same semantic palette as the surrounding part. */
+:root { --syntax-key: var(--c2-ink); --syntax-string: var(--good-ink); --syntax-number: var(--c5-ink); --syntax-keyword: var(--c4-ink); --syntax-function: var(--hot-ink); --syntax-comment: var(--muted); }
+.dh-syntax { --ch-1: var(--syntax-comment); --ch-2: var(--syntax-number); --ch-3: var(--syntax-key); --ch-4: var(--ink); --ch-5: var(--syntax-function); --ch-6: var(--syntax-key); --ch-7: var(--syntax-keyword); --ch-8: var(--syntax-string); }

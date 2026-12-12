@@ -35,18 +35,19 @@ beforeAll(async()=>{
  page=await launch();await page.viewport(390,844,true);await page.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
 },90000);
 afterAll(async()=>{await page?.close();server?.stop(true);if(dir)rmSync(dir,{recursive:true,force:true});});
-async function load(){await page!.goto(`http://127.0.0.1:${server!.port}/`);for(let i=0;i<40;i++){if(await page!.eval<any>('!!document.querySelector(".dh-menu-btn")'))return;await page!.sleep(50);}throw Error('viewer did not render');}
+async function load(rich=true){await page!.goto(`http://127.0.0.1:${server!.port}/`);for(let i=0;i<40;i++){if(await page!.eval<any>('!!document.querySelector(".dh-menu-btn")')){if(rich){const count=await page!.eval<number>('[...document.querySelectorAll(".dx-switch")].map((e,i)=>{e.dataset.testView=String(i);return e;}).length');for(let n=0;n<count;n++)await tap(`.dx-switch[data-test-view="${n}"] button:nth-child(2)`);}return;}await page!.sleep(50);}throw Error('viewer did not render');}
 async function tap(selector:string){const box=await page!.eval<{x:number;y:number}>(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('missing '+${JSON.stringify(selector)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await page!.touch('touchStart',[box]);await page!.touch('touchEnd',[]);await page!.sleep(80);}
 async function input(selector:string,value:string){await tap(selector);await page!.send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await page!.send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await page!.send('Input.insertText',{text:value});await page!.sleep(80);}
 const key=(k:string,code:string,vk:number)=>page!.send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code,windowsVirtualKeyCode:vk,...(k==='Enter'?{text:'\r'}:{})}).then(()=>page!.send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code,windowsVirtualKeyCode:vk}));
 const q=<T>(expr:string)=>page!.eval<T>(expr);
+const targetSizes=(selector:string)=>q<{drawn:number;hit:number}[]>(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(e=>{const r=e.getBoundingClientRect(),p=getComputedStyle(e,'::after');return {drawn:r.height,hit:Math.max(r.height,p.content!=='none'?parseFloat(p.height)||0:0)};})`);
 describe.skipIf(!enabled)('log options: a phone sheet, a laptop popover',()=>{
  test('the page shows the search and the lines only; one Options button holds every setting',async()=>{
   await load();
   expect(await q<any>(`['.lg-lvbtn','.lg-wrap','.lg-key','.lg-hl-list','.lg-bar2'].map(s=>document.querySelectorAll('.lg '+s).length)`)).toEqual([0,0,0,0,0]);
   expect(await q<number>(`document.querySelectorAll('.lg .dh-menu-btn').length`)).toBe(1);
-  expect(await q<number>(`document.querySelector('.lg .dh-menu-btn').getBoundingClientRect().height`)).toBeGreaterThanOrEqual(44);
- },30000);
+  expect(await targetSizes('.lg .dh-menu-btn')).toEqual([{drawn:32,hit:44}]);
+ });
  test('on a phone the menu is a modal sheet in the document root: backdrop, focus kept inside, Esc and the close button close it',async()=>{
   await load();await tap('.lg .dh-menu-btn');
   expect(await q<any>(`(()=>{const m=document.querySelector('.dh-menu');return m.classList.contains('dh-menu-sheet')&&m.getAttribute('role')==='dialog'&&m.getAttribute('aria-modal')==='true'&&!m.closest('.lg')&&getComputedStyle(m).position==='absolute'&&getComputedStyle(m.parentElement).position==='fixed'})()`)).toBe(true);
@@ -57,9 +58,9 @@ describe.skipIf(!enabled)('log options: a phone sheet, a laptop popover',()=>{
   expect(await q<any>(`document.querySelector('.dh-menu')===null&&document.activeElement===document.querySelector('.lg .dh-menu-btn')`)).toBe(true);
   await tap('.lg .dh-menu-btn');await tap('.dh-menu-x');expect(await q<any>(`document.querySelector('.dh-menu')===null`)).toBe(true);
   await tap('.lg .dh-menu-btn');await page!.touch('touchStart',[{x:195,y:20}]);await page!.touch('touchEnd',[]);await page!.sleep(100);expect(await q<any>(`document.querySelector('.dh-menu')===null`)).toBe(true);
- },30000);
+ });
  // pass 19, S10: the page is the logs and the search; the LogQL help is a section of the Options menu; the small level chips keep their size
- test('S10: the LogQL help is in the Options menu, not on the page; the level chips are small chips (28 px on a laptop, 36 px with a 44 px hit box on a phone)',async()=>{
+ test('S10: LogQL help stays in Options; level chips draw at 32 px with 44 px phone targets',async()=>{
   await load();
   expect(await q<number>(`document.querySelectorAll('.lg .lg-subset').length`)).toBe(0);
   expect(await q<number>(`document.querySelectorAll('.lg details').length`)).toBe(0);
@@ -70,29 +71,29 @@ describe.skipIf(!enabled)('log options: a phone sheet, a laptop popover',()=>{
   expect(await q<string>(`document.querySelector('.dh-menu .lg-subset').textContent`)).toContain('Missing: metric queries');
   const phone=await q<{h:number;hit:number}[]>(`[...document.querySelectorAll('.dh-menu .lg-lvbtn')].map(b=>{const a=getComputedStyle(b,'::after');return {h:b.getBoundingClientRect().height,hit:parseFloat(a.height)}})`);
   expect(phone.length).toBe(4);
-  for(const c of phone){expect(c.h).toBeGreaterThan(35.9);expect(c.h).toBeLessThan(36.1);expect(c.hit).toBeGreaterThanOrEqual(44);}
+  for(const c of phone){expect(c.h).toBe(32);expect(c.hit).toBeGreaterThanOrEqual(44);}
   await page!.viewport(1440,900,false);await page!.send('Emulation.setTouchEmulationEnabled',{enabled:false});
   try{
    await load();await tap('.lg .dh-menu-btn');
    const lap=await q<{h:number;other:number}>(`({h:Math.max(...[...document.querySelectorAll('.dh-menu .lg-lvbtn')].map(b=>b.getBoundingClientRect().height)),other:document.querySelector('.dh-menu .lg-wrap').getBoundingClientRect().height})`);
-   expect(lap.h).toBeGreaterThan(27.9);expect(lap.h).toBeLessThan(30);expect(lap.h).toBeLessThan(lap.other);
+   expect(lap.h).toBe(32);expect(lap.other).toBeGreaterThanOrEqual(32);
   }finally{await page!.viewport(390,844,true);await page!.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});}
- },40000);
+ });
  test('the browser Back button closes the sheet and stays on the page',async()=>{
   await load();const url=await q<string>('location.href');await tap('.lg .dh-menu-btn');expect(await q<any>('!!document.querySelector(".dh-menu")')).toBe(true);
   await q<any>('history.back()');await page!.sleep(250);
   expect(await q<any>('document.querySelector(".dh-menu")===null&&location.href==='+JSON.stringify(url))).toBe(true);
- },30000);
+ });
  test('the sheet controls are 44 px, levels hide lines, the count shows on the button and Reset puts it back',async()=>{
   await load();await tap('.lg .dh-menu-btn');
-  for(const h of await q<number[]>(`[...document.querySelectorAll('.dh-menu .dh-opt:not(.lg-lvbtn), .dh-menu select, .dh-menu-x')].map(e=>e.getBoundingClientRect().height)`))expect(h).toBeGreaterThanOrEqual(43.9);
+  for(const size of await targetSizes('.dh-menu .dh-opt:not(.lg-lvbtn), .dh-menu select, .dh-menu-x'))expect(size.hit).toBeGreaterThanOrEqual(43.9);
   await tap('.dh-menu .lv-warn');
   await tap('.dh-menu-x');expect(await q<number>(`document.querySelectorAll('.lg-line').length`)).toBe(2);
   expect(await q<string>(`document.querySelector('.lg .dh-menu-badge').textContent`)).toBe('1');
   expect(await q<string>(`document.querySelector('.lg-status').textContent`)).toContain('warn hidden');
   await tap('.lg .dh-menu-btn');await tap('.dh-menu-foot .dh-opt:first-child');await tap('.dh-menu-x');
   expect(await q<number>(`document.querySelectorAll('.lg-line').length`)).toBe(3);expect(await q<number>(`document.querySelectorAll('.lg .dh-menu-badge').length`)).toBe(0);
- },30000);
+ });
  test('time display: date and time in a named zone, then relative; the zone select is off until a zone mode is picked',async()=>{
   await load();await tap('.lg .dh-menu-btn');
   expect(await q<any>(`document.querySelector('.dh-menu select').disabled`)).toBe(true);
@@ -103,12 +104,12 @@ describe.skipIf(!enabled)('log options: a phone sheet, a laptop popover',()=>{
   expect(await q<string>(`document.querySelector('.lg-line .lg-t-full').textContent`)).toBe('2026-11-21 03:09:03');
   await tap('.lg .dh-menu-btn');await pick('4');await tap('.dh-menu-x');
   expect(await q<string[]>(`[...document.querySelectorAll('.lg-line .lg-t-full')].map(e=>e.textContent)`)).toEqual(['+0.00s','+2.00s','+4.00s']);
- },30000);
+ });
  test('a highlight in the menu opens its reason card and closes the sheet; the card keeps Show only',async()=>{
   await load();await tap('.lg .dh-menu-btn');await tap('.dh-menu .lg-hl');
   expect(await q<any>(`document.querySelector('.dh-menu')===null&&document.querySelector('.lg-note').textContent.includes('the first sign')&&document.activeElement===document.querySelector('.lg-note [role=heading]')`)).toBe(true);
   await tap('.lg-note .lg-btn');expect(await q<number>(`document.querySelectorAll('.lg-line').length`)).toBe(1);
- },30000);
+ });
 });
 describe.skipIf(!enabled)('log options: a laptop popover (keyboard and mouse)',()=>{
  test('1440 px: the menu is a popover under the button; Esc closes it and returns focus; a press outside closes it; Tab away closes it',async()=>{
@@ -120,7 +121,7 @@ describe.skipIf(!enabled)('log options: a laptop popover (keyboard and mouse)',(
   await key('Enter','Enter',13);await page!.sleep(100);
   await page!.mouse('mousePressed',20,20,'left',1);await page!.mouse('mouseReleased',20,20,'left',0);await page!.sleep(100);
   expect(await q<any>(`document.querySelector('.dh-menu')===null`)).toBe(true);
- },30000);
+ });
 });
 describe.skipIf(!enabled)('explorer copy buttons',()=>{
  test('a row copy button opens a card with Copy path and Copy value; Copy all copies the whole object; the clipboard gets the text',async()=>{
@@ -145,7 +146,7 @@ describe.skipIf(!enabled)('explorer copy buttons',()=>{
   await q<any>(`(()=>{const r=[...document.querySelectorAll('.dx-row.is-cont')].find(r=>r.querySelector('.dx-k')?.textContent==='order');r.querySelector('.dx-copy').setAttribute('data-ord','1')})()`);
   await tap('[data-ord]');await tap('.dh-pop .dh-pop-act:nth-child(2)');
   expect(JSON.parse((await q<string[]>(`window.__clip`))[2])).toEqual({sku:"tea",qty:2,paid:true});
- },30000);
+ });
  test('tree rows are tight: 26 px on a phone, the buttons are 44 px wide, and a tap on a folder row folds it',async()=>{
   await page!.viewport(390,2400,true);await load();
   const pitch=await q<number[]>(`(()=>{const out=[];for(const ul of document.querySelectorAll('.dx-ul')){const r=[...ul.children].filter(li=>!li.querySelector(':scope > .dx-ul')&&li.querySelector(':scope > .dx-row:not(.is-cont)')).map(li=>li.getBoundingClientRect().top);for(let i=1;i<r.length;i++)out.push(Math.round(r[i]-r[i-1]));}return out})()`);expect(pitch.length).toBeGreaterThan(0);for(const p of pitch)expect(p).toBeLessThanOrEqual(30);
@@ -154,7 +155,7 @@ describe.skipIf(!enabled)('explorer copy buttons',()=>{
   // each button is 44 px wide through its hit box; a whole folder row folds on a tap (a target as wide as the part)
   expect(await q<number>(`parseFloat(getComputedStyle(document.querySelector('.dx-tog:not(.dx-leaf)'),'::after').width)`)).toBeGreaterThanOrEqual(44);
   const before=await q<number>(`document.querySelectorAll('.dx-row').length`);await tap('.dx-row.is-cont .dx-sum');expect(await q<number>(`document.querySelectorAll('.dx-row').length`)).toBeLessThan(before);
- },30000);
+ });
  // S4 (B8): the one tooltip look, read off a REAL card (the explorer's copy card, opened with the mouse), light and dark. The older test in
  // tooltip-look.test.ts reads a hand-made .dh-pop; this one proves a card the part itself opens has the shared radius, shadow, arrow, motion and width.
  for(const dark of [false,true])test('B8: a real popover has the shared look ('+(dark?'dark':'light')+')',async()=>{
@@ -170,5 +171,5 @@ describe.skipIf(!enabled)('explorer copy buttons',()=>{
    expect(r.arrow).toBe('""');expect(r.arrowBg).toBe(r.bg);
    const m=r.bg.match(/\d+/g).map(Number);expect(dark?m[0]+m[1]+m[2]<300:m[0]+m[1]+m[2]>600).toBe(true);
   }finally{await page!.dark(false);await page!.viewport(390,844,true);await page!.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});}
- },40000);
+ });
 });

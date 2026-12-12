@@ -50,13 +50,18 @@ figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }
 /* eng-polish: on a phone the foot sticks over a tall stage, so every pixel of it is a pixel of the stage the reader cannot see (the old
    stage's foot was one row of dots, 40 px; the player's two rows were 51 px taller and covered the bottom of the window). One row:
    back, play, speed, the step count, next; the step slider is for wider screens. */
+/* A measured row with less than 80 px free hides the step slider at any width (a narrow pane on a wide screen too). */
+.eng .stg-foot .ctl[data-compact] .ctl-range, .eng .stg-foot .ctl[data-compact] .ctl-bands { display: none; }
 @media screen and (max-width: 560px) {
   .eng .stg-foot .ctl { flex-wrap: nowrap; padding: 4px 8px; row-gap: 0; gap: 6px; }
   .eng .stg-foot .ctl .btn { min-height: 32px; padding-block: 4px; }
-  .eng .stg-foot .ctl .ctl-mid { order: 0; flex: 1 1 auto; justify-content: center; }
-  .eng .stg-foot .ctl .ctl-range, .eng .stg-foot .ctl .ctl-bands { display: none; }
+  .eng .stg-foot .ctl .ctl-mid { order: 0; flex: 1 0 auto; min-width: max-content; justify-content: center; }
   .eng .stg-foot .ctl > .btn:last-child { margin-left: 0; }
   .eng .stg-foot .ctl .btn { padding-inline: 10px; }
+}
+/* More specific than the phone footer shorthand above: the scroll box must contain the whole touch target. */
+@media screen and (pointer: coarse) {
+  .eng .stg-foot .ctl[data-dh-selector] { padding-block: 6px; }
 }
 
 /* eng-polish (v0.7.0 149ccb8): a container's heading that rides with the view sits over a halo of its container's own ground */

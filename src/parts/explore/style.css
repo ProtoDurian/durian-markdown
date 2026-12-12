@@ -19,7 +19,7 @@
 .dx-chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; overscroll-behavior-x: contain; padding: 2px; }
 .dx-chip { flex: none; white-space: nowrap; min-height: 36px; font: 12px var(--font-mono); padding: 0 10px; }
 .dx-status{ font-size: 12px; color: var(--muted); min-height: 16px; line-height: 16px; }
-.dx-err{ color: var(--bad); font-weight: 500; }
+.dx-err{ color: var(--err-ink, var(--bad)); font-weight: 500; }
 .dx-search { max-width: 280px; }
 .dx-count-hits { font-size: 12px; color: var(--muted); }
 .dx-body { overflow-x: auto; max-width: 100%; }
@@ -41,7 +41,7 @@
 .dx-v { overflow-wrap: anywhere; }
 .dx .is-hit { background: var(--explore-hit); border-radius: 3px; }
 .dx-copy { margin-left: auto; border: 0; background: transparent; color: var(--faint); padding: 0; width: 22px; min-height: 22px; border-radius: var(--r-s, 6px); display: inline-flex; align-items: center; justify-content: center; position: relative; }
-.dx-copy:hover, .dx-copy:focus-visible, .dx-copy[aria-expanded="true"] { color: var(--acc); background: var(--surface-2); }
+.dx-copy:hover, .dx-copy:focus-visible, .dx-copy[aria-expanded="true"] { color: var(--acc-text, var(--acc)); background: var(--surface-2); }
 .dx-more { font-size: 12px; margin: 4px 0; }
 /* "Copied": a small note over the corner of the part, so it takes no room of its own; empty, it is invisible but stays a live region */
 .dx-copied { position: absolute; right: 12px; bottom: 10px; z-index: 5; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: var(--r-pill, 999px); background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow-sm); font-size: 12px; color: var(--good-ink, var(--good)); pointer-events: none; }
@@ -113,7 +113,7 @@
 .dx-sql-form .dx-run { background: var(--acc-soft); border-color: var(--acc); font-weight: 600; }
 .dx-sql-form .dx-btn:disabled { opacity:.55; cursor:default; }
 .dx-sql-err { margin:4px 0; font-size:13px; overflow-wrap:anywhere; }
-.dx-link { border:0; background:transparent; padding:0 2px; min-height:24px; color:var(--acc); text-decoration:underline; font:inherit; }
+.dx-link { border:0; background:transparent; padding:0 2px; min-height:24px; color:var(--acc-text, var(--acc)); text-decoration:underline; font:inherit; }
 .dx[data-dh-static] .dx-sql { display:none; }
 @media print { .dx-sql { display:none!important; } }
 @container (max-width:600px) { .dx-sql summary, .dx-link { min-height:44px; } .dx-link { padding:0 6px; } .dx-sql-form .dx-lab { display:none; } }
@@ -127,4 +127,24 @@
  .dx-row:not(.is-cont) .dx-v a, .dx-row:not(.is-cont) .dx-link { position: relative; z-index: 1; }
  .dx-row.is-cont { min-height: 44px; }
  .dx .dh-pop-act { min-height: 44px; }
+}
+
+/* Compact data controls: 32 px targets on mouse and touch; 16 px touch input text avoids iPhone zoom. */
+.dx .dx-input { min-height: 32px; padding: 2px 8px; font-size: 13px; }
+.dx .dx-btn, .dx .dx-chip, .dx .dx-more, .dx .dx-sw { min-height: 32px; padding: 0 9px; font-size: 12px; white-space: nowrap; overflow-wrap: normal; max-width: none; }
+.dx .dx-sort, .dx .dx-filter select, .dx .dx-columns summary, .dx .dx-filters summary, .dx .dx-column-options label, .dx .dx-sql summary { min-height: 32px; }
+.dx .chip { min-height: 20px; padding-inline: 7px; font-size: 11px; }
+.dx-head, .dx-q, .dx-tools { gap: 6px; }
+.dx-column-options { gap: 6px 12px; }
+.dx-query-source { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); font: 12px/1.5 var(--font-mono); max-width: 100%; overflow-x: auto; white-space: pre; }
+@media (pointer:coarse) { .dx .dx-input, .dx .dx-filter select { font-size: 16px; } }
+@media screen and (pointer: coarse) {
+ .dx :is(.dx-btn, .dx-more, .dx-sort), .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary { position: relative; overflow: visible; }
+ .dx :is(.dx-btn, .dx-more, .dx-sort)::after, .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%);
+ }
+ .dx :is(.dx-btn, .dx-more), .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary { margin-block: 6px; }
+ /* A flow root keeps the summary's reserved margin inside closed details too. */
+ .dx :is(.dx-columns, .dx-filters, .dx-sql) { display: flow-root; }
+ .dx-meta { min-height: 44px; }
 }

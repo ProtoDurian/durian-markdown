@@ -46,7 +46,7 @@ export function wfFrame(v: W, rect: Rect, ctx: KCtx, keyH = 0): WfGeo {
 export const wfItem = (r: W["rows"][number]): number => (r.type === "up" ? 0 : r.type === "down" ? 1 : 2);
 /** the bars, links, break marks, value words and names of a waterfall on its frame. `hidden`: the legend items the reader has hidden (their bars, links,
  *  values and cards are left out; the frame, fitted to every bar, stays still) */
-export function wfDraw(v: W, g: WfDrawGeo, ctx: KCtx, words0 = true, hidden?: ReadonlySet<number>): KBuilt {
+export function wfDraw(v: W, g: WfDrawGeo, ctx: KCtx, words0 = true, hidden?: ReadonlySet<number>, /** pass 20: the grid lines' y (a value keeps off them when it can) */ gridYs: number[] = []): KBuilt {
     const hid = (i: number): boolean => !!hidden?.has(wfItem(v.rows[i]));
     const f = v.fmt, n = v.rows.length, { plot, y, band, cx, bw, cut, names, keys, lines, rect } = g, row = g.row ?? 0;
     const prims: Prim[] = [], marks: KMark[] = [];
@@ -58,6 +58,9 @@ export function wfDraw(v: W, g: WfDrawGeo, ctx: KCtx, words0 = true, hidden?: Re
     // charts2: a value is kept where its box clears every bar and every value already placed (totals first, then the larger changes). It tries
     // its words in full over its own bar, then without the unit ("+12.5k"), then on the other side of the bar, before it is left out.
     const shortOf = (t: string): string => t.replace(/[^\d.,kMBT+−-]/g, "");
+    // pass 20 ANNOT: placed twice when there are grid lines, preferring spots whose words keep off them and as before; the first wins when it
+    // shows every value the second does
+    const place = (pref: boolean) => {
     const shown = v.rows.map(() => false), words = labels.slice(), at = v.rows.map(() => 0), atX = v.rows.map((_, i) => cx(i)), boxes: { x: number; y: number; w: number; h: number }[] = [];
     const hit = (p: { x: number; y: number; w: number; h: number }, q: { x: number; y: number; w: number; h: number }): boolean => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
     const order = v.rows.map((_, i) => i).sort((i, j) => (+(v.rows[j].type === "total" || v.rows[j].type === "start") - +(v.rows[i].type === "total" || v.rows[i].type === "start")) || Math.abs(v.rows[j].change) - Math.abs(v.rows[i].change));
@@ -79,14 +82,25 @@ export function wfDraw(v: W, g: WfDrawGeo, ctx: KCtx, words0 = true, hidden?: Re
         tries.push({ yy, dx: () => 0, side: true });
         for (let s = 2; s <= band * 0.75; s += 2) tries.push({ yy, dx: () => -s, side: true }, { yy, dx: () => s, side: true });
       }
-      done: for (const tr of tries) for (const t of tr.dx(0) === 0 && !tr.side ? t2 : [t2[1], t2[0]]) {
+      // pass 20 ANNOT: first the same spots where the value's words also keep off the grid lines (its own spots nudged a little up or down
+      // first); then, so no value is lost, the spots as before
+      const lines = gridYs.map((gy) => ({ x: plot.x, y: gy - 0.5, w: plot.w, h: 1 })), nudged: typeof tries = spots.flatMap((yy) => [-3, 3, -6, 6, -9, 9].map((d) => ({ yy: yy + d, dx: () => 0 })));
+      for (const clean of pref && lines.length ? [true, false] : [false]) {
+      if (shown[i]) break;
+      done: for (const tr of clean ? [...tries.slice(0, spots.length), ...nudged, ...tries.slice(spots.length)] : tries) for (const t of tr.dx(0) === 0 && !tr.side ? t2 : [t2[1], t2[0]]) {
         const w = ctx.measure(t, "small-b") + 4, x = cx(i) + tr.dx(w), box = { x: x - w / 2, y: tr.yy - 12, w, h: 15 };
         // p19 wf: inside the plot (14 px over its top at most, plus the row kept there for values) and always inside the card, both ways
         if (box.y < Math.max(rect.y, plot.y - 14 - row) || box.y + box.h > Math.min(rect.y + rect.h, plot.y + plot.h + 2) || box.x < rect.x || box.x + box.w > rect.x + rect.w) continue;
         if (rects.some((q, j) => (tr.side || j !== i) && !hid(j) && hit(box, q)) || boxes.some((q) => hit(box, q)) || linkBoxes.some((q) => hit(box, q))) continue;
+        if (clean && lines.some((q) => hit({ x: box.x, y: tr.yy - 10, w: box.w, h: 12 }, q))) continue; // (its letters: cap height over the baseline, the descent)
         boxes.push(box); shown[i] = true; words[i] = t; at[i] = tr.yy; atX[i] = x; break done;
       }
+      }
     }
+    return { shown, words, at, atX };
+    };
+    const clean = place(true), plain = gridYs.length ? place(false) : clean;
+    const { shown, words, at, atX } = plain.shown.every((v, i) => !v || clean.shown[i]) ? clean : plain;
     const links: Prim[] = [], values: Prim[] = [], breaks: Prim[] = [];
     v.rows.forEach((r, i) => {
       if (hid(i)) return;

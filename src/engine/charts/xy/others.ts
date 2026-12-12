@@ -70,6 +70,8 @@ export function buildCandles(spec: ChartSpec, values: number[][], rect: Rect, ct
 
 // ------------------------------------------------------------------ heatmap
 export const HEAT_LEVELS = 20;
+/** the class of a cell's number: dark words on the pale half, light words on the strong half and, on the ramp's last bin (not on the diverging negative side), the page's top-bin ink. The light page sets --heat-num-mid (dark words) and --heat-num-top (white) so every number is 4.5:1 on its bin; elsewhere both fall back to the pale end of the ramp, as before. */
+export const heatInk = (hc: { cls: string; t: number }): string => (hc.t > 0.55 ? (!hc.cls.startsWith("xy-hn") && hc.cls.endsWith(`${HEAT_LEVELS - 1}`) ? "xy-on-hi xy-on-top" : "xy-on-hi") : "xy-on-lo");
 /** the class of a cell: xy-h<k> (low to high), or xy-hp<k> above the diverging middle and xy-hn<k> below it; k is 0..19 */
 export function heatClass(v: number, lo: number, hi: number, diverge?: number): { cls: string; t: number } {
   const q = (t: number) => Math.max(0, Math.min(HEAT_LEVELS - 1, Math.round(t * (HEAT_LEVELS - 1))));
@@ -102,7 +104,7 @@ export function buildHeat(spec: ChartSpec, values: number[][], rect: Rect, ctx: 
     const hc = ok ? heatClass(v, lo, hi, m.heat.diverge) : null;
     const k = `h:${keyOf(s.name) || r}:${keyOf(c) || j}`;
     prims.push({ k: "rect", key: k, rect: rc, fill: ok ? "role" : "none", role: m.heat.tone ?? "c1", edge: "none", r: 2, cls: hc ? `xy-heat ${hc.cls}` : "xy-heat xy-empty" });
-    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${k}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${hc!.t > 0.55 ? "xy-on-hi" : "xy-on-lo"}` });
+    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${k}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${heatInk(hc!)}` });
     marks.push({ key: k, kind: "cell", title: `${s.name} · ${c}`, text: ok ? valueText(m, v) : m.words.empty, series: s.i, rect: rc });
   }));
   // the key: low, a ramp, high

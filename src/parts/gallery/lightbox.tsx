@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The gallery's full-screen viewer (one picture or many): pinch and wheel zoom, drag to pan, arrows, dots, Esc. While it is
 // open, Cmd/Ctrl with + - 0 and Ctrl with the wheel (a trackpad pinch is a wheel with Ctrl) zoom the PICTURE and not the page.
 // Our own
@@ -148,9 +149,9 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
         {images.length > 1 ? <button type="button" className="m-ctl lb-nav lb-next" onClick={() => go(1)} aria-label={STR.next}><Icon n="right" size={26} /></button> : null}
       </div>
       {images.length > 1 && images.length <= MAX_DOTS ? (
-        <div className="lb-dots" data-dh-slot="dots" role="group" aria-label={`${images.length} ${STR.images}`}>
+        <SelectorRow className="lb-dots" data-dh-slot="dots" role="group" aria-label={`${images.length} ${STR.images}`}>
           {images.map((m, k) => <button key={k} type="button" className="lb-dot" aria-label={`${STR.image} ${k + 1}: ${m.alt}`} aria-current={k === index ? "true" : undefined} onClick={() => onIndex(k)}><i /></button>)}
-        </div>
+        </SelectorRow>
       ) : null}
             {/* the caption area is as tall as the tallest caption of the gallery at this width (a hidden copy of every caption shares its cell), so the picture and the arrows do not move from one picture to the next */}
       <div className="lb-capbox">

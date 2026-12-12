@@ -8,7 +8,7 @@ import { sqlStarters } from "./table-view";
 const csv = "region,p50,p95,requests\nus-west,42,120,1200000\neu-central,55,180,830000\nap-south,70,260,410000";
 const src = (attrs = "") => "# Page\n\n```csv explore " + attrs + "\n" + csv + "\n```";
 const data = (attrs = "") => { const b = parse(src(attrs)).blocks.find((x) => x.type === "explore")!; if (b.type !== "explore") throw Error("no explorer"); return b.data; };
-const html = (attrs = "", st = false) => renderToStaticMarkup(React.createElement(View as any, { data: data(attrs), static: st ? "on" : false }));
+const html = (attrs = "", st = false) => renderToStaticMarkup(React.createElement(View as any, { data: data(attrs), initialView: "rich", static: st ? "on" : false }));
 
 test("sql= is checked at parse time: a good SELECT passes, anything else is an error that names the allowed list", () => {
   expect(check(parse(src('sql="SELECT region FROM data WHERE p95 > 100"'))).filter((p) => p.level === "error")).toEqual([]);
@@ -31,7 +31,7 @@ test("sql= is only for csv, and the option is documented in the unknown-option m
 test("the table view has a folded SQL section with the table name, the columns and starter chips; it is gone in static mode", () => {
   const h = html();
   expect(h).toContain("<summary>SQL</summary>"); expect(h).toContain("<code>data</code>"); expect(h).toContain("<code>p95</code>");
-  expect(h).toContain("SELECT region, p50 FROM data WHERE p50 &gt; 55 ORDER BY p50 DESC LIMIT 10");
+  expect(h.replace(/<[^>]*>/g, "")).toContain("SELECT region, p50 FROM data WHERE p50 &gt; 55 ORDER BY p50 DESC LIMIT 10");
   expect(h).toMatch(/<input[^>]*enterKeyHint="go"|<input[^>]*enterkeyhint="go"/i); expect(h).toContain(">Run<");
   expect(h).not.toMatch(/<details class="dx-sql"[^>]* open/);
   expect(html("", true)).not.toContain("dx-sql");

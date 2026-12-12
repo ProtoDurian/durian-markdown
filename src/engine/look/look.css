@@ -51,7 +51,7 @@
   --lk-radius-container: 10px;
   --lk-radius-chip: 999px;
   --lk-dim: .38;
-  --lk-line-quiet: .92;
+  --lk-line-quiet: 1;
   --lk-fs-title: 13.5px;
   --lk-fs-body: 12.5px;
   --lk-fs-sub: 12px;
@@ -142,6 +142,7 @@
   :root:not([data-theme="light"]) .eng[data-look="stage"] {
     --lk-dim: .45;
     --lk-halo: 0 1px 5px rgba(0, 0, 0, .6);
+    --lk-line-quiet: .92;
   }
   :root:not([data-theme="light"]) .eng[data-look="classic"] {
     --lk-dim: .42;
@@ -150,6 +151,7 @@
 :root[data-theme="dark"] .eng[data-look="stage"] {
   --lk-dim: .45;
   --lk-halo: 0 1px 5px rgba(0, 0, 0, .6);
+  --lk-line-quiet: .92;
 }
 :root[data-theme="dark"] .eng[data-look="classic"] {
   --lk-dim: .42;

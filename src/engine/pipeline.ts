@@ -12,7 +12,7 @@ import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
 import { TITLE_RANK, withTitleFloor } from "./render/prims/fit"; // render2
-import { route, routeTaken } from "./render/route";
+import { route, routeTaken, finishHeads } from "./render/route";
 import { focusRect } from "./render/camera";
 import { CHART } from "./charts";
 import type { ThingState, Thing } from "./types";
@@ -181,7 +181,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     // stays for its arrowhead and for the dot of what it carries
     const ownEnds = new Set<string>();
     for (const { rel, a, b, owner, own, closed } of shown) {
-      const d = own ?? route(rel, a, b, obstacles);
+      const d = own ?? route(rel, a, b, obstacles, true);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
       const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
@@ -190,6 +190,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
       const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));
       prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: rel.style === "dashed", arrow: rel.style === "line" ? null : rel.style === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
     }
+    finishHeads(prims, shown.flatMap(({ rel, a, b, own }) => own ? [] : [{ key: `rel:${rel.id}`, a, b }]), phone);
     // eng-lanes2: prims a layout marks `eng-top` (types.ts Prim) are drawn after the lines, in their own order
     const top = (p: Prim) => /(^|\s)eng-top(\s|$)/.test(p.cls ?? "");
     if (prims.some(top)) return [...prims.filter((p) => !top(p)), ...prims.filter(top)];

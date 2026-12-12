@@ -1,3 +1,4 @@
+import { SelectorRow } from "../parts/kit/selector";
 // pagecharts: the parts of a chart the page blocks add (SCENE-22 section 3): the log and linear switch, the key of styled series
 // (their dashes and markers), and the calculator layout (inputs with units, formulas, a result). The chart part (chart.tsx) uses them.
 // Plain React elements and tokens only; no HTML strings. In static mode (SPEC 4.1) there are no controls: the inputs are listed
@@ -21,13 +22,13 @@ export const PW = (ui: Ui): PW => ({ ...en, ...((ui as any).w11 ?? {}) });
 /** Linear and Log, two buttons: the reader switches the scale; the chart starts as the author wrote it */
 export function ScaleToggle({ log, onChange, w }: { log: boolean; onChange: (log: boolean) => void; w: PW }) {
   return (
-    <div className="pc-scale" role="group" aria-label={w.axisScale} data-dh-slot="scale-toggle">
+    <SelectorRow className="pc-scale" role="group" aria-label={w.axisScale} data-dh-slot="scale-toggle">
       <span className="pc-scale-label">{w.axisScale}</span>
       <span className="pc-seg">
         <button type="button" className="pc-seg-b" aria-pressed={!log} onClick={() => onChange(false)}>{w.linear}</button>
         <button type="button" className="pc-seg-b" aria-pressed={log} onClick={() => onChange(true)}>{w.log}</button>
       </span>
-    </div>
+    </SelectorRow>
   );
 }
 
@@ -134,7 +135,7 @@ export function Calculator({ calc, controls, vals, set, reset, vars, isStatic, w
   };
   return (
     <div className="pc-calc" data-dh-slot="calculator" data-inputs={calc.inputLook} data-formulas={calc.formulaLook}>
-      {!isStatic && presets.length > 0 && <div className="pc-presets" role="group" aria-label={w.presets} data-dh-slot="presets">{presets.map((c) => <button key={c.name} type="button" className="btn btn-s" onClick={() => { for (const [k, v] of Object.entries(c.set ?? {})) set(k, v as Val); }}>{c.label ?? c.name}</button>)}</div>}
+      {!isStatic && presets.length > 0 && <SelectorRow className="pc-presets" role="group" aria-label={w.presets} data-dh-slot="presets">{presets.map((c) => <button key={c.name} type="button" className="btn btn-s" onClick={() => { for (const [k, v] of Object.entries(c.set ?? {})) set(k, v as Val); }}>{c.label ?? c.name}</button>)}</SelectorRow>}
       <section className="pc-in" aria-label={w.inputs}>
         <div className="pc-head"><h4 className="pc-h">{w.inputs}</h4>{!isStatic && <div className="pc-actions"><button type="button" className="btn btn-s btn-quiet" onClick={reset}>{w.reset}</button></div>}</div>
         {isStatic ? (

@@ -55,13 +55,13 @@ const drawP = (w: number) => { const lg = chartFrom(plain, {}, 0)!; setPhoneFont
 describe("a goal's tag keeps off the data", () => {
   for (const w of [1280, 700, 390, 341]) test(`"Growing range" touches no line or marker, at ${w}`, () => {
     const prims = drawP(w);
-    const chip = prims.find((p): p is Extract<Prim, { k: "chip" }> => p.k === "chip" && p.words === "Growing range")!;
+    const chip = prims.find((p): p is Extract<Prim, { k: "chip" }> => p.k === "chip" && p.words === "Growing range · 18–26")!; // (pass 20: the band's value in its words)
     expect(chip).toBeDefined();
     setPhoneFont(w < 480); const cw = measure(chip.words, "chip") * 1.15 + 24; setPhoneFont(false);
     const r = { x: chip.x - cw / 2, y: chip.y - 14, w: cw, h: 18 };
     const lines = prims.filter((p): p is Extract<Prim, { k: "path" }> => p.k === "path" && p.key.startsWith("l:"));
     expect(lines.filter((l) => through(pathPts(l.d), r, -1)).map((l) => l.key)).toEqual([]);
-    const dots = prims.filter((p): p is Extract<Prim, { k: "dot" }> => p.k === "dot");
+    const dots = prims.filter((p): p is Extract<Prim, { k: "dot" }> => p.k === "dot" && !p.key.startsWith("ann:")); // (its own pointer's dot is not data)
     expect(dots.filter((d) => d.x + d.r > r.x && d.x - d.r < r.x + r.w && d.y + d.r > r.y && d.y - d.r < r.y + r.h).map((d) => d.key)).toEqual([]);
   });
 });

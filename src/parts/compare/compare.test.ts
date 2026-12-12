@@ -232,9 +232,9 @@ describe("compare: the view", () => {
     expect((h.match(/class="cmp-opt"/g) ?? []).length).toBe(1);
     expect((html(CMP, {}, 800).match(/class="cmp-opt"/g) ?? []).length).toBe(3);
   });
-  test("narrow: the All | One switch uses the short words and shares one row with the option chips", () => {
+  test("narrow: All | One and option chips each reserve their own selector row", () => {
     const h = html(CMP, { view: "single" }, 390);
-    expect(h).toMatch(/<div class="cmp-ctls"><div class="cmp-switch"[^>]*><button[^>]*>All<\/button><button[^>]*>One<\/button><\/div><div class="cmp-tabs"/);
+    expect(h).toMatch(/<div class="cmp-ctls"><div class="dh-selector-line"><div class="cmp-switch"[^>]*><button[^>]*>All<\/button><button[^>]*>One<\/button><\/div><\/div><div class="dh-selector-line"><div class="cmp-tabs"/);
     expect(h).toContain('aria-label="One option at a time"');   // the full words stay for a screen reader and the tooltip
     expect(html(CMP, {}, 390)).toContain(">All<");   // two or more options: the switch shows
     expect(html(CMP, {}, 800)).not.toContain("cmp-switch");

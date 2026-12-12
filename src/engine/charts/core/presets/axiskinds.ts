@@ -11,7 +11,7 @@ import { ANN_ROW, LINE_PX, wrapWords } from "../../xy/frame";
 import { packTags, tagLeft, tagW } from "../annotations";
 import { defaultRole, readAnnOpts, readXy, DEFAULT_WORDS, type Ann, type AxisInfo, type Ser, type XyModel } from "../../xy/model";
 import { valueText } from "../../xy/shared";
-import { HEAT_LEVELS, heatClass } from "../../xy/others";
+import { HEAT_LEVELS, heatClass, heatInk } from "../../xy/others";
 import { clip } from "../../axis";
 import type { View } from "../../../../parts/chart-kinds/compute";
 import { viewOf, numbersOf, type KBuilt, type KCtx } from "../../kinds/common";
@@ -128,7 +128,11 @@ const waterfall: Preset<CartesianFrame, KModel> = {
     if (!row) { const n0 = placed(kgeo); if (n0 < total) need = placed(at(14, { ...i.rect, h: i.rect.h + 14 }).kgeo) > n0; }
     return { ...fr, kgeo, ...(need ? { growTop: 14 } : {}) } as KFramed<WfDrawGeo>;
   },
-  draw({ model: m, frame, ctx }: LayerIn<CartesianFrame, KModel>): LayerOut { return out(wfDraw(m.view as W, (frame as KFramed<WfDrawGeo>).kgeo, k(ctx), false, new Set(m.sers.filter((x) => x.hidden).map((x) => x.i)))); },
+  draw({ model: m, frame, ctx }: LayerIn<CartesianFrame, KModel>): LayerOut {
+    // pass 20 ANNOT: the values keep off the grid lines when they can (labels never sit on lines)
+    const gridYs = frame.decor.flatMap((q) => (q.k === "path" && /kd-grid/.test(q.cls ?? "") ? [Number(/^M[-\d.]+ ([-\d.]+)/.exec(q.d)?.[1])].filter(Number.isFinite) : []));
+    return out(wfDraw(m.view as W, (frame as KFramed<WfDrawGeo>).kgeo, k(ctx), false, new Set(m.sers.filter((x) => x.hidden).map((x) => x.i)), gridYs));
+  },
 };
 
 // ------------------------------------------------------------------ heatmap (band x band, a colour ramp key; the rows are series of the xy model)
@@ -173,7 +177,7 @@ export function heatDraw(m: HModel, g: HeatGeo, ctx: KCtx): KBuilt {
     const hc = ok ? heatClass(v, lo, hi, m.heat.diverge) : null;
     const key = `h:${keyOf(s.name) || r}:${keyOf(c) || j}`;
     prims.push({ k: "rect", key, rect: rc, fill: ok ? "role" : "none", role: m.heat.tone ?? "c1", edge: "none", r: 2, cls: hc ? `xy-heat ${hc.cls}` : "xy-heat xy-empty" });
-    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${key}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${hc!.t > 0.55 ? "xy-on-hi" : "xy-on-lo"}` });
+    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${key}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${heatInk(hc!)}` });
     marks.push({ key, kind: "cell", title: `${s.name} · ${c}`, text: ok ? valueText(m, v) : m.words.empty, series: s.i, rect: rc });
   }));
   // the key: low, a ramp, high

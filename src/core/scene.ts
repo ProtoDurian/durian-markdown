@@ -1314,7 +1314,7 @@ function routeEdges(edges: Edge[], byKey: Map<number, Box>, all: Box[], shapes: 
     const mine = all.filter((x) => own(x) || inner(x));
     const others = all.filter((x) => x.kind === "record" && x.key !== a.key && x.key !== b.key && x.id !== a.ent.parent && x.id !== b.ent.parent);
     const held = new Set([...chain(a), ...chain(b)].map((c) => c.key));
-    reqs.push({ id: ed.key, a, b, words, shapes: [...shapes.filter((r) => !same(r, a) && !same(r, b) && !mine.some((x) => same(r, x)) && !others.some((x) => same(r, x) && r.h === x.h)), ...others], ga: outer(a, b), gb: outer(b, a), area, conts: conts.filter((c) => c.key !== a.key && c.key !== b.key), away: conts.filter((c) => !held.has(c.key) && c.kind !== "layer"), ...(ed.ends?.a || ed.ends?.b || ed.ends?.ta || ed.ends?.tb ? { clear: END_CLEAR } : {}) });
+    reqs.push({ id: ed.key, a, b, back: ed.style === "<->", words, shapes: [...shapes.filter((r) => !same(r, a) && !same(r, b) && !mine.some((x) => same(r, x)) && !others.some((x) => same(r, x) && r.h === x.h)), ...others], ga: outer(a, b), gb: outer(b, a), area, conts: conts.filter((c) => c.key !== a.key && c.key !== b.key), away: conts.filter((c) => !held.has(c.key) && c.kind !== "layer"), ...(ed.ends?.a || ed.ends?.b || ed.ends?.ta || ed.ends?.tb ? { clear: END_CLEAR } : {}) });
     idx.push(ed);
   }
   // a circle's lines and a list's arrows keep their curve, with the least bow that clears what is in their way
@@ -1706,19 +1706,20 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
     const g = edgeGeom(ed, a, b);
     ed.lines = wrapEven(ed.label, CHIP.font, chipOf(attrs.phone).edgeW, 2);
     ed.lw = Math.max(24, linesW(ed.lines, CHIP.font) + 14); ed.lh = ed.lines.length * CHIP.lh + 4;
-    const cands: { r: Rect; t: number; o: number }[] = [];
-    for (const t of [0.5, 0.38, 0.62, 0.28, 0.72]) for (const o of [0, ed.lh / 2 + 8, -(ed.lh / 2 + 8)]) { const p = bezOff(g, t, o); cands.push({ r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o }); }
+    // pass 20 (lane route): a word is never on a line, not even its own: it sits beside the line, clear of it by its own extent (a
+    // wide word beside a vertical line is out by half its width, not by its height), on the middle if that is free, else further along
+    const own = edgeLine.get(ed.key) ?? [];
     const rest = [...edgeLine].filter(([k]) => k !== ed.key).map(([, v]) => v);
-    let best = pick(cands, labels, shapes, [], rest);
-    // format version 11: two lines side by side: a word still on the other's word or line moves out by its own extent
-    if (labels.some((l) => hit(best.r, l, 2)) || rest.some((ln) => lineThrough(ln, best.r, 0))) {
-      const more = [...cands];
-      for (const t of [0.5, 0.38, 0.62, 0.28, 0.72]) for (const side of [1, -1]) {
-        const u = bezTan(g, t), o = side * (Math.abs(u.y) * ed.lw / 2 + Math.abs(u.x) * ed.lh / 2 + 5), p = bezOff(g, t, o);
-        more.push({ r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o });
-      }
-      best = pick(more, labels, shapes, [], rest);
-    }
+    const beside = (t: number, side: number, gap: number) => {
+      const u = bezTan(g, t), o = side * (Math.abs(u.y) * ed.lw / 2 + Math.abs(u.x) * ed.lh / 2 + gap), p = bezOff(g, t, o);
+      return { r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o };
+    };
+    // beside, and inside what the boxes already take up (a word out past the scene's edge is cut by a narrow stage's camera)
+    const room = union([...bandBoxes, ...boxes.values()]), out = (r: Rect) => Math.max(0, room.x - r.x) + Math.max(0, room.y - r.y) + Math.max(0, r.x + r.w - room.x - room.w) + Math.max(0, r.y + r.h - room.y - room.h);
+    const all = [own, ...rest], free = (r: Rect) => !out(r) && !labels.some((l) => hit(r, l, 2)) && !shapes.some((sh) => hit(r, sh, 1)) && !all.some((ln) => lineThrough(ln, r, 0));
+    const at = (gap: number, ts: number[]) => ts.flatMap((t) => [1, -1].map((side) => beside(t, side, gap)));
+    let best = pick(at(5, [0.5, 0.38, 0.62, 0.28, 0.72]), labels, shapes, [], all, undefined, (r) => out(r) * 8);
+    if (!free(best.r)) best = pick([...at(5, [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82]), ...at(14, [0.5, 0.38, 0.62, 0.28, 0.72]), ...at(26, [0.5, 0.38, 0.62])], labels, shapes, [], all, undefined, (r) => out(r) * 8);
     ed.lt = best.t; ed.lo = best.o; ed.lr = best.r;
     labels.push(best.r);
   }
@@ -1930,11 +1931,14 @@ export function decorate(f: Frame, fx: Fx | undefined, touchedIds: string[] = []
       const mid = Math.floor((geo.length - 1) / 2), gm = geo[mid];
       const cands: { r: Rect; t: number; ox: number; oy: number }[] = [];
       // format version 10: more spots along the arrow (from 0.2 to 0.8), so its label stays by it
-      for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56, 0.24, 0.76, 0.2, 0.8]) for (const o of [h / 2 + 6, -(h / 2 + 6), 0, h + 10, -(h + 10)]) { const p = bezOff(gm, t, o), q = bezAt(gm, t); cands.push({ r: { x: p.x - w / 2, y: p.y - h / 2, w, h }, t, ox: p.x - q.x, oy: p.y - q.y }); }
+      // pass 20 (lane route): never on its own arrow either: beside it, out by the word's extent across the line (half its width beside a vertical one)
+      for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56, 0.24, 0.76, 0.2, 0.8]) { const u = bezTan(gm, t), e = Math.abs(u.y) * w / 2 + Math.abs(u.x) * h / 2; for (const o of [e + 5, -(e + 5), e + 14, -(e + 14)]) { const p = bezOff(gm, t, o), q = bezAt(gm, t); cands.push({ r: { x: p.x - w / 2, y: p.y - h / 2, w, h }, t, ox: p.x - q.x, oy: p.y - q.y }); } }
       // then rings around the middle of the arrow, further and further out
       const q = bezAt(gm, 0.5);
       for (const rr of [w / 2 + 14, w / 2 + 34, w / 2 + 60, w / 2 + 90]) for (let k = 0; k < 12; k++) { const ox = Math.cos((k * Math.PI) / 6) * rr, oy = Math.sin((k * Math.PI) / 6) * rr * 0.6; cands.push({ r: { x: q.x + ox - w / 2, y: q.y + oy - h / 2, w, h }, t: 0.5, ox, oy }); }
-      const best = pick(cands, labels, shapes, soft, others, nearTo(sampleGeom(gm, 24), []));
+      // inside what the boxes take up (a word out past the scene's edge is cut by a narrow stage's camera)
+      const room = union(f.boxes.filter((x) => !x.hidden)), out = (r: Rect) => Math.max(0, room.x - r.x) + Math.max(0, room.y - r.y) + Math.max(0, r.x + r.w - room.x - room.w) + Math.max(0, r.y + r.h - room.y - room.h);
+      const best = pick(cands, labels, shapes, soft, [...own, ...others], nearTo(sampleGeom(gm, 24), []), (r) => out(r) * 8);
       g.seg = mid; g.t = best.t; g.ox = best.ox; g.oy = best.oy;
       g.alabel = mark({ kind: "alabel", at: path[mid + 1], text: snd.label, lines, r: best.r, side: "on" });
     }

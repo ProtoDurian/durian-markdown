@@ -1,3 +1,5 @@
+import { SelectorRow } from "../kit/selector";
+import { TapField } from "../kit/tap";
 // The data explorer (pass 11, DESIGN 8.2): a foldable tree, search, copy a path, a table view, and a jq-subset query box.
 // Drawn at build time and hydrated. The reader's query runs on its own small budget (tools/jq.ts runReaderQuery), so a bad
 // query shows "too much work: make it smaller" and the tab stays live.
@@ -9,6 +11,7 @@ import type { PartViewProps } from "../types";
 import { useSteps, useRowMore, usePopover, type PopData } from "../kit/view";
 import type { ExploreData as D, ExploreCaps } from "./part";
 import { CsvTable } from './table-view';
+import { SourceTokens, sourceLines, sourceTokens } from '../../ui/source';
 export const asQuery=(text:string)=>/^[.|]/.test(text.trim())?text:'. | '+text;
 export const inputMode=(text:string)=>/^[.|]/.test(text.trim())?'jq':'search';
 // A leading double quote forces a literal search, even before its closing quote is typed.
@@ -113,22 +116,23 @@ function TableView({ rows }: { rows: { [k: string]: J }[] }) {
 }
 
 const RAW_CHUNK = 1000;
-/** The source as plain text: line numbers, no search, no query. Read only; the lines scroll sideways rather than wrap. */
-export function RawView({ text, lang }: { text: string; lang: string }) {
+/** Read-only, syntax-coloured source with line numbers; long lines scroll sideways. */
+export function RawView({ text, lang, hl }: { text: string; lang: string; hl?: unknown }) {
   const lines = useMemo(() => text.split("\n"), [text]);
+  const tokens = useMemo(() => sourceLines(hl ?? {tokens: sourceTokens(text, lang)}), [hl, text, lang]);
   const [shown, setShown] = useState(RAW_CHUNK);
   const width = String(lines.length).length;
   return (
-    <div className="dx-raw" data-dh-slot="raw" role="region" tabIndex={0} aria-label={`Raw ${lang} source, ${lines.length} line${lines.length === 1 ? "" : "s"}`} style={{ ["--dx-gutter" as string]: `${width + 1}ch` }}>
-      <ol className="dx-raw-ol">{lines.slice(0, shown).map((l, i) => <li key={i} className="dx-raw-li">{l || "\u200b"}</li>)}</ol>
+    <div className="dx-raw dh-syntax" data-dh-slot="raw" role="region" tabIndex={0} aria-label={`Raw ${lang} source, ${lines.length} line${lines.length === 1 ? "" : "s"}`} style={{ ["--dx-gutter" as string]: `${width + 1}ch` }}>
+      <ol className="dx-raw-ol">{lines.slice(0, shown).map((l, i) => <li key={i} className="dx-raw-li"><SourceTokens text={l || "\u200b"} lang={lang} tokens={l ? tokens?.[i] : undefined} /></li>)}</ol>
       {lines.length > shown ? <button type="button" className="dx-more" onClick={() => setShown(shown + RAW_CHUNK)}>Show {Math.min(RAW_CHUNK, lines.length - shown)} more of {lines.length - shown} lines</button> : null}
     </div>
   );
 }
 
-function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
+function DataExplorer({ d, staticOn, initialView = "raw" }: { d: D; staticOn: boolean; initialView?: "rich" | "raw" }) {
   const uid = useId();
-  const [view, setView] = useState<"rich" | "raw">("rich");
+  const [view, setView] = useState<"rich" | "raw">(initialView);
   const [q, setQ] = useState(d.query ? asQuery(d.query) : '');
   const mode=inputMode(q);
   const [table, setTable] = useState(false);
@@ -161,17 +165,18 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
   return (
     <div ref={host} className="dx dh-pop-host" data-lang={d.lang} data-dh-static={staticOn || undefined}>
       <div className="dx-head">{d.title ? <span className="dx-title">{d.title}</span> : null}<span className="chip dx-lang">{d.lang}</span>
-        <div className="dx-switch" role="group" aria-label="View" data-dh-slot="switch">
-          <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
+        <SelectorRow className="dx-switch" role="group" aria-label="View" data-dh-slot="switch">
           <button type="button" className="dx-sw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
-        </div></div>
-      {view === "raw" ? <><div className="dx-meta"><span className="dx-status">{d.raw.split("\n").length} lines</span>{copyAll}</div><RawView text={d.raw} lang={d.lang} /></> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?<p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p>:<><p className="dx-note">Legacy query result</p><pre>{JSON.stringify(d.results??d.value,null,2)}</pre></>}</div> : <>
+          <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
+        </SelectorRow></div>
+      {d.errors.length ? <p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p> : null}
+      {view === "raw" ? <><div className="dx-meta"><span className="dx-status">{d.raw.split("\n").length} lines</span>{copyAll}</div><RawView text={d.raw} lang={d.lang} hl={d.rawHl} /></> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?null:<><p className="dx-note">Legacy query result</p><pre><SourceTokens text={JSON.stringify(d.results??d.value,null,2)} lang="json" /></pre></>}</div> : <>
       <div className="dx-q" data-dh-slot="query">
         <label className="dx-lab" htmlFor={`${uid}q`}>{mode==='jq'&&!fallback?'jq':'Search'}</label>
-        <input id={`${uid}q`} className="dx-input" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} />
+        <TapField><input id={`${uid}q`} className="dx-input" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} /></TapField>
         {q ? <button type="button" className="dx-btn" onClick={() => setQ("")} aria-label="Clear search or query">Clear</button> : null}
       </div>
-      {starters.length ? <div ref={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(asQuery(s))}>{s}</button>)}</div> : null}
+      {starters.length ? <SelectorRow rowRef={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(asQuery(s))}><SourceTokens text={s} lang="jq" /></button>)}</SelectorRow> : null}
       <div className="dx-meta"><div className="dx-status" id={`${uid}h`} role="status" aria-live="polite" data-dh-slot="result">
         {fallback ? <span>Not jq; {found?.n??0} text match{found?.n===1?'':'es'}{found?.cut?' (stopped early)':''}. <span className="dx-note">{err?.message}</span></span> : err ? <span className={`dx-err dx-err-${err.kind}`}>{err.message}</span> : run ? <span>{roots.length} result{roots.length === 1 ? "" : "s"}</span> : <span>Search keys and values. Start with . or | for jq. Start with " for text.</span>}
       </div>{copyAll}</div>
@@ -190,4 +195,4 @@ function DataExplorer({ d, staticOn }: { d: D; staticOn: boolean }) {
   );
 }
 
-export default function ExploreView({data,static:stp}:PartViewProps<D>){const {sx}=useSteps(0,stp);return <Context.Provider value={data}><DataExplorer d={data} staticOn={sx.on}/></Context.Provider>;}
+export default function ExploreView({data,static:stp,initialView}:PartViewProps<D> & {initialView?: "rich" | "raw"}){const {sx}=useSteps(0,stp);return <Context.Provider value={data}><DataExplorer d={data} staticOn={sx.on} initialView={initialView}/></Context.Provider>;}

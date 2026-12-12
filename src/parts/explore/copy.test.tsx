@@ -7,7 +7,7 @@ import ExploreView, { valueText } from "./view";
 import { readFileSync } from "node:fs";
 
 const data = (lang: string, body: string, attrs = "") => { const b = parse(`# P\n\n\`\`\`${lang} explore ${attrs}\n${body}\n\`\`\`\n`, { path: "p.dh.md" }).blocks.find((x) => x.type === "explore")!; if (b.type !== "explore") throw Error("no explore"); return b.data; };
-const html = (d: ReturnType<typeof data>, st: string | false = false) => renderToStaticMarkup(React.createElement(ExploreView as any, { data: d, block: { id: "x", line: 1, attrs: {}, llm: "" }, ui: {}, static: st }));
+const html = (d: ReturnType<typeof data>, st: string | false = false) => renderToStaticMarkup(React.createElement(ExploreView as any, { data: d, initialView: "rich", block: { id: "x", line: 1, attrs: {}, llm: "" }, ui: {}, static: st }));
 
 describe("explore: what copy puts on the clipboard", () => {
   test("a string is copied without its quotes; numbers, booleans and null as their text", () => {

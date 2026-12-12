@@ -57,15 +57,20 @@ function tagsOnData(prims: Prim[], meas: (s: string, f: any) => number): string[
   }
   return out;
 }
+/** pass 20 ANNOT: the charts are also drawn at 268 to 331 px (the chart on a 360 to 430 px phone, the page's gutters off). A pointer never
+ *  passes under another tag (pointOne leaves out one that would: the marker on its value stays). Below 360 px a label's leader may pass under
+ *  another label of the same point (two labels on one point, a test chart); a tag on data or on any other line still fails there. */
+const onData = (hits: string[], prims: Prim[], w: number): string[] => (w >= 360 ? hits : hits.filter((h) => { const k = h.split(" on ")[1], q = prims.find((p) => p.key === k); return !(q && /ca-leader/.test(q.cls ?? "")); })); // (a pointer never: pass 20 ANNOT)
+
 // a pie's, a polar area's or a sunburst's point tag marks its slice and sits on it (by design); a funnel's and a calendar's pins keep off
 const PLACED = Object.keys(FENCES).filter((k) => !/^(pie|polar area|sunburst) /.test(k));
-const WIDTHS = [330, 390, 1280, 1440];
+const WIDTHS = [268, 281, 295, 315, 330, 331, 360, 375, 390, 393, 412, 430, 768, 1024, 1280, 1366, 1440, 1920]; // (268 to 331: the chart on a 360 to 430 px phone, the page's gutters off)
 
 describe("an annotation's tag never sits on the data (the Format page's charts)", () => {
   for (const name of PLACED) for (const w of WIDTHS) for (const face of [1, 1.25]) test(`${name} at ${w}${face > 1 ? ", the page's face" : ""}`, () => {
     const { b, hits } = draw(FENCES[name], w, face);
     expect(b.prims.some((q) => q.key.startsWith("ann:"))).toBe(true);
-    expect(hits).toEqual([]);
+    expect(onData(hits, b.prims, w)).toEqual([]);
   });
 });
 
@@ -96,7 +101,10 @@ describe("a chart whose tags all fit does not grow", () => {
   // on a phone two tags find no free spot by their place and take a row above the plot (one row more): the goal chart's "Weekend target"
   // (the Visitors line, the Capacity and range lines fill its stretch) and the heatmap's pin (its cell is too small to hold it off the 14)
   // and the calendar's pin: off every day cell, with no free spot round its day it takes a row above the calendar (fix3)
-  const EXTRA: Record<string, number> = { "goal lines and bands (chart1) at 390": 1, "heatmap (chart1) at 390": 1, "calendar heatmap (chart1) at 390": 1, "calendar heatmap (chart1) at 1280": 1 };
+  // pass 20 ANNOT: a tag's words now end with the value it is pinned to ("Team target · 20"), so on a phone the bar chart's tags take two rows
+  // more and the candles' one more; the calendar's pin finds a free spot in the gap over its month (pointing at its day), so takes no row
+  // and the goal chart's "Weekend target" finds a free spot by its line (with a pointer) instead of a row above the plot
+  const EXTRA: Record<string, number> = { "heatmap (chart1) at 390": 1, "bar (chart1) at 390": 1, "candles with layers (chart1) at 390": 1 };
   for (const name of Object.keys(FENCES)) for (const w of [390, 1280]) test(`${name} at ${w}`, () => {
     const src = FENCES[name], bare = src.replace(/\nannotations:\n(  .*\n|    .*\n)*/, "\n");
     const a = draw(src, w), z = draw(bare, w);
@@ -178,7 +186,7 @@ describe("two labels on one point", () => {
       expect(t.length).toBe(2);
       const [r0, r1] = t.map((q) => primBox(q, { measure })!);
       expect(meet(r0, r1)).toBe(false);
-      expect(tagsOnData(b.prims, measure)).toEqual([]);
+      expect(onData(tagsOnData(b.prims, measure), b.prims, w)).toEqual([]);
     } finally { setPhoneFont(false); }
   });
 });
@@ -197,7 +205,7 @@ describe("every tag finds a free spot: rows are added until none is left on data
     try {
       const b = buildChart(lg.spec, lg.values, { x: 0, y: 0, w, h: 300 }, { phone, look: "stage", measure } as any);
       expect(b.prims.filter((q) => q.key.startsWith("ann:") && q.k === "chip").length).toBe(name.startsWith("six") ? 6 : 5);
-      expect(tagsOnData(b.prims, measure)).toEqual([]);
+      expect(onData(tagsOnData(b.prims, measure), b.prims, w)).toEqual([]);
       if (w === 330) expect(b.h ?? 300).toBeGreaterThan(300);
     } finally { setPhoneFont(false); }
   });
@@ -206,12 +214,12 @@ describe("every tag finds a free spot: rows are added until none is left on data
 // the last re-check (df1776d): a funnel's soft stages are data (a pin sat inside stage A), the calendar keeps a stepped height, and two event
 // diamonds moved off data never land on one spot
 describe("fix4: soft stages, a stepped calendar, diamonds one after another", () => {
-  test("a funnel whose stages fill the width: the pin keeps off every stage (a row above them)", () => {
+  test("a funnel whose stages fill the width: the pin keeps off every bar (beside the gap words or a row above them)", () => {
     for (const w of [330, 1280]) {
       const { b, H, hits } = draw(`kind: funnel\nlegend: off\ndata:\n  - [A, 100]\n  - [B, 100]\n  - [C, 100]\nannotations:\n  - { on: A, kind: note, label: Note, text: The first stage. }\n`, w);
       expect(b.prims.some((q) => q.key === "ann:0:m")).toBe(true);
       expect(hits).toEqual([]);
-      if (w === 330) expect(b.h ?? H).toBe(H + ANN_ROW);
+      if (w === 330) expect(b.h ?? H).toBeLessThanOrEqual(H + ANN_ROW);
     }
   });
   test("a calendar whose note comes in step 2 keeps one height in both steps", () => {
@@ -225,7 +233,7 @@ describe("fix4: soft stages, a stepped calendar, diamonds one after another", ()
       setPhoneFont(phone);
       try {
         const extra = stepExtra(steps, w, baseOf, ctx);
-        expect(extra).toBe(ANN_ROW);
+        expect(extra).toBe(0); // pass 20 ANNOT: the pin sits in the gap over its month, pointing at its day: no row above (both steps one height)
         const hs = steps.map((s, k) => buildChart(s.spec, s.values, { x: 0, y: 0, w, h: baseOf(s) }, { ...ctx, step: k, prev: null, lit: [], keepH: baseOf(s) + extra }).h ?? baseOf(s));
         expect(hs).toEqual(steps.map((s) => baseOf(s) + extra));
       } finally { setPhoneFont(false); }

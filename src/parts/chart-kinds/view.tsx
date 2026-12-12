@@ -8,7 +8,8 @@ import { Stepper, stepKeys, useSteps, usePopover } from "../kit/view";
 import { reducedMotion } from "../../ui/parts";
 import type { PartViewProps } from "../types";
 import { fmtValue } from "./fmt";
-import { pct as pctText, type View } from "./compute";
+import { pct as pctText, FUNNEL_STYLES, type FunnelStyle, type View } from "./compute";
+import { SelectorRow } from "../kit/selector";
 import type { ChartKindsData } from "./part";
 import { ChartCanvas } from "../../engine/charts/page";
 import { specOfView, numbersOf, crumbs, treeHint, fmtOf as kindFmt } from "../../engine/charts/kinds";
@@ -19,7 +20,7 @@ import { legendOpts } from "../../core/chart-layers";
 import { AnnList, useAnnSwitch } from "../../engine/charts/ann-ui";
 
 type Fmt = (x: number, compact?: boolean) => string;
-const W = { cannot: "This chart cannot be drawn:", table: "Table" };
+const W = { cannot: "This chart cannot be drawn:", table: "Table", style: "Funnel style", bars: "Bars", funnel: "Funnel" };
 const fmtOf = (v: { fmt: { format: string; currency?: string } }): ((x: number) => string) => kindFmt(v);
 
 // ---------------------------------------------------------------- the table (the text form) and the frame
@@ -46,7 +47,10 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
   const [anim, setAnim] = useState(true);
   useEffect(() => { setAnim(!reducedMotion()); }, []);
   const cur = data.steps[Math.min(st.i, data.steps.length - 1)];
-  const v = cur?.view;
+  // the funnel's look: the writer's `style:` to start, then the reader's toggle (every step draws in the look in force; the stages keep their keys, so the switch glides)
+  const [look, setLook] = useState<FunnelStyle | null>(null);
+  const styled = (x: View | undefined): View | undefined => (x && x.kind === "funnel" && look && x.style !== look ? { ...x, style: look } : x);
+  const v = useMemo(() => styled(cur?.view), [cur, look]);
   // the drawing of every step, read once: a step glides to the next because the primitives keep their keys
   // one part frame (B25): the legend state (P6) and the annotation switch (P7) are the chart part's; their state reaches the drawing in opts
   // the writer's `legend: { hidden: [names] }` starts the legend; a step's `hidden:` sets it when the step changes
@@ -72,12 +76,12 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
   }, [v, zoom, legend.hidden, legend.touched, annSw.on, cur]);
   // pass 19 TAGS: every step's drawing, with the reader's switches as now: the canvas keeps the tallest step's height in every step
   const steps = useMemo(() => (n > 1 && !st.sx.on ? data.steps.filter((s) => !!s.view).map((s) => {
-    const d = specOfView(s.view!, { zoom }), o: Record<string, string> = legendOpts(s.legend, undefined);
+    const d = specOfView(styled(s.view)!, { zoom }), o: Record<string, string> = legendOpts(s.legend, undefined);
     if (s.anns?.length) o.ann = JSON.stringify(s.anns);
     if (legend.hidden.length || legend.touched) o.hidden = legend.hidden.join(",");
     if (!annSw.on) o["annotations-on"] = "0";
     return { spec: { ...d.spec, opts: { ...d.spec.opts, ...o } }, values: d.values };
-  }) : undefined), [data, n, st.sx.on, zoom, legend.hidden, legend.touched, annSw.on]);
+  }) : undefined), [data, n, st.sx.on, zoom, legend.hidden, legend.touched, annSw.on, look]);
   const maxv = useMemo(() => {
     if (!data.steps.length) return undefined;
     const out: number[][] = [];
@@ -100,6 +104,12 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       </div>
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
       <Stepper n={n} titles={titles} st={st} ui={ui} />
+      {v.kind === "funnel" && (!st.sx.on || (stp === undefined && !st.sx.print)) && (
+        <SelectorRow className="ck-style" role="group" aria-label={W.style} data-dh-slot="funnel-style">
+          <span className="ck-style-label" aria-hidden="true">{W.style}</span>
+          <span className="ck-seg">{FUNNEL_STYLES.map((k) => <button key={k} type="button" className="ck-seg-b" aria-pressed={v.style === k} onClick={() => setLook(k)}>{W[k]}</button>)}</span>
+        </SelectorRow>
+      )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
       <AnnList anns={cur.anns ?? []} />
       <details className="chart-table"><summary>{ui.table || W.table}</summary>

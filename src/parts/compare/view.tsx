@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The compare part's view (format version 11): a matrix of options as columns, a value drawn as a tick, a chip, a bar or
 // a word (never colour alone), a note as a button that opens the one popover card. Wide: all options in columns. Narrow
 // (under 560 px of stage): an "All | One" switch and, with One, one option at a time chosen from ONE row of chips that
@@ -143,14 +144,14 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
       {data.title && <div className="cmp-title" data-dh-slot="title">{data.title}</div>}
       {narrow && options.length > 1 && (
         <div className="cmp-ctls">
-          <div className="cmp-switch" role="group" aria-label={W.view} data-dh-slot="switch">
+          <SelectorRow className="cmp-switch" role="group" aria-label={W.view} data-dh-slot="switch">
             <button type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
             <button type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
-          </div>
+          </SelectorRow>
           {single && (
-            <div className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs" ref={tabs} data-more={more || undefined} onScroll={measureTabs}>
+            <SelectorRow className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs" rowRef={tabs} data-more={more || undefined} onScroll={measureTabs}>
               {options.map((o, i) => <button type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
-            </div>
+            </SelectorRow>
           )}
         </div>
       )}

@@ -245,12 +245,12 @@ describe("a funnel with its legend still fits its chart (pfix: the chart grows b
 
 describe("a funnel grows by exactly its legend's height at each width (compact; pfix: its own height is 0.10.0's)", () => {
   for (const { name, view } of views.filter((v) => v.view.kind === "funnel")) for (const w of [358, 390, 640, 1000, 1440]) test(`${name} at ${w}`, () => {
-    const { spec, values } = specOfView(view), n = (view as any).stages.length, base = n * 48 + (n - 1) * 26 + 8, h = kindHeight(spec, w);
+    const { spec, values } = specOfView(view), n = (view as any).stages.length, base = w < 480 ? n * 52 + (n - 1) * 22 + 4 : n * 30 + (n - 1) * 24 + 4, h = kindHeight(spec, w);
     const b = buildChart(spec, values, { x: 0, y: 0, w, h }, at(w)), keys = b.marks.filter((m) => m.kind === "key");
     // no spare room: the chart is the stages plus the legend's rows, and the legend's last row ends exactly where the funnel starts
     expect(h).toBe(base);
     const legendH = (b.h ?? h) - base, firstTop = Number(/^M[-\d.]+ ([-\d.]+)H/.exec((b.prims.find((p) => p.key === "stage:0") as any).d)![1]);
-    expect(firstTop).toBe(legendH);
+    expect(firstTop).toBe(legendH + (w < 480 ? 26 : 4)); // the bar sits under its words (phone) or in its row (wide)
     expect(Math.max(...keys.map((m) => m.rect.y + m.rect.h))).toBeLessThanOrEqual(legendH);
     expect(legendH).toBeLessThan(w < 480 ? 120 : 60);
   });

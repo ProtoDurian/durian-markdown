@@ -66,8 +66,10 @@ function hide(v: View, zoom: number, hidden: Set<number>): View {
   if (v.kind === "funnel") {
     const ids = v.stages.map((_, i) => i).filter((i) => !hidden.has(i));
     if (ids.length === v.stages.length) return v;
-    const shown: Shown = { ids, n: v.stages.length, first: v.stages[0].value };
-    return { ...v, stages: ids.map((i) => v.stages[i]), shown } as View;
+    const shown: Shown = { ids, n: v.stages.length, first: v.stages[0].value, all: v.stages };
+    // the stage before is the one before that still shows: the words under the bars and the card of each stage say the same share, and the first one
+    // that shows has no stage before (its card gives its share of the first stage, as its number column does)
+    return { ...v, stages: ids.map((i, k) => ({ ...v.stages[i], ofPrev: k && v.stages[ids[k - 1]].value ? v.stages[i].value / v.stages[ids[k - 1]].value : null })), shown } as View;
   }
   if (v.kind === "treemap") {
     const top = v.nodes[0].children, gone = new Set(top.filter((_, i) => hidden.has(i)));

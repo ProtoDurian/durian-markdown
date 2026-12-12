@@ -6,7 +6,11 @@ import { join } from "node:path";
 import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
 import sequence, { declLine, lostLine, msgLine, noteLine, parseSequence, seqLlm } from "./part";
-import { SEQ, layoutSequence } from "./layout";
+import { SEQ, layoutSequence, lifeSegments } from "./layout";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { UI } from "../../ui/ui";
+import SequenceView from "./view";
 import { textW } from "../kit/text";
 
 const fence = (body: string, info = 'title="T"') => `# Page\n\n\`\`\`sequence ${info}\n${body}\n\`\`\`\n`;
@@ -248,4 +252,25 @@ describe("sequence: fixtures", () => {
 test("the definition matches its folder", () => {
   expect(sequence.name).toBe("sequence");
   expect(sequence.steps).toBe(true);
+});
+
+describe("sequence: no line behind a word (pass 20)", () => {
+  const L = () => { const s = parseSequence(SRC, 1, "", false, LIMITS, big()); return layoutSequence(s, big()); };
+  test("a lifeline stops at a note it runs through and at the label of a loop, and goes on below them", () => {
+    const l = L();
+    const tc = l.cols[2], cli = l.cols[1];
+    const note = l.rows.find((r) => r.item.t === "note")!, open = l.rows.find((r) => r.item.t === "open")!;
+    const through = (x: number, y0: number, y1: number) => lifeSegments(l, x).some(([a, b]) => a < y1 && b > y0);
+    expect(through(tc, note.y + 1, note.y + note.h - 1)).toBe(false);          // the note's own words
+    expect(through(tc, note.y - 4, note.y - 1)).toBe(true);                    // the line above the note is drawn
+    expect(through(tc, note.y + note.h + 1, note.y + note.h + 4)).toBe(true);  // and the line below it
+    const loopWords = open.lines.length * SEQ.lh;
+    const crossesLabel = (x: number) => x >= 12 + open.depth * 6 && x <= 12 + open.depth * 6 + Math.max(...open.lines.map((t) => textW(t, SEQ.font)));
+    for (const x of l.cols) if (crossesLabel(x)) expect(through(x, open.y + 1, open.y + loopWords)).toBe(false);
+    expect([cli, tc].some(crossesLabel) || l.cols.some(crossesLabel)).toBe(true); // the sample's loop label does run across a lifeline, so this is not vacuous
+  });
+  test("the drawing: a lifeline is drawn in pieces where a word crosses it", () => {
+    const html = renderToStaticMarkup(React.createElement(SequenceView, { data: parseSequence(SRC, 1, "", false, LIMITS, big()), block: {} as any, ui: UI.en, static: false, stage: { width: 600, theme: "light", motion: "on", report() {} } } as any));
+    expect((html.match(/class="seq-life"/g) ?? []).length).toBeGreaterThan(3); // three lifelines in one piece each would be 3
+  });
 });

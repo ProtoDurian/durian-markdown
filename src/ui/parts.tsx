@@ -1,3 +1,4 @@
+import { SelectorRow } from "../parts/kit/selector";
 // This package is the source of this file: edit it here. It began as a copy synced from a private prototype (scripts/sync.ts, now frozen).
 // The interactive parts. Each is rendered to HTML at build time and hydrated in the browser with the same props.
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -18,10 +19,29 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 // bands (format version 10): under the slider, where the story is inside a scene of its own (an animation's scene inside a scene)
 export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) => void; playing?: boolean; onPlay?: () => void; speed?: number; onSpeed?: () => void; dwell?: number; slider?: boolean; label?: string; nextDisabled?: boolean; stepNames?: string[]; children?: React.ReactNode; bands?: { from: number; to: number; label: string; depth: number }[] }) {
   const { ui, i, n } = p;
+  const row = useRef<HTMLDivElement>(null), [compact, setCompact] = useState<boolean | null>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!el || p.children || p.slider === false || n <= 1) return;
+    const count = el.querySelector<HTMLElement>(".ctl-count");
+    const buttons = Array.from(el.children).filter((e): e is HTMLButtonElement => e instanceof HTMLButtonElement);
+    const measure = () => {
+      const css = getComputedStyle(el), mid = el.querySelector<HTMLElement>(".ctl-mid");
+      const px = (s: string) => parseFloat(s) || 0;
+      const free = el.clientWidth - px(css.paddingLeft) - px(css.paddingRight)
+        - buttons.reduce((w, b) => w + b.getBoundingClientRect().width, 0) - buttons.length * px(css.columnGap)
+        - (count?.getBoundingClientRect().width ?? 0) - px(mid ? getComputedStyle(mid).columnGap : "0");
+      setCompact(free < 80);
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    ro?.observe(el); buttons.forEach(b => ro?.observe(b)); if (count) ro?.observe(count);
+    window.addEventListener("resize", measure); measure();
+    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [n, p.slider, !!p.children]);
   return (
-    <div className="ctl" role="group" aria-label={p.label ?? ui.step}>
+    <SelectorRow rowRef={row} className="ctl" role="group" aria-label={p.label ?? ui.step} data-measured={compact !== null || undefined} data-compact={compact || undefined}>
       <button type="button" className="btn" onClick={() => p.onGo(i - 1)} disabled={i <= 0} title={p.stepNames?.[i - 1] || undefined}>{ui.back}</button>
-      {p.onPlay && <button type="button" className="btn btn-play" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span key={i} className="ctl-tick" aria-hidden="true" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /> : null}</button>}
+      {p.onPlay && <button type="button" className="btn btn-play" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span className="ctl-tick-mask" aria-hidden="true"><span key={i} className="ctl-tick" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /></span> : null}</button>}
       {p.onPlay && p.onSpeed && <button type="button" className="btn btn-speed" onClick={p.onSpeed} aria-label={`${ui.speed ?? "Speed"} ${speedText(p.speed ?? 1)}`} title={ui.speed ?? "Speed"}>{speedText(p.speed ?? 1)}</button>}
       <div className="ctl-mid">
         {p.children ?? (p.slider !== false && n > 1 ? (
@@ -31,7 +51,7 @@ export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) =>
         <span className="ctl-count" aria-live="polite">{i + 1} / {n}</span>
       </div>
       <button type="button" className="btn btn-go" onClick={() => p.onGo(i + 1)} disabled={p.nextDisabled ?? i >= n - 1} title={p.stepNames?.[i + 1] || undefined}>{ui.next}</button>
-    </div>
+    </SelectorRow>
   );
 }
 // arrow keys step the part that has focus
@@ -160,7 +180,7 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
       return (
         <li key={c.path} role="treeitem" aria-expanded={!isClosed}>
           <button type="button" className="ide-row" style={{ ["--d" as any]: depth }} onClick={() => setClosed((s) => ({ ...s, [c.path]: !isClosed }))}>
-            <span className={cx("chev", !isClosed && "is-open")} aria-hidden="true" /><FileIcon name={c.name} folder open={!isClosed} /><span className="ide-name">{c.name}</span>
+            <span className={cx("chev", !isClosed && "is-open")} aria-hidden="true" /><FileIcon name={c.name} folder open={!isClosed} /><span className="ide-name" title={c.name}>{c.name}</span>
           </button>
           {!isClosed && <ul role="group">{renderNode(c, depth + 1)}</ul>}
         </li>
@@ -169,7 +189,7 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
     return (
       <li key={c.path} role="treeitem" aria-selected={cur === c.file}>
         <button type="button" className={cx("ide-row", cur === c.file && "is-cur")} style={{ ["--d" as any]: depth }} onClick={() => setCur(c.file!)}>
-          <span className="chev chev-none" aria-hidden="true" /><FileIcon name={c.name} /><span className="ide-name">{c.name}</span>{touched(files[c.file].path) && <span className="fx-badge b-changed ide-badge">{(ui.marks as any).edited ?? "edited"}</span>}
+          <span className="chev chev-none" aria-hidden="true" /><FileIcon name={c.name} /><span className="ide-name" title={c.name}>{c.name}</span>{touched(files[c.file].path) && <span className="fx-badge b-changed ide-badge">{(ui.marks as any).edited ?? "edited"}</span>}
         </button>
       </li>
     );
@@ -183,7 +203,7 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
           <ul role="tree">{renderNode(tree, 0)}</ul>
         </nav>
         <div className="ide-main">
-          <div className="ide-crumbs">{files.length > 1 && <button type="button" className="ide-drawer" aria-expanded={drawer} aria-controls="ide-tree" onClick={() => setDrawer(!drawer)}>{ui.files}<span className={cx("chev", drawer && "is-open")} aria-hidden="true" /></button>}<FileIcon name={f.path} /><span>{f.path.split("/").join(" › ")}</span>{f.commit ? <span className="ide-pin"> · {ui.pinned} {f.commit.slice(0, 7)}</span> : null}</div>
+          <div className="ide-crumbs">{files.length > 1 && <button type="button" className="ide-drawer" aria-expanded={drawer} aria-controls="ide-tree" onClick={() => setDrawer(!drawer)}>{ui.files}<span className={cx("chev", drawer && "is-open")} aria-hidden="true" /></button>}<FileIcon name={f.path} />{f.path.includes("/") ? <span className="ide-dir">{f.path.split("/").slice(0, -1).join(" › ")} ›</span> : null}<span className="ide-file">{f.path.split("/").pop()}</span>{f.commit ? <span className="ide-pin"><span className="ide-pin-w">· {ui.pinned}</span> <span className="ide-sha">{f.commit.slice(0, 7)}</span></span> : null}</div>
           <div className="ide-code" tabIndex={0}>{shown ? <Pre code={shown} handlers={[...HANDLERS_BASE, lineNumbers(1)]} className="ch-pre" /> : <div className="cw-error">{f.error ?? "no code"}</div>}</div>
         </div>
       </div>
@@ -192,10 +212,10 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
           <div className="ide-step-title">
             <span className="cw-num">{k + 1}</span><span className="ide-step-t">{step ? step.title : ui.original}</span>
             {step && step.removed.length > 0 && (
-              <span className="seg" role="group" aria-label={ui.beforeAfter}>
+              <SelectorRow as="span" className="seg" role="group" aria-label={ui.beforeAfter}>
                 <button type="button" aria-pressed={before} onClick={() => setBefore(true)}>{ui.before}</button>
                 <button type="button" aria-pressed={!before} onClick={() => setBefore(false)}>{ui.after2}</button>
-              </span>
+              </SelectorRow>
             )}
           </div>
           {!sx.on && <Controls ui={ui} i={k} n={steps.length + 1} onGo={goStep} />}
