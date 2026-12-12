@@ -124,7 +124,7 @@ describe("every tag points at its value: a tag away from it has a pointer in its
     // alone: the 0.11.0 preview fitted them) and its value is marked by a dot in its colour on its line)
     const hidden = prims.filter((q) => /ca-hid/.test(q.cls ?? "")).map((q) => Number(/^ann:(\d+):/.exec(q.key)![1]));
     for (const i of hidden) {
-      expect(chip(prims, i)!.words).toMatch(/^\S.{2,} · /);
+      expect(chip(prims, i)!.words).toMatch(/^\p{L}[\p{L} ]{2,}/u); expect(chip(prims, i)!.words).not.toContain("…"); // (round 6: the author's words, whole)
       const pd = prims.find((q) => q.key === `ann:${i}:pd` && q.k === "dot") as Extract<Prim, { k: "dot" }>; expect(pd.r).toBe(2.5); expect(pd.role).toBe(chip(prims, i)!.role);
     }
     expect(hidden.length).toBeLessThanOrEqual(w < 300 ? 2 : 1); // (the bar chart: Team target at 268 to 360, Freeze ends too under 300)
@@ -320,10 +320,11 @@ function drawPage(src: string, w: number): Prim[] {
   try { return buildChart(spec, lg.values, { x: 0, y: 0, w, h: heightOf(spec, d, phone) }, { phone, look: "stage", measure: (t: string, ft: any) => measure(t, ft) * 1.25 } as any).prims; } finally { setPhoneFont(false); }
 }
 describe("round 5: the bar and candles charts on a phone keep their words and no pointer runs through a mark", () => {
-  for (const name of ["bar (chart1)", "candles with layers (chart1)"]) for (const w of [268, 281, 295, 315, 331, 360, 390, 412, 430, 768, 1280]) test(`${name} at ${w}`, () => {
+  for (const name of ["bar (chart1)", "candles with layers (chart1)"]) for (const w of [268, 281, 295, 298, 301, 315, 331, 360, 390, 412, 430, 768, 1280]) test(`${name} at ${w}`, () => {
     const ps = drawPage(FENCES[name], w);
     // (the 0.11.0 preview fitted words: a tag keeps its words, shortened at most, never its value alone)
-    for (const c of ps.filter((q) => q.k === "chip" && /^ann:\d+:c$/.test(q.key)) as Extract<Prim, { k: "chip" }>[]) expect(c.words).toMatch(/^\S.{2,} · /);
+    // (round 6: never cut with … either ("Team… · 20", "Freez… · Mon" at 390 to 412): a crowded tag keeps its words whole and leaves its value to its dot)
+    for (const c of ps.filter((q) => q.k === "chip" && /^ann:\d+:c$/.test(q.key)) as Extract<Prim, { k: "chip" }>[]) { expect(c.words).toMatch(/^\p{L}[\p{L} ]{2,}/u); expect(c.words).not.toContain("…"); }
     // (a pointer never runs through a candle's body or a bar)
     const marks = ps.filter((q) => (q.k === "rect" || q.k === "box") && !q.key.startsWith("ann:") && !/legend|key|grid/.test(q.key + (q.cls ?? ""))) as Extract<Prim, { k: "rect" }>[];
     for (const p of ps.filter((q) => q.k === "path" && /^ann:\d+:p$/.test(q.key)) as Extract<Prim, { k: "path" }>[]) {
@@ -333,6 +334,13 @@ describe("round 5: the bar and candles charts on a phone keep their words and no
       const hit = marks.filter((m) => m.rect.w > 0 && m.rect.h > 0 && !ends(m) && !(to && to.x >= m.rect.x - 7 && to.x <= m.rect.x + m.rect.w + 7 && to.y >= m.rect.y - 7 && to.y <= m.rect.y + m.rect.h + 7))
         .filter((m) => nearRect(seg, { x: m.rect.x + 1, y: m.rect.y + 1, w: m.rect.w - 2, h: m.rect.h - 2 }, 0)).map((m) => m.key);
       expect(hit.map((k) => p.key + " " + p.d + " " + k)).toEqual([]);
+    }
+    // (round 6: a goal line's dot left without its pointer marks its value in the open, never inside a bar: the review saw Team target's
+    // dot inside the Thu bar at 360 and 390)
+    for (const d of ps.filter((q) => q.k === "dot" && /^ann:\d+:pd$/.test(q.key) && q.r > 0) as Extract<Prim, { k: "dot" }>[]) {
+      const p = ps.find((q) => q.key === d.key.slice(0, -1)) as Extract<Prim, { k: "path" }> | undefined;
+      if (!p || !/ca-hid/.test(p.cls ?? "")) continue;
+      expect(marks.filter((m) => m.rect.w > 0 && d.x > m.rect.x + 1 && d.x < m.rect.x + m.rect.w - 1 && d.y > m.rect.y + 1 && d.y < m.rect.y + m.rect.h - 1).map((m) => d.key + " in " + m.key)).toEqual([]);
     }
   });
 });

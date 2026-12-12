@@ -296,13 +296,13 @@ export function placeTags(an: { over: Prim[]; marks: { key: string; rect: Rect }
     const st = once(first), h = lost();
     if (st.length + h.length < stuck.length + hid.length) { stuck = st; hid = h; best = save(); }
   }
-  // still without a pointer: the tag's words are shortened, never dropped ("Team target · 20" -> "Team… · 20"; the popover keeps them;
-  // round 5: the 0.11.0 preview fitted the words, so a tag never says its value alone)
+  // still without a pointer: the tag keeps the author's words whole and leaves its value to the dot on its line and the popover
+  // ("Team target · 20" -> "Team target"; round 6: never cut with …, never the value alone: the 0.11.0 preview showed these words whole)
   // (round by round, up to three: a tag that loses its pointer to the shorter one is cut too)
   const cut: number[] = [];
   for (let k = 0, h = hid; k < 3 && h.length; k++) {
     load(snap);
-    const short = (w: string) => { const at = w.lastIndexOf(" · "); return at > 6 ? `${clip(w.slice(0, at), 6)} · ${w.slice(at + 3)}` : w; };
+    const short = (w: string) => { const at = w.lastIndexOf(" · "); return at > 0 && !w.slice(0, at).endsWith("…") ? w.slice(0, at) : w; };
     const more = h.filter((i) => !cut.includes(i) && an.over.some((q) => q.key === `ann:${i}:c` && q.k === "chip" && short(q.words) !== q.words));
     if (!more.length) break;
     cut.push(...more);
@@ -547,7 +547,17 @@ export function pointOne(an: { over: Prim[] }, i: number, t: Target, ctx: { meas
   // a pointer that would still run under another tag (a narrow phone, a stack of wide tags) is left out: the marker on the value stays (its
   // dot, the point's ring, the cell's outline, in the tag's colour) and the tag's words name the value; labels never sit on lines
   const hid = !!pp && tagBoxes(an.over, i, ctx).some((b) => nearRect([pp.s, pp.e], b, 0));
-  const un = (/ca-un/.test(tag.cls ?? "") ? " ca-un" : "") + (pin ? " ca-to-pin" : ""), role = tag.role ?? null, [sx, sy] = pp?.s ?? mid, [ex, ey] = pp?.e ?? mid;
+  const un = (/ca-un/.test(tag.cls ?? "") ? " ca-un" : "") + (pin ? " ca-to-pin" : ""), role = tag.role ?? null, [sx, sy] = pp?.s ?? mid;
+  let [ex, ey] = pp?.e ?? mid;
+  // (round 6: a goal line's dot left without its pointer moves along its line, nearest the tag, off the bars: it marks the value in the open)
+  if (hid && t.marks?.length) {
+    const flat = t.lines?.find((l) => l.length === 2 && Math.abs(l[0][1] - l[1][1]) < 0.5 && Math.abs(l[0][1] - ey) < 0.5);
+    const off = (x: number) => !t.marks!.some((m) => x >= m.x - 4 && x <= m.x + m.w + 4 && ey >= m.y - 4 && ey <= m.y + m.h + 4);
+    if (flat && !off(ex)) {
+      const lo = Math.min(flat[0][0], flat[1][0]) + 3, hi = Math.max(flat[0][0], flat[1][0]) - 3;
+      for (let d = 1; d < hi - lo; d++) { const xs = [ex + d, ex - d].filter((x) => x >= lo && x <= hi && off(x)); if (xs.length) { ex = xs[0]; break; } }
+    }
+  }
   const add: Prim[] = [{ k: "path", key: `ann:${i}:p`, d: pp && !hid ? `M${r2(sx)} ${r2(sy)}L${r2(ex)} ${r2(ey)}` : `M${r2(ex)} ${r2(ey)}L${r2(ex)} ${r2(ey)}`, role, width: "thin", cls: `ca-pointer${un}${hid ? " ca-hid" : ""}` }];
   if (!t.cell && !t.pt) add.push({ k: "dot", key: `ann:${i}:pd`, x: r2(ex), y: r2(ey), r: pp ? 2.5 : 0, role, cls: `ca-pointer-dot${un}` });
   if (t.cell) add.push({ k: "rect", key: `ann:${i}:po`, rect: pp ? { x: r2(t.cell.x - 1), y: r2(t.cell.y - 1), w: r2(t.cell.w + 2), h: r2(t.cell.h + 2) } : { x: r2(t.cell.x + t.cell.w / 2), y: r2(t.cell.y + t.cell.h / 2), w: 0, h: 0 }, fill: "none", role, edge: "role", r: 3, cls: `ca-pointer-cell${un}` });

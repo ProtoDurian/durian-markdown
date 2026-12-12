@@ -129,7 +129,7 @@ export function ChartCanvas(p: CanvasProps) {
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
-  const drawn = useGlide(built.prims, p.animate);
+  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${h}|${phone}|${faces}`);
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
