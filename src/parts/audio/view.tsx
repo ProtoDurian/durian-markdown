@@ -10,6 +10,7 @@ import { fmtTime } from "../downloads/media";
 import { mediaBytes, mediaText } from "../downloads/media-fetch";
 import { refusedText, useHasLoader, useMediaSrcs, useMediaVia, useSeen } from "../../react/media-loader";
 import { Transcript } from "./transcript";
+import { SelectorRow } from "../kit/selector";
 import { parseVtt, speakerOf, type Cue } from "./timed";
 import { barsOf, peaksOf } from "./peaks-data";
 import type { AudioSpec } from "./part";
@@ -272,9 +273,9 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
         </div>
       </div>
       {spec.chapters.length && !spec.compact ? (
-        <div className="am-chapters" role="group" aria-label={STR.chapters}>
+        <SelectorRow className="am-chapters" role="group" aria-label={STR.chapters}>
           {spec.chapters.map((c, i) => <button key={i} type="button" className="m-chip" data-dh-slot="chapter" aria-current={i === chapterNow ? "true" : undefined} onClick={() => seek(c.t)}><span className="m-chip-t">{fmtTime(c.t)}</span>{c.title}</button>)}
-        </div>
+        </SelectorRow>
       ) : null}
       <div className="m-row">
         {spec.skip ? <button type="button" className="m-ctl" onClick={() => seek(tref.current - skip)} aria-label={`${STR.back} ${skip} ${STR.seconds}`} title={`${STR.back} ${skip} ${STR.seconds}`}><Icon n="back" /><span className="m-ctl-n">{skip}</span></button> : null}

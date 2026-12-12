@@ -36,6 +36,8 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ### Fixed
 
+- PDF fit and highlight controls and audio chapters stay together on their own scrolling row, with touch targets and keyboard scrolling.
+
 - Selector chips keep each choice set on its own horizontal row. Long sets swipe or scroll sideways, show a faded edge when more choices are hidden, and remain reachable with the keyboard.
 - Slim selector chips, player buttons and data controls keep their 32 px appearance with an invisible 44 px touch area. Search fields accept edge taps too; nearby controls and data keep their own space.
 - Printed tab panels hide the tab bar again, including when scripts are off.

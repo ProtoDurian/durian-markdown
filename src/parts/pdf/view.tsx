@@ -22,6 +22,7 @@ import { pdfBytes } from "./load";
 import { useClaims, useMediaVia } from "../../react/media-loader";
 import type { PdfSpec } from "./part";
 import { useStatic } from "../kit/static";
+import { SelectorRow } from "../kit/selector";
 import { PageView, type Hit } from "./page";
 import { HL_COLORS, MAX_EDIT_BYTES, MAX_MARKS, dropEdits, editKey, editedName, editorEntries, emptyEdits, hit, lineBoxes, loadEdits, newId, saveEdits, type Box, type Edits, type HlColor, type Mark } from "./edits";
 
@@ -362,22 +363,24 @@ export default function PdfView({ data: spec, static: stp }: PartViewProps<PdfSp
         <button type="button" className="m-ctl" onClick={() => zoom(0.8)} disabled={!ready || scale <= MIN_ZOOM} aria-label={STR.zoomOut} title={STR.zoomOut}><Icon n="minus" /></button>
         <span className="pv-zoom" aria-live="polite">{Math.round(scale * 100)}%</span>
         <button type="button" className="m-ctl" onClick={() => zoom(1.25)} disabled={!ready || scale >= MAX_ZOOM} aria-label={STR.zoomIn} title={STR.zoomIn}><Icon n="plus" /></button>
-        <button type="button" className="m-ctl" onClick={() => setMode("fitw")} disabled={!ready} aria-pressed={mode === "fitw"} aria-label={STR.fitWidth} title={STR.fitWidth}><Icon n="fitw" /></button>
-        <button type="button" className="m-ctl" onClick={() => setMode("fitp")} disabled={!ready} aria-pressed={mode === "fitp"} aria-label={STR.fitPage} title={STR.fitPage}><Icon n="fitp" /></button>
+        <SelectorRow className="pv-fit" role="group" aria-label={STR.fit}>
+          <button type="button" className="m-ctl" onClick={() => setMode("fitw")} disabled={!ready} aria-pressed={mode === "fitw"} aria-label={STR.fitWidth} title={STR.fitWidth}><Icon n="fitw" /></button>
+          <button type="button" className="m-ctl" onClick={() => setMode("fitp")} disabled={!ready} aria-pressed={mode === "fitp"} aria-label={STR.fitPage} title={STR.fitPage}><Icon n="fitp" /></button>
+        </SelectorRow>
         <button type="button" className="m-ctl" onClick={() => { setSearching((s) => !s); window.setTimeout(() => qin.current?.focus(), 0); }} disabled={!ready} aria-expanded={searching} aria-label={STR.findInPdf} title={STR.findInPdf}><Icon n="search" /></button>
         <button type="button" className="m-ctl has-text pv-edit-btn" onClick={() => setEditing((e) => !e)} disabled={!ready} aria-expanded={editing} aria-controls={editId} title={T.editTitle}>{T.edit}{total ? <span className="pv-badge" aria-label={`${total} edits`}>{total}</span> : null}</button>
         {src && !claims(spec.src) ? <a className="m-ctl" href={src} download aria-label={T.original} title={T.original}><Icon n="dl" /></a> : null}
       </div> : null}
       {editing && !sx.on ? (
         <div className="pv-edit" id={editId} data-dh-slot="edit" role="group" aria-label={T.editTitle}>
-          <div className="pv-tools">
+          <SelectorRow className="pv-tools" role="group" aria-label={`${T.highlight}, ${T.note}, ${T.undo}`}>
             <button type="button" className="pv-tool" onClick={highlight} disabled={!hasSel}>{T.highlight}</button>
             <span className="pv-colours" role="radiogroup" aria-label={T.colour}>
               {colorsOf.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={T.colours[c]} title={T.colours[c]} className="pv-dot" data-c={c} onClick={() => setColor(c)}><i style={{ background: `rgb(${HL_COLORS[c].join(",")})` }} /></button>)}
             </span>
             <button type="button" className="pv-tool" onClick={() => { setTool((t) => (t === "note" ? "none" : "note")); setPop(null); }} aria-pressed={tool === "note"}>{T.note}</button>
             <button type="button" className="pv-tool" onClick={undo} disabled={!marks.length}>{T.undo}</button>
-          </div>
+          </SelectorRow>
           <div className="pv-tools">
             <button type="button" className="pv-tool pv-primary" onClick={() => void download()} disabled={!ready || making}>{T.copy}</button>
             {asking ? (

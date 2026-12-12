@@ -24,6 +24,8 @@
 .pv { container-type: inline-size; border: 1px solid var(--part-border, var(--line)); border-radius: var(--pdf-radius); background: var(--pdf-bg); overflow: hidden; box-shadow: var(--part-shadow, var(--shadow-sm)); position: relative; }
 .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .pv-bar .m-ctl { background: transparent; } .pv-bar .m-ctl:hover:not(:disabled) { background: var(--surface-3); } .pv-bar .m-ctl[aria-pressed="true"], .pv-bar .m-ctl[aria-expanded="true"] { background: var(--acc-soft); }
+.pv-fit { gap: 4px; }
+.pv-fit[data-dh-selector] > .m-ctl, .pv-tools[data-dh-selector] .pv-dot { height: 32px; }
 .pv-pn { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pv-pn input { width: 52px; height: 32px; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; -moz-appearance: textfield; appearance: textfield; }
 .pv-pn input::-webkit-outer-spin-button, .pv-pn input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

@@ -37,7 +37,7 @@
 .am-flag.is-right .am-flag-tip { left: auto; right: -6px; } /* a tip in the right half opens to the left: it never widens the page */
 .am-flag .am-flag-tip::after { left: 14px; } .am-flag.is-right .am-flag-tip::after { left: calc(100% - 14px); } /* the tip arrow points at the flag (kit.css draws it) */
 .am-flag:hover .am-flag-tip, .am-flag:focus-visible .am-flag-tip { opacity: 1; transform: none; }
-.am-chapters { display: flex; flex-wrap: wrap; gap: 6px; }
+.am-chapters { gap: 6px; }
 .am-transcript { border-top: 1px solid var(--line); padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
 .am-search { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); }
 .am-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); height: 34px; outline: none; }
