@@ -219,12 +219,15 @@ describe.skipIf(!withBrowser)("the PDF viewer: select, highlight, notes, forms, 
     expect(await keysOf().then((k) => k.length)).toBe(1);
   }, 90000);
 
-  test("the new tools are 44 px or more and have words", async () => {
+  test("the new tools have words and a 44 px touch area on a phone (a slim 32 px look with an invisible 44 px area); 32 px or more with a mouse", async () => {
     for (const w of [1280, 390]) {
       await open("form", w);
-      const sizes = await page!.eval<{ t: string; w: number; h: number }[]>(`[...document.querySelectorAll(${q(w < 900 ? '.pv-edit button, .pv-edit-btn' : '.pv-edit button')})].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim() || b.getAttribute('aria-label'), w: r.width, h: r.height }; })`);
+      const sizes = await page!.eval<{ t: string; w: number; h: number }[]>(`[...document.querySelectorAll(${q(w < 900 ? '.pv-edit button, .pv-edit-btn' : '.pv-edit button')})].map(b => { const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after'), aw = a.content !== 'none' ? parseFloat(a.width) || 0 : 0, ah = a.content !== 'none' ? parseFloat(a.height) || 0 : 0; return { t: b.textContent.trim() || b.getAttribute('aria-label'), w: Math.max(r.width, aw), h: Math.max(r.height, ah) }; })`);
       expect(sizes.length).toBeGreaterThanOrEqual(9);   // Highlight, 4 colours, Note, Undo, Download my copy, Reset (+ the Edit button on a phone)
-      for (const s of sizes) { expect(s.t.length).toBeGreaterThan(0); expect(s.w).toBeGreaterThanOrEqual(43.5); expect(s.h).toBeGreaterThanOrEqual(43.5); }
+      // Touch (a phone) needs 44 px to tap; a mouse gets the slim 32 px look (pass 20: "keep it looking 32 px, 44 px tap area on touch").
+      const min = (await page!.eval<boolean>(`matchMedia('(pointer: coarse)').matches`)) ? 43.5 : 31.5;
+      expect(min).toBe(w < 900 ? 43.5 : 31.5);
+      for (const s of sizes) { expect(s.t.length).toBeGreaterThan(0); expect(s.w, s.t).toBeGreaterThanOrEqual(min); expect(s.h, s.t).toBeGreaterThanOrEqual(min); }
       expect(await page!.eval<boolean>(`document.documentElement.scrollWidth <= innerWidth`)).toBe(true);
     }
   }, 40000);
