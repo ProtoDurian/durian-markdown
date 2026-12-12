@@ -6,7 +6,7 @@ import { Budget, partLimitsOf } from "../../core/budget";
 import { Lines, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { SeqItem, SeqSpec } from "./part";
-import { SEQ, layoutSequence } from "./layout";
+import { SEQ, layoutSequence, lifeSegments } from "./layout";
 
 // a layout made while drawing pays from a budget of its own (made per spec): the page's budget was charged when the
 // page was parsed, and a render (every step click) must never spend it
@@ -54,7 +54,7 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
               <marker id={`${id}-f`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" className="seq-arrow-fill" /></marker>
               <marker id={`${id}-o`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" className="seq-arrow-open" /></marker>
             </defs>
-            {L.cols.map((x, k) => <line key={k} x1={x} y1={0} x2={x} y2={L.h} className="seq-life" data-dh-slot="life" />)}
+            {L.cols.map((x, k) => lifeSegments(L, x).map(([y1, y2], q) => <line key={`${k}-${q}`} x1={x} y1={y1} x2={x} y2={y2} className="seq-life" data-dh-slot="life" />))}
             {frames.map((fr, k) => shownAt(fr.step, i, n) && (
               <g key={k} data-dh-slot="block" className={cx("seq-block", oldAt(fr.step, i, n) && "is-old")}>
                 <rect x={4 + fr.depth * 6} y={fr.y1} width={L.w - 8 - fr.depth * 12} height={Math.max(8, fr.y2 - fr.y1)} rx={6} />

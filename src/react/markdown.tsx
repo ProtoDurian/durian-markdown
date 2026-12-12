@@ -9,6 +9,7 @@ import { useMediaSrcs, useSeen } from "./media-loader";
 import { inlineText } from "../markdown";
 import { FOLDER_INLINE_COMPONENTS } from "../parts/generated/inline";
 import { ReferenceInline } from "./reference";
+import { useExpandedHistory } from "../parts/kit/expanded-history";
 import type { MdBlock, MdInline, MarkdownBlock } from "../types";
 
 // the mouse icon: the button the action presses is filled; a double click adds a "2", a scroll arrows, a drag a move arrow
@@ -30,32 +31,57 @@ function MouseIcon({ press, badge }: { press: string; badge: string }) {
   );
 }
 
-/** An image in prose: the host's loader is asked first when there is one (react/media-loader.tsx); otherwise the urlPolicy decides, on the render, as in 0.7.0. */
-function MdImage({ src, alt, title }: { src: string | null; alt: string; title?: string }): React.ReactElement {
+// the full-screen viewer is loaded the first time a reader opens a picture (nothing of it is fetched when the page opens)
+const loadViewer = () => import("../parts/gallery/open-image");
+const OpenImage = React.lazy(loadViewer);
+const warmViewer = () => { void loadViewer(); };   // asked for as the pointer arrives, the finger lands or the picture gets focus, so a slow connection has a head start
+// a picture smaller than this is an icon or a badge in a line of text: it does not open
+const BIG = { w: 120, h: 80 };
+
+/** An image in prose: the host's loader is asked first when there is one (react/media-loader.tsx); otherwise the urlPolicy decides, on the render, as in 0.7.0.
+ *  A reader can open it full screen (the gallery's viewer: zoom, pan, Esc) unless it is the content of a link: then the click follows the link. */
+function MdImage({ src, alt, title, inLink }: { src: string | null; alt: string; title?: string; inLink?: boolean }): React.ReactElement {
   const wait = React.useRef<HTMLSpanElement>(null), seen = useSeen(wait);   // with a loader the image is asked for once it is near the viewport
   const [st] = useMediaSrcs("markdown", [{ url: src, kind: "image" }], seen);
+  const img = React.useRef<HTMLImageElement>(null);
+  const [big, setBig] = React.useState(false), [can, setCan] = React.useState(false);
+  const { open, close } = useExpandedHistory(() => { setBig(false); window.setTimeout(() => img.current?.focus?.(), 0); });
+  const href = st.status === "ready" ? st.src : "";
+  React.useEffect(() => {
+    const el = img.current; if (!el || inLink) return;
+    const f = () => setCan(el.naturalWidth >= BIG.w && el.naturalHeight >= BIG.h);
+    if (el.complete) f();
+    el.addEventListener("load", f); return () => el.removeEventListener("load", f);
+  }, [href, inLink]);
   if (st.status !== "ready") return <span ref={wait} className="dh-img-off" {...(st.status === "refused" && st.reason ? { title: st.reason } : {})}>{alt}</span>;
-  return <img src={st.src} alt={alt} title={title} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
+  const show = () => { if (open()) setBig(true); };
+  return (
+    <>
+      <img ref={img} src={st.src} alt={alt} title={title} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        {...(can ? { className: "dh-img-zoom", role: "button", tabIndex: 0, "aria-haspopup": "dialog" as const, onClick: show, onPointerEnter: warmViewer, onPointerDown: warmViewer, onFocus: warmViewer, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } } } : {})} />
+      {big ? <React.Suspense fallback={null}><OpenImage anchor={img} href={st.src} alt={alt} caption={title} onClose={close} /></React.Suspense> : null}
+    </>
+  );
 }
 
-export function Inline({ c }: { c: MdInline[] }): React.ReactElement {
+export function Inline({ c, inLink }: { c: MdInline[]; inLink?: boolean }): React.ReactElement {
   const { urlPolicy, hostInlines, slots } = useDh();
   return <>{c.map((x, i) => {
     switch (x.t) {
       case "text": return <React.Fragment key={i}>{x.v}</React.Fragment>;
-      case "strong": return <strong key={i}><Inline c={x.c} /></strong>;
-      case "em": return <em key={i}><Inline c={x.c} /></em>;
-      case "del": return <del key={i}><Inline c={x.c} /></del>;
+      case "strong": return <strong key={i}><Inline c={x.c} inLink={inLink} /></strong>;
+      case "em": return <em key={i}><Inline c={x.c} inLink={inLink} /></em>;
+      case "del": return <del key={i}><Inline c={x.c} inLink={inLink} /></del>;
       case "code": return slots.InlineCode ? <slots.InlineCode key={i} text={x.v} /> : <code key={i}>{x.v}</code>;
       case "br": return <br key={i} />;
       case "link": {
         const href = x.href == null ? null : applyUrlPolicy(x.href, "link", x.href.startsWith("#") ? undefined : urlPolicy);
-        if (href == null) return <span key={i} className="dh-link-off"><Inline c={x.c} /></span>;
+        if (href == null) return <span key={i} className="dh-link-off"><Inline c={x.c} inLink={inLink} /></span>;
         const external = /^[a-z][a-z0-9+.-]*:|^\/\//i.test(href);
-        if (slots.Link) return <slots.Link key={i} href={href} title={x.title} external={external}><Inline c={x.c} /></slots.Link>;
-        return <a key={i} href={href} title={x.title} {...(external ? { rel: "noreferrer noopener", target: "_blank" } : {})}><Inline c={x.c} /></a>;
+        if (slots.Link) return <slots.Link key={i} href={href} title={x.title} external={external}><Inline c={x.c} inLink /></slots.Link>;
+        return <a key={i} href={href} title={x.title} {...(external ? { rel: "noreferrer noopener", target: "_blank" } : {})}><Inline c={x.c} inLink /></a>;
       }
-      case "img": return <MdImage key={i} src={x.src} alt={x.alt} title={x.title} />;
+      case "img": return <MdImage key={i} src={x.src} alt={x.alt} title={x.title} inLink={inLink} />;
       case "coderef": return <span key={i} className="coderef" tabIndex={0} title={x.ref}><Inline c={x.c} /></span>;
       case "kbd": return (
         <span key={i} className="dh-keys" aria-label={x.label}>

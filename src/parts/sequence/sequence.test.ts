@@ -6,7 +6,12 @@ import { join } from "node:path";
 import { parse, check, LIMITS, UNTRUSTED_LIMITS } from "../../index";
 import { Budget, partLimitsOf } from "../../core/budget";
 import sequence, { declLine, lostLine, msgLine, noteLine, parseSequence, seqLlm } from "./part";
-import { layoutSequence } from "./layout";
+import { SEQ, layoutSequence, lifeSegments } from "./layout";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { UI } from "../../ui/ui";
+import SequenceView from "./view";
+import { textW } from "../kit/text";
 
 const fence = (body: string, info = 'title="T"') => `# Page\n\n\`\`\`sequence ${info}\n${body}\n\`\`\`\n`;
 const SRC = `actor dev "developer"\nparticipant cli "CLI"\nparticipant tc "template container"\ndev -> cli: scaffold create\ncli -> tc: init call, all answers\ntc --> cli: question reply\nnote tc: the script stopped at a question\nloop until no question is left\n  cli -> tc: init call, one more answer\n  tc --> cli: question reply\nend\ncli --> dev: project written`;
@@ -121,6 +126,15 @@ describe("sequence: layout", () => {
     expect(L.acts.map((a) => a.col)).toEqual([1, 2]);   // b from a's call to its reply, c from b's call; the last call has no reply
     expect(L.acts[0].y2).toBeGreaterThan(L.acts[1].y2);
     expect(L.acts.every((a) => a.y2 > a.y1)).toBe(true);
+  });
+  test("pass 19: a frame's label stops short of an open activation bar, and a free one keeps the full width", () => {
+    const frame = (before: string, after: string) => layoutSequence(seq(`participant a\nparticipant b\nparticipant c\n${before}loop until no question is left or the time is out\nb -> c: x\nc --> b: y\nend\n${after}`));
+    const label = (L: ReturnType<typeof layoutSequence>) => L.rows.find((r) => r.item.t === "open")!;
+    const busy = frame("a -> b: go\n", "b --> a: done"), free = frame("", "a -> b: go\nb --> a: done");
+    const room = busy.cols[1] - SEQ.actW / 2 - 6 - 12; // the bar of b starts here, the label starts at x 12
+    for (const l of label(busy).lines) expect(textW(l, SEQ.font)).toBeLessThanOrEqual(room + 1);
+    expect(label(busy).lines.length).toBeGreaterThan(label(free).lines.length - 1);
+    expect(Math.max(...label(free).lines.map((l) => textW(l, SEQ.font)))).toBeGreaterThan(room); // with no bar open it may run past it
   });
   test("a layout of small input that does large work is refused by its budget", () => {
     const s = seq("participant a\nparticipant b\n" + "a -> b: x\n".repeat(150));
@@ -238,4 +252,25 @@ describe("sequence: fixtures", () => {
 test("the definition matches its folder", () => {
   expect(sequence.name).toBe("sequence");
   expect(sequence.steps).toBe(true);
+});
+
+describe("sequence: no line behind a word (pass 20)", () => {
+  const L = () => { const s = parseSequence(SRC, 1, "", false, LIMITS, big()); return layoutSequence(s, big()); };
+  test("a lifeline stops at a note it runs through and at the label of a loop, and goes on below them", () => {
+    const l = L();
+    const tc = l.cols[2], cli = l.cols[1];
+    const note = l.rows.find((r) => r.item.t === "note")!, open = l.rows.find((r) => r.item.t === "open")!;
+    const through = (x: number, y0: number, y1: number) => lifeSegments(l, x).some(([a, b]) => a < y1 && b > y0);
+    expect(through(tc, note.y + 1, note.y + note.h - 1)).toBe(false);          // the note's own words
+    expect(through(tc, note.y - 4, note.y - 1)).toBe(true);                    // the line above the note is drawn
+    expect(through(tc, note.y + note.h + 1, note.y + note.h + 4)).toBe(true);  // and the line below it
+    const loopWords = open.lines.length * SEQ.lh;
+    const crossesLabel = (x: number) => x >= 12 + open.depth * 6 && x <= 12 + open.depth * 6 + Math.max(...open.lines.map((t) => textW(t, SEQ.font)));
+    for (const x of l.cols) if (crossesLabel(x)) expect(through(x, open.y + 1, open.y + loopWords)).toBe(false);
+    expect([cli, tc].some(crossesLabel) || l.cols.some(crossesLabel)).toBe(true); // the sample's loop label does run across a lifeline, so this is not vacuous
+  });
+  test("the drawing: a lifeline is drawn in pieces where a word crosses it", () => {
+    const html = renderToStaticMarkup(React.createElement(SequenceView, { data: parseSequence(SRC, 1, "", false, LIMITS, big()), block: {} as any, ui: UI.en, static: false, stage: { width: 600, theme: "light", motion: "on", report() {} } } as any));
+    expect((html.match(/class="seq-life"/g) ?? []).length).toBeGreaterThan(3); // three lifelines in one piece each would be 3
+  });
 });

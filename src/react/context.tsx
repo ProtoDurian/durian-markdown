@@ -5,6 +5,7 @@ import { UI, type Ui } from "../ui/ui";
 import type { Block, BlockType, ErrorBlock, HostBlock } from "../types";
 import type { BlockDef } from "../blocks";
 import type { UrlPolicy } from "../safety";
+import { sourceTokens } from "../core/source";
 
 /** Chrome a host style may swap. Each gets the default's props; return any React node. */
 export interface Slots {
@@ -114,9 +115,11 @@ export function useDh(): DhSettings {
 
 /** The line count of a text, counted no further than max (a pane is only so many rows tall: no need to split every step). */
 export function linesUpTo(text: string, max: number): number { let n = 1; for (let i = text.indexOf("\n"); i >= 0 && n < max; i = text.indexOf("\n", i + 1)) n++; return n; }
-/** Code with no colours, in the shape Code Hike draws (used when highlight() did not run on the server). */
+/** A small syntax fallback in Code Hike's shape when the server's full grammars did not run. */
 export function plainCode(text: string, lang = "text"): HighlightedCode {
-  return { value: text, code: text, annotations: [], tokens: [text], lang, meta: "", themeName: "github-from-css", style: {} } as unknown as HighlightedCode;
+  const colours: Record<string, string> = { comment: '1', number: '2', key: '3', function: '5', keyword: '7', string: '8' };
+  const tokens = sourceTokens(text, lang).map(t => typeof t === 'string' ? t : [t[0], t[1].replace(/--syntax-(\w+)/, (_, kind: string) => `--ch-${colours[kind] ?? '4'}`)]);
+  return { value: text, code: text, annotations: [], tokens, lang, meta: "", themeName: "github-from-css", style: {} } as unknown as HighlightedCode;
 }
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");

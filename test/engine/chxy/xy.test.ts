@@ -87,7 +87,7 @@ describe("drawing", () => {
     const b = xyBuild(c, [[10, 14, 9, 12, 12, 13, 8, 9]], { x: 0, y: 0, w: 400, h: 300 }, ctx());
     const cs = b.prims.filter((p) => p.k === "rect" && p.key.startsWith("c:")) as Extract<Prim, { k: "rect" }>[];
     expect(cs[0].role).toBe("good"); expect(cs[1].role).toBe("bad");
-    expect(b.marks.find((m) => m.kind === "candle")!.text).toContain("Open: 10");
+    expect(b.marks.find((m) => m.key.startsWith("cat:"))!.text).toContain("Open: 10");
   });
   test("a heatmap: one cell per value, a gap for null, the number only when the cell is big", () => {
     const h = spec("heatmap", ["00", "04"], [[1, NaN], [3, 4]]);
@@ -124,7 +124,7 @@ describe("what a stage bar chart asks for", () => {
     const b = xyBuild(s, [[0.7, 1.4]], { x: 0, y: 0, w: 400, h: 300 }, ctx());
     const ticks = b.prims.filter((p) => p.k === "text" && p.key.startsWith("t:y:")).map((p) => (p as any).lines[0]);
     expect(ticks).toEqual(["0×", "0.5×", "1×", "1.5×"]);
-    expect(b.prims.some((p) => p.k === "chip" && p.words === "average")).toBe(true);
+    expect(b.prims.filter((p) => p.k === "chip").map((p) => (p as any).words)).toContain("average · 1×"); // (pass 20: a goal's words end with its value)
     expect(b.prims.some((p) => p.key === "title:chart")).toBe(true);
   });
 });

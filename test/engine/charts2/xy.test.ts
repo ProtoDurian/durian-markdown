@@ -50,7 +50,7 @@ annotations:
 describe("event and range tags sit above the plot, never on the data", () => {
   for (const w of [390, 1280]) test(`at ${w}: every event and range chip is above the highest point`, () => {
     const p = drawn(TIME, w).prims;
-    const dots = p.filter((x) => x.k === "dot") as Extract<Prim, { k: "dot" }>[];
+    const dots = p.filter((x) => x.k === "dot" && !x.key.startsWith("ann:")) as Extract<Prim, { k: "dot" }>[]; // (pass 20: a pointer's dot is not data)
     const line = p.filter((x) => x.k === "path" && /^l:|^line:|^s:/.test(x.key)) as any[];
     const ys = [...dots.map((d) => d.y - d.r), ...line.flatMap((l) => (l.d.match(/-?\d+\.?\d*/g) ?? []).map(Number).filter((_: number, i: number) => i % 2 === 1))];
     const top = Math.min(...ys);

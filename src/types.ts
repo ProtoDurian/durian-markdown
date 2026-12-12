@@ -67,7 +67,7 @@ export interface TabsBlock extends PartBase { type: "tabs"; items: { title: stri
 export interface AccordionBlock extends PartBase { type: "accordion"; items: { title: string; id: string; body: Block[] }[] }
 /** Free content side by side (format 12, 0.9.0): one item per column; `widths` holds one share per column (all 1 unless the
  *  author wrote widths=2:1). On a narrow page the columns stack in order. */
-export interface ColumnsBlock extends PartBase { type: "columns"; widths: number[]; items: { body: Block[] }[] }
+export interface ColumnsBlock extends PartBase { type: "columns"; widths: number[]; /** 0.11.0: the author's gap=, align=, justify=, wrap=, min= and max= (only the ones written; absent on a page that wrote none) */ layout?: { gap?: string; align?: "start" | "center" | "end" | "stretch"; justify?: "start" | "center" | "end" | "between"; wrap?: "yes" | "no"; min?: string; max?: string }; items: { body: Block[] }[] }
 export interface HumanBlock extends PartBase { type: "human"; body: Block[] }
 
 /** A part that went over a cap, failed to parse, or is not allowed: shown as a clear message instead of the part. */

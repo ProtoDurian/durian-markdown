@@ -6,7 +6,7 @@ import { yamlParse, chargeYaml } from "../host/yaml";
 // Format version 3: parts are fenced blocks (```terminal ...) or containers (:::tabs ...); see SPEC.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "../host/fs";
 import { dirname, join, relative, resolve } from "../host/path";
-import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem } from "./dh-lib";
+import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem, columnLayoutProblems } from "./dh-lib";
 import { parseDefs } from "./expr";
 import { BudgetError, partBudget } from "./budget";
 import { chartRoom, briefJson } from "./chart";
@@ -255,7 +255,8 @@ function checkPartData(doc: Doc, p: PartNode, err: (l: number, m: string) => voi
       else if (p.items.length > MAX_COLUMNS) err(p.line, `columns has ${p.items.length} columns; at most ${MAX_COLUMNS} (they get too narrow to read): split it, or use a table or a comparison`);
       p.items.forEach((it, k) => { if (!it.nodes.length) err(it.line, `column ${k + 1} of ${p.items.length} is empty`); });
       const w = columnWidthsProblem(p.attrs.widths, p.items.length); if (w) err(p.line, `columns: ${w}`);
-      for (const a of Object.keys(p.attrs)) if (a !== "id" && a !== "widths" && a !== "llm") err(p.line, `columns takes #id and widths= only, not "${a}"`);
+      for (const m of columnLayoutProblems(p.attrs, p.attrs.widths !== undefined)) err(p.line, `columns: ${m}`);
+      for (const a of Object.keys(p.attrs)) if (!["id", "widths", "llm", "gap", "align", "justify", "wrap", "min", "max"].includes(a)) err(p.line, `columns takes #id, widths=, gap=, align=, justify=, wrap=, min= and max= only, not "${a}"`);
       break;
     }
   }

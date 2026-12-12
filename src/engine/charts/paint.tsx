@@ -57,11 +57,14 @@ export function Prims({ drawn, phone, lit }: { drawn: Drawn[]; phone: boolean; l
 
 /** The primitives to draw now: the ones given, glided from the ones before when the numbers changed (same key = same mark).
  *  `animate` false (reduced motion, static, print, the first draw): always the ones given. A new set while a glide runs starts
- *  from what is on screen. */
-export function useGlide(prims: Prim[], animate: boolean, ms = 520): Drawn[] {
+ *  from what is on screen. `room`: the drawing's width and measure (round 6 ANNOT): when it changes (the browser's first layout after
+ *  the server's, fonts in, a turned phone) the chart is drawn again in place, never glided: a glide from the server's 640 px layout ran the
+ *  axis title in from off the right edge on a phone (a picture taken then had no "day"). */
+export function useGlide(prims: Prim[], animate: boolean, ms = 520, room?: string): Drawn[] {
+  const roomWas = useRef(room), moved = roomWas.current !== room; roomWas.current = room;
   const [prog, setProg] = useState<{ f: Prim[]; t: number }>({ f: prims, t: 1 });
   const from = useRef<Prim[]>(prims), to = useRef<Prim[]>(prims), shown = useRef<Prim[]>(prims), raf = useRef(0);
-  if (to.current !== prims) { from.current = shown.current; to.current = prims; }
+  if (to.current !== prims) { from.current = moved ? prims : shown.current; to.current = prims; }
   useEffect(() => {
     cancelAnimationFrame(raf.current);
     if (!animate || from.current === prims) { from.current = prims; shown.current = prims; setProg({ f: prims, t: 1 }); return; }

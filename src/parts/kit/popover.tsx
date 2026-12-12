@@ -59,7 +59,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
   const node = open ? (
     <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
-      style={phone ? undefined : placed(open)}
+      data-side={phone ? undefined : open.y > 130 ? "above" : "below"} style={phone ? undefined : placed(open)}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); timer.current = window.setTimeout(hide, 160); } }}>
       <div className="dh-pop-title">{open.data.title}</div>
       {open.data.meta && <div className="dh-pop-meta">{open.data.meta}</div>}
@@ -80,5 +80,6 @@ function placed(o: NonNullable<Open>): React.CSSProperties {
   const left = Math.max(8, Math.min(o.w - w - 8, o.x - w / 2));
   // above the anchor when there is room, else below it
   const above = o.y > 130;
-  return above ? { left, width: w, bottom: o.h - o.y + 8 } : { left, width: w, top: o.y + 34 };
+  const arrow = { "--tip-arrow-x": `${Math.max(16, Math.min(w - 16, o.x - left))}px` } as React.CSSProperties; // the arrow stays on the card and points at the anchor
+  return above ? { left, width: w, bottom: o.h - o.y + 10, ...arrow } : { left, width: w, top: o.y + 34, ...arrow };
 }

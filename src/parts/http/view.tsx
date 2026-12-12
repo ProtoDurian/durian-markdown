@@ -1,8 +1,11 @@
-// The http part's view (format version 11): a request and its response as two cards. A method chip and the address (the
+// The http part's view (format version 11): a request and its response as two cards, one under the other (the request first). A method chip and the address (the
 // query split into names and values the reader can edit), the headers and the body as sections that open and close (a
 // short one starts open, a long one closed), the body as a JSON tree that folds, the status as a chip coloured by its
 // class, and Copy as curl for the request as edited (nothing is sent: it is a reading aid). Static draws the whole message:
 // every header, the whole tree, no section button, no field, no copy button.
+// Compact: the Copy button and the note share a row with what fits beside them, the note is one short line, a header keeps
+// its value beside its name on a phone too (a name of more than NAME_COL characters has it under), and a JSON row is one
+// line high.
 // Every element is a React element; the copy button writes through the clipboard API only.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useStatic } from "../kit/static";
@@ -10,12 +13,15 @@ import { cx } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { Header, HttpData, JNode } from "./part";
 import { OPEN_BODY_ROWS, OPEN_HEADERS, bodyRows, curlOf, editedReq, splitTarget, statusClass } from "./part";
+import { SourceTokens } from "../../ui/source";
 
 const PARAMS = 200, FIELD_MAX = 1000;
+/** on a phone, a header name of at most this many characters keeps its value beside it; a longer one has the value under it */
+export const NAME_COL = 15;
 const METHOD_TONE: Record<string, string> = { GET: "c2", HEAD: "c2", QUERY: "c2", POST: "c1", PUT: "c3", PATCH: "c4", DELETE: "c7", OPTIONS: "c6", TRACE: "c6", CONNECT: "c6" };
 // a label the host's translation may override (ui.<key>), else the English one
 const u = (ui: unknown, key: string, d: string): string => ((ui as Record<string, string> | undefined)?.[key]) ?? d;
-const W = { cannot: "This message cannot be drawn:", body: "Body" };
+const W = { cannot: "This message cannot be drawn:", body: "Body", hint: "Values are editable. Nothing is sent." };
 
 type Edits = Record<number, string>;
 /** a text field that looks like the text it replaces: as wide as its words (mono font, so ch is exact) */
@@ -50,9 +56,11 @@ function Section({ name, size, open: start, on, children }: { name: string; size
 }
 
 function Headers({ list, edit, onEdit, on }: { list: Header[]; edit?: Edits; onEdit?: (i: number, v: string) => void; on: boolean }) {
+  // the name column of a phone: as wide as its widest name that stays beside its value
+  const col = Math.max(0, ...list.filter((h) => h.name.length <= NAME_COL).map((h) => h.name.length));
   return (
-    <div className="http-heads" data-dh-slot="headers">
-      <dl>{list.map((h, i) => <div key={i}><dt>{h.name}</dt><dd>{on && edit && onEdit ? <Field grow value={i in edit ? edit[i] : h.value} label={`Value of the ${h.name} header`} onChange={(v) => onEdit(i, v)} /> : h.value}</dd></div>)}</dl>
+    <div className="http-heads" data-dh-slot="headers" style={{ "--http-name-w": `${col}ch` } as React.CSSProperties}>
+      <dl>{list.map((h, i) => <div key={i} className={cx(h.name.length > NAME_COL && "is-long")}><dt>{h.name}</dt><dd>{on && edit && onEdit ? <Field grow value={i in edit ? edit[i] : h.value} label={`Value of the ${h.name} header`} onChange={(v) => onEdit(i, v)} /> : h.value}</dd></div>)}</dl>
     </div>
   );
 }
@@ -81,7 +89,7 @@ function Json({ n, last, depth, all }: { n: JNode; last: boolean; depth: number;
 
 function Body({ text, tree, all }: { text: string; tree: JNode | null; all: boolean }) {
   if (!text) return null;
-  return <div className="http-body" data-dh-slot="body" tabIndex={0} role="region" aria-label={W.body}>{tree ? <Json n={tree} last depth={0} all={all} /> : <pre>{text}</pre>}</div>;
+  return <div className="http-body" data-dh-slot="body" tabIndex={0} role="region" aria-label={W.body}>{tree ? <Json n={tree} last depth={0} all={all} /> : <pre><SourceTokens text={text} lang="http" /></pre>}</div>;
 }
 
 const CopyIcon = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M10.5 3.5v-.4A1.6 1.6 0 0 0 8.9 1.5H3.6A1.6 1.6 0 0 0 2 3.1v6.3a1.6 1.6 0 0 0 1.6 1.6h.4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>;
@@ -102,7 +110,7 @@ export default function HttpView({ data, ui, static: stp }: PartViewProps<HttpDa
     return (
       <div className="http http-plain" data-dh-static={sx.on || undefined}>
         {data.errors[0] && <div className="cw-error">{W.cannot} {data.errors[0].msg}</div>}
-        {data.src && <pre className="http-src" tabIndex={0}>{data.src}</pre>}
+        {data.src && <pre className="http-src" tabIndex={0}><SourceTokens text={data.src} lang="http" /></pre>}
       </div>
     );
   }
@@ -127,6 +135,7 @@ export default function HttpView({ data, ui, static: stp }: PartViewProps<HttpDa
             <span className={`http-method tone-${METHOD_TONE[req.method] ?? "c1"}`} data-method={req.method.toLowerCase()}>{req.method}</span>
             <UrlView target={req0.target} host={host} edit={qEdit} on={live} onEdit={setQ} />
             <span className="http-ver">{req.version}</span>
+            {live && (req0.headers.length > 0 || req0.target.includes("?")) && <p className="http-hint">{u(ui, "httpHint", W.hint)}</p>}
             {curl && live && (
               <span className="http-acts">
                 {dirty && <button type="button" className="http-reset" onClick={() => { setQEdit({}); setHEdit({}); }}>{u(ui, "httpReset", "Reset edits")}</button>}
@@ -134,13 +143,11 @@ export default function HttpView({ data, ui, static: stp }: PartViewProps<HttpDa
               </span>
             )}
           </div>
-          {live && (req0.headers.length > 0 || req0.target.includes("?")) && <p className="http-hint">{u(ui, "httpHint", "Values are editable: the address and the curl follow. Nothing is sent.")}</p>}
           {req.headers.length > 0 && <Section name={u(ui, "httpHeaders", "Headers")} size={String(req.headers.length)} open={req.headers.length <= OPEN_HEADERS} on={live}><Headers list={req0.headers} edit={hEdit} onEdit={setH} on={live} /></Section>}
           {req.body && <Section name={u(ui, "httpBody", "Body")} size={lines(rows(req.body, data.reqTree))} open={rows(req.body, data.reqTree) <= OPEN_BODY_ROWS} on={live}><Body text={req.body} tree={data.reqTree} all={sx.on} /></Section>}
-          {curl && live && <Section name="curl" size={u(ui, "httpCurlSize", "as edited")} open={false} on={live}><pre className="http-curl" tabIndex={0} aria-label="curl command" data-dh-slot="curl">{curl}</pre></Section>}
+          {curl && live && <Section name="curl" size={u(ui, "httpCurlSize", "as edited")} open={false} on={live}><pre className="http-curl" tabIndex={0} aria-label="curl command" data-dh-slot="curl"><SourceTokens text={curl} lang="bash" /></pre></Section>}
         </section>
       )}
-      {req && res && <div className="http-arrow" aria-hidden="true"><svg viewBox="0 0 16 22" width="16" height="22"><path d="M8 1v17m0 0-5-5m5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></div>}
       {res && (
         <section className="http-msg http-res" aria-label={u(ui, "httpResponse", "Response")}>
           <div className="http-line">

@@ -73,7 +73,7 @@ const STAGE: Record<string, string> = {
   "--lk-radius-chip": "999px",
   // what is dimmed or switched off
   "--lk-dim": ".38",
-  "--lk-line-quiet": ".92",
+  "--lk-line-quiet": "1", // light: a connector over a family fill must stay 3:1; .92 of a 3:1 line over a tint falls to 2.8 (dark keeps .92 below)
   // the type scale (Poppins metrics; core/stage-core.ts FONT) and the phone sizes (PHONE_FONT)
   "--lk-fs-title": "13.5px",
   "--lk-fs-body": "12.5px",
@@ -140,7 +140,7 @@ const CLASSIC: Record<string, string> = {
 /** the dark theme's differences, per look (a token not listed keeps its light value; the page's own tokens change
     by themselves in dark, so only what is a plain number or shadow is listed) */
 export const LOOKS_DARK: Record<Look, Record<string, string>> = {
-  stage: { "--lk-dim": ".45", "--lk-halo": "0 1px 5px rgba(0, 0, 0, .6)" },
+  stage: { "--lk-dim": ".45", "--lk-halo": "0 1px 5px rgba(0, 0, 0, .6)", "--lk-line-quiet": ".92" },
   classic: { "--lk-dim": ".42" },
 };
 

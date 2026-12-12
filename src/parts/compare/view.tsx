@@ -1,18 +1,23 @@
+import { SelectorRow } from "../kit/selector";
 // The compare part's view (format version 11): a matrix of options as columns, a value drawn as a tick, a chip, a bar or
 // a word (never colour alone), a note as a button that opens the one popover card. Wide: all options in columns. Narrow
-// (under 560 px of stage): the matrix scrolls inside its own box with the criterion column fixed and a shaded edge, or a
-// switcher shows one option at a time. Every element is a React element: no HTML string reaches the page.
+// (under 560 px of stage): an "All | One" switch and, with One, one option at a time chosen from ONE row of chips that
+// slides sideways (a fade shows where more is hidden). Unless the fence names a view, a phone starts on One when all the
+// columns would not fit; All keeps the matrix scrolling inside its own box with the criterion column fixed. A legend under
+// the table names every symbol used (tick, cross, half, star, note, bar, dash). Every element is a React element: no HTML
+// string reaches the page.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePopover } from "../kit/view";
 import type { PartViewProps } from "../types";
 import { cssWord } from "../../safety";
-import type { Cell, CompareData, Row } from "./part";
+import type { Cell, CompareData, CompareMatrix, Row } from "./part";
 
 /** the part's own words (the renderer's shared words come from `ui`) */
 const W = {
   noData: "No data", yes: "Yes", no: "No", partial: "Partial", good: "Good", warn: "Warn", bad: "Bad", comparison: "Comparison", scrolls: "scrolls sideways when wide",
   criterion: "Criterion", pick: "Our pick", best: "best", most: "most", lower: "lower is better", bestRow: "Best in this row", hint: "↔ Swipe the matrix to see all of it",
-  view: "How to show the options", all: "All options", one: "One at a time", options: "Options", cannot: "This comparison cannot be drawn:",
+  view: "How to show the options", all: "All", one: "One", allLong: "All options at once", oneLong: "One option at a time", options: "Options", cannot: "This comparison cannot be drawn:",
+  legend: "What the marks mean", note: "Note: tap or hover", bar: "Bar: the number",
 };
 const word = (k: string) => (W as Record<string, string>)[k] ?? k;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -44,18 +49,63 @@ function Value({ row, cell }: { row: Row; cell: Cell }) {
   return <span className="cmp-v cmp-word">{cell.text}</span>;
 }
 
+/** the symbols this comparison uses, in the order they read; a symbol it never uses has no line */
+function legendOf(c: CompareMatrix): string[] {
+  const used = new Set<string>();
+  for (const r of c.rows) {
+    if (r.kind === "score") used.add("bar");
+    for (const cell of r.cells) {
+      if (cell.kind === "bool") used.add(cell.text);
+      else if (cell.kind === "none") used.add("none");
+      if (cell.note) used.add("note");
+    }
+    if (c.winner && r.best.length) used.add("best");
+  }
+  return ["yes", "partial", "no", "best", "bar", "note", "none"].filter((k) => used.has(k));
+}
+function Legend({ compare }: { compare: CompareMatrix }) {
+  const keys = legendOf(compare);
+  if (!keys.length) return null;
+  const mark = (k: string) => k === "yes" || k === "no" || k === "partial" ? <Icon kind={k} />
+    : k === "best" ? <span className="cmp-star"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.6l1.9 4.1 4.5.5-3.3 3.1.9 4.4L8 11.5l-4 2.2.9-4.4L1.6 6.2l4.5-.5z" fill="currentColor" /></svg></span>
+    : k === "bar" ? <span className="cmp-bar-key" aria-hidden="true"><i /></span>
+    : k === "note" ? <span className="cmp-i" aria-hidden="true">i</span>
+    : <span className="cmp-none-key" aria-hidden="true">–</span>;
+  const words: Record<string, string> = { yes: W.yes, partial: W.partial, no: W.no, best: W.bestRow, bar: W.bar, note: W.note, none: W.noData };
+  return (
+    <ul className="cmp-legend" aria-label={W.legend} data-dh-slot="legend">
+      {keys.map((k) => <li key={k} data-k={k}>{mark(k)}<span>{words[k]}</span></li>)}
+    </ul>
+  );
+}
+
 export default function CompareView({ data, ui, stage }: PartViewProps<CompareData>) {
   const host = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null);
   const compare = data.compare;
-  const [view, setView] = useState<"table" | "single">(compare?.view ?? "table");
+  // the reader's own pick (null until they press All or One), then the fence's view=, then the phone's own choice
+  const [picked, setPicked] = useState<"table" | "single" | null>(null);
+  const [overflows, setOverflows] = useState(false);   // measured on the full matrix: it does not fit the phone
   const [opt, setOpt] = useState(compare && compare.pick >= 0 ? compare.pick : 0);
   const [edge, setEdge] = useState<"none" | "start" | "mid" | "end">("none");
+  const [more, setMore] = useState<"" | "l" | "r" | "lr">("");   // the chip row: where more options are out of sight
+  const tabs = useRef<HTMLDivElement>(null);
   const pop = usePopover(host, ui.close);
   const narrow = stage.width > 0 && stage.width < COMPARE_NARROW;
+  const view = picked ?? (compare?.viewSet ? compare.view : narrow && overflows ? "single" : "table");
   const single = view === "single" && narrow;
+  const full = useRef(true);
+  full.current = !single;
   const measure = useCallback(() => {
     const s = scroller.current;
-    if (s) { const max = s.scrollWidth - s.clientWidth; setEdge(max < 3 ? "none" : s.scrollLeft < 3 ? "start" : s.scrollLeft > max - 3 ? "end" : "mid"); }
+    if (s) {
+      const max = s.scrollWidth - s.clientWidth;
+      setEdge(max < 3 ? "none" : s.scrollLeft < 3 ? "start" : s.scrollLeft > max - 3 ? "end" : "mid");
+      if (full.current) setOverflows(max >= 3);   // only the full matrix says whether it fits
+    }
+  }, []);
+  const measureTabs = useCallback(() => {
+    const t = tabs.current;
+    if (t) { const max = t.scrollWidth - t.clientWidth; setMore(max < 3 ? "" : t.scrollLeft < 3 ? "r" : t.scrollLeft > max - 3 ? "l" : "lr"); }
   }, []);
   useEffect(() => {
     measure();
@@ -63,6 +113,26 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
     if (ro && scroller.current) ro.observe(scroller.current);
     return () => ro?.disconnect();
   }, [measure, single, view, stage.width]);
+  useEffect(() => { if (!narrow) setOverflows(false); }, [narrow]);
+  // the chip row: bring the chosen option into view (sideways only: the page never jumps) and keep the fades current
+  useEffect(() => {
+    const t = tabs.current;
+    if (!single || !t) { setMore(""); return; }
+    const on = t.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) { const left = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; t.scrollTo({ left: Math.max(0, left), behavior: stage.motion === "off" ? "auto" : "smooth" }); }
+    measureTabs();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureTabs) : null;
+    ro?.observe(t);
+    // the row hides its scrollbar, so a mouse wheel (which only turns up and down) slides it sideways while it has room to move (pass 19, S20);
+    // at either end the wheel goes to the page again. Not passive, because it must be able to stop the page's own scroll.
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.deltaX !== 0 || e.deltaY === 0 || t.scrollWidth <= t.clientWidth) return;
+      const before = t.scrollLeft; t.scrollLeft = before + (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
+      if (t.scrollLeft !== before) e.preventDefault();
+    };
+    t.addEventListener("wheel", wheel, { passive: false });
+    return () => { ro?.disconnect(); t.removeEventListener("wheel", wheel); };
+  }, [single, opt, measureTabs, stage.width, stage.motion]);
   if (!compare || data.errors.length) return <div className="cmp"><div className="cw-error">{W.cannot} {data.errors[0]?.msg ?? "it has no options"}</div></div>;
   const { options, rows } = compare;
   const cols = single ? [opt] : options.map((_, i) => i);
@@ -72,15 +142,17 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
   return (
     <div className="cmp dh-pop-host" ref={host} data-view={single ? "single" : "table"} data-narrow={narrow ? "1" : undefined} data-edge={edge}>
       {data.title && <div className="cmp-title" data-dh-slot="title">{data.title}</div>}
-      {narrow && options.length > 2 && (
-        <div className="cmp-switch" role="group" aria-label={W.view} data-dh-slot="switch">
-          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>{W.all}</button>
-          <button type="button" aria-pressed={view === "single"} onClick={() => setView("single")}>{W.one}</button>
-        </div>
-      )}
-      {single && (
-        <div className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs">
-          {options.map((o, i) => <button type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
+      {narrow && options.length > 1 && (
+        <div className="cmp-ctls">
+          <SelectorRow className="cmp-switch" role="group" aria-label={W.view} data-dh-slot="switch">
+            <button type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
+            <button type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
+          </SelectorRow>
+          {single && (
+            <SelectorRow className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs" rowRef={tabs} data-more={more || undefined} onScroll={measureTabs}>
+              {options.map((o, i) => <button type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
+            </SelectorRow>
+          )}
         </div>
       )}
       <div className="cmp-wrap">
@@ -123,6 +195,7 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
         </div>
       </div>
       {narrow && edge !== "none" && !single && <div className="cmp-hint" aria-hidden="true">{W.hint}</div>}
+      {compare.legend && <Legend compare={compare} />}
       {pop.node}
     </div>
   );

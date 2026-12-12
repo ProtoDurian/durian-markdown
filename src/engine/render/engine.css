@@ -33,6 +33,13 @@ figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }
 .eng .eng-svg:active { cursor: grabbing; }
 .eng .eng-legend { line-height: 1.3; }
 .eng .eng-note { color: var(--lk-ink-2, var(--ink-2)); }
+/* B1 finish (router pass): the numbered key under the picture (svg.tsx ChipKey); the number is drawn as the picture's own disc */
+.eng .eng-chipkey-box { display: grid; margin: 6px 12px 0; }
+.eng .eng-chipkey-box > .eng-chipkey { grid-area: 1 / 1; }
+.eng .eng-chipkey { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 20px; color: var(--lk-ink-2, var(--ink-2)); }
+.eng .eng-chipkey li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.eng .eng-chipkey-n { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--lk-hairline-2, var(--line-2)); font-size: 11px; font-weight: 600; line-height: 1; color: var(--lk-ink, var(--ink)); }
+.eng .eng-chipkey-room { visibility: hidden; }
 .eng .eng-hint { line-height: 1.35; }
 /* a box's or a chip's colour change eases (reduced motion: at once, below) */
 .eng .eng-svg .stg-box, .eng .eng-svg g > rect.eng-p { transition: fill .3s, stroke .3s; }
@@ -43,13 +50,18 @@ figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }
 /* eng-polish: on a phone the foot sticks over a tall stage, so every pixel of it is a pixel of the stage the reader cannot see (the old
    stage's foot was one row of dots, 40 px; the player's two rows were 51 px taller and covered the bottom of the window). One row:
    back, play, speed, the step count, next; the step slider is for wider screens. */
+/* A measured row with less than 80 px free hides the step slider at any width (a narrow pane on a wide screen too). */
+.eng .stg-foot .ctl[data-compact] .ctl-range, .eng .stg-foot .ctl[data-compact] .ctl-bands { display: none; }
 @media screen and (max-width: 560px) {
   .eng .stg-foot .ctl { flex-wrap: nowrap; padding: 4px 8px; row-gap: 0; gap: 6px; }
   .eng .stg-foot .ctl .btn { min-height: 32px; padding-block: 4px; }
-  .eng .stg-foot .ctl .ctl-mid { order: 0; flex: 1 1 auto; justify-content: center; }
-  .eng .stg-foot .ctl .ctl-range, .eng .stg-foot .ctl .ctl-bands { display: none; }
+  .eng .stg-foot .ctl .ctl-mid { order: 0; flex: 1 0 auto; min-width: max-content; justify-content: center; }
   .eng .stg-foot .ctl > .btn:last-child { margin-left: 0; }
   .eng .stg-foot .ctl .btn { padding-inline: 10px; }
+}
+/* More specific than the phone footer shorthand above: the scroll box must contain the whole touch target. */
+@media screen and (pointer: coarse) {
+  .eng .stg-foot .ctl[data-dh-selector] { padding-block: 6px; }
 }
 
 /* eng-polish (v0.7.0 149ccb8): a container's heading that rides with the view sits over a halo of its container's own ground */

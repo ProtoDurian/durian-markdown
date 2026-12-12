@@ -172,6 +172,11 @@ function styledLines(p: Extract<Prim, { k: "text" }>, raw: string[], t: Thing, r
 export interface CardCtx {
   model: Model; step: number; cs: CardStep; phone: boolean; look: Look; width: number;
   geo: Record<Id, CardGeo>;
+  /** router pass: where a tag may stand on its card's top edge (left x), null when no spot is free (lanes/chips.ts tagSlider) */
+  tagSpot?: (id: Id, step: number, box: Rect, lo: number, hi: number, avoid: Rect[]) => number | null;
+  /** router pass: a phone tag with no free spot: its number in the key (lanes.ts), and told when the number is drawn */
+  tagMark?: (id: Id, step: number) => number | undefined;
+  tagMiss?: (id: Id, step: number) => void;
 }
 
 /** what a lanes card says at a step: the words the drawing must hold (tests compare against this) */
@@ -181,6 +186,8 @@ export function cardWords(t: Thing, st: ThingState, cs: CardStep): { title: stri
 }
 
 /** a thing at a step, in the rect the stage gave it */
+/** router pass: the boxes of a card's words (a tag sliding along the card's edge keeps clear of them) */
+const textRects = (out: Prim[]): Rect[] => out.flatMap((p) => { if (p.k !== "text" || !p.lines?.length) return []; const w = Math.max(...p.lines.map((l) => measure(l, p.font as Font))), x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x; return [{ x: x - 2, y: p.y - 13, w: w + 4, h: 16 * p.lines.length + 1 }]; });
 export function cardPrims(t: Thing, st: ThingState, r: Rect, c: CardCtx): Prim[] {
   const { model, cs, phone, look } = c;
   const g = c.geo[t.id];
@@ -215,8 +222,19 @@ export function cardPrims(t: Thing, st: ThingState, r: Rect, c: CardCtx): Prim[]
     const cw = measure(st.is, "chip") + 18, kid = !!t.parent, pad = phone ? NPAD : PAD;
     const cx = Math.min(r.x + r.w - cw / 2 - (kid ? 0 : 6), c.width - pad - cw / 2);
     const y0 = phone ? r.y - PHONE.tagLift : r.y - 20;
-    out.push({ k: "chip", key: `t:${t.id}:is`, id: t.id, x: cx - chipW(st.is) / 2, y: y0 + (20 - CHIP_H) / 2, words: st.is, role: t.role, cls: sv.dim ? "eng-state eng-dim eng-top" : "eng-state eng-top" });
+    // router pass: off the lines of its step, along its card's top edge (its own words kept clear on a phone, where it stands half on the card)
+    const tw = chipW(st.is), box = { x: cx - tw / 2, y: y0 + (20 - CHIP_H) / 2, w: tw, h: CHIP_H }, inset = kid ? 0 : 6;
+    const own = textRects(out);
+    const x = c.tagSpot ? c.tagSpot(t.id, c.step, box, r.x + inset, Math.min(r.x + r.w - inset, c.width - pad) - tw, own) : box.x;
+    // a tag with no free spot on its edge (a line leaves its own card through it): a number on the edge, its words in the key
+    const n = x === null ? c.tagMark?.(t.id, c.step) : undefined, mw = n ? chipW(String(n)) : 0;
+    const mx = n ? c.tagSpot!(t.id, c.step, { ...box, x: box.x + tw - mw, w: mw }, r.x + inset, Math.min(r.x + r.w - inset, c.width - pad) - mw, own) : null;
+    if (n && mx !== null) { c.tagMiss?.(t.id, c.step); out.push({ k: "chip", key: `t:${t.id}:is`, id: t.id, x: mx, y: box.y, words: String(n), role: t.role, cls: sv.dim ? "eng-state stg-keymark eng-dim eng-top" : "eng-state stg-keymark eng-top" }); }
+    else out.push({ k: "chip", key: `t:${t.id}:is`, id: t.id, x: x ?? box.x, y: box.y, words: st.is, role: t.role, cls: sv.dim ? "eng-state eng-dim eng-top" : "eng-state eng-top" });
   }
+  // router pass: a thing's own state chip (thingPrims: on its top edge at the right) slides along that edge off the lines too
+  const si = c.tagSpot ? out.findIndex((p) => p.k === "chip" && p.key === `t:${t.id}:is` && !/(^|\s)eng-top(\s|$)/.test(p.cls ?? "")) : -1, sp = out[si];
+  if (sp?.k === "chip" && sp.words) { const w = chipW(sp.words), x = c.tagSpot!(t.id, c.step, { x: sp.x, y: sp.y, w, h: CHIP_H }, r.x + 4, r.x + r.w - 8 - w, textRects(out)); if (x !== null && x !== sp.x) out[si] = { ...sp, x }; }
   // a card's lines with looks of their own (marks): one text per line, as the stage drew them
   const li = card ? out.findIndex((p) => p.key === `t:${t.id}:lines`) : -1, lp = out[li];
   if (lp?.k === "text") { const sl = styledLines(lp, (st.text ?? t.lines).filter((l) => !RULE.test(l)), t, r, model.roles, phone); if (sl) out.splice(li, 1, ...sl); }

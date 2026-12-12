@@ -56,7 +56,9 @@ function check(c: Compiled, w: number): string[] {
       const folded = lines === undefined && norm(lanesWords).includes(norm(`each: ${want.lines.join(" ")}`));
       if (want.lines.length ? !folded && (lines === undefined || !says(lines, want.lines.join(" "))) : lines !== undefined) bad.push(`${at} lines ${lines} != ${want.lines.join(" | ")}`);
       // a tag is a chip on the strip above the card; a state word is written in the card's corner; a state gone is not written
-      const chip = byKey.get(`t:${id}:is`), got = chip?.k === "chip" ? chip.words : chip?.k === "text" ? chip.lines.join(" ") : null;
+      // (router pass: a tag with no free spot by the lines is a number on its edge, its words in the key under the picture)
+      const chip = byKey.get(`t:${id}:is`), keyed = chip?.k === "chip" && /(^|\s)stg-keymark(\s|$)/.test(chip.cls ?? "") ? plan.key?.(k).find((e) => String(e.n) === chip.words)?.s.replace(/^.*?: /, "") : undefined;
+      const got = keyed ?? (chip?.k === "chip" ? chip.words : chip?.k === "text" ? chip.lines.join(" ") : null);
       const wantIs = cs[k].stateTone[id]?.gone ? null : s.is;
       if (got !== wantIs) bad.push(`${at} chip ${got} != ${wantIs}`);
       const box = byKey.get(`t:${id}`);

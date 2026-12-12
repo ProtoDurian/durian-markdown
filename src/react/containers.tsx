@@ -1,3 +1,4 @@
+import { SelectorRow } from "../parts/kit/selector";
 // The prose containers: :::tabs, :::accordion, :::columns and :::human. Their content is any blocks, drawn by the same renderer.
 import React, { useEffect, useRef, useState } from "react";
 import { Blocks } from "./document";
@@ -10,12 +11,12 @@ export function TabsPart({ block }: { block: TabsBlock }) {
   const go = (k: number, focus: boolean) => { const n = (k + tabs.length) % tabs.length; setI(n); if (focus && typeof document !== "undefined") document.getElementById(`${tabs[n].id}-t`)?.focus(); };
   return (
     <div className="tabs">
-      <div className="tab-bar" role="tablist">
+      <SelectorRow className="tab-bar" role="tablist">
         {tabs.map((t, k) => (
           <button key={k} type="button" role="tab" id={`${t.id}-t`} aria-controls={`${t.id}-p`} aria-selected={k === i} tabIndex={k === i ? 0 : -1}
             onClick={() => setI(k)} onKeyDown={(e) => { if (e.key === "ArrowRight") { go(i + 1, true); e.preventDefault(); } if (e.key === "ArrowLeft") { go(i - 1, true); e.preventDefault(); } }}>{t.title}</button>
         ))}
-      </div>
+      </SelectorRow>
       {tabs.map((t, k) => <div key={k} role="tabpanel" className="tab-panel" id={`${t.id}-p`} aria-labelledby={`${t.id}-t`} data-title={t.title} hidden={k !== i}><Blocks blocks={t.body} /></div>)}
     </div>
   );
@@ -42,9 +43,20 @@ export function AccordionPart({ block }: { block: AccordionBlock }) {
 export function ColumnsPart({ block }: { block: ColumnsBlock }) {
   const n = block.items.length;
   const even = block.widths.every((w) => w === block.widths[0]);
+  const l = block.layout;
+  const style: Record<string, string> = {};
+  if (!even) style.gridTemplateColumns = block.widths.map((w) => `minmax(0, ${Math.max(1, Math.min(9, Math.round(w)))}fr)`).join(" ");
+  // the author's gap=, align=, justify=, min= and max= (0.11.0): CSS grid words. min= wraps by itself (auto-fit); max= caps a column's width.
+  const size = (v: string) => (/^[1-9]\d{0,2}(px|rem|ch)$/.test(v) ? v : "");
+  const min = l?.min ? size(l.min) : "", max = l?.max ? size(l.max) : "";
+  if (min) style.gridTemplateColumns = `repeat(auto-fit, minmax(min(100%, ${min}), ${max || "1fr"}))`;
+  else if (max) style.gridTemplateColumns = `repeat(${Math.min(n, 4)}, minmax(0, ${max}))`;
+  if (l?.gap !== undefined) { const g = l.gap === "none" ? "0px" : l.gap === "small" ? "12px" : l.gap === "large" ? "56px" : l.gap === "medium" ? "" : /^\d{1,2}$/.test(l.gap) ? `${l.gap}px` : ""; if (g) { style["--cols-gap"] = g; style["--cols-stack-gap"] = g; } }
+  if (l?.align) style.alignItems = l.align === "start" || l.align === "end" ? `flex-${l.align}` : l.align;
+  if (l?.justify) style.justifyContent = l.justify === "between" ? "space-between" : l.justify === "start" || l.justify === "end" ? `flex-${l.justify}` : l.justify;
   return (
-    <div className="columns" data-n={Math.min(n, 4)}>
-      <div className="cols" style={even ? undefined : { gridTemplateColumns: block.widths.map((w) => `minmax(0, ${Math.max(1, Math.min(9, Math.round(w)))}fr)`).join(" ") }}>
+    <div className="columns" data-n={Math.min(n, 4)} data-flow={min ? "wrap" : undefined} data-wrap={l?.wrap === "no" ? "no" : undefined}>
+      <div className="cols" style={Object.keys(style).length ? (style as React.CSSProperties) : undefined}>
         {block.items.map((it, k) => <div key={k} className="column"><Blocks blocks={it.body} /></div>)}
       </div>
     </div>

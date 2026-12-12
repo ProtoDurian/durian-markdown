@@ -78,7 +78,7 @@ export default function WardleyView({ data: spec, ui, static: stp, stage }: Part
                   {lit.has(c.id) && <circle cx={p.x} cy={p.y} r={12} className="wm-ring" />}
                   {c.anchor ? <rect x={p.x - 5} y={p.y - 5} width={10} height={10} rx={2} className="wm-dot" /> : <circle cx={p.x} cy={p.y} r={6} className="wm-dot" />}
                   {p.tm && lab.evBox
-                    ? <text x={lab.evTx! + p.dx} y={lab.evBox.b - 4 + p.dy} textAnchor={lab.evAnchor} className="wm-label">{lab.evText}</text>
+                    ? <text x={lab.evTx! + p.dx} y={lab.evBox.b - 5 + p.dy} textAnchor={lab.evAnchor} className="wm-label">{lab.evText}</text>
                     : <text x={lab.tx + p.dx} y={lab.ty + p.dy} textAnchor={lab.anchorEnd} className="wm-label">{lab.text}</text>}
                 </g>
               );

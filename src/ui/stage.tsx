@@ -4,6 +4,7 @@
 // No camera, pan or zoom. The player is one row: the title and its note, Back, Next, Play, the count; the named steps
 // as numbered buttons; one caption. Static (SPEC 4.1): one step, drawn whole, no player.
 import { useSpeed, speedText } from "./speed";
+import { SelectorRow } from "../parts/kit/selector";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BudgetError, newBudget, withStageBudget } from "../core/stage-budget";
@@ -339,7 +340,7 @@ export function Stage({ src, roles, ui, static: stp, srText, hydrate }: { src: S
             <span className="stg-ctl" role="group" aria-label={ui.step}>
               <button type="button" className="stg-btn" onClick={() => go(k - 1)} disabled={k <= 1} aria-label={ui.back}>◀</button>
               <button type="button" className="stg-btn" onClick={() => go(k + 1)} disabled={k >= n} aria-label={ui.next}>▶</button>
-              <button type="button" className="stg-btn stg-play" aria-label={playing ? pauseLabel : ui.play.replace(/^▶ /, "")} aria-pressed={playing} onClick={() => { if (playing) { setPlaying(false); return; } if (k >= n) setK(1); else if (k > 1) setK(k + 1); setPlaying(true); }}>{playing && <span key={k} className="stg-tick" role="presentation" style={{ animationDuration: `${Math.round(STAGE_DWELL / speed)}ms` }} />}<span aria-hidden={playing}>{ui.play}</span><span aria-hidden={!playing}>{pauseLabel !== ui.pause && <span className="stg-pause-symbol" aria-hidden="true">{"❚❚ "}</span>}{pauseLabel}</span></button>
+              <button type="button" className="stg-btn stg-play" aria-label={playing ? pauseLabel : ui.play.replace(/^▶ /, "")} aria-pressed={playing} onClick={() => { if (playing) { setPlaying(false); return; } if (k >= n) setK(1); else if (k > 1) setK(k + 1); setPlaying(true); }}>{playing && <span className="stg-tick-mask" role="presentation"><span key={k} className="stg-tick" role="presentation" style={{ animationDuration: `${Math.round(STAGE_DWELL / speed)}ms` }} /></span>}<span aria-hidden={playing}>{ui.play}</span><span aria-hidden={!playing}>{pauseLabel !== ui.pause && <span className="stg-pause-symbol" aria-hidden="true">{"❚❚ "}</span>}{pauseLabel}</span></button>
               <button type="button" className="stg-btn stg-speed" onClick={cycleSpeed} aria-label={`${ui.speed ?? "Speed"} ${speedText(speed)}`} title={ui.speed ?? "Speed"}>{speedText(speed)}</button>
               <span className="stg-count" aria-live="polite" data-bar-count="">{k} / {n}</span>
             </span>
@@ -353,7 +354,7 @@ export function Stage({ src, roles, ui, static: stp, srText, hydrate }: { src: S
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <div className="stg-foot">
-          <ol className="stg-steps">{titles.map((t, i) => <li key={i}><button type="button" className="stg-stepbtn" data-bar-step={i + 1} aria-current={i + 1 === k ? "step" : undefined} onClick={() => go(i + 1)} aria-label={`${i + 1} ${t}`}><span className="stg-num">{i + 1}</span><span className="stg-stepname"> {t}</span></button></li>)}</ol>
+          <SelectorRow as="ol" className="stg-steps" aria-label={ui.step}>{titles.map((t, i) => <li key={i}><button type="button" className="stg-stepbtn" data-bar-step={i + 1} aria-current={i + 1 === k ? "step" : undefined} onClick={() => go(i + 1)} aria-label={`${i + 1} ${t}`}><span className="stg-num">{i + 1}</span><span className="stg-stepname"> {t}</span></button></li>)}</SelectorRow>
           {/* every step's caption sits, hidden, in the same grid cell as the shown one, so the caption is as tall as the tallest from the
  first step and a caption that wraps to one more line never moves what is under the stage */}
           <div className="stg-capbox"><p className="stg-cap" data-bar-caption="">{step?.caption}</p>{m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{s.caption}</p>)}</div>

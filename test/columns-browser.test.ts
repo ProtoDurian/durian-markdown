@@ -39,6 +39,36 @@ South
 ---
 West
 :::
+
+:::columns #wrapmin min=14rem
+One
+---
+Two
+---
+Three
+---
+Four
+:::
+
+:::columns #nowrap wrap=no gap=none
+1
+---
+2
+---
+3
+:::
+
+:::columns #centred align=center gap=large
+Short.
+---
+A much longer column that has several lines of words in it, so it is tall and the short one has room above and below it to be centred in.
+:::
+
+:::columns #capped min=8rem max=10rem justify=center
+A
+---
+B
+:::
 `;
 const COL = 800;
 
@@ -109,5 +139,30 @@ describe.skipIf(!withBrowser)(":::columns in a browser", () => {
   test("print at a laptop width keeps 2 columns side by side", async () => {
     const s = await look(1000, "print");
     expect(sideBySide(s.two.cols)).toBe(true);
+  });
+
+  // 0.11.0 layout words
+  const lay = (id: string) => page!.eval<{ box: Box; cols: Box[]; gap: number }>(`(() => { const r = (e) => { const b = e.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; };
+    const el = document.getElementById("dh-${id}").querySelector(".columns"); const g = getComputedStyle(el.querySelector(".cols"));
+    return { box: r(el), cols: [...el.querySelectorAll(":scope > .cols > .column")].map(r), gap: parseFloat(g.columnGap) || 0 }; })()`);
+  test("min=14rem wraps by itself: 3 a row on a laptop, 2 a row at 700 px, one at 390 px", async () => {
+    await look(1280); const l = await lay("wrapmin"); expect(rows(l.cols)).toBe(2); expect(l.cols.filter((c) => c.y === l.cols[0].y).length).toBe(3);
+    await look(700); const m = await lay("wrapmin"); expect(rows(m.cols)).toBe(2);
+    await look(390); const p = await lay("wrapmin"); expect(stacked(p.box, p.cols)).toBe(true);
+  });
+  test("wrap=no keeps the columns on one row at 390 px, with no gap (gap=none), and the page does not scroll sideways", async () => {
+    const s = await look(390); const n = await lay("nowrap");
+    expect(rows(n.cols)).toBe(1); expect(n.cols.every((c, k) => k === 0 || Math.abs(c.x - (n.cols[k - 1].x + n.cols[k - 1].w)) <= 1)).toBe(true); expect(n.gap).toBe(0); expect(s.pageScrollsX).toBe(false);
+  });
+  test("align=center centres the short column against the tall one; gap=large is wider than the default gap", async () => {
+    await look(1280); const c = await lay("centred"); const [a, b] = c.cols;
+    expect(Math.abs((a.y + a.h / 2) - (b.y + b.h / 2))).toBeLessThanOrEqual(2);
+    expect(c.gap).toBe(56); expect((await lay("two").catch(() => ({ gap: 0 }))).gap).toBeLessThan(56);
+  });
+  test("max= caps a column and justify=center centres the row", async () => {
+    await look(1280); const k = await lay("capped");
+    expect(k.cols.every((c) => c.w <= 161)).toBe(true);
+    const left = k.cols[0].x - k.box.x, right = k.box.x + k.box.w - (k.cols[1].x + k.cols[1].w);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
   });
 });

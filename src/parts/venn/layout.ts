@@ -100,3 +100,20 @@ export function fitSetLabel(label: string, at: { x: number; anchor: "start" | "m
   const shift = left < lo ? lo - left : left + est > hi ? hi - (left + est) : 0;
   return { x: at.x + shift, anchor: at.anchor };
 }
+
+/** B1 (pass 19): a set's name never sits on a figure's outline. Where the name's box (from where fitSetLabel put it) meets the
+ *  outline of any set, it moves outward, away from its own set's centre, a step at a time, until the box is clear of every
+ *  outline or the frame's edge stops it (then it stays where it was). The box is the name's estimated width by the font's height. */
+export function clearSetLabel(label: string, at: { x: number; y: number; anchor: "start" | "middle" | "end" }, shapes: Shape[], k: number, W: number, H: number, font = VENN.font): { x: number; y: number; anchor: "start" | "middle" | "end" } {
+  const est = Math.ceil(label.length * font * 0.6), e = shapes[k];
+  const box = (x: number, y: number) => { const l = at.anchor === "end" ? x - est : at.anchor === "middle" ? x - est / 2 : x; return { l: l - 2, r: l + est + 2, t: y - font + 1, b: y + 4 }; };
+  const hits = (x: number, y: number) => { const q = box(x, y); return shapes.some((s) => { const c = Math.cos(s.rot), sn = Math.sin(s.rot); for (let a = 0; a < 360; a += 2) { const u = Math.cos(a * D) * s.rx, v = Math.sin(a * D) * s.ry, px = s.cx + u * c - v * sn, py = s.cy + u * sn + v * c; if (px > q.l && px < q.r && py > q.t && py < q.b) return true; } return false; }); };
+  if (!hits(at.x, at.y)) return at;
+  const dx = at.x - e.cx, dy = at.y - e.cy, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  for (let d = 3; d <= 45; d += 3) {
+    const x = at.x + ux * d, y = at.y + uy * d, q = box(x, y);
+    if (y < 14 || y > H - 4 || q.l < 2 || q.r > W - 2) break; // the frame's edge
+    if (!hits(x, y)) return { ...at, x, y };
+  }
+  return at;
+}

@@ -13,11 +13,14 @@ import type { Id, LayoutCtx, LayoutInput, LayoutPlugin, Model, Placed, Prim, Rec
 import { idOfBox, isWire, itemPrims, pathD, shownAt } from "./lanes/items";
 import { cardGeos, cardItems, cardPrims, pillRect } from "./lanes/cards";
 import { cardSteps } from "./lanes/words";
-import { chipsOffTitles } from "./lanes/chips"; // render2
+import { chipsOffLines, chipsOffTitles, chipsToKey, keyAt, saysOffLines, tagSlider } from "./lanes/chips"; // render2, pass 19
+import { wiresApart } from "./lanes/wires-apart"; // pass 19
+import { straightHeads } from "./lanes/heads"; // pass 20
 import { stageRoles, stageSrcOf } from "./lanes/stage-src";
 import { PANEL_WORDS } from "./grid/legacy"; // eng-migrate2
 import { lanesLlm } from "./lanes/llm"; // llm3
 import { rowsNeed } from "../../core/stage-blocks"; // render3
+import { atSizes } from "../render/font"; // router pass: the tags' key is found at the sizes the cards are drawn at
 
 /** can the chart system draw this kind yet? (a kind still a stub keeps the stage's own block, so nothing goes backwards) */
 const ready = new Map<string, boolean>();
@@ -97,7 +100,8 @@ const wireKey = (from: Id, to: Id) => `${from}>${to}`;
 export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
   const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem); // a lanes scene inside another layout lays out at the width its parent gives it
-  const items = chipsOffTitles(laid.items, model, Math.max(1, input.states.length - 1), laid.w, laid.h); // render2: a line's words never cover a card's title
+  const last0 = Math.max(1, input.states.length - 1);
+  const items = chipsToKey(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say
   const known = new Set(Object.keys(model.things));
   // the stage draws a line to or from a card inside a card at the card that holds it, and names it by the holders
   const top = (id: Id): Id => { let t = id; for (let i = 0; i < 8; i++) { const p = model.things[t]?.parent; if (!p) break; t = p; } return t; };
@@ -164,12 +168,31 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
 
   // a card at a step: from the Model and the core's state, in the rect the stage gave it
   const width = laid.w;
+  const tagSpot = tagSlider(items, model, last); // router pass: a tag never on a line
+  // router pass: a tag with no free spot on its card's edge takes a number after the line words' numbers (found once,
+  // step by step in card order, so the numbers are the same however the frames are asked for)
+  const tagN = new Map<Id, number>(), tagKey = new Map<number, { n: number; s: string }[]>();
+  atSizes(ctx.phone, () => {
+    let n = Math.max(0, ...items.map((it) => (it.k === "box" && typeof it.bar?.mark === "number" ? it.bar.mark : 0)));
+    for (let k = 1; k <= last; k++) { const rs = at(k);
+      for (const id of model.order) { const t = model.things[id], st = input.states[k]?.things[id]; if (!t || !st?.is || !rs[id]) continue;
+        let hit = false;
+        cardPrims(t, st, rs[id], { model, step: k, cs: cs[k] ?? cs[cs.length - 1], phone: ctx.phone, look: model.look, width, geo, tagSpot, tagMark: () => 1, tagMiss: () => { hit = true; } });
+        if (!hit) continue;
+        if (!tagN.has(id)) tagN.set(id, ++n);
+        (tagKey.get(k) ?? tagKey.set(k, []).get(k)!).push({ n: tagN.get(id)!, s: `${t.title}: ${st.is}` });
+      } }
+  });
+  const tagMark = (id: Id, step: number) => (tagKey.get(stepOf(step))?.some((e) => e.n === tagN.get(id)) ? tagN.get(id) : undefined);
   const draw = (step: number, id: Id, rect: Rect, st: ThingState): Prim[] | null => {
     const t = model.things[id]; if (!t) return null;
-    return cardPrims(t, st, rect, { model, step, cs: cs[step] ?? cs[cs.length - 1], phone: ctx.phone, look: model.look, width, geo });
+    return cardPrims(t, st, rect, { model, step, cs: cs[step] ?? cs[cs.length - 1], phone: ctx.phone, look: model.look, width, geo, tagSpot, tagMark });
   };
   // `words: "own"`: the stage's chips for a line's words are in the decor (placed in the lane gaps, never on a card), so the renderer adds none
-  return { w: laid.w, h: laid.h, at, decor, routes, draw, words: "own" };
+  // router pass: the numbered key of the chips that had no free spot by their line (lanes/chips.ts chipsToKey)
+  const keys = new Map<number, ReturnType<typeof keyAt>>();
+  const key = (step: number) => { const k = stepOf(step); let hit = keys.get(k); if (!hit) { hit = [...keyAt(items, k), ...(tagKey.get(k) ?? [])].sort((a, b) => a.n - b.n); keys.set(k, hit); } return hit; };
+  return { w: laid.w, h: laid.h, at, decor, routes, draw, words: "own", key };
 }
 
 export const Lanes: LayoutPlugin = {

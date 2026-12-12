@@ -66,7 +66,7 @@
 .cal-ev b, .cal-ev span { flex: none; max-width: 100%; }
 .cal-ev.is-narrow { border-left-width: 2px; font-size: 11px; line-height: 15px; padding-left: 0; padding-right: 0; }
 .cal-ev.is-narrow span { display: none; }
-.cal-ev b { font-weight: 600; display: block; white-space: normal; overflow-wrap: anywhere; }
+.cal-ev b { font-weight: 600; display: block; white-space: normal; overflow-wrap: normal; word-break: normal; -webkit-hyphens: manual; hyphens: manual; overflow: hidden; text-overflow: ellipsis; } /* pass 20 ANNOT: a narrow card never breaks a word: one too long for it is cut with … (the popover has the whole title) */
 .cal-ev span { color: var(--ink-2); font-size: 11px; }
 .cal-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--calendar-now, var(--hot)); pointer-events: none; }
 /* month */

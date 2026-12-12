@@ -8,7 +8,7 @@ export type Ui = {
   nav: Record<"overview" | "article" | "llmView" | "format" | "tokens", string>;
   marks: Record<string, string>;
   files: string; close: string; original: string; before: string; after2: string; beforeAfter: string; explorer: string; more: string;
-  terminal: string; replay: string; reset: string; chart: string; pick: string; asIs: string; textInstead: string; nothing: string; source: string; rendered: string;
+  terminal: string; replay: string; replayHint?: string; reset: string; chart: string; pick: string; asIs: string; textInstead: string; nothing: string; source: string; rendered: string;
   asData: string; asSteps: string; unwrapped: string;
   // the animation stage (format version 4)
   camera: string; zoomIn: string; zoomOut: string; fitAll: string; backToStory: string; inside: string; noNote: string; exploreHint: string; allSteps: string;
@@ -51,7 +51,7 @@ const en: Ui = {
   skip: "Skip to the text", foot: "A sample of DurianMarkdown. The code is cited at pinned commits.", llmKicker: "The LLM view",
   nav: { overview: "Overview", article: "Article", llmView: "LLM view", format: "Format", tokens: "Tokens" },
   marks: { added: "added", changed: "changed", removed: "removed", kept: "kept", conflict: "conflict", new: "new", generated: "generated", edited: "edited" },
-  files: "Files", close: "Close", original: "The files as they are", before: "Before", after2: "After", beforeAfter: "Before or after the edit", explorer: "Explorer", more: "more files, not shown", terminal: "Terminal", replay: "↻ Replay", reset: "Reset", chart: "Chart", pick: "Pick one:", asIs: "as it is", textInstead: "the :::llm text in its place", nothing: "nothing: for people only", source: "Source", rendered: "Rendered",
+  files: "Files", close: "Close", original: "The files as they are", before: "Before", after2: "After", beforeAfter: "Before or after the edit", explorer: "Explorer", more: "more files, not shown", terminal: "Terminal", replay: "Replay", replayHint: "Play it again from the start", reset: "Reset", chart: "Chart", pick: "Pick one:", asIs: "as it is", textInstead: "the :::llm text in its place", nothing: "nothing: for people only", source: "Source", rendered: "Rendered",
   asData: "its data, as a table", asSteps: "what it starts with, then its step captions as a numbered list", unwrapped: "the headings and their text",
   camera: "Camera", zoomIn: "Zoom in", zoomOut: "Zoom out", fitAll: "Show everything", backToStory: "Back to the story", inside: "in", noNote: "No note.", exploreHint: "Drag to move · pinch or Ctrl + wheel to zoom · click a thing", allSteps: "All steps",
   show3d: "Show in 3D", show2d: "Show flat (2D)", hint3d: "Drag to turn · Shift + drag or two fingers to move · pinch or Ctrl + wheel to zoom · click a thing or a layer", layer: "layer",
@@ -76,7 +76,7 @@ export const UI: Record<string, Ui> = {
     skip: "跳到正文", foot: "DurianMarkdown 示例。代码引用固定在指定提交。", llmKicker: "LLM 视图",
     nav: { overview: "概览", article: "文章", llmView: "LLM 视图", format: "格式", tokens: "Token" },
     marks: { added: "新增", changed: "已改", removed: "已删", kept: "保留", conflict: "冲突" , new: "新增", generated: "生成" },
-    files: "文件", close: "关闭", original: "文件原样", before: "改前", after2: "改后", beforeAfter: "改动前或改动后", explorer: "资源管理器", more: "更多文件，未显示", terminal: "终端", replay: "↻ 重放", reset: "重置", chart: "图表", pick: "请选择：",
+    files: "文件", close: "关闭", original: "文件原样", before: "改前", after2: "改后", beforeAfter: "改动前或改动后", explorer: "资源管理器", more: "更多文件，未显示", terminal: "终端", replay: "重放", reset: "重置", chart: "图表", pick: "请选择：",
   },
   es: {
     ...en, foldLines: "… {n} líneas", back: "← Atrás", next: "Siguiente →", play: "▶ Reproducir", pause: "❚❚ Pausa", speed: "Velocidad", step: "Paso", changed: "cambió", line: "línea", lines: "líneas", pinned: "fijado en",
@@ -88,7 +88,7 @@ export const UI: Record<string, Ui> = {
     skip: "Ir al texto", foot: "Un ejemplo de DurianMarkdown. El código se cita en commits fijos.", llmKicker: "La vista para LLM",
     nav: { overview: "Resumen", article: "Artículo", llmView: "Vista LLM", format: "Formato", tokens: "Tokens" },
     marks: { added: "añadido", changed: "cambiado", removed: "eliminado", kept: "sin cambios", conflict: "conflicto" , new: "nuevo", generated: "generado" },
-    files: "Archivos", close: "Cerrar", original: "Los archivos tal como están", before: "Antes", after2: "Después", beforeAfter: "Antes o después del cambio", explorer: "Explorador", more: "más archivos, no se muestran", terminal: "Terminal", replay: "↻ Repetir", reset: "Restablecer", chart: "Gráfico", pick: "Elige una:",
+    files: "Archivos", close: "Cerrar", original: "Los archivos tal como están", before: "Antes", after2: "Después", beforeAfter: "Antes o después del cambio", explorer: "Explorador", more: "más archivos, no se muestran", terminal: "Terminal", replay: "Repetir", reset: "Restablecer", chart: "Gráfico", pick: "Elige una:",
   },
   hi: {
     ...en, foldLines: "… {n} पंक्तियाँ", back: "← पीछे", next: "आगे →", play: "▶ चलाएँ", pause: "❚❚ रोकें", speed: "गति", step: "चरण", changed: "बदला", line: "पंक्ति", lines: "पंक्तियाँ", pinned: "स्थिर कमिट",
@@ -100,7 +100,7 @@ export const UI: Record<string, Ui> = {
     skip: "पाठ पर जाएँ", foot: "DurianMarkdown का एक नमूना। कोड स्थिर कमिट पर उद्धृत है।", llmKicker: "LLM व्यू",
     nav: { overview: "सारांश", article: "लेख", llmView: "LLM व्यू", format: "फ़ॉर्मेट", tokens: "टोकन" },
     marks: { added: "जोड़ा", changed: "बदला", removed: "हटाया", kept: "रखा", conflict: "टकराव" , new: "नया", generated: "जनरेट किया" },
-    files: "फ़ाइलें", close: "बंद करें", original: "फ़ाइलें जैसी हैं", before: "पहले", after2: "बाद में", beforeAfter: "बदलाव से पहले या बाद", explorer: "एक्सप्लोरर", more: "और फ़ाइलें, दिखाई नहीं गईं", terminal: "टर्मिनल", replay: "↻ फिर चलाएँ", reset: "रीसेट", chart: "चार्ट", pick: "एक चुनें:",
+    files: "फ़ाइलें", close: "बंद करें", original: "फ़ाइलें जैसी हैं", before: "पहले", after2: "बाद में", beforeAfter: "बदलाव से पहले या बाद", explorer: "एक्सप्लोरर", more: "और फ़ाइलें, दिखाई नहीं गईं", terminal: "टर्मिनल", replay: "फिर चलाएँ", reset: "रीसेट", chart: "चार्ट", pick: "एक चुनें:",
   },
   pt: {
     ...en, foldLines: "… {n} linhas", back: "← Voltar", next: "Avançar →", play: "▶ Reproduzir", pause: "❚❚ Pausar", speed: "Velocidade", step: "Passo", changed: "mudou", line: "linha", lines: "linhas", pinned: "fixado em",
@@ -112,7 +112,7 @@ export const UI: Record<string, Ui> = {
     skip: "Ir para o texto", foot: "Um exemplo de DurianMarkdown. O código é citado em commits fixos.", llmKicker: "A visão para LLM",
     nav: { overview: "Visão geral", article: "Artigo", llmView: "Visão LLM", format: "Formato", tokens: "Tokens" },
     marks: { added: "adicionado", changed: "alterado", removed: "removido", kept: "mantido", conflict: "conflito" , new: "novo", generated: "gerado" },
-    files: "Arquivos", close: "Fechar", original: "Os arquivos como estão", before: "Antes", after2: "Depois", beforeAfter: "Antes ou depois da mudança", explorer: "Explorador", more: "mais arquivos, não mostrados", terminal: "Terminal", replay: "↻ Repetir", reset: "Redefinir", chart: "Gráfico", pick: "Escolha uma:",
+    files: "Arquivos", close: "Fechar", original: "Os arquivos como estão", before: "Antes", after2: "Depois", beforeAfter: "Antes ou depois da mudança", explorer: "Explorador", more: "mais arquivos, não mostrados", terminal: "Terminal", replay: "Repetir", reset: "Redefinir", chart: "Gráfico", pick: "Escolha uma:",
   },
   bn: {
     ...en, foldLines: "… {n} লাইন", back: "← পিছনে", next: "পরের ধাপ →", play: "▶ চালান", pause: "❚❚ থামান", speed: "গতি", step: "ধাপ", changed: "বদলেছে", line: "লাইন", lines: "লাইন", pinned: "স্থির কমিট",
@@ -124,7 +124,7 @@ export const UI: Record<string, Ui> = {
     skip: "লেখায় যান", foot: "DurianMarkdown-র একটি নমুনা। কোড স্থির কমিটে উদ্ধৃত।", llmKicker: "LLM ভিউ",
     nav: { overview: "সারসংক্ষেপ", article: "লেখা", llmView: "LLM ভিউ", format: "ফরম্যাট", tokens: "টোকেন" },
     marks: { added: "যোগ হয়েছে", changed: "বদলেছে", removed: "সরানো হয়েছে", kept: "রাখা হয়েছে", conflict: "সংঘাত" , new: "নতুন", generated: "তৈরি করা" },
-    files: "ফাইল", close: "বন্ধ করুন", original: "ফাইলগুলো যেমন আছে", before: "আগে", after2: "পরে", beforeAfter: "পরিবর্তনের আগে বা পরে", explorer: "এক্সপ্লোরার", more: "আরও ফাইল, দেখানো হয়নি", terminal: "টার্মিনাল", replay: "↻ আবার চালান", reset: "রিসেট", chart: "চার্ট", pick: "একটি বেছে নিন:",
+    files: "ফাইল", close: "বন্ধ করুন", original: "ফাইলগুলো যেমন আছে", before: "আগে", after2: "পরে", beforeAfter: "পরিবর্তনের আগে বা পরে", explorer: "এক্সপ্লোরার", more: "আরও ফাইল, দেখানো হয়নি", terminal: "টার্মিনাল", replay: "আবার চালান", reset: "রিসেট", chart: "চার্ট", pick: "একটি বেছে নিন:",
   },
 };
 

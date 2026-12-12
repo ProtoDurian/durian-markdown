@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The trace part (DESIGN 12.1): the spans of one request as a waterfall, our own SVG, sharing the flame part's code
 // (popover card, colours, search, number words, and the Flame view itself). Fold a span with its arrow; search by name,
 // service or value; drag over the mini map to zoom a stretch; hover, tap or focus a span for its card (attributes, logs);
@@ -255,14 +256,26 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
     };
   };
 
+  // pass 20 ANNOT: a time line never runs through words. On a phone a span's name line runs the whole width: the line runs only through each
+  // row's bar band. A span's length ("69 ms") sits beside its bar: the line breaks around it (desktop too)
+  const gridSegs = (x: number): [number, number][] => {
+    const out: [number, number][] = [[axisH - 4, axisH]];
+    rows.forEach((id, i) => {
+      const sp = spec.spans[id], y = axisH + i * pitch, by = phone ? y + pitch - barH - 5 : y + (pitch - barH) / 2, top = phone ? y + 22 : y, bot = y + pitch;
+      const x0 = Math.max(labelW, X(sp.start)), x1 = Math.min(labelW + plotW, X(sp.end)), lt = fmtLen(lenOf(sp), spec.unit), w = lt.length * CH;
+      const at = lengthSpot(x0, x0 + Math.max(2, x1 - x0), w, sp.logs.map((li) => X(spec.logs[li].time)), labelW, labelW + plotW), l = at.anchor === "start" ? at.x : at.x - w;
+      if (x >= l - 4 && x <= l + w + 4) { const m = by + barH / 2; out.push([top, m - 9], [m + 9, bot]); } else out.push([top, bot]);
+    });
+    return out.filter(([a, b]) => b - a > 0.5);
+  };
   return (
     <div className={`trace dh-pop-host${phone ? " is-phone" : ""}`} ref={host} data-dh-static={still || undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
       {!still && <div className="trace-bar">
-        <div className="trace-seg" role="group" aria-label={w.view} data-dh-slot="view">
+        <SelectorRow className="trace-seg" role="group" aria-label={w.view} data-dh-slot="view">
           <button type="button" aria-pressed={view === "waterfall"} onClick={() => setView("waterfall")}>{w.waterfall}</button>
           <button type="button" aria-pressed={view === "flame"} onClick={() => setView("flame")}>{w.flame}</button>
-        </div>
+        </SelectorRow>
         {view === "waterfall" && (
           <>
             <label className="flame-search" data-dh-slot="search"><span className="sr-only">{w.search}</span>
@@ -282,13 +295,13 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
       }
       {!still && view === "flame" && flameSpec ? <Flame spec={flameSpec} error={null} ui={ui} stage={{...stage, width}} static={stp} /> : (
         <>
-          {!still && <div className="trace-legend" role="group" aria-label={w.services} data-dh-slot="service">
+          {!still && <SelectorRow className="trace-legend" role="group" aria-label={w.services} data-dh-slot="service">
             {spec.services.map((s) => (
               <button key={s.id} type="button" className="trace-chip" aria-pressed={svcOn === s.id} onClick={() => setSvcOn(svcOn === s.id ? null : s.id)} style={{ ["--trace-svc" as any]: colourVar(s.colour), ["--trace-svc-soft" as any]: colourVar(s.colour, "soft"), ["--trace-svc-ink" as any]: colourVar(s.colour, "ink") }}>
                 <span className="trace-dot" aria-hidden="true" />{s.label}<span className="trace-n">{s.spans}</span>
               </button>
             ))}
-          </div>
+          </SelectorRow>
           }
           {!still && q.trim() && <p className="flame-found" aria-live="polite">{found.err || w.matches.replace("{n}", String(found.ids.size)).replace("{t}", fmtLen(found.total, spec.unit)).replace("{p}", String(pct(found.total, spec.length)))}</p>}
           {!still && <svg ref={mini} className="trace-mini" data-dh-slot="minimap" width="100%" viewBox={`0 0 ${miniW} ${miniH}`} preserveAspectRatio="none" role="slider" tabIndex={0} aria-label={w.minimap}
@@ -311,7 +324,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
             <svg width={svgW} height={height} viewBox={`0 0 ${svgW} ${height}`} role="tree" aria-label={spec.title || w.trace} onKeyDown={still ? undefined : rowKey}>
               <defs><clipPath id={`${clipId}c`}><rect x={labelW} y={0} width={plotW} height={height} /></clipPath></defs>
               <g className="tr-axis" aria-hidden="true">
-                {ticks.map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={axisH - 4} y2={height} className="tr-grid" /><text x={X(t)} y={tickY} textAnchor={X(t) > svgW - 30 ? "end" : phone && X(t) < labelW + 14 ? "start" : "middle"} className="tr-tick">{rel(t)}</text></g>)}
+                {ticks.map((t) => <g key={t}>{gridSegs(X(t)).map(([y1, y2], k) => <line key={k} x1={X(t)} x2={X(t)} y1={y1} y2={y2} className="tr-grid" />)}<text x={X(t)} y={tickY} textAnchor={X(t) > svgW - 30 ? "end" : phone && X(t) < labelW + 14 ? "start" : "middle"} className="tr-tick">{rel(t)}</text></g>)}
                 {phone ? <text x={labelW} y={14} className="tr-tick tr-unit">{spec.unit}</text> : <text x={labelW - 8} y={14} textAnchor="end" className="tr-tick tr-unit">{spec.unit}</text>}
               </g>
               {rows.map((id, i) => {

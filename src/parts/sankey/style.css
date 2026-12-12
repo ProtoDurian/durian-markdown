@@ -1,5 +1,5 @@
 /* sankey: flows between nodes. Its tokens read the base tokens, so light and dark follow; a host sets one to restyle it. */
-:root { --sankey-band-opacity: .35; --sankey-band-lit: .6; --sankey-band-dim: .08; --sankey-node-dim: .35; }
+:root { --sankey-band-opacity: .49; --sankey-band-lit: .9; --sankey-band-dim: .08; --sankey-node-dim: .35; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --sankey-band-opacity: .62; --sankey-band-lit: .9; --sankey-band-dim: .12; }
 }

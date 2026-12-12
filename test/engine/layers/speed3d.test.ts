@@ -47,3 +47,14 @@ describe("3D move follows the Speed control", () => {
     expect(one / two).toBeGreaterThan(1.5);
   });
 });
+
+describe("3D move follows the writer's pace", () => {
+  test("a pace word scales the usual 760 ms, a written time is the length, the speed divides either", async () => {
+    const { tweenMs } = await import("../../../src/engine/render/three");
+    expect(tweenMs(1, { pace: "slow" })).toBeCloseTo(760 * 1.8, 5);
+    expect(tweenMs(1, { pace: "fast" })).toBeCloseTo(760 * 0.55, 5);
+    expect(tweenMs(1, { pace: "normal", ms: 2000 })).toBe(2000);
+    expect(tweenMs(2, { pace: "normal", ms: 2000 })).toBe(1000);
+    expect(tweenMs(1, { pace: "normal", ms: 50 })).toBe(200); // the range of a written time: 0.2 s to 20 s
+  });
+});

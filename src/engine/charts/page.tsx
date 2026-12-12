@@ -18,9 +18,13 @@ import { toggleOf, applyScale, caseValues } from "../../core/pagecharts";
 import { measure, FONT, type Font } from "../../core/stage-core";
 import { atSizes } from "../render/font";
 import { evalChart11 } from "../../core/chart11";
+import { flattenLayers } from "../../core/chart-layers";
 import { chartFrom, type Legacy } from "./legacy";
-import { buildChart, kindHeight, kindWidth, isKindsChart, type PMark } from "./build";
+import { buildChart, kindHeight, kindWidth, isKindsChart, type BuildCtx, type PMark } from "./build";
 import { Prims, useGlide, fontPx } from "./paint";
+import { Marks } from "./marks";
+import { useLegend, startHidden } from "./legend-state";
+import { AnnList, useAnnSwitch } from "./ann-ui";
 
 type Pop = ReturnType<typeof usePopover>;
 /** the width a chart is drawn at before the first measure (the server's HTML) */
@@ -54,6 +58,25 @@ export function heightOf(spec: ChartSpec, d: any, narrow: boolean): number {
   return narrow ? 300 : 340;
 }
 
+type Step = { spec: ChartSpec; values: number[][] };
+const extraSeen = new WeakMap<Step[], WeakMap<object, Map<string, number>>>();
+/** pass 19 TAGS: a stepped chart's room above its own height, decided once per story and size: the most any step needs over its own height
+ *  (its legend's growth, its rows of event tags and of tags with no free spot; each step drawn once, at its own height `baseOf`, with the
+ *  story's largest numbers). Every step is drawn its own height plus that (ctx.keepH), so the rows never change between steps; a step's own
+ *  height still follows its series as in 0.10.0 (a sideways bar chart that adds a series in a step grows, as it did). Cached on the steps
+ *  list, the measure and the width: the scan runs once per width, not on every step. `build`: the drawing (a test counts its calls). */
+export function stepExtra(steps: Step[], w: number, baseOf: (s: Step) => number, ctx: Omit<BuildCtx, "step" | "prev" | "lit" | "max"> & { at?: number }, build: typeof buildChart = buildChart): number {
+  const byMeas = extraSeen.get(steps) ?? new WeakMap<object, Map<string, number>>(); extraSeen.set(steps, byMeas);
+  const seen = byMeas.get(ctx.measure as object) ?? new Map<string, number>(); byMeas.set(ctx.measure as object, seen);
+  const key = `${w}|${ctx.phone}|${ctx.at ?? ""}|${ctx.look}`, hit = seen.get(key);
+  if (hit !== undefined) return hit;
+  const max: number[][] = [];
+  for (const s of steps) s.values.forEach((row, i) => row.forEach((x, j) => { max[i] ??= []; if (Number.isFinite(x) && !(max[i][j] >= x)) max[i][j] = x; }));
+  const extra = Math.max(0, ...steps.map((s) => { const h = baseOf(s); try { return (build(s.spec, s.values, { x: 0, y: 0, w, h }, { ...ctx, max, step: 0, prev: null, lit: [] }).h ?? h) - h; } catch { return 0; } }));
+  seen.set(key, extra);
+  return extra;
+}
+
 // ------------------------------------------------------------------ the drawing: primitives, glide, marks
 export interface CanvasProps {
   spec: ChartSpec; values: number[][];
@@ -72,6 +95,8 @@ export interface CanvasProps {
   legacy?: any;
   /** a day or node to keep in view (calendar) */
   at?: number;
+  /** pass 19 TAGS: every step's chart (a stepped chart): the rows of tags above the plot are the most any step needs, so no step changes the height */
+  steps?: { spec: ChartSpec; values: number[][] }[];
   /** the part's own node: marks sit inside it (the popover's host) */
 }
 export function ChartCanvas(p: CanvasProps) {
@@ -92,65 +117,31 @@ export function ChartCanvas(p: CanvasProps) {
   const h = p.height ?? (kinds ? kindHeight(p.spec, w) : heightOf(p.spec, p.legacy, phone));
   const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
+  // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
+  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy]);
+  const keepH = extra === undefined ? undefined : h + extra;
   const built = useMemo(() => {
-    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at } as any), error: "" })); } // phone sizes scoped (review 2)
-    catch (e) { return { prims: [], marks: [] as PMark[], error: e instanceof Error ? e.message : String(e) }; }
-  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas]);
+    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
+    catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
+  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH]);
+  // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
+  const H = Math.max(h, built.h ?? 0);
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
-  const drawn = useGlide(built.prims, p.animate);
+  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
   return (
-    <div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}`} ref={box} style={{ height: h + (need && need > w ? 14 : 0) }}>
-      <div className="chart-frame" style={{ width: W, height: h }}>
-        <svg className="chart-svg" width={W} height={h} viewBox={`0 0 ${W} ${h}`} role="img" aria-label={p.label} data-dh-slot="chart-svg" xmlns="http://www.w3.org/2000/svg">
+    <div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}`} ref={box} style={{ height: H + (need && need > w ? 14 : 0) }}>
+      <div className="chart-frame" style={{ width: W, height: H }}>
+        <svg className="chart-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.label} data-dh-slot="chart-svg" xmlns="http://www.w3.org/2000/svg">
           <Prims drawn={drawn} phone={phone} lit={lit} />
         </svg>
         {built.error && <div className="cw-error" role="alert">{built.error}</div>}
         {p.interactive && <Marks marks={marks} pop={p.pop} onMark={p.onMark} hidden={p.hidden} />}
       </div>
-    </div>
-  );
-}
-/** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover).
- *  A mark with a `hit` shape (a sunburst's arc) takes a tap only on that shape (clip-path), so a tap lands on the arc under the finger and not on the box of
- *  a neighbour; a mark with `help` (an arc too thin for a finger) also has a bigger shape under the others that passes a tap on to its button. */
-function Marks({ marks, pop, onMark, hidden }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[] }) {
-  const [cur, setCur] = useState(0);
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  if (!marks.length) return null;
-  // the arrow keys walk the marks that are not skipped; a skipped mark (a tree's "up" centre) is reached by a tap only (the path above is the keyboard way up)
-  const walk = marks.flatMap((m, i) => (m.skip ? [] : [i]));
-  const to = (j: number) => { setCur(j); refs.current[j]?.focus(); };
-  const move = (i: number, d: number) => { const k = walk.indexOf(i); if (walk.length) to(walk[Math.max(0, Math.min(walk.length - 1, (k < 0 ? 0 : k) + d))]); };
-  const first = walk[0] ?? 0;
-  const clip = (hit?: string): React.CSSProperties | undefined => (hit ? { clipPath: `path('${hit}')` } : undefined);
-  return (
-    <div className="chart-marks" role="group" aria-label="Chart" data-dh-slot="chart-marks">
-      {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text };
-        const bound = key ? {} : pop.bind(m.key, data);
-        return (
-          <React.Fragment key={m.key}>
-            {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
-            <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${m.hit ? " chart-mark-shaped" : ""}`} data-hit={m.key}
-              style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...clip(m.hit) }} tabIndex={!m.skip && i === cur ? 0 : -1}
-              aria-label={key ? m.title : [m.title, m.meta, m.text].filter(Boolean).join(". ")} aria-pressed={key ? !hidden?.includes(m.series ?? -1) : undefined}
-              {...(bound as object)}
-              onFocus={(e) => { setCur(i); (bound as any).onFocus?.(e); }}
-              onClick={(e) => { if (onMark?.(m)) return; (bound as any).onClick?.(e); }}
-              onKeyDown={(e) => {
-                const k = e.key;
-                if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); move(i, 1); }
-                else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); move(i, -1); }
-                else if (k === "Home") { e.preventDefault(); to(first); } else if (k === "End") { e.preventDefault(); to(walk[walk.length - 1] ?? i); }
-              }} />
-          </React.Fragment>
-        );
-      })}
     </div>
   );
 }
@@ -181,14 +172,16 @@ export function reach(spec: any, controls: ChartControl[], start: Record<string,
 }
 
 const fmtChartNum = (v: any): string => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 2 })) : String(v ?? ""));
-const WORDS = { annList: "Show the annotations as a list" };
 // ------------------------------------------------------------------ the chart part
-export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: { spec: any; controls: ChartControl[]; initial: any; ui: Ui; static?: StaticProp }) {
-  const w = WORDS, pw = PW(ui);
+export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }: { spec: any; controls: ChartControl[]; initial: any; ui: Ui; static?: StaticProp }) {
+  const pw = PW(ui);
+  const specIn = useMemo(() => flattenLayers(specRaw), [specRaw]); // B25: a `layers:` chart as the plain chart (core/chart-layers.ts)
   const tg = useMemo(() => toggleOf(specIn), [specIn]);
   const [logOn, setLogOn] = useState(tg?.start === "log");
-  const [hidden, setHidden] = useState<number[]>([]);
   const start = useMemo(() => Object.fromEntries(controls.filter((c) => c.kind !== "button").map((c) => [c.name, c.value as Val])), []);
+  // B25: the writer's `legend: { hidden: [names] }` (or step 1's `hidden:`) becomes the legend's start state, once
+  const startNames = useMemo(() => { try { const g = chartFrom(specIn, start, 0); return g ? startHidden(g.spec, g.data.ext.legend?.hidden) : []; } catch { return []; } }, []);
+  const legend = useLegend(startNames), hidden = legend.hidden;
   const [vals, setVals] = useState<Record<string, Val>>(start);
   const nSteps = Array.isArray(specIn.steps) ? specIn.steps.length : 0;
   const [step, setStep] = useState(0);
@@ -206,10 +199,27 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
   // its rows and result stayed at the start values while the inputs moved. Its own evaluation at the current inputs, as the chart's is.
   const calcData = useMemo(() => (calc && !lg ? evalChart11(spec, used, 0) : null), [calc, lg, spec, used]);
   const calcOut = calcData ?? data;
-  const cspec = useMemo<ChartSpec | null>(() => (lg ? (hidden.length ? { ...lg.spec, opts: { ...lg.spec.opts, hidden: hidden.join(",") } } : lg.spec) : null), [lg, hidden]);
+  const annSw = useAnnSwitch(data.ext.anns.length > 0, data.ext.annOn !== false);
+  // a step that changes the legend's `hidden:` sets the list when the step changes (not on every redraw, so the reader's own clicks stay)
+  const stepHidden = useRef<string>(JSON.stringify(data.ext.legend?.hidden ?? []));
+  useEffect(() => {
+    const now = JSON.stringify(lg?.data.ext.legend?.hidden ?? []);
+    if (now !== stepHidden.current && lg) { stepHidden.current = now; legend.set(startHidden(lg.spec, lg.data.ext.legend?.hidden)); }
+  }, [lg]);
+  const cspec = useMemo<ChartSpec | null>(() => {
+    if (!lg) return null;
+    const wantOff = lg.spec.opts["annotations-on"] === "0";
+    const o: Record<string, string> = {};
+    if (hidden.length || legend.touched) o.hidden = hidden.join(",");
+    if (!annSw.on) o["annotations-on"] = "0"; else if (wantOff) o["annotations-on"] = "1";
+    return Object.keys(o).length ? { ...lg.spec, opts: { ...lg.spec.opts, ...o } } : lg.spec;
+  }, [lg, hidden, legend.touched, annSw.on]);
   // charts2: the scale holds the current dropdown, toggle and button values (`used`) and the current shape: it changes when they do
   const held = JSON.stringify(controls.filter((c) => c.kind !== "slider").map((c) => used[c.name])), shapeNow = lg?.values.map((r) => r.length).join(",");
   const maxv = useMemo(() => (lg && (controls.length > 0 || nSteps > 1) && !sx.on ? reach(spec, controls, nSteps > 1 ? start : used, nSteps, lg.values) : lg?.values), [spec, controls, nSteps, sx.on, held, shapeNow]);
+  // pass 19 TAGS: every step's chart, with the reader's switches (annotations, hidden series) as now: the canvas opens the same rows of tags in every step
+  const extra = useMemo(() => (cspec && lg ? Object.fromEntries(Object.entries(cspec.opts).filter(([k, v]) => lg.spec.opts[k] !== v)) : {}), [cspec, lg]);
+  const steps = useMemo(() => (nSteps > 1 && !sx.on ? Array.from({ length: nSteps }, (_, k) => { try { const g = chartFrom(spec, start, k); return g && !g.error ? { spec: { ...g.spec, opts: { ...g.spec.opts, ...extra } }, values: g.values } : null; } catch { return null; } }).filter((x): x is { spec: ChartSpec; values: number[][] } => !!x) : undefined), [spec, nSteps, sx.on, JSON.stringify(extra)]);
   const maxNow = useMemo(() => (maxv && lg ? maxv.map((r, s) => r.map((x, j) => (Number.isFinite(lg.values[s]?.[j]) ? Math.max(x, lg.values[s][j]) : x))) : undefined), [maxv, lg]);
   const host = useRef<HTMLDivElement>(null);
   useBreakout(host, !!calc);
@@ -225,7 +235,7 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
   const meta = chartMeta(spec.kind === "heatmap" ? { ...spec, kind: "bar" } : spec);
   const heat = spec.kind === "heatmap";
   const set = (k: string, v: Val) => setVals((s) => ({ ...s, [k]: v }));
-  const toggleKey = (m: PMark) => { if (m.kind !== "key" || m.series === undefined || m.series >= 1000) return !!(m.kind === "key"); setHidden((h) => (h.includes(m.series!) ? h.filter((x) => x !== m.series) : [...h, m.series!])); return true; };
+  const toggleKey = (m: PMark) => legend.onMark(m);
   const f = (v: any, axis: "x" | "y" | "y2" = "y") => { const o = data.ext.formats[axis]; return o ? fmtValue(v, o.format, o.currency) : fmtChartNum(v); };
   const fmtNum = fmtChartNum;
   const ok = !data.error && cspec && lg;
@@ -235,10 +245,11 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
       {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={calcOut.vars} isStatic={sx.on} w={pw} error={calcOut.error} />}
       {ok && (!calc || calc.hasChart) && (
         <div data-dh-scale={tg ? (logNow ? "log" : "linear") : undefined}>
-          <ChartCanvas spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} />
+          <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} />
         </div>
       )}
       {tg && !sx.on && !data.error && <ScaleToggle log={logNow} onChange={setLogOn} w={pw} />}
+      {(!sx.on || (stp === undefined && !sx.print)) && annSw.node}
       {data.error && !calc && <div className="cw-error">{data.error}</div>}
       {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} />}
       {nSteps > 1 && !sx.on && (
@@ -282,7 +293,7 @@ export function ChartView({ spec: specIn, controls, initial, ui, static: stp }: 
           )}
         </div>
       </details>}
-      {data.ext.anns.length > 0 && <details className="chart-table chart-anns"><summary>{w.annList}</summary><ul>{data.ext.anns.map((n: any, i: number) => <li key={i}><strong>{n.label}</strong> · {n.when}{n.text ? ` · ${n.text}` : ""}</li>)}</ul></details>}
+      <AnnList anns={data.ext.anns} />
       {pop.node}
     </div>
   );

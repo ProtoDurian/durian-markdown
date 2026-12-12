@@ -18,6 +18,7 @@ import type { Compiled } from "../core/scene"; // (tokenIds' cache)
 import { cueAt, moreSides, rideHeads } from "../core/edge10";
 import { Controls, reducedMotion } from "./parts";
 import { useSpeed } from "./speed";
+import { paceTime, PACE_MIN_MS, PACE_MAX_MS } from "../core/pace";
 import type { Ui } from "./ui";
 import type { Stage3, View3, Item3, Pick } from "./anim3d";
 import { lerpRoute } from "../core/route";
@@ -264,7 +265,9 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   }, [mode, st.on]);
   // a step's length: longer with sends (or a token that moves or is dropped); each beat (a "then" line) is that long again; pace slow or fast (format version 9)
   const PACE: Record<string, number> = { slow: 1.8, normal: 1, fast: 0.55 };
-  const dur = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
+  // a written time (pace 1.5s, pace=1.5s on the fence) is the step's whole length; the words scale the usual one
+  const dur = (k: number) => { const own = c.fx[k]?.pace, t = paceTime(own && own !== "normal" ? own : src.info.pace); return t != null ? Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, t)) : dur0(k); };
+  const dur0 = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
 
   const go = (k: number, keepCam = false) => {
     const to = Math.max(0, Math.min(n - 1, k));
@@ -684,11 +687,13 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
 
 // ---------------------------------------------------------------- shapes, drawn from the engine's size tokens (tools/scene.ts DESIGN)
 // words: lines centred on a point, one line height apart
-function Words({ lines, x, y, z, cls = "scn-label", font }: { lines: string[]; x: number; y: number; z: SizeTok; cls?: string; font?: number }) {
+// exact (pass 20, lane route): the words of a connector's or an arrow's chip are centred by their own numbers (the baseline 0.35 em below
+// the middle), not by dominant-baseline, which WebKit does not apply to a tspan that sets its own y: there the words rode the chip's top edge
+function Words({ lines, x, y, z, cls = "scn-label", font, exact }: { lines: string[]; x: number; y: number; z: SizeTok; cls?: string; font?: number; exact?: boolean }) {
   if (!lines.length) return null;
   const lh = font ? Math.round(font * 1.3) : z.lh;
-  const y0 = y - ((lines.length - 1) * lh) / 2;
-  return <text x={x} y={y0} className={cls} dominantBaseline="central" textAnchor="middle" style={{ fontSize: font ?? z.font }}>{lines.map((l, k) => <tspan key={k} x={x} y={y0 + k * lh}>{l}</tspan>)}</text>;
+  const y0 = y - ((lines.length - 1) * lh) / 2, fs = font ?? z.font, dy = exact ? fs * 0.35 : 0;
+  return <text x={x} y={y0 + dy} className={cls} dominantBaseline={exact ? undefined : "central"} textAnchor="middle" style={{ fontSize: fs }}>{lines.map((l, k) => <tspan key={k} x={x} y={y0 + k * lh + dy}>{l}</tspan>)}</text>;
 }
 function Shape({ s, hl, framed, sel, sh, Z = DESIGN, mute, slot, ride }: { slot?: string; s: Shown; hl?: string; framed?: boolean; sel: boolean; sh: string; Z?: Record<string, SizeTok>; mute?: boolean; ride?: { dx: number; dy: number } }) {
   const { box: b, r } = s;
@@ -776,7 +781,7 @@ function Connector({ e, a, b, ak, bk, o, mk, labelOnly, sl = {} }: { sl?: LineSl
       {!labelOnly && <path d={bezPath(g)} markerEnd={head ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} markerStart={head && e.style === "<->" ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} />}
       {!labelOnly && <LineEnds e={e} g={g} slot={sl.mark} />}
       <EndLabels e={e} g={g} slot={sl.end} />
-      {m && <g className="scn-conn-l" data-dh-slot={sl.label}><rect x={m.x - e.lw / 2} y={m.y - e.lh / 2} width={e.lw} height={e.lh} rx={Math.min(9, e.lh / 2)} /><Words lines={e.lines} x={m.x} y={m.y} z={DESIGN.s} cls="scn-conn-t" font={CHIP.font} /></g>}
+      {m && <g className="scn-conn-l" data-dh-slot={sl.label}><rect x={m.x - e.lw / 2} y={m.y - e.lh / 2} width={e.lw} height={e.lh} rx={Math.min(9, e.lh / 2)} /><Words lines={e.lines} x={m.x} y={m.y} z={DESIGN.s} cls="scn-conn-t" font={CHIP.font} exact /></g>}
     </g>
   );
 }
@@ -822,7 +827,7 @@ function Send({ g, at, fin, marks, p, o = 1, still }: { g: SendGeom; at: Map<num
       {arrow && <path className="scn-arrow-head" d={`M${tip.x} ${tip.y}l${-tan.x * 9 - tan.y * 4.5} ${-tan.y * 9 + tan.x * 4.5}l${tan.y * 9} ${-tan.x * 9}z`} />}
       {token && !(g.landed && p >= 0.999) && <><circle className="scn-send-halo" cx={dot.x} cy={dot.y} r={SEND_HALO} /><circle className="scn-send-dot" cx={dot.x} cy={dot.y} r={CHIP.dot + 1} /></>}
       {chipR && <g className="scn-send-chip"><rect x={chipR.x} y={chipR.y} width={chipR.w} height={chipR.h} rx={chipR.h / 2} /><text x={chipR.x + chipR.w / 2} y={chipR.y + chipR.h / 2} textAnchor="middle" dominantBaseline="central">{chip!.lines[0]}</text></g>}
-      {al && alp && <g className="scn-arrow-l" style={{ opacity: alo }}><rect x={alp.x - al.r.w / 2} y={alp.y - al.r.h / 2} width={al.r.w} height={al.r.h} rx={Math.min(9, al.r.h / 2)} /><Words lines={al.lines} x={alp.x} y={alp.y} z={DESIGN.s} cls="scn-arrow-t" font={CHIP.font} /></g>}
+      {al && alp && <g className="scn-arrow-l" style={{ opacity: alo }}><rect x={alp.x - al.r.w / 2} y={alp.y - al.r.h / 2} width={al.r.w} height={al.r.h} rx={Math.min(9, al.r.h / 2)} /><Words lines={al.lines} x={alp.x} y={alp.y} z={DESIGN.s} cls="scn-arrow-t" font={CHIP.font} exact /></g>}
     </g>
   );
 }
@@ -841,7 +846,7 @@ function Stream({ g, geo, lenGeo, marks, p, o = 1, still: stands }: { g: SendGeo
       {Array.from({ length: n }, (_, k) => still
         ? (() => { const t = (k + 0.5) / n, seg = Math.min(geo.length - 1, Math.floor(t * geo.length)), q = bezAt(geo[seg], t * geo.length - seg); return <circle key={k} className="scn-send-dot" cx={q.x} cy={q.y} r={3.2} />; })()
         : <circle key={k} className="scn-send-dot" r={3.2}><animateMotion dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" begin={`${(-(k * dur) / n).toFixed(2)}s`} path={d} /></circle>)}
-      {al && alq && <g className="scn-arrow-l"><rect x={alq.x + g.ox - al.r.w / 2} y={alq.y + g.oy - al.r.h / 2} width={al.r.w} height={al.r.h} rx={Math.min(9, al.r.h / 2)} /><Words lines={al.lines} x={alq.x + g.ox} y={alq.y + g.oy} z={DESIGN.s} cls="scn-arrow-t" font={CHIP.font} /></g>}
+      {al && alq && <g className="scn-arrow-l"><rect x={alq.x + g.ox - al.r.w / 2} y={alq.y + g.oy - al.r.h / 2} width={al.r.w} height={al.r.h} rx={Math.min(9, al.r.h / 2)} /><Words lines={al.lines} x={alq.x + g.ox} y={alq.y + g.oy} z={DESIGN.s} cls="scn-arrow-t" font={CHIP.font} exact /></g>}
     </g>
   );
 }

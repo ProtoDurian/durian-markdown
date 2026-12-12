@@ -11,7 +11,7 @@ Cost at our size: good, bad, good (pay per request)
 Team knows it: yes, partial (two people), yes
 ```
 
-With `view=single`, a phone shows one option at a time, chosen from buttons. Here the values are plain words and good, warn and bad, so no row is marked as the best.
+With `view=single`, a phone shows one option at a time, chosen from a row of buttons that slides sideways. Here the values are plain words and good, warn and bad, so no row is marked as the best.
 
 ```compare title="Where to host the docs" view=single
 options: Own servers, Static host, Wiki service

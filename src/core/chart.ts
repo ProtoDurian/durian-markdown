@@ -59,8 +59,9 @@ export function chartControls(d: any): { controls: ChartControl[]; errors: strin
 export const CHART_KINDS = ["bar", "line", "area", "scatter", "bubble", "radar", "pie", "doughnut", "polar", "candlestick"];
 export const CHART_KEYS = ["kind", "title", "x", "y", "y2", "series", "stacked", "horizontal", "controls", "let"];
 export const SERIES_KEYS = ["name", "label", "data", "values", "kind", "tone", "axis"];
-export const SERIES_KINDS = ["bar", "line", "area"]; // a series' own kind (mixed charts)
-export const CANDLE_SERIES_KINDS = ["line", "candlestick"]; // in a candlestick chart: the candles (no kind, or candlestick) and lines on top
+export const SERIES_KINDS = ["bar", "line", "area", "scatter"]; // a series' own kind in a bar, line or area chart (mixed charts; scatter = one point per category, 0.11.0)
+export const POINT_SERIES_KINDS = ["scatter", "bubble", "line"]; // a series' own kind in a scatter or bubble chart (0.11.0: a line of [x, y] points is a trend)
+export const CANDLE_SERIES_KINDS = ["line", "candlestick", "bar", "area"]; // in a candlestick chart: the candles (no kind, or candlestick) and lines on top
 export const CHART_TONES = ["1", "2", "3", "4", "5", "6", "7", "8", "accent", "good", "warn", "bad", "muted"];
 export const CHART_SCALES = ["linear", "log"];
 const CATEGORY = ["bar", "line", "area"]; // charts with a category x axis and a value axis
@@ -130,8 +131,9 @@ export function chartCheck(d: any): string[] {
     for (const k of Object.keys(s)) if (!SERIES_KEYS.includes(k)) out.push(`series "${nm}": unknown key "${label(k, 60)}" (keys: ${SERIES_KEYS.join(", ")})`);
     if (s.kind !== undefined) {
       if (m.candle) { if (!CANDLE_SERIES_KINDS.includes(s.kind)) out.push(`series "${nm}": in a candlestick chart a series is the candles (no kind) or a line on top (kind: line); ${briefJson(s.kind)} is not drawn there`); }
-      else if (!m.category) out.push(`series "${nm}": its own kind works in a bar, line or area chart (this chart is ${kind}); remove it`);
-      else if (!SERIES_KINDS.includes(s.kind)) out.push(`series "${nm}": kind must be bar, line or area`);
+      else if (m.points) { if (!POINT_SERIES_KINDS.includes(s.kind)) out.push(`series "${nm}": in a ${kind} chart a series is points (no kind), or kind: scatter, bubble or line (a trend through [x, y] points); ${briefJson(s.kind)} is not drawn there`); }
+      else if (!m.category) out.push(`series "${nm}": its own kind works in a bar, line, area, scatter, bubble or candlestick chart (this chart is ${kind}); remove it`);
+      else if (!SERIES_KINDS.includes(s.kind)) out.push(`series "${nm}": kind must be bar, line, area or scatter`);
     }
     if (s.axis !== undefined) {
       if (s.axis !== "y" && s.axis !== "y2") out.push(`series "${nm}": axis must be y or y2`);
@@ -151,7 +153,7 @@ export function chartCheck(d: any): string[] {
   return out;
 }
 
-const isLine = (s: any, m: ChartMeta) => (m.candle ? s?.kind === "line" : false);
+const isLine = (s: any, m: ChartMeta) => (m.candle ? ["line", "bar", "area"].includes(s?.kind) : false);
 export interface ChartSeries { name: string; data: any[]; kind?: string; tone?: string; axis?: string }
 // evaluate a chart for given control values; returns the data the chart draws, or an error
 // Category kinds: data is a list of numbers (null = gap), or [low, high] in a bar series (a floating bar).
@@ -192,7 +194,7 @@ export function evalChart(d: any, values?: Record<string, Val>, budget?: Budget)
     for (const s of series) {
       if (!Array.isArray(s.data)) throw new Error(`series "${s.name}" data must be a list`);
       if (m.points) {
-        const bubble = d.kind === "bubble";
+        const bubble = (s.kind ?? d.kind) === "bubble"; // a scatter or line series on a bubble chart is [x, y] points
         s.data = s.data.map((pt: any, i: number) => {
           const p = Array.isArray(pt) ? pt : isObj(pt) ? [pt.x, pt.y, pt.size ?? pt.r] : [pt];
           if (!num(p[0]) || !num(p[1])) throw new Error(`series "${s.name}" point ${i + 1} must be [x, y] with two numbers`);
@@ -208,13 +210,13 @@ export function evalChart(d: any, values?: Record<string, Val>, budget?: Budget)
       }
       if (m.candle && s.kind === "line" && s.data.some((v: any) => v !== null && !num(v))) throw new Error(`series "${s.name}" is a line on top of the candles: one number (or null) per period`);
       if (s.data.length !== x.length) throw new Error(`series "${s.name}" has ${s.data.length} values, x has ${x.length}`);
-      if (m.candle && s.kind !== "line") { checkCandles(s, x, m.scale.y === "log" ? (v: number) => log(s, "y", v) : undefined); continue; }
+      if (m.candle && (!s.kind || s.kind === "candlestick")) { checkCandles(s, x, m.scale.y === "log" ? (v: number) => log(s, "y", v) : undefined); continue; }
       const type = typeOf(s.kind ?? d.kind);
       const lg = (s.axis === "y2" ? m.scale.y2 : m.scale.y) === "log" && (m.category || m.candle);
       s.data.forEach((v: any, i: number) => {
         if (v === null || num(v)) { if (lg) log(s, "y", v); if (m.round && v !== null && v < 0) throw new Error(`series "${s.name}" has ${v}; a ${d.kind} chart needs values of 0 or more`); return; }
         if (Array.isArray(v)) {
-          if (type !== "bar" || !m.category) throw new Error(`series "${s.name}" value ${i + 1} is a range; a range [low, high] works in a bar series only`);
+          if (!(type === "bar" || (s.kind ?? d.kind) === "area") || !(m.category || m.candle)) throw new Error(`series "${s.name}" value ${i + 1} is a range; a range [low, high] works in a bar series (a floating bar) or an area series (a band) only`);
           if (v.length !== 2 || !num(v[0]) || !num(v[1])) throw new Error(`series "${s.name}" value ${i + 1} must be a pair [low, high] of two numbers`);
           if (v[0] > v[1]) throw new Error(`series "${s.name}" value ${i + 1}: low ${v[0]} is above high ${v[1]}; write [${v[1]}, ${v[0]}]`);
           if (m.stacked) throw new Error(`a floating bar (series "${s.name}") cannot be stacked; remove stacked`);

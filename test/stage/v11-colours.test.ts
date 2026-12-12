@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { contrast, dE, LIMITS, mixOklab, parseHex, toOklch, worstDE } from "./helpers/colour-maths";
+import { contrast, dE, LIGHT_LIMITS, LIMITS, mixOklab, parseHex, toOklch, worstDE } from "./helpers/colour-maths";
 import { checkPalette, STAGE, type Fam } from "./helpers/palette-check";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -44,6 +44,7 @@ describe("colour maths (checked against known values)", () => {
 for (const [theme, b] of [["light", LIGHT], ["dark", DARK]] as const) {
   describe(`${theme} palette in theme.css`, () => {
     const r = checkPalette(theme, fams(b));
+    const LIM = theme === "light" ? LIGHT_LIMITS : LIMITS;
     test("every pair of the 8 families: borders 15 apart (8 with protanopia or deuteranopia)", () => {
       expect(r.worst["border pair, normal"].v).toBeGreaterThanOrEqual(LIMITS.borderNormal);
       expect(r.worst["border pair, protan/deutan"].v).toBeGreaterThanOrEqual(LIMITS.borderCvd);
@@ -54,9 +55,9 @@ for (const [theme, b] of [["light", LIGHT], ["dark", DARK]] as const) {
       expect(LIMITS.planeNormal).toBe(3); expect(LIMITS.planeCvd).toBe(0); // a container is told apart by its border and heading
       expect(LIMITS.borderVsBehind).toBe(3); expect(LIMITS.words).toBe(4.5);
     });
-    test("every pair: box fills 10 apart (4 with colour blindness), container planes 3 apart", () => {
-      expect(r.worst["fill pair, normal"].v).toBeGreaterThanOrEqual(LIMITS.fillNormal);
-      expect(r.worst["fill pair, protan/deutan"].v).toBeGreaterThanOrEqual(LIMITS.fillCvd);
+    test("every pair: box fills 10 apart in dark, 6 in light (4 and 2 with colour blindness), container planes 3 apart", () => {
+      expect(r.worst["fill pair, normal"].v).toBeGreaterThanOrEqual(LIM.fillNormal);
+      expect(r.worst["fill pair, protan/deutan"].v).toBeGreaterThanOrEqual(LIM.fillCvd);
       expect(r.worst["plane pair, normal"].v).toBeGreaterThanOrEqual(LIMITS.planeNormal);
       expect(r.worst["plane pair, protan/deutan"].v).toBeGreaterThanOrEqual(LIMITS.planeCvd);
     });
@@ -64,22 +65,20 @@ for (const [theme, b] of [["light", LIGHT], ["dark", DARK]] as const) {
       for (const k of ["border on stage", "border on surface"]) expect(r.worst[k].v).toBeGreaterThanOrEqual(LIMITS.borderVsBehind);
     });
     // one fill per role: a card of one role in a group of another sits on that role's fill, and a group's border sits on its
-    // own fill. Every role border is 3:1 on every role fill (64 pairs), with ONE measured exception: in light the c3 (yellow)
-    // border is at least 2.5:1 on the c4, c7 and c8 fills (lilac, pink, green; 2.50 to 2.57), where a c3 card keeps its own
-    // yellow fill, which marks its edge too. No light palette keeps every limit and the calm rule below without it.
-    test("a role's border is 3:1 on every role's fill (light: c3 at least 2.5 on the c4, c7 and c8 fills)", () => {
+    // own fill. Every role border is 3:1 on every role fill (64 pairs), in light and dark. Light fills are about 1.15:1 apart,
+    // so the border is the only thing that separates a card from the group it sits in: no exception (0.11.0, C1).
+    test("a role's border is 3:1 on every role's fill", () => {
       const f = fams(b), under: string[] = [];
       f.forEach((x, i) => f.forEach((y, j) => {
-        const c = contrast(parseHex(x.edge), parseHex(y.soft)), min = theme === "light" && i === 2 && [3, 6, 7].includes(j) ? 2.5 : LIMITS.borderVsBehind;
-        if (c < min) under.push(`c${i + 1} on c${j + 1} ${c.toFixed(2)}`);
+        const c = contrast(parseHex(x.edge), parseHex(y.soft));
+        if (c < LIMITS.borderVsBehind) under.push(`c${i + 1} on c${j + 1} ${c.toFixed(2)}`);
       }));
       expect(under).toEqual([]);
     });
     test("words 4.5:1: the ink on every fill and plane, each family's own ink on its fill, the surface and the stage", () => {
       for (const k of ["words (ink) on own fill", "words (ink) on own plane", "family ink on own fill", "family ink on surface", "family ink on stage"]) expect(r.worst[k].v).toBeGreaterThanOrEqual(LIMITS.words);
     });
-    // the nested check's worst is c3's measured exception in light (above); every other check holds
-    test("no other check fails", () => expect(r.fails.filter((k) => !(theme === "light" && /\(nested\)/.test(k)))).toEqual([]));
+    test("no other check fails", () => expect(r.fails).toEqual([]));
   });
 }
 
@@ -160,10 +159,10 @@ describe("light palette: calm and clean", () => {
   const L = fams(LIGHT).map((f) => ({ e: toOklch(parseHex(f.edge)), f: toOklch(parseHex(f.soft)), p: toOklch(parseHex(f.plane!)) }));
   const hueGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
   test("container planes are the role's soft fill (one fill per role)", () => { for (const x of L) expect(x.p).toEqual(x.f); });
-  test("leaf fills are soft and clear: L 0.79 to 0.97, chroma 0.025 to 0.13; yellow and yellow-green fills are light (L >= 0.89, no olive or khaki)", () => {
+  test("leaf fills are soft and clear: L 0.88 to 0.965, chroma 0.03 to 0.09; yellow and yellow-green fills are light (L >= 0.89, no olive or khaki)", () => {
     for (const x of L) {
-      expect(x.f[0]).toBeGreaterThanOrEqual(0.79); expect(x.f[0]).toBeLessThanOrEqual(0.97);
-      expect(x.f[1]).toBeGreaterThanOrEqual(0.025); expect(x.f[1]).toBeLessThanOrEqual(0.13);
+      expect(x.f[0]).toBeGreaterThanOrEqual(0.88); expect(x.f[0]).toBeLessThanOrEqual(0.965);
+      expect(x.f[1]).toBeGreaterThanOrEqual(0.03); expect(x.f[1]).toBeLessThanOrEqual(0.09);
       if (x.f[2] > 60 && x.f[2] < 145) expect(x.f[0]).toBeGreaterThanOrEqual(0.89);
     }
   });
@@ -172,9 +171,9 @@ describe("light palette: calm and clean", () => {
   });
   // the queue (c5, peach) and the cache (c8, green) of the "eight colours" scene read close at the bare limits; these
   // floors sit on top of the decided limits for that pair
-  test("the c5 and c8 fills at least 17 apart, and 6.5 apart for red-blind and green-blind readers", () => {
+  test("the c5 and c8 fills at least 9 apart, and 3.5 apart for red-blind and green-blind readers", () => {
     const f = fams(LIGHT), w = worstDE(parseHex(f[4].soft), parseHex(f[7].soft));
-    expect(w.normal).toBeGreaterThanOrEqual(17); expect(w.cvd).toBeGreaterThanOrEqual(6.5);
+    expect(w.normal).toBeGreaterThanOrEqual(LIGHT_LIMITS.c5c8Normal); expect(w.cvd).toBeGreaterThanOrEqual(LIGHT_LIMITS.c5c8Cvd);
   });
 });
 
