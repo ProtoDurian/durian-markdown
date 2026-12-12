@@ -207,7 +207,7 @@ export interface Line { pts: Pt[]; box: Rect; fill?: boolean }
 export interface Obstacles { lines: Line[]; boxes: Rect[]; cells: Rect[]; words?: Rect[]; grid?: Line[] } // (grid: the chart's grid lines, which a label's bare words keep off)
 /** pass 20 ANNOT: what an annotation's tag points at: its line(s) (a goal, an event, a ring), its band's box, a point (a ring of radius r),
  *  or a cell (a heatmap or calendar cell a note marks; outlined when the pin sits away from it) */
-export interface Target { lines?: Pt[][]; box?: Rect; pt?: { x: number; y: number; r: number }; cell?: Rect }
+export interface Target { lines?: Pt[][]; box?: Rect; pt?: { x: number; y: number; r: number }; cell?: Rect; marks?: Rect[] } // (marks: data a pointer never runs through)
 /** a path's subpaths as polylines (curves and arcs as points) */
 export const polysOf = (d: string): Pt[][] => {
   const t = d.match(/[MLHVCQAZ]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [], all: Pt[][] = []; let out: Pt[] = [], i = 0, cmd = "", x = 0, y = 0, sx = 0, sy = 0;
@@ -283,6 +283,11 @@ export function placeTags(an: { over: Prim[]; marks: { key: string; rect: Rect }
     return ls.some((l) => lineHits(l, b, 1)) ? [Number(i)] : [];
   });
   const once = (fst: number[]): number[] => { const st = placeOnce(an, data, room, ctx, opt, fst); return [...new Set([...st, ...clash()])]; };
+  // (round 5: a pointer never runs through the data's marks, a candle's body or a bar: each target carries them, but not the one it is on)
+  if (opt.to) for (const t of Object.values(opt.to)) if (!t.marks) {
+    const own = (b: Rect) => (t.cell && meet(b, t.cell, 0)) || (t.box && meet(b, t.box, 0)) || (t.pt && t.pt.x >= b.x - t.pt.r && t.pt.x <= b.x + b.w + t.pt.r && t.pt.y >= b.y - t.pt.r && t.pt.y <= b.y + b.h + t.pt.r);
+    t.marks = data.boxes.filter((b) => b.w > 0 && b.h > 0 && !own(b));
+  }
   const snap = save();
   let stuck = once([]), hid = lost(), best = save(), first: number[] = [];
   for (let k = 0; k < 2 && hid.length; k++) {
@@ -291,15 +296,17 @@ export function placeTags(an: { over: Prim[]; marks: { key: string; rect: Rect }
     const st = once(first), h = lost();
     if (st.length + h.length < stuck.length + hid.length) { stuck = st; hid = h; best = save(); }
   }
-  // still without a pointer: the tag says its value alone ("Team target · 20" -> "20"; the popover keeps the words), small enough to sit by it
+  // still without a pointer: the tag's words are shortened, never dropped ("Team target · 20" -> "Team… · 20"; the popover keeps them;
+  // round 5: the 0.11.0 preview fitted the words, so a tag never says its value alone)
   // (round by round, up to three: a tag that loses its pointer to the shorter one is cut too)
   const cut: number[] = [];
   for (let k = 0, h = hid; k < 3 && h.length; k++) {
     load(snap);
-    const more = h.filter((i) => !cut.includes(i) && an.over.some((q) => q.key === `ann:${i}:c` && q.k === "chip" && q.words.includes(" · ")));
+    const short = (w: string) => { const at = w.lastIndexOf(" · "); return at > 6 ? `${clip(w.slice(0, at), 6)} · ${w.slice(at + 3)}` : w; };
+    const more = h.filter((i) => !cut.includes(i) && an.over.some((q) => q.key === `ann:${i}:c` && q.k === "chip" && short(q.words) !== q.words));
     if (!more.length) break;
     cut.push(...more);
-    an.over.forEach((q, n) => { const m = /^ann:(\d+):c$/.exec(q.key); if (m && q.k === "chip" && cut.includes(Number(m[1]))) an.over[n] = { ...q, words: q.words.slice(q.words.lastIndexOf(" · ") + 3) }; });
+    an.over.forEach((q, n) => { const m = /^ann:(\d+):c$/.exec(q.key); if (m && q.k === "chip" && cut.includes(Number(m[1]))) an.over[n] = { ...q, words: short(q.words) }; });
     const st = once(first); h = lost();
     if (st.length + h.length < stuck.length + hid.length) { stuck = st; hid = h; best = save(); }
   }
@@ -479,7 +486,8 @@ export function pointerFor(B: Rect, t: Target, pin = false, avoid: Rect[] = []):
   if (had !== undefined) return had;
   const out = pointerOf(B, t, pin, avoid); m.set(key, out); return out;
 }
-function pointerOf(B: Rect, t: Target, pin: boolean, avoid: Rect[]): Ptr {
+function pointerOf(B: Rect, t: Target, pin: boolean, avoid0: Rect[]): Ptr {
+  const avoid = t.marks?.length ? [...avoid0, ...t.marks] : avoid0; // (round 5: nor through a candle's body or a bar)
   const bx = B.x + B.w / 2, by = B.y + B.h / 2, inset = Math.min(9, B.w / 2);
   const cands: { x: number; y: number; d: number; dot: boolean }[] = [];
   if (t.cell) { const q = toRect(bx, by, t.cell), cx = q.x <= t.cell.x + t.cell.w / 2 ? t.cell.x : t.cell.x + t.cell.w, cy = q.y <= t.cell.y + t.cell.h / 2 ? t.cell.y : t.cell.y + t.cell.h; cands.push({ x: cx, y: cy, d: toRect(cx, cy, B).d, dot: false }); }
@@ -565,8 +573,8 @@ export function footMarksOff(over: Prim[], data: Obstacles, words: Rect[], base:
 /** the old xy drawers' entry (category, others): a goal's tag keeps off the data drawn, the row band above the plot as its margin */
 export function tagsOffData<K extends { key: string; rect: Rect }>(m: XyModel, f: Frame, ctx: Ctx, an: { over: Prim[]; marks: K[] }, data: Prim[]): void {
   const p = f.plot, a = f.annH ?? 0;
-  // (what the old drawers pass also holds the frame's grid, axis words and key: those are not data)
-  const drawn = data.filter((q) => !q.key.startsWith("key:") && !/xy-(grid|axis|tick|cat|title|key)/.test(q.cls ?? "")), obs = dataObstacles(drawn, ctx);
+  // (what the old drawers pass also holds the frame's grid, axis words and key, and the annotations' own bands: those are not data)
+  const drawn = data.filter((q) => !q.key.startsWith("key:") && !q.key.startsWith("ann:") && !/xy-(grid|axis|tick|cat|title|key)/.test(q.cls ?? "")), obs = dataObstacles(drawn, ctx);
   const words = data.filter((q) => q.k === "text" && /xy-(tick|cat)/.test(q.cls ?? "")).map((q) => primBox(q, ctx)!);
   an.over.splice(0, an.over.length, ...footMarksOff(an.over, obs, words, p.y + p.h, ctx));
   placeTags(an, obs, { x: p.x, y: p.y - a, w: p.w, h: p.h + a }, ctx, { only: (i) => m.anns[i]?.kind === "threshold", row: a ? { top: p.y - a, rows: Math.round(a / ANN_ROW) } : undefined, grid: true, to: (an as { to?: Record<number, Target> }).to });

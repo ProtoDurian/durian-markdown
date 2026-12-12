@@ -16,6 +16,7 @@ import { Budget } from "../../../src/core/budget";
 import { LIMITS } from "../../../src/index";
 import type { ChartSpec, Prim, Rect } from "../../../src/engine/types";
 import { tweenFrames } from "../../../src/engine/render/svg";
+import { startHidden } from "../../../src/engine/charts/legend-state";
 
 const FENCES: Record<string, string> = Object.fromEntries([...(await Bun.file(`${import.meta.dir}/p19-tags-fences.md`).text()).matchAll(/^## (.+)\n\n```chart\n([\s\S]*?)```/gm)].map((x) => [x[1], x[2]]));
 const big = () => new Budget({ steps: 1e12, values: 1e12, chars: 1e12 });
@@ -119,8 +120,14 @@ describe("every tag points at its value: a tag away from it has a pointer in its
   for (const name of Object.keys(FENCES)) for (const w of WIDTHS) test(`${name} at ${w}`, () => {
     if (/^(funnel|sankey) /.test(name)) return; // lane SF
     const { prims } = draw(FENCES[name], w);
-    // (review of a5146d8: a pointer is never left out; a tag with no free way to its value says only its value and sits by it)
-    expect(prims.filter((q) => /ca-hid/.test(q.cls ?? "")).map((q) => q.key)).toEqual([]);
+    // (review of a5146d8: a pointer is left out only as a last resort; round 5: then the tag keeps its words (shortened at most, never its value
+    // alone: the 0.11.0 preview fitted them) and its value is marked by a dot in its colour on its line)
+    const hidden = prims.filter((q) => /ca-hid/.test(q.cls ?? "")).map((q) => Number(/^ann:(\d+):/.exec(q.key)![1]));
+    for (const i of hidden) {
+      expect(chip(prims, i)!.words).toMatch(/^\S.{2,} · /);
+      const pd = prims.find((q) => q.key === `ann:${i}:pd` && q.k === "dot") as Extract<Prim, { k: "dot" }>; expect(pd.r).toBe(2.5); expect(pd.role).toBe(chip(prims, i)!.role);
+    }
+    expect(hidden.length).toBeLessThanOrEqual(w < 300 ? 2 : 1); // (the bar chart: Team target at 268 to 360, Freeze ends too under 300)
     const ids = [...new Set(prims.map((q) => /^ann:(\d+):(c|m)$/.exec(q.key)).filter((m) => m && (m[2] === "c" || /ca-pin/.test((prims.find((q) => q.key === m[0]) as any)?.cls ?? ""))).map((m) => Number(m![1])))];
     for (const i of ids) {
       const c = chip(prims, i), pin = prims.find((q) => q.key === `ann:${i}:m` && q.k === "dot" && /ca-pin/.test(q.cls ?? "")) as Extract<Prim, { k: "dot" }> | undefined;
@@ -146,7 +153,7 @@ describe("every tag points at its value: a tag away from it has a pointer in its
         // no pointer: the tag touches its line (7 px or less), or sits on its band
         const band = prims.find((q) => q.key === `ann:${i}:r` && q.k === "rect") as Extract<Prim, { k: "rect" }> | undefined;
         const near = polysOf(line.d).some((l) => gap(box, l as [number, number][]) <= 8) || (!!band && gap(box, [[band.rect.x, band.rect.y], [band.rect.x + band.rect.w, band.rect.y], [band.rect.x + band.rect.w, band.rect.y + band.rect.h], [band.rect.x, band.rect.y + band.rect.h], [band.rect.x, band.rect.y]]) <= 8);
-        expect(near).toBe(true);
+        expect(near || hidden.includes(i)).toBe(true);
       } else if (ring && c) expect(gap(box, [[ring.x, ring.y]])).toBeLessThanOrEqual(8 + 6);
     }
   });
@@ -302,5 +309,30 @@ describe("the layout sweep's package fixes", () => {
     const cal = (await css("parts/calendar/style.css")).match(/\.cal-ev b \{[^}]*\}/)![0];
     expect(cal).toContain("overflow-wrap: normal;"); expect(cal).toContain("hyphens: manual;"); expect(cal).toContain("text-overflow: ellipsis;");
     expect(cal).not.toMatch(/anywhere|break-all|hyphens: auto/);
+  });
+});
+
+// round 5 (mildred's side-by-side review, Chromium Android emulation 390): drawn as the page draws them, the legend's hidden series off
+function drawPage(src: string, w: number): Prim[] {
+  const d = Bun.YAML.parse(src) as any, phone = w < 480, lg = chartFrom(d)!, hid = startHidden(lg.spec, d.legend?.hidden);
+  const spec = hid.length ? { ...lg.spec, opts: { ...lg.spec.opts, hidden: hid.join(",") } } : lg.spec;
+  setPhoneFont(phone);
+  try { return buildChart(spec, lg.values, { x: 0, y: 0, w, h: heightOf(spec, d, phone) }, { phone, look: "stage", measure: (t: string, ft: any) => measure(t, ft) * 1.25 } as any).prims; } finally { setPhoneFont(false); }
+}
+describe("round 5: the bar and candles charts on a phone keep their words and no pointer runs through a mark", () => {
+  for (const name of ["bar (chart1)", "candles with layers (chart1)"]) for (const w of [268, 281, 295, 315, 331, 360, 390, 412, 430, 768, 1280]) test(`${name} at ${w}`, () => {
+    const ps = drawPage(FENCES[name], w);
+    // (the 0.11.0 preview fitted words: a tag keeps its words, shortened at most, never its value alone)
+    for (const c of ps.filter((q) => q.k === "chip" && /^ann:\d+:c$/.test(q.key)) as Extract<Prim, { k: "chip" }>[]) expect(c.words).toMatch(/^\S.{2,} · /);
+    // (a pointer never runs through a candle's body or a bar)
+    const marks = ps.filter((q) => (q.k === "rect" || q.k === "box") && !q.key.startsWith("ann:") && !/legend|key|grid/.test(q.key + (q.cls ?? ""))) as Extract<Prim, { k: "rect" }>[];
+    for (const p of ps.filter((q) => q.k === "path" && /^ann:\d+:p$/.test(q.key)) as Extract<Prim, { k: "path" }>[]) {
+      const seg = polysOf(p.d)[0] as [number, number][]; if (Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) < 1) continue;
+      const own = /^ann:(\d+)/.exec(p.key)![1], to = ps.find((q) => q.key === `ann:${own}:m` && q.k === "dot") as Extract<Prim, { k: "dot" }> | undefined;
+      const [ex, ey] = seg[1], ends = (m: Extract<Prim, { k: "rect" }>) => ex >= m.rect.x - 2 && ex <= m.rect.x + m.rect.w + 2 && ey >= m.rect.y - 2 && ey <= m.rect.y + m.rect.h + 2; // (the mark it points at)
+      const hit = marks.filter((m) => m.rect.w > 0 && m.rect.h > 0 && !ends(m) && !(to && to.x >= m.rect.x - 7 && to.x <= m.rect.x + m.rect.w + 7 && to.y >= m.rect.y - 7 && to.y <= m.rect.y + m.rect.h + 7))
+        .filter((m) => nearRect(seg, { x: m.rect.x + 1, y: m.rect.y + 1, w: m.rect.w - 2, h: m.rect.h - 2 }, 0)).map((m) => m.key);
+      expect(hit.map((k) => p.key + " " + p.d + " " + k)).toEqual([]);
+    }
   });
 });
