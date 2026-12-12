@@ -7,7 +7,7 @@ import type { Prim } from "../../types";
 import { KEY_GAP, LINE_PX, type Ctx } from "../xy/frame";
 import { keyOf } from "../axis";
 import { readMax, readXy, type XyModel } from "../xy/model";
-import { catTitle, dataObstacles, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
+import { catTitle, cleanPointers, dataObstacles, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
 import type { Frame } from "../xy/frame";
 import { cartesianFrame, type CartesianIn } from "./cartesian";
@@ -108,7 +108,7 @@ export function buildCartesian(model: ChartModel, rect: Rect, ctx0: CoreCtx): Bu
   let out = pass(0), rows = 0;
   // rows are added until every tag has a free spot: at most one per annotation (the format caps them), one row each is always free
   // pass 20 ANNOT: a layout is better with fewer tags stuck, then fewer pointers left out (every way to the value passed another tag)
-  const lost = (o: { prims: Prim[] }) => o.prims.filter((q) => /ca-hid/.test(q.cls ?? "")).length, worse = (a: typeof out, b: typeof out) => a.stuck > b.stuck || (a.stuck === b.stuck && lost(a) > lost(b));
+  const lost = (o: { prims: Prim[] }) => o.prims.filter((q) => /ca-hid/.test(q.cls ?? "") && !/ca-clean/.test(q.cls ?? "")).length, worse = (a: typeof out, b: typeof out) => a.stuck > b.stuck || (a.stuck === b.stuck && lost(a) > lost(b));
   while (out.stuck > 0 && rows < m.anns.length) { rows = Math.min(m.anns.length, rows + out.stuck); out = pass(rows); }
   // (a pointer left out: one row more, kept if it gives every tag its pointer with no tag stuck)
   if (lost(out) > 0 && rows < m.anns.length) { const o2 = pass(rows + 1); if (worse(out, o2)) { out = o2; rows++; } }
@@ -158,6 +158,8 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
     { row: strip ?? (aH ? { top: f.plot.y - aH, rows: Math.floor(aH / ANN_ROW + 1e-6) } : undefined), grid: true, to: an.to }).length;
   // pass 20 ANNOT: a tag that sits away from its value gets a pointer to it
   pointTags(an, ctx);
+  // round 7 ANNOT: on a phone held upright (a narrow chart) a pointer is drawn only when it is clean
+  if (ctx.phone && f.plot.x + f.plot.w < 480) cleanPointers(an, obs);
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];

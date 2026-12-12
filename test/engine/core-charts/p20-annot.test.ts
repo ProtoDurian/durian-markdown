@@ -124,10 +124,14 @@ describe("every tag points at its value: a tag away from it has a pointer in its
     // alone: the 0.11.0 preview fitted them) and its value is marked by a dot in its colour on its line)
     const hidden = prims.filter((q) => /ca-hid/.test(q.cls ?? "")).map((q) => Number(/^ann:(\d+):/.exec(q.key)![1]));
     for (const i of hidden) {
+      if (!chip(prims, i)) continue; // (round 7: a note's pin keeps its own ring on its cell)
       expect(chip(prims, i)!.words).toMatch(/^\p{L}[\p{L} ]{2,}/u); expect(chip(prims, i)!.words).not.toContain("…"); // (round 6: the author's words, whole)
-      const pd = prims.find((q) => q.key === `ann:${i}:pd` && q.k === "dot") as Extract<Prim, { k: "dot" }>; expect(pd.r).toBe(2.5); expect(pd.role).toBe(chip(prims, i)!.role);
+      const pd = prims.find((q) => q.key === `ann:${i}:pd` && q.k === "dot") as Extract<Prim, { k: "dot" }> | undefined; if (!pd) continue; // (round 7: a point's tag: its ring marks the value)
+      expect(pd.r).toBe(2.5); expect(pd.role).toBe(chip(prims, i)!.role);
     }
-    expect(hidden.length).toBeLessThanOrEqual(w < 300 ? 2 : 1); // (the bar chart: Team target at 268 to 360, Freeze ends too under 300)
+    // (the bar chart: Team target at 268 to 360, Freeze ends too under 300; round 7: a phone held upright (under 480 px) draws only clean
+    // pointers, so up to 3 of the bar chart's 5 are left out there, as the preview drew none)
+    expect(hidden.length).toBeLessThanOrEqual(w < 480 ? 3 : 1);
     const ids = [...new Set(prims.map((q) => /^ann:(\d+):(c|m)$/.exec(q.key)).filter((m) => m && (m[2] === "c" || /ca-pin/.test((prims.find((q) => q.key === m[0]) as any)?.cls ?? ""))).map((m) => Number(m![1])))];
     for (const i of ids) {
       const c = chip(prims, i), pin = prims.find((q) => q.key === `ann:${i}:m` && q.k === "dot" && /ca-pin/.test(q.cls ?? "")) as Extract<Prim, { k: "dot" }> | undefined;
@@ -154,7 +158,7 @@ describe("every tag points at its value: a tag away from it has a pointer in its
         const band = prims.find((q) => q.key === `ann:${i}:r` && q.k === "rect") as Extract<Prim, { k: "rect" }> | undefined;
         const near = polysOf(line.d).some((l) => gap(box, l as [number, number][]) <= 8) || (!!band && gap(box, [[band.rect.x, band.rect.y], [band.rect.x + band.rect.w, band.rect.y], [band.rect.x + band.rect.w, band.rect.y + band.rect.h], [band.rect.x, band.rect.y + band.rect.h], [band.rect.x, band.rect.y]]) <= 8);
         expect(near || hidden.includes(i)).toBe(true);
-      } else if (ring && c) expect(gap(box, [[ring.x, ring.y]])).toBeLessThanOrEqual(8 + 6);
+      } else if (ring && c && !hidden.includes(i)) expect(gap(box, [[ring.x, ring.y]])).toBeLessThanOrEqual(8 + 6); // (round 7: a pointer left out on a phone: its ring marks the value)
     }
   });
   test("the heatmap's pin above the grid points down the gap at its cell's edge, and its cell (Thu, 12) is outlined", () => {
@@ -342,5 +346,29 @@ describe("round 5: the bar and candles charts on a phone keep their words and no
       if (!p || !/ca-hid/.test(p.cls ?? "")) continue;
       expect(marks.filter((m) => m.rect.w > 0 && d.x > m.rect.x + 1 && d.x < m.rect.x + m.rect.w - 1 && d.y > m.rect.y + 1 && d.y < m.rect.y + m.rect.h - 1).map((m) => d.key + " in " + m.key)).toEqual([]);
     }
+  });
+});
+
+// round 7 (mildred's picture review of r6): on a phone held upright a pointer is drawn only when it is clean. At 412/430 the Busy pointer
+// crossed the band's edge and the Release dot, Team's crossed Freeze's and ran down the Mon line; at 390 Team's lay on the band's dashed
+// edge; candles at 360: Stop loss's ran beside the band's edge for the plot's height (a doubled edge). None is drawn now: the dot marks the value.
+describe("round 7: a phone's pointers never cross or run along another annotation's line or pointer", () => {
+  type S = [[number, number], [number, number]];
+  const segs = (d: string): S[] => polysOf(d).flatMap((pl) => pl.slice(1).map((q, n) => [pl[n], q] as S));
+  const dist = (p: [number, number], [a, b]: S) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  for (const name of ["bar (chart1)", "candles with layers (chart1)"]) for (const w of [268, 281, 295, 301, 315, 331]) test(`${name} at ${w}`, () => {
+    const ps = drawPage(FENCES[name], w), num = (k: string) => /^ann:(\d+):/.exec(k)?.[1];
+    const ptrs = ps.filter((q) => q.k === "path" && /^ann:\d+:p$/.test(q.key) && !/ca-hid/.test(q.cls ?? "")) as Extract<Prim, { k: "path" }>[];
+    for (const p of ptrs) {
+      const [s] = segs(p.d), len = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]); if (len < 1) continue;
+      const others = ps.filter((q) => q.k === "path" && num(q.key) !== undefined && num(q.key) !== num(p.key) && (/:l$/.test(q.key) || ptrs.includes(q as never))).flatMap((q) => segs((q as Extract<Prim, { k: "path" }>).d));
+      let cross = 0, along = 0;
+      for (let t = 1; t <= len - 3; t++) { const pt: [number, number] = [s[0][0] + ((s[1][0] - s[0][0]) * t) / len, s[0][1] + ((s[1][1] - s[0][1]) * t) / len]; const d = Math.min(Infinity, ...others.map((o) => dist(pt, o))); if (d < 1) cross++; if (d < 6) along++; }
+      expect({ key: p.key, d: p.d, cross, along: along > 20 }).toEqual({ key: p.key, d: p.d, cross: 0, along: false });
+    }
+  });
+  // (landscape and desktop keep every pointer: they were better than the preview)
+  for (const w of [640, 1280]) test(`bar (chart1) at ${w} keeps its pointers`, () => {
+    expect(drawPage(FENCES["bar (chart1)"], w).filter((q) => q.k === "path" && /^ann:\d+:p$/.test(q.key) && /ca-hid/.test(q.cls ?? "")).map((q) => q.key)).toEqual([]);
   });
 });

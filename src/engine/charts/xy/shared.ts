@@ -470,6 +470,36 @@ export function pointTags(an: { over: Prim[]; to?: Record<number, Target> }, ctx
   if (!an.to) return;
   for (const [is, t] of Object.entries(an.to)) { const i = Number(is); if (!skip?.(i)) pointOne(an, i, t, ctx); }
 }
+/** round 7 ANNOT, a phone held upright: a pointer is drawn only when it is short and clean. One that crosses or runs along (within 3 px)
+ *  another annotation's line (a band's dashed edge, a goal line, an event's dashed marker) or another pointer (within 4.5 px it reads as a doubled line), or passes through a mark
+ *  (a bar, a candle's body) or a dot, is left out: the tag's words stay whole and the dot or ring in its colour marks the value, as 0.11.0's
+ *  preview did. Pointers are checked in order, so of two that cross the first one stays. */
+export function cleanPointers(an: { over: Prim[] }, data: Obstacles): void {
+  type Seg = [Pt, Pt];
+  const segsOf = (d: string): Seg[] => polysOf(d).flatMap((pl) => pl.slice(1).map((q, n) => [pl[n] as Pt, q as Pt] as Seg));
+  const dist = (p: Pt, [a, b]: Seg) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const num = (k: string) => /^ann:(\d+):/.exec(k)?.[1];
+  for (let n = 0; n < an.over.length; n++) {
+    const q = an.over[n];
+    if (q.k !== "path" || !/^ann:\d+:p$/.test(q.key) || /ca-hid/.test(q.cls ?? "")) continue;
+    const seg = segsOf(q.d)[0]; if (!seg) continue;
+    const [[sx, sy], [ex, ey]] = seg, len = Math.hypot(ex - sx, ey - sy); if (len < 1) continue;
+    const i = num(q.key)!;
+    const lines = an.over.filter((o) => o.k === "path" && num(o.key) !== undefined && num(o.key) !== i && (/:l$/.test(o.key) || (/:p$/.test(o.key) && !/ca-hid/.test(o.cls ?? "")))).flatMap((o) => segsOf((o as Extract<Prim, { k: "path" }>).d));
+    const dots = an.over.filter((o) => o.k === "dot" && num(o.key) !== i && o.r > 0 && !/ca-pin/.test(o.cls ?? "")) as Extract<Prim, { k: "dot" }>[];
+    const own = (b: Rect) => ex >= b.x - 2 && ex <= b.x + b.w + 2 && ey >= b.y - 2 && ey <= b.y + b.h + 2;
+    const marks = data.boxes.filter((b) => b.w > 0 && b.h > 0 && !own(b));
+    let near = 0, along = 0, bad = false;
+    for (let t = 1; t <= len - 3 && !bad; t += 1) { // (the last 3 px reach the value: its own line, and whatever meets it there)
+      const p: Pt = [sx + ((ex - sx) * t) / len, sy + ((ey - sy) * t) / len];
+      const d = Math.min(Infinity, ...lines.map((l) => dist(p, l)));
+      if (d < 1) bad = true; else if ((d < 4.5 && ++near > 6) || (d < 6 && ++along > 20)) bad = true; // (a long run 6 px off still reads doubled) // (3 px, and the eye reads up to 4.5 as a doubled line: the review saw 3.5)
+      if (dots.some((o) => Math.hypot(o.x - p[0], o.y - p[1]) < o.r + 1.5)) bad = true;
+      if (marks.some((b) => p[0] > b.x + 1 && p[0] < b.x + b.w - 1 && p[1] > b.y + 1 && p[1] < b.y + b.h - 1)) bad = true;
+    }
+    if (bad) an.over[n] = { ...q, d: `M${r2(ex)} ${r2(ey)}L${r2(ex)} ${r2(ey)}`, cls: `${q.cls ?? ""} ca-hid ca-clean`.trim() }; // (ca-clean: left out for its looks, not for room: the rows above the plot do not grow for it)
+  }
+}
 /** the tag of annotation i: its chip, else its numbered pin */
 const tagAt = (over: Prim[], i: number): number => { const ci = over.findIndex((q) => q.key === `ann:${i}:c` && q.k === "chip"); return ci >= 0 ? ci : over.findIndex((q) => q.key === `ann:${i}:m` && q.k === "dot" && /ca-pin/.test(q.cls ?? "")); };
 /** the pointer from a tag at B (`pin`: a round pin) to its target: from the tag's edge to the target's nearest point (`dot`: a line or band,
@@ -589,6 +619,7 @@ export function tagsOffData<K extends { key: string; rect: Rect }>(m: XyModel, f
   an.over.splice(0, an.over.length, ...footMarksOff(an.over, obs, words, p.y + p.h, ctx));
   placeTags(an, obs, { x: p.x, y: p.y - a, w: p.w, h: p.h + a }, ctx, { only: (i) => m.anns[i]?.kind === "threshold", row: a ? { top: p.y - a, rows: Math.round(a / ANN_ROW) } : undefined, grid: true, to: (an as { to?: Record<number, Target> }).to });
   pointTags(an as { over: Prim[]; to?: Record<number, Target> }, ctx);
+  if (ctx.phone && p.x + p.w < 480) cleanPointers(an, obs); // (round 7, as the core's entry: a phone held upright)
 }
 
 /** a value as a popover shows it */
