@@ -16,7 +16,11 @@ export function straightHeads(items: Item[], last: number): Item[] {
     else if (it.k === "text" && it.s) { const w = measure(it.s, it.f), x = it.anchor === "middle" ? it.x - w / 2 : it.anchor === "end" ? it.x - w : it.x; obs.push({ x, y: it.y - 13, w, h: 17, it }); }
   }
   // a line's own words (an edge-label chip) move off it later (chipsOffLines): not in its way here
-  const edgeWords = (r: R) => r.it.k === "box" && r.it.bar?.["edge-label"] !== undefined;
+  // lane heads: so are that chip's words, a text item of their own inside it (cards inside cards: v1 -> r kept its last jog
+  // 8 px over the card, held by its own "drop-off")
+  const edgeChips = obs.filter((r) => r.it.k === "box" && r.it.bar?.["edge-label"] !== undefined);
+  const edgeWords = (r: R) => (r.it.k === "box" && r.it.bar?.["edge-label"] !== undefined)
+    || (r.it.k === "text" && edgeChips.some((c) => c.it.k === "box" && c.it.bar?.["edge-label"] === (r.it as { s?: string }).s && r.x >= c.x - 2 && r.y >= c.y - 2 && r.x + r.w <= c.x + c.w + 2 && r.y + r.h <= c.y + c.h + 2));
   // round 2 (review): a box that holds the stretch's own end card (its group, its lane's card) is not in the way: the line already
   // crosses its border to reach the card. It still blocks a stretch that would run along its border (within 4 px of a side).
   const own = (id: string) => obs.find((r) => (r.ids ?? []).includes(id));

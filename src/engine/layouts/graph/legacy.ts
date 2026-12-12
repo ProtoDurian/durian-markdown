@@ -183,7 +183,12 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
         if (last && gb !== b) [Q, c2] = out(Q, c2, gb);
         return { ...g, P, c1, c2, Q, ...(g.segs ? { segs: g.segs.map((s, i, all) => ends(s, first && i === 0, last && i === all.length - 1)) } : {}) };
       };
-      const geom = ends(geom0, true, true);
+      // lane heads (pass 20): a straight line (its control points on its chord) stays straight when its ends move out to the
+      // drawn borders: moving each control point with its end bent it into an S, and the head sat tilted on the curve (the
+      // sent token's app -> send buffer)
+      const onChord = (g: typeof geom0) => { const L = Math.hypot(g.Q.x - g.P.x, g.Q.y - g.P.y) || 1, dist = (c: { x: number; y: number }) => Math.abs((g.Q.x - g.P.x) * (c.y - g.P.y) - (g.Q.y - g.P.y) * (c.x - g.P.x)) / L; return !g.segs && dist(g.c1) < 0.5 && dist(g.c2) < 0.5; };
+      const moved = ends(geom0, true, true);
+      const geom = onChord(geom0) && !onChord(moved) ? { ...moved, c1: { x: moved.P.x + (moved.Q.x - moved.P.x) / 3, y: moved.P.y + (moved.Q.y - moved.P.y) / 3 }, c2: { x: moved.P.x + (2 * (moved.Q.x - moved.P.x)) / 3, y: moved.P.y + (2 * (moved.Q.y - moved.P.y)) / 3 } } : moved;
       const shift = (g: typeof geom): typeof geom => ({ ...g,
         P: { x: g.P.x + dx, y: g.P.y + dy }, Q: { x: g.Q.x + dx, y: g.Q.y + dy },
         c1: { x: g.c1.x + dx, y: g.c1.y + dy }, c2: { x: g.c2.x + dx, y: g.c2.y + dy },

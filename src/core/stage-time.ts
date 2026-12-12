@@ -776,7 +776,8 @@ registerBlock({
         lane.spans.push(occ);spanSlots.set(m,{y:top+14+lane.y,lines});
       }
       for(const group of axisGroups.values())group.when=spanVisibility(group.marks,box.steps,Math.max(t.from,inset?a.from||1:1),inset?a.to||box.steps:box.steps);
-      y = top + (t.rulerBelow?6:narrowRows||t.rulerNone||compactHeaders||t.tight&&!inset?4:12) + (t.rulerBelow?0:axisSpanH+dotLabelH) + (t.arrows.some(e=>e.from==="above")?aboveRoom:0);
+      // pass 20 (late fix, "newest" on a window's dashed bottom edge): labelled ruler dots keep 12 px under their words on a phone too
+      y = top + (t.rulerBelow?6:(narrowRows||t.rulerNone||compactHeaders||t.tight&&!inset)&&!dotLabelH?4:12) + (t.rulerBelow?0:axisSpanH+dotLabelH) + (t.arrows.some(e=>e.from==="above")?aboveRoom:0);
       if (!inset && t.zoom && !t.zoomBracket) items.push({ k: "box", x: X(Math.max(a.a,t.zoom.a)), y: top - 3, /* an inset that carries its own bracket names its range; no range box on the main axis */ w: X(Math.min(a.b,t.zoom.b)) - X(Math.max(a.a,t.zoom.a)), h: 8, fill: "acc:soft", stroke: "acc:line", r: 0, id: "time-zoom-window",bar:{ignore:1},from:t.zoom.from,to:t.zoom.to });
       // a tag on the same row and range as a [bar] span of its step is drawn as the chip at that bar's left end
       const chipOf=new Map<Mark,TimeTag>(),paired=new Set<TimeTag>(),barsByKey=new Map<string,Mark[]>();
@@ -944,7 +945,7 @@ registerBlock({
         let legendY = y + rowH + (dotRow||compact||box.narrow||quiet?0:5);
         // staggered words stand on lines right under their row, each centred under its own cell, so they never cross a box
         const staggerY=legendY+2;if(stagger>1)legendY+=stagger*14+4;
-        const cellLegends:{ref:string;label:string;ink:string;from:number;to:number}[]=[],rangeCaptions:{label:string;mid:number;bottom:number;ink:string;from:number;to:number}[]=[],laterNums:{lead?:Item;hw?:number;min?:number;mask:Item;word:Item}[]=[];
+        let runCapGap=0;const cellLegends:{ref:string;label:string;ink:string;from:number;to:number}[]=[],rangeCaptions:{label:string;mid:number;bottom:number;ink:string;from:number;to:number}[]=[],laterNums:{lead?:Item;hw?:number;min?:number;mask:Item;word:Item}[]=[];
         for (const s of r.segs) {
           charge("segment layout");
           const lo = Math.max(a.a, s.a), hi = Math.min(a.b, s.b); if (hi <= lo) continue;
@@ -1003,6 +1004,12 @@ registerBlock({
             for(const p of paints)for(const label of labelItems){charge("dot word paint variants",1,1);items.push({...label,from:p.a,to:p.b===box.steps?0:p.b,...(label.k==="text"&&p.tone?{ink:`${p.tone}:${p.tone.startsWith("role:")?"line":"ink"}`}:{})});}
           } else if (t.cells && !s.wide) {
             const first = Math.floor((lo - t.a) / t.cells), count = Math.ceil((hi - t.a) / t.cells) - first;
+            // pass 20 (late fix, "queued" over every cell border): wider than a phone, a cell word drawn level that is wider than its
+            // cell at the browser's glyph width (1.2 times the measured size, as the word backings use) is not repeated in each cell,
+            // where it ran over the borders; the run's cells stay empty and the word stands once under the row, tied to the run's
+            // middle by a leader. (Words that stand on end or on staggered lines in a narrow layout keep those forms.)
+            const runCw=(x1-x0)*t.cells/(a.b-a.a),runWord=box.w>=440&&(!box.narrow||widest(s.name)<=cellWordRoom(runCw))&&!t.roomy&&!t.apart&&!!s.name&&!s.numbered&&!(nm&&numName(s))&&!(s.tone==="bad"&&!s.soft)&&!/^[-+]?\d+(?:\.\d+)?$/.test(s.name)&&widest(s.name)*1.2>wordRoom(runCw);
+            if(runWord)runCapGap=6,rangeCaptions.push({label:s.name,mid:left+width/2,bottom:y+rowH,ink:token?`${token}:line`:"line-2",from:s.from,to:s.to});
             charge("row cells", count, count * 8);
             for (let j = 0; j < count; j++) {
               const a0 = Math.max(lo, t.a + (first + j) * t.cells), b0 = Math.min(hi, t.a + (first + j + 1) * t.cells), cw = X(b0) - X(a0);
@@ -1025,7 +1032,7 @@ registerBlock({
                 else backedWord({k:"text",x:X(a0)+cw/2,y:nm.bands===1?y+(rowH-lineH)/2+11:cy+4,s:label,f:"sub",ink,anchor:"middle",from:s.from,to:s.to,tip:label},"surface");
                 continue;
               }
-              words(X(a0), cw,s.numbered?numberWord(a0):undefined);
+              if(!runWord)words(X(a0), cw,s.numbered?numberWord(a0):undefined);
             }
           } else {
             const chipGap=t.apart?cellGap(width/Math.max(1,(hi-lo)/t.cells!)):0;
@@ -1046,6 +1053,7 @@ registerBlock({
               const over=lw.x+l.hw!+3-(rw.x-r.hw!);if(over>0){const nx=Math.max(l.min!,lw.x-over),d=nx-lw.x;lw.x=nx;(l.mask as any).x+=d;}
               break;}}items.push(...laterNums.flatMap(n=>n.lead?[n.lead]:[]),...laterNums.map(n=>n.mask),...laterNums.map(n=>n.word));}
         if(rangeCaptions.length){
+          legendY+=runCapGap; // a cell word set under its row keeps 6 px under the cells (the glyphs' box reaches above the cap height)
           // each name centred under its bar (held inside the grid), on the first line free for its steps, 6 px from its neighbours; a leader in the bar's ink from the bar's bottom edge to the name, under every name's backing
           const lead=box.narrow?14:18;let used=0;
           // pass 20 (C3, "ping" on its neighbour's leader): a name's leader runs down past the lines above its own, so it must not
@@ -1226,9 +1234,10 @@ registerBlock({
         const end=split?placeBelow(lastSpans.start,false,early):allEnd,moved=end-lastSpans.start;if(moved>0){for(const m of lastSpans.marks){const slot=spanSlots.get(m);if(slot)slot.y+=moved;}}
         y=Math.max(y,lastSpans.end+moved);if(split)y=placeBelow(y,false,m=>!early(m));}
       else if(!gapBelow)y=placeBelow(y,false);
+      // pass 20 (late fix): the window's name stands 4 px further in from its dashed top edge (the dashes touched its letters)
       if(t.window&&!onlyInset){
         const lo=Math.max(t.window.a,a.a),hi=Math.min(t.window.b,a.b);
-        if(hi>lo){const left=X(lo),width=X(hi)-left;const natural=bottom-top+44+windowExtra+windowTitleExtra+windowPadA,padB=t.windowLines?Math.max(0,t.windowLines*18-natural):0;if(padB)y=Math.max(y,bottom+padB);under.push({k:"box",x:left,y:top-40-windowExtra-windowTitleExtra-windowPadA,w:width,h:natural+padB,fill:"none",stroke:"line-2",dash:true,r:3,id:`${prefix}:window`,cls:"scn-frame",bar:{kind:"panel",id:`${prefix}:window`,label:t.window.unit}});windowWords.forEach((s,i)=>items.push({k:"text",x:box.narrow?Math.max(8,Math.min(w-8-measure(s,"sub"),left+6)):width>=24?left+6:8,y:top-30-windowExtra-windowTitleExtra-windowPadA+i*18,s,f:"sub",ink:"muted",tip:t.window?.unit}));}
+        if(hi>lo){const left=X(lo),width=X(hi)-left;const natural=bottom-top+44+windowExtra+windowTitleExtra+windowPadA,padB=t.windowLines?Math.max(0,t.windowLines*18-natural):0;if(padB)y=Math.max(y,bottom+padB);under.push({k:"box",x:left,y:top-40-windowExtra-windowTitleExtra-windowPadA,w:width,h:natural+padB,fill:"none",stroke:"line-2",dash:true,r:3,id:`${prefix}:window`,cls:"scn-frame",bar:{kind:"panel",id:`${prefix}:window`,label:t.window.unit}});windowWords.forEach((s,i)=>items.push({k:"text",x:box.narrow?Math.max(8,Math.min(w-8-measure(s,"sub"),left+6)):width>=24?left+6:8,y:top-26-windowExtra-windowTitleExtra-windowPadA+i*18,s,f:"sub",ink:"muted",tip:t.window?.unit}));}
       }
       // a downward arrow runs on into its row's cells past the
       // row's heading band (on a phone the row's label sits there, over its first cells) where nothing of that band is
@@ -1328,6 +1337,7 @@ registerBlock({
         y=plotBottom+8;
       }
       const chipItems:Item[]=[];
+      const ownWords=new Map<Item,number>(); // a marker's own words, by its line's x
       let nextY = y, maxY = y, dotY = t.rulerBelow?rulerY+Math.max(26,phoneLabelH+20)+axisSpanH:top+14+axisSpanH;
       for (const [markIndex, m] of panelMarks.entries()) {
         charge("mark layout");
@@ -1390,7 +1400,7 @@ registerBlock({
         const pointNamesMarker=values&&t.points.some(p=>{charge("marker point label");return p.time===m.a&&(p.label||p.id).toLowerCase()===m.text.toLowerCase();});
         if(m.kind==="at"&&m.text&&!m.caption&&!heading&&!lowLabel&&!side&&!pointNamesMarker){for (const s of wrap(m.text, w - 16, "sub", Infinity)) { its.push({ k: "text", x: 8, y: ly + 12, s, f: "sub", ink: `${tone}:ink` }); ly += 18; }nextY=ly+4;}
         if((m.kind==="at"||m.kind==="span")&&m.labelTo!==undefined)for(const it of its)if(it.k==="text"||it.k==="box"&&it.cls==="stg-time-caption-mask"){if(m.labelTo===0)it.on=[];else it.to=Math.min(it.to||Infinity,m.labelTo);}
-        maxY = Math.max(maxY, nextY); const marked = shift(its, 0, 0, when); (m.kind==="at"?markerStrokes:under).push(...marked.filter((i) => i.k === "path")); items.push(...marked.filter((i) => i.k !== "path"));
+        maxY = Math.max(maxY, nextY); const marked = shift(its, 0, 0, when); (m.kind==="at"?markerStrokes:under).push(...marked.filter((i) => i.k === "path")); items.push(...marked.filter((i) => i.k !== "path"));if(m.kind==="at")for(const i of marked)if(i.k==="text")ownWords.set(i,X(m.a));
       }
       // marks ON a row's line: an X, or a short stroke across the row and its words beside it (backed), in that row only
       for (const rm of t.rowMarks ?? []) {
@@ -1410,10 +1420,13 @@ registerBlock({
       // bar's word: the Format page's "previous tick" through "parcel 7 · old holder"), 2 px above and below the word
       const span=(i:Item)=>[i.from||1,i.to||Infinity] as const; // to 0: no end
       // each word's box, filed under the 32 px columns it spans, so a line looks only at the words near it
-      type WordBox={l:number;r:number;top:number;bot:number;from:number;to:number};const cols=new Map<number,WordBox[]>(),gapMemo=new Map<string,[number,number][]>();
+      type WordBox={l:number;r:number;top:number;bot:number;from:number;to:number;own?:number;exact:[number,number,number,number]};const cols=new Map<number,WordBox[]>(),gapMemo=new Map<string,[number,number][]>();
       if(markerStrokes.length)for(const t of items){if(t.k!=="text"||t.rotate)continue;charge("marker word boxes");
-        // (a word set beside the line, clear of it at its measured size, is the line's own label: the line keeps going)
-        const wd=measure(t.s,t.f),l=t.anchor==="middle"?t.x-wd/2:t.anchor==="end"?t.x-wd:t.x,[from,to]=span(t),b={l,r:l+wd,top:t.y-fontSize(t.f)*.78-2,bot:t.y+fontSize(t.f)*.25+2,from,to};
+        // (a word set beside the line, clear of it, is the line's own label: the line keeps going). pass 20 (late fix, a marker
+        // through the end letters of "third", "rolling", "30–45: checking"): a word keeps 3 px more on each side it grows to (the
+        // browser's glyphs run a little wider than measured), and 3 px above and below; its anchored edge stays exact.
+        // A marker's own words (set beside it, 2 px clear) keep their measured box against their own line
+        const mw=measure(t.s,t.f),el=t.anchor==="middle"?t.x-mw/2:t.anchor==="end"?t.x-mw:t.x,[from,to]=span(t),b={l:el-(t.anchor==="middle"||t.anchor==="end"?3:0),r:el+mw+(t.anchor==="end"?0:3),top:t.y-fontSize(t.f)*.78-3,bot:t.y+fontSize(t.f)*.25+3,from,to,own:ownWords.get(t),exact:[el,el+mw,t.y-fontSize(t.f)*.78-2,t.y+fontSize(t.f)*.25+2] as [number,number,number,number]};
         for(let c=Math.floor(b.l/32);c<=Math.floor(b.r/32);c++){const list=cols.get(c);if(list)list.push(b);else cols.set(c,[b]);}}
       const breakAt=(m:Item):Item[]=>{
         if(m.k!=="path"||m.pts.length!==2||Math.abs(m.pts[0][0]-m.pts[1][0])>.01)return [m];
@@ -1421,12 +1434,14 @@ registerBlock({
         // lines at one place over the same steps (many markers at one time) share their gaps: each column is read once
         const memo=`${x}|${mf}|${mt}|${lo}|${hi}`;let gaps=gapMemo.get(memo);
         if(!gaps){gaps=[];gapMemo.set(memo,gaps);for(const b of cols.get(Math.floor(x/32))??[]){charge("marker word gaps");if(b.to<mf||mt<b.from)continue;
-          if(x>b.l&&x<b.r&&b.bot>lo&&b.top<hi)gaps.push([b.top,b.bot]);}gaps.sort((p,q)=>p[0]-q[0]);}
+          const [bl,br,bt,bb]=b.own!==undefined&&Math.abs(b.own-x)<.01?b.exact:[b.l,b.r,b.top,b.bot];
+          if(x>bl&&x<br&&bb>lo&&bt<hi)gaps.push([bt,bb]);}gaps.sort((p,q)=>p[0]-q[0]);}
         if(!gaps.length)return [m];
         let y=lo;
         const ys:[number,number][]=[];
         for(const [g0,g1] of gaps){if(g0-y>=3)ys.push([y,g0]);y=Math.max(y,g1);}
         if(hi-y>=3)ys.push([y,hi]);
+        if(!ys.length)return [m]; // words over the whole line: it stays one piece (its id and track kept), drawn as before
         // the piece at the line's own end (on the ruler) keeps its id and track, drawn the way it was; the others are plain
         // strokes with ids of their own
         const down=m.pts[1][1]>=m.pts[0][1],keep=down?ys.length-1:0,{bar:_bar,...rest}=m as Item&{bar?:unknown};
