@@ -176,3 +176,15 @@ describe("treemap tiles and sunburst rings (fills with no border of their own)",
     expect(css).toContain(".kd-tv{fill:var(--kd-value-ink,var(--muted))!important");
   });
 });
+
+describe("map value bands (light): the ends of the ramp are 3:1 on the sea and the land and told apart by 2.3:1; dark is untouched", () => {
+  check("the low and high ends against the sea (--map-ocean), the land (--map-land) and each other", () => {
+    const lo = tok("--map-heat-lo"), hi = tok("--map-heat-hi");
+    for (const [n, c] of [["lo", lo], ["hi", hi]] as const) for (const b of ["--map-ocean", "--map-land"]) need(`map ${n} on ${b}`, c, tok(b), 3);
+    need("map lo vs hi", lo, hi, 2.3);
+  });
+  test("the dark ramp ends are set in the dark blocks of the stylesheet, as before", () => {
+    const css = read("src/parts/map/style.css");
+    expect(css.split("--map-heat-lo:color-mix(in oklab,var(--c5) 62%,var(--surface)); --map-heat-hi:var(--c3);").length - 1).toBe(2);
+  });
+});

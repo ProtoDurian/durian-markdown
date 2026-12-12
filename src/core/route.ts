@@ -541,6 +541,11 @@ function straightHeadEnd(req: Req, choice: Choice | null, others: Placed[], off 
   const rects = [...req.words, ...req.shapes, req.a, req.b];
   const hits = rects.map(r => rectThrough(choice.pts, r, 0.3));
   const meets = others.map(o => meet(before, o, req.clear ? MARKED_APART : 14));
+  // ci-fix: a straighter end is never worth a line that swings or turns back on itself (a phone's tight gaps: the service
+  // mesh's send e2->pxb, the eight colours' s1->c1, the sent items' app->buf)
+  // nor one that wanders further outside the box its two ends span (a swing: over 10 px, or more than it already did)
+  const swing = (pts: RPt[]) => { const P = pts[0], Q = pts[pts.length - 1]; let o = 0; for (const p of pts) o = Math.max(o, Math.min(P.x, Q.x) - p.x, p.x - Math.max(P.x, Q.x), Math.min(P.y, Q.y) - p.y, p.y - Math.max(P.y, Q.y)); return o; };
+  const oldBack = turnsBack(choice.pts), oldWig = wiggles(choice.pts), oldSwing = swing(choice.pts);
   for (const way of headCandidates(routePts(req.a, req.b, rt), RADIUS)) {
     const next: Route = { ...rt, way: way.slice(1, -1), ca: { x: req.a.x + req.a.w / 2, y: req.a.y + req.a.h / 2 }, cb: { x: req.b.x + req.b.w / 2, y: req.b.y + req.b.h / 2 } };
     const g = routeGeom(req.a, req.b, next, off), last = (g.segs ?? [g]).at(-1)!;
@@ -549,6 +554,7 @@ function straightHeadEnd(req: Req, choice: Choice | null, others: Placed[], off 
     if (Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y) < oldRun + 0.05) continue;
     const pts = routeLine(g);
     if (rects.some((r, i) => !hits[i] && rectThrough(pts, r, 0.3))) continue;
+    if (turnsBack(pts) > oldBack || wiggles(pts) > oldWig || swing(pts) > Math.max(oldSwing, 10) + 0.5) continue;
     const p = placed(pts, before.ends);
     if (others.some((o, i) => { const m = meet(p, o, req.clear ? MARKED_APART : 14), b = meets[i]; return m.cross > b.cross || m.touch > b.touch || m.bunch > b.bunch; })) continue;
     return { ...choice, rt: next, pts };

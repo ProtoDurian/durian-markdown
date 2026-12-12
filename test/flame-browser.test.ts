@@ -75,7 +75,10 @@ describe.skipIf(!withBrowser)("flame in a browser", () => {
     for (const id of IDS) {
       const r = await page!.eval<{ n: number; turned: number; out: string[] }>(`(() => { const out = []; let n = 0, turned = 0;
         for (const g of document.querySelectorAll("#${id} .fl-frame")) { const t = g.querySelector(".fl-label"); if (!t) continue; n++;
-          if (t.classList.contains("is-turned") && /rotate\\(90\\)/.test(t.getAttribute("transform") || "")) turned++;
+          // pass 20: the turn is a CSS transform (so the word eases with its frame's width; src/parts/flame/flame.test.ts), not the
+          // transform attribute: read the turn the browser applies, a quarter turn (matrix(0, 1, -1, 0, ...))
+          const m = /matrix\\(([^)]*)\\)/.exec(getComputedStyle(t).transform || ""), v = m ? m[1].split(",").map(Number) : [];
+          if (t.classList.contains("is-turned") && v.length === 6 && Math.abs(v[0]) < 1e-3 && Math.abs(v[1] - 1) < 1e-3 && Math.abs(v[2] + 1) < 1e-3 && Math.abs(v[3]) < 1e-3) turned++;
           const a = t.getBoundingClientRect(), b = g.querySelector("rect").getBoundingClientRect();
           if (a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push(t.textContent + " " + [a.left, a.right, a.top, a.bottom].map(Math.round) + " in " + [b.left, b.right, b.top, b.bottom].map(Math.round)); }
         return { n, turned, out }; })()`);

@@ -35,10 +35,13 @@ async function load(reduce:boolean){
  for(let i=0;i<60;i++){if(await q<any>('!!document.querySelector(".ck")'))break;await page!.sleep(50);}
  await page!.sleep(300);
 }
-const stages=(n:number)=>q<number>(`document.querySelectorAll('.ck')[${n}].querySelectorAll('path[data-key^="stage:"]').length`);
-const buttons=(n:number)=>q<number>(`document.querySelectorAll('.ck')[${n}].querySelectorAll('button[aria-pressed]').length`);
+// a stage is its bar (stage:<i>); the funnel also draws a ghost or neck for each loss (stage:<i>:lost), which is not a stage
+const stages=(n:number)=>q<number>(`[...document.querySelectorAll('.ck')[${n}].querySelectorAll('path[data-key^="stage:"]')].filter(p=>/^stage:\\d+$/.test(p.getAttribute('data-key'))).length`);
+// the legend's buttons: the funnel's own Bars / Funnel style switch (data-dh-slot="funnel-style") is a separate control and is not a legend button
+const LEGEND=`button[aria-pressed]:not([data-dh-slot="funnel-style"] button)`;
+const buttons=(n:number)=>q<number>(`document.querySelectorAll('.ck')[${n}].querySelectorAll('${LEGEND}').length`);
 async function press(n:number,i:number){
- const b=await q<{x:number;y:number}>(`(()=>{const e=document.querySelectorAll('.ck')[${n}].querySelectorAll('button[aria-pressed]')[${i}];e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+ const b=await q<{x:number;y:number}>(`(()=>{const e=document.querySelectorAll('.ck')[${n}].querySelectorAll('${LEGEND}')[${i}];e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
  await page!.mouse('mouseMoved',b.x,b.y);await page!.mouse('mousePressed',b.x,b.y,'left',1);await page!.mouse('mouseReleased',b.x,b.y,'left',0);await page!.sleep(1500);
 }
 describe.skipIf(!enabled)('chart-kinds under reduced motion',()=>{
@@ -53,7 +56,7 @@ describe.skipIf(!enabled)('chart-kinds under reduced motion',()=>{
   expect(await q<any>('matchMedia("(prefers-reduced-motion: reduce)").matches')).toBe(true);
   expect(await buttons(0)).toBeGreaterThanOrEqual(3);
   await press(0,1);expect(await stages(0)).toBe(2);
-  expect(await q<any>(`document.querySelectorAll('.ck')[0].querySelectorAll('button[aria-pressed="false"]').length`)).toBe(1);
+  expect(await q<any>(`document.querySelectorAll('.ck')[0].querySelectorAll('button[aria-pressed="false"]:not([data-dh-slot="funnel-style"] button)').length`)).toBe(1);
   expect(await q<any>(`[...document.querySelectorAll('.ck')[0].querySelectorAll('button')].some(b=>b.textContent.trim()==='Show all'||/show all/i.test(b.getAttribute('aria-label')||''))`)).toBe(true);
   await q<any>(`(()=>{const b=[...document.querySelectorAll('.ck')[0].querySelectorAll('button')].find(b=>b.textContent.trim()==='Show all'||/show all/i.test(b.getAttribute('aria-label')||''));b.focus();})()`);
   await page!.key(' ','Space',32);await page!.sleep(1500);
@@ -62,6 +65,8 @@ describe.skipIf(!enabled)('chart-kinds under reduced motion',()=>{
  test('a chart that is `static` by its own fence stays non-interactive, even with motion on',async()=>{
   await load(false);
   expect(await buttons(1)).toBe(0);
+  expect(await q<number>(`document.querySelectorAll('.ck')[1].querySelectorAll('[data-dh-slot="funnel-style"], [data-dh-slot="funnel-style"] button').length`)).toBe(0); // no style switch in a still either
+  expect(await q<number>(`document.querySelectorAll('.ck')[0].querySelectorAll('[data-dh-slot="funnel-style"] button').length`)).toBe(2); // the live chart has it, as two buttons
   expect(await stages(1)).toBe(3);
  },30000);
 });

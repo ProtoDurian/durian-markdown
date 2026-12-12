@@ -18,7 +18,8 @@ const CONSTRAINED: Record<string, string> = {
   "50-animation-sharding-then-rebalancing rel:router->s3": "the shard heading bounds the last cross-leg; 15 px is the longest clear run in these four frames",
   "55-animation-colour-families-the-way-a-diagram-uses-them rel:c2->v2": "the fixed side port has a 10.5 px last leg; the adjacent volume and its line block a sideways dogleg",
   "55a-animation-eight-colours-told-apart-by-everyone rel:s1->q1": "the 38 px port gap also holds both rounded turns and the source lead, leaving 17 px at the head",
-  "55a-animation-eight-colours-told-apart-by-everyone rel:s1->c1": "moving the last cross-leg farther would shorten its neighbouring rounded turn or cross the queue route",
+  "95-animation-sent-items rel:app->buf": "ci-fix: on a phone its 20 px end went round buf's left side, outside the span of its two ends (a swing, test/animation-v10.test.ts); it keeps the 10 px end it had before",
+  "55a-animation-eight-colours-told-apart-by-everyone rel:s1->c1": "ci-fix: back to its 10 px end; the 16.5 px one turned back on itself (test/animation-v10.test.ts, doubles back). Before that: moving the last cross-leg farther would shorten its neighbouring rounded turn or cross the queue route",
   "55a-animation-eight-colours-told-apart-by-everyone rel:k1->db": "the return corridor above the database has only 19 px for its last turn and straight approach",
   "64-3d-the-stateless-replay-system-in-layers rel:img->coord": "the middle layer's heading bounds the return corridor; extending the run from 7 to 18 px uses its free room",
   "66-animation-a-packet-through-kube-proxy rel:e2->vr": "the last cross-leg is trapped between its fixed side port, neighbouring shape and route",
@@ -60,5 +61,7 @@ test("every graph/layers fixture frame keeps its head straight, its ports fixed 
     }
   }
   expect(totals).toEqual({ graph: 4490, layers: 3850, track: 46, timeline: 30 });
-  for (const [layout, limit] of Object.entries({ graph: 218, layers: 96, track: 0, timeline: 0 })) expect(shorts[layout] ?? 0, layout).toBeLessThanOrEqual(limit);
+  // ci-fix: graph 218 -> 232: sent items app->buf (12 phone frames) and the eight colours s1->c1 at 1178 (2) keep shorter ends
+  // rather than swing or turn back (test/animation-v10.test.ts "no odd bends")
+  for (const [layout, limit] of Object.entries({ graph: 232, layers: 96, track: 0, timeline: 0 })) expect(shorts[layout] ?? 0, layout).toBeLessThanOrEqual(limit);
 }, 180000);
