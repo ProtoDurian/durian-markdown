@@ -7,7 +7,7 @@ import type { Prim } from "../../types";
 import { KEY_GAP, LINE_PX, type Ctx } from "../xy/frame";
 import { keyOf } from "../axis";
 import { readMax, readXy, type XyModel } from "../xy/model";
-import { catTitle, cleanPointers, dataObstacles, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
+import { catTitle, cleanPointers, dataObstacles, liftChips, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
 import type { Frame } from "../xy/frame";
 import { cartesianFrame, type CartesianIn } from "./cartesian";
@@ -160,6 +160,8 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
   pointTags(an, ctx);
   // round 7 ANNOT: on a phone held upright (a narrow chart) a pointer is drawn only when it is clean
   if (ctx.phone && f.plot.x + f.plot.w < 480) cleanPointers(an, obs);
+  // pass 21: a chip in the rows above that ends up just over a bar reaching the plot's top moves up off it (last: the layout stays)
+  liftChips(an, obs, strip || aH ? { top: strip?.top ?? f.plot.y - aH, bottom: f.plot.y } : undefined, ctx);
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];

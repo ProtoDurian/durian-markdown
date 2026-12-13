@@ -680,7 +680,7 @@ registerBlock({
       const headerWordTurn=box.narrow&&!!t.cells&&headerValues.length>0&&!headerInOwn&&fontSize("chip")*.8+2<=headerPitch&&headerValues.some(v=>!/^[-+]?\d+(?:\.\d+)?$/.test(headerLabels.get(v)!)&&widest(headerLabels.get(v)!)>headerPitch-6)&&headerValues.every(v=>measure(headerLabels.get(v)!,"chip")<=ONEND_MAX);
       const headerTurn=(v:number)=>headerWordTurn||!headerStagger&&turnNumber(headerLabels.get(v)!,X(Math.min(t.b,t.a+(Math.floor((v-t.a)/t.cells!)+1)*t.cells!))-X(t.a+Math.floor((v-t.a)/t.cells!)*t.cells!));
       const headerLines=new Map(headerValues.map(v=>{const start=t.a+Math.floor((v-t.a)/t.cells!)*t.cells!,end=Math.min(t.b,start+t.cells!);return [v,headerTurn(v)?[headerLabels.get(v)!]:wrap(headerLabels.get(v)!,Math.max(8,X(end)-X(start)-6),"sub",Infinity)] as const;}));
-      const headerCaptions=new Map<number,{left:number;y:number}>();let headerCaptionH=0;
+      const headerCaptions=new Map<number,{left:number;y:number;up?:boolean}>();let headerCaptionH=0;
       if(box.narrow&&headerValues.some(v=>!headerTurn(v)&&widest(headerLabels.get(v)!)>(x1-x0)*t.cells!/(a.b-a.a)-6)){
         const shelves:{right:number;h:number;values:number[]}[]=[];
         for(const v of headerValues){
@@ -689,6 +689,26 @@ registerBlock({
           shelf.right=left+width;shelf.h=Math.max(shelf.h,headerTurn(v)?Math.ceil(measure(headerLabels.get(v)!,"chip")):lines.length*18);shelf.values.push(v);headerCaptions.set(v,{left,y:0});
         }
         for(const shelf of shelves){for(const v of shelf.values)headerCaptions.get(v)!.y=headerCaptionH;headerCaptionH+=shelf.h+4;}
+        // pass 21 ("Time, the details": a leader of a stacked tick number ran through the number beside it, 840..871 on a phone).
+        // One-line level numbers take shelves in turn (column i on shelf (i + offset) mod n, the offset suiting the stage's edges). The upper shelves' leaders run up to the band's
+        // top and their numbers end 2 px right of their column; the lower shelves' leaders run down to the ruler and their numbers
+        // start 2 px left of it. The fewest shelves (and the most upward leaders) where no leader comes within 3 px of a number it
+        // passes and numbers on a shelf keep 5 px apart; else the stacking above stays.
+        if(headerValues.every(v=>!headerTurn(v)&&headerLines.get(v)!.length===1)){
+          const cap=headerValues.map(v=>({v,cx:X(v),width:captionWidth(headerLines.get(v)!)}));charge("header caption plans",cap.length);
+          const maxW=Math.max(0,...cap.map(c=>c.width));
+          const plan=(n:number,split:number,offset:number)=>{
+            const at=cap.map((c,i)=>{const k=(i+offset)%n,up=k<split,left=Math.max(x0,Math.min(x1-c.width,up?c.cx+2-c.width:c.cx-2));return {...c,k,up,left,right:left+c.width};});
+            for(let i=0;i<at.length;i++){const c=at[i];
+              if(i+n<at.length&&at[i+n].left<c.right+5)return null; // the next number on its shelf
+              for(let j=i-1;j>=0&&c.cx-at[j].cx<=maxW+6;j--){charge("header caption leaders");const o=at[j];if((c.up?o.k<c.k:o.k>c.k)&&c.cx>o.left-3&&c.cx<o.right+3)return null;}
+              for(let j=i+1;j<at.length&&at[j].cx-c.cx<=maxW+6;j++){charge("header caption leaders");const o=at[j];if((c.up?o.k<c.k:o.k>c.k)&&c.cx>o.left-3&&c.cx<o.right+3)return null;}
+            }
+            return at;};
+          let best:ReturnType<typeof plan>=null,shelfCount=0;
+          for(let n=2;n<=8&&!best;n++)for(let split=n;split>=0&&!best;split--)for(let offset=0;offset<n&&!best;offset++){best=plan(n,split,offset);shelfCount=n;}
+          if(best){headerCaptionH=shelfCount*22;for(const c of best)headerCaptions.set(c.v,{left:c.left,y:c.k*22,up:c.up});}
+        }
       }
       const headerH=headerCells?Math.max(compactHeaders?18:24,headerCaptionH+6,...headerValues.map(v=>headerTurn(v)?(Math.ceil(measure(headerLabels.get(v)!,"chip")*1.12+4))*headerBands((x1-x0)*t.cells!/(a.b-a.a)):compactHeaders&&headerLines.get(v)!.length===1?18:headerLines.get(v)!.length*18+6)):0;
       const tickValues=t.rulerNone?[]:headerCells?headerValues:ticks(a,x1-x0,inset?t.zoomTicks:t.ticks),tickSet=new Set(tickValues);
@@ -741,7 +761,7 @@ registerBlock({
           if(caption&&!headerTurn(v)){
             const tw=captionWidth(lines);
             // a caption wider than its header cell gets a leader in its column from the nearer edge of the header band to its words
-            if(tw>width-2){const cx=left+width/2,capTop=top-headerH+caption.y+3,capBottom=top-headerH+caption.y+lines.length*18-1,up=caption.y+lines.length*9<headerCaptionH/2;
+            if(tw>width-2){const cx=left+width/2,capTop=top-headerH+caption.y+3,capBottom=top-headerH+caption.y+lines.length*18-1,up=caption.up??caption.y+lines.length*9<headerCaptionH/2;
               under.push({k:"path",pts:up?[[cx,top-headerH],[cx,capTop]]:[[cx,capBottom],[cx,top]],ink:"line-2",w:1,cls:"stg-time-leader",bar:{ignore:1},...tickReveal(v)});}items.push({k:"box",x:caption.left-1,y:top-headerH+caption.y+1,w:tw+2,h:lines.length*18,fill:"surface-2",stroke:"none",r:0,bar:{ignore:1},...tickReveal(v)});
             lines.forEach((s,i)=>items.push({k:"text",x:caption.left,y:top-headerH+caption.y+13+i*18,s,f:"sub",ink:"muted",...tickReveal(v)}));
           }else if(headerTurn(v)){const bands=headerBands(width),index=Math.floor((v-t.a)/t.cells!);items.push({k:"text",x:caption?caption.left+fontSize("chip")*.85:left+width/2+fontSize("chip")*.35,y:caption?top-headerH+caption.y+(Math.ceil(measure(headerLabels.get(v)!,"chip")))/2:top-headerH+headerH/bands*(index%bands+.5),s:headerLabels.get(v)!,f:"chip",ink:"muted",anchor:"middle",rotate:90,...tickReveal(v)});}
@@ -1053,7 +1073,9 @@ registerBlock({
               const over=lw.x+l.hw!+3-(rw.x-r.hw!);if(over>0){const nx=Math.max(l.min!,lw.x-over),d=nx-lw.x;lw.x=nx;(l.mask as any).x+=d;}
               break;}}items.push(...laterNums.flatMap(n=>n.lead?[n.lead]:[]),...laterNums.map(n=>n.mask),...laterNums.map(n=>n.word));}
         if(rangeCaptions.length){
-          legendY+=runCapGap; // a cell word set under its row keeps 6 px under the cells (the glyphs' box reaches above the cap height)
+          // a cell word set under its row keeps 6 px under the cells (the glyphs' box reaches above the cap height); pass 21: on a
+          // phone a bar's name under its row keeps 4 px more (it met the bars' bottom edge: "queued", "rolling", "ping")
+          legendY+=runCapGap||(box.narrow?4:0);
           // each name centred under its bar (held inside the grid), on the first line free for its steps, 6 px from its neighbours; a leader in the bar's ink from the bar's bottom edge to the name, under every name's backing
           const lead=box.narrow?14:18;let used=0;
           // pass 20 (C3, "ping" on its neighbour's leader): a name's leader runs down past the lines above its own, so it must not
@@ -1258,7 +1280,18 @@ registerBlock({
         // stub over the tick words); a word it passes (a tick label at the same time) goes over it, with a halo
         if(input!==undefined){
           const lift=items.filter((it):it is Extract<Item,{k:"text"}>=>{if(it.k!=="text"||it.y<=input+6)return false;const tw=measure(it.s,it.f),lx=it.anchor==="middle"?it.x-tw/2:it.anchor==="end"?it.x-tw:it.x;return x>lx-3&&x<lx+tw+3&&it.y-12<ty;});
-          if(lift.length){const set=new Set<Item>(lift);const rest=items.filter(it=>!set.has(it));items.length=0;items.push(...rest,...lift.map(it=>({...it,halo:true}) as Item));}
+          if(lift.length){const set=new Set<Item>(lift);const rest=items.filter(it=>!set.has(it));items.length=0;
+            // pass 21 ("third" under the "new sheet" arrow): a level word the arrow passes stands beside it instead, starting 4 px
+            // right of the line (else ending 4 px left of it) at the browser's glyph width (1.2 times measured), when that keeps
+            // 4 px from the words on its line and inside the stage (its halo and its place over the arrow kept); else it stays over the line
+            const besideArrow=(it:Extract<Item,{k:"text"}>):Item=>{
+              if(it.rotate)return {...it,halo:true};const bw=measure(it.s,it.f)*1.2;
+              const clear=(l:number,r:number)=>l>=8&&r<=w-8&&rest.every(o=>{charge("arrow word room");if(o.k!=="text"||Math.abs(o.y-it.y)>=14)return true;const ow=measure(o.s,o.f)*1.2,ol=o.anchor==="middle"?o.x-ow/2:o.anchor==="end"?o.x-ow:o.x;return r+4<=ol||ol+ow+4<=l;});
+              if(clear(x+4,x+4+bw))return {...it,x:x+4,anchor:undefined,halo:true};
+              if(clear(x-4-bw,x-4))return {...it,x:x-4,anchor:"end",halo:true};
+              return {...it,halo:true};};
+            items.push(...rest,...lift.map(besideArrow));
+          }
         }
       }
       if (values) {
@@ -1425,8 +1458,10 @@ registerBlock({
         // (a word set beside the line, clear of it, is the line's own label: the line keeps going). pass 20 (late fix, a marker
         // through the end letters of "third", "rolling", "30–45: checking"): a word keeps 3 px more on each side it grows to (the
         // browser's glyphs run a little wider than measured), and 3 px above and below; its anchored edge stays exact.
-        // A marker's own words (set beside it, 2 px clear) keep their measured box against their own line
-        const mw=measure(t.s,t.f),el=t.anchor==="middle"?t.x-mw/2:t.anchor==="end"?t.x-mw:t.x,[from,to]=span(t),b={l:el-(t.anchor==="middle"||t.anchor==="end"?3:0),r:el+mw+(t.anchor==="end"?0:3),top:t.y-fontSize(t.f)*.78-3,bot:t.y+fontSize(t.f)*.25+3,from,to,own:ownWords.get(t),exact:[el,el+mw,t.y-fontSize(t.f)*.78-2,t.y+fontSize(t.f)*.25+2] as [number,number,number,number]};
+        // A marker's own words (set beside it, 2 px clear) keep their measured box against their own line. pass 21 (a marker
+        // still through the end of "render" and "30–45: checking" on a phone, whose glyphs a browser draws 8 to 18% wider than the
+        // phone font measures): any other word grows to the browser's glyph width (1.2 times, as the word backings use) and 3 px
+        const mw=measure(t.s,t.f),gw=ownWords.has(t)?mw:mw*1.2,el=t.anchor==="middle"?t.x-mw/2:t.anchor==="end"?t.x-mw:t.x,[from,to]=span(t),b={l:t.anchor==="middle"?t.x-gw/2-3:t.anchor==="end"?t.x-gw-3:t.x,r:t.anchor==="middle"?t.x+gw/2+3:t.anchor==="end"?t.x:t.x+gw+3,top:t.y-fontSize(t.f)*.78-3,bot:t.y+fontSize(t.f)*.25+3,from,to,own:ownWords.get(t),exact:[el,el+mw,t.y-fontSize(t.f)*.78-2,t.y+fontSize(t.f)*.25+2] as [number,number,number,number]};
         for(let c=Math.floor(b.l/32);c<=Math.floor(b.r/32);c++){const list=cols.get(c);if(list)list.push(b);else cols.set(c,[b]);}}
       const breakAt=(m:Item):Item[]=>{
         if(m.k!=="path"||m.pts.length!==2||Math.abs(m.pts[0][0]-m.pts[1][0])>.01)return [m];

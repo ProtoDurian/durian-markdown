@@ -22,7 +22,7 @@
 // An item is a card `[id role] title | line | line` (the bracket is optional; the lane's role colours it unless the
 // bracket names another), a chip `+ words`, or `... words` (the "and more" of the cell). Targets of `cell`:
 // `lane.column`, `lane.*` (a whole row), `*.column` (a whole column) or just `lane`. Nothing here is a size or a colour.
-import { type Item, type StageBlock, type Box, type LayoutOut, type Line, type ParseCtx, StageError, LINE_H, registerBlock, measure, wrap, longestWord, parts, colon, expandIds, ID_RE, shift, forbidden } from "./stage-core";
+import { type Item, type StageBlock, type Box, type LayoutOut, type Line, type ParseCtx, StageError, LINE_H, registerBlock, measure, wrap, wrapRoom, longestWord, parts, colon, expandIds, ID_RE, shift, forbidden } from "./stage-core";
 import { docBudget } from "./stage-budget";
 
 export const MATRIX_LIMITS = { bands: 8, lanes: 16, perCell: 12, items: 120, subs: 6 };
@@ -174,7 +174,7 @@ function fillCell(lane: Lane, cell: Cell | undefined, w: number): { h: number; i
     const when = { from: it.from, to: 0, hot: it.hot.length ? it.hot : undefined };
     if (it.kind === "card") {
       flush();
-      const tw = w - 2 * CARD_P - 2, t = wrap(it.title, tw, "title", 2), s = it.subs.flatMap((x) => wrap(x, tw, "sub", 3)), h = 8 + t.length * LINE_H.title + s.length * LINE_H.sub + 6;
+      const tw = w - 2 * CARD_P - 2, t = wrapRoom(it.title, tw, "title", 2), s = it.subs.flatMap((x) => wrapRoom(x, tw, "sub", 3)), h = 8 + t.length * LINE_H.title + s.length * LINE_H.sub + 6;
       const its: Item[] = [{ k: "box", x: 0, y, w, h, fill: `role:${it.role}:soft`, stroke: `role:${it.role}:line`, r: 8, cls: "scn-shape", id: `mx:${it.id}`, role: it.role, bar: { kind: "card", id: it.id, label: it.title, role: it.role } }];
       let ty = y + 8;
       for (const x of t) { ty += LINE_H.title; its.push({ k: "text", x: CARD_P, y: ty - 4, s: x, f: "title", ink: "ink", tip: t.length > 1 || x.endsWith("…") ? it.title : undefined }); }
@@ -208,7 +208,10 @@ function layoutMatrix(m: Matrix, box: Box): LayoutOut {
   const lit = (l: string, b: string) => m.ops.filter((o) => o.word === "cell" && o.cells.some(([x, y]) => x === l && y === b));
   const cellOf = (l: Lane, b: string) => l.cells.find((c) => c.band === b);
   // room under a lit cell's contents for its words (one reserve per cell, the tallest of its steps)
-  const capLines = (l: string, b: string, w: number) => Math.max(0, ...lit(l, b).filter((o) => o.text).map((o) => wrap(o.text, w - 16, "sub", 3).length));
+  // The backing is inset 5 px and the words another 7 px on each side.
+  // Reserve exactly the same usable width while measuring and while painting.
+  const captionLines = (text: string, w: number) => wrapRoom(text, w - 24, "sub", 3);
+  const capLines = (l: string, b: string, w: number) => Math.max(0, ...lit(l, b).filter((o) => o.text).map((o) => captionLines(o.text, w).length));
   const capH = (n: number) => (n ? 10 + n * LINE_H.sub : 0);
   let y = 0;
   if (m.title || m.note) {
@@ -222,7 +225,7 @@ function layoutMatrix(m: Matrix, box: Box): LayoutOut {
     for (const o of lit(l.id, b)) {
       items.push({ k: "box", x, y: cy, w, h, fill: "none", stroke: "acc:line", r: 8, thick: true, cls: "stg-sel", from: o.step, to: o.step, hot: [o.step], bar: { kind: "other" } });
       if (o.text) {
-        const ls = wrap(o.text, w - 16, "sub", 3), bh = capH(ls.length) - 2, by = cy + h - bh - 5;
+        const ls = captionLines(o.text, w), bh = capH(ls.length) - 2, by = cy + h - bh - 5;
         items.push({ k: "box", x: x + 5, y: by, w: w - 10, h: bh, fill: "acc:soft", stroke: "acc:line", r: 6, from: o.step, to: o.step, bar: { kind: "other" } }, ...ls.map((q, i): Item => ({ k: "text", x: x + 12, y: by + 5 + (i + 1) * LINE_H.sub - 3, s: q, f: "sub", ink: "acc:ink", from: o.step, to: o.step, tip: ls.length > 2 ? o.text : undefined })));
       }
     }

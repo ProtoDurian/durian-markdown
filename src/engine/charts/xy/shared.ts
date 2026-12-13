@@ -500,6 +500,23 @@ export function cleanPointers(an: { over: Prim[] }, data: Obstacles): void {
     if (bad) an.over[n] = { ...q, d: `M${r2(ex)} ${r2(ey)}L${r2(ex)} ${r2(ey)}`, cls: `${q.cls ?? ""} ca-hid ca-clean`.trim() }; // (ca-clean: left out for its looks, not for room: the rows above the plot do not grow for it)
   }
 }
+/** pass 21: a chip in the rows above the plot that ends up 3 px over a bar reaching the plot's top reads as resting on it: it moves up to 4 px
+ *  off when nothing is there, its pointer's start with it (still under the chip). Run last, once the layout and its pointers are chosen: moving
+ *  the rows themselves changed which tags fit (a note's pin lost its place by Thu at 390) */
+export function liftChips(an: { over: Prim[] }, data: Obstacles, band: { top: number; bottom: number } | undefined, ctx: { measure: Ctx["measure"] }): void {
+  if (!band) return;
+  for (let n = 0; n < an.over.length; n++) {
+    const q = an.over[n]; if (q.k !== "chip" || !/^ann:\d+:c$/.test(q.key)) continue;
+    const b = primBox(q, ctx); if (!b || b.y + b.h > band.bottom + 0.5) continue; // (the rows' chips only)
+    const gap = Math.min(Infinity, ...data.boxes.filter((d) => d.x < b.x + b.w && d.x + d.w > b.x && d.y >= b.y + b.h - 0.5).map((d) => d.y - (b.y + b.h)));
+    if (!(gap < 4)) continue;
+    const dy = 4 - gap, up = { ...b, y: b.y - dy };
+    if (up.y < band.top - 0.5 || an.over.some((o, m) => m !== n && /^ann:\d+:(c|m|t|n)$/.test(o.key) && (() => { const r = primBox(o, ctx); return !!r && meet(up, r, 0); })())) continue;
+    an.over[n] = { ...q, y: r2(q.y - dy) };
+    const i = /^ann:(\d+):/.exec(q.key)![1], pi = an.over.findIndex((o) => o.key === `ann:${i}:p`), p = an.over[pi];
+    if (p && p.k === "path") { const m = /^M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)$/.exec(p.d); if (m && (m[1] !== m[3] || m[2] !== m[4]) && Number(m[2]) >= b.y - 1.5 && Number(m[2]) <= b.y + b.h + 1.5 && !/ca-hid/.test(p.cls ?? "")) an.over[pi] = { ...p, d: `M${m[1]} ${r2(Number(m[2]) - dy)}L${m[3]} ${m[4]}` }; } // (a pointer of no length, a tag on its line, stays)
+  }
+}
 /** the tag of annotation i: its chip, else its numbered pin */
 const tagAt = (over: Prim[], i: number): number => { const ci = over.findIndex((q) => q.key === `ann:${i}:c` && q.k === "chip"); return ci >= 0 ? ci : over.findIndex((q) => q.key === `ann:${i}:m` && q.k === "dot" && /ca-pin/.test(q.cls ?? "")); };
 /** the pointer from a tag at B (`pin`: a round pin) to its target: from the tag's edge to the target's nearest point (`dot`: a line or band,
@@ -620,6 +637,7 @@ export function tagsOffData<K extends { key: string; rect: Rect }>(m: XyModel, f
   placeTags(an, obs, { x: p.x, y: p.y - a, w: p.w, h: p.h + a }, ctx, { only: (i) => m.anns[i]?.kind === "threshold", row: a ? { top: p.y - a, rows: Math.round(a / ANN_ROW) } : undefined, grid: true, to: (an as { to?: Record<number, Target> }).to });
   pointTags(an as { over: Prim[]; to?: Record<number, Target> }, ctx);
   if (ctx.phone && p.x + p.w < 480) cleanPointers(an, obs); // (round 7, as the core's entry: a phone held upright)
+  liftChips(an, obs, a ? { top: p.y - a, bottom: p.y } : undefined, ctx); // (pass 21, as the core's entry)
 }
 
 /** a value as a popover shows it */

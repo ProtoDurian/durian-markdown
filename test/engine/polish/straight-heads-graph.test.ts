@@ -20,6 +20,7 @@ const CONSTRAINED: Record<string, string> = {
   "55a-animation-eight-colours-told-apart-by-everyone rel:s1->q1": "the 38 px port gap also holds both rounded turns and the source lead, leaving 17 px at the head",
   "95-animation-sent-items rel:app->buf": "ci-fix: on a phone its 20 px end went round buf's left side, outside the span of its two ends (a swing, test/animation-v10.test.ts); it keeps the 10 px end it had before",
   "55a-animation-eight-colours-told-apart-by-everyone rel:s1->c1": "ci-fix: back to its 10 px end; the 16.5 px one turned back on itself (test/animation-v10.test.ts, doubles back). Before that: moving the last cross-leg farther would shorten its neighbouring rounded turn or cross the queue route",
+  "53-animation-a-service-mesh rel:cfg->pxa": "mesh (pass 21): it ran down through the proxy to a port on its far side; it now goes round into the proxy's near side, and the pod's edge beside the proxy leaves 12 px for the last leg at 1178",
   "55a-animation-eight-colours-told-apart-by-everyone rel:k1->db": "the return corridor above the database has only 19 px for its last turn and straight approach",
   "64-3d-the-stateless-replay-system-in-layers rel:img->coord": "the middle layer's heading bounds the return corridor; extending the run from 7 to 18 px uses its free room",
   "66-animation-a-packet-through-kube-proxy rel:e2->vr": "the last cross-leg is trapped between its fixed side port, neighbouring shape and route",

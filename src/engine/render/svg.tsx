@@ -19,7 +19,7 @@ import { Controls } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
 import { screenPlanWidth, PRINT_W, followBy } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
-import { atSizes, measureAt } from "./font";
+import { atSizes, measureAt, poppinsAt } from "./font";
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
 import { curvePoints } from "./route";
@@ -306,10 +306,12 @@ export function polyAt(pts: Pt[], f: number, back = 0): Pt {
   return pts[pts.length - 1];
 }
 /** where a line's words sit: beside its longest leg, off the line, clear of things when a spot is free */
-function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect } {
-  // pass 20: a send's words are drawn bold (weight 600), about 8% wider than measured: the pill is sized for them (the
-  // streams' "storm: every second" ran out of its pill)
-  const w = measureAt(words, "sub", phone) * (bold ? 1.08 : 1) + 6, h = 15;
+function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false, open: (r: Rect) => boolean = () => true): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect; cost: number } {
+  // Spoken line labels draw at weight 600. Measure that weight at the label's
+  // actual size; an eight-percent allowance on regular type could still run short.
+  const scale = bold ? atSizes(phone, () => fontSize("sub") / fontSize("small-b")) : 1;
+  const rows = words.split("\n"), extraH = (rows.length - 1) * LINE_H.sub;
+  const w = Math.max(...rows.map(s => measureAt(s, bold ? "small-b" : "sub", phone))) * scale + 6, h = 15 + extraH;
   const legs = pts.slice(1).map((q, i) => ({ a: pts[i], b: q, l: Math.hypot(q.x - pts[i].x, q.y - pts[i].y) })).sort((p, q) => q.l - p.l);
   const spots: { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect }[] = [];
   // beside the middle of the longest legs first, then points along them, then a little further off the line; the words
@@ -318,9 +320,9 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
   for (const off of [0, 12, 24]) for (const at of [0.5, 0.3, 0.7, 0.15, 0.85]) for (const g of legs.slice(0, 4)) {
     if (at !== 0.5 && g.l < w + 30) continue;
     const m = { x: g.a.x + (g.b.x - g.a.x) * at, y: g.a.y + (g.b.y - g.a.y) * at }, horiz = Math.abs(g.a.y - g.b.y) < Math.abs(g.a.x - g.b.x);
-    if (horiz) { spots.push({ x: m.x, y: m.y - 6 - off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y - 6 - off - 11 - Q, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x, y: m.y + 15 + off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y + 4 + off - Q, w: w + 2 * P, h: h + 2 * Q } }); }
+    if (horiz) { spots.push({ x: m.x, y: m.y - 6 - off - extraH, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y - 6 - off - 11 - Q - extraH, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x, y: m.y + 15 + off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y + 4 + off - Q, w: w + 2 * P, h: h + 2 * Q } }); }
     // pass 20 (C2): the words sit in the middle of their pill (they had 6 px on the line's side and 12 on the other)
-    else { spots.push({ x: m.x + 5 + off + w / 2 + P, y: m.y + 4, anchor: "middle", box: { x: m.x + 5 + off, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - 5 - off - w / 2 - P, y: m.y + 4, anchor: "middle", box: { x: m.x - 5 - off - w - 2 * P, y: m.y - 8 - Q, w: w + 2 * P, h: h + 2 * Q } }); }
+    else { spots.push({ x: m.x + 5 + off + w / 2 + P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x + 5 + off, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - 5 - off - w / 2 - P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x - 5 - off - w - 2 * P, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }); }
   }
   // then spots snapped just clear of a thing's edge near the middle of the longest leg (a short line between two things
   // inside a container: the words sit just under or over the two things, or beside them)
@@ -334,37 +336,55 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
         for (const top of [r.y + r.h + 1, r.y - BH - 1]) if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
       } else {
         if (r.y >= m.y + BH / 2 || r.y + r.h <= m.y - BH / 2) continue;
-        for (const left of [r.x + r.w + 1, r.x - BW - 1]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4, anchor: "middle", box: { x: left, y: m.y - 8 - Q, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
+        for (const left of [r.x + r.w + 1, r.x - BW - 1]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: left, y: m.y - 8 - Q - extraH / 2, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
       }
     }
     snaps.sort((p, q) => p.d - q.d);
     for (const x of snaps) spots.push(x.s);
   }
   const out = (b: Rect) => (bound && (b.x < bound.x || b.y < bound.y || b.x + b.w > bound.x + bound.w || b.y + b.h > bound.y + bound.h) ? 5 : 0);
+  // pass 21 (place): only a container (`open`) holds words that sit wholly inside it; a thing that is not one is in the way (the
+  // recipient, a person whose box held the whole "deliver" pill, had the pill on its head)
   // a container the words sit wholly inside is not in the way; a thing, a word or a chip they touch is
   // a big rect (a container) the words only cross the border of costs less than words or a thing they cover
   // pass 20 (C3): a line through the pill costs more than a word it touches (a snap beside a box could land on the line
   // itself: the service mesh's "retry: 2" on its own line, once the line's last leg moved for a straight head)
   const crossed = (b: Rect) => lines.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x + 1 && x < b.x + b.w - 1 && y > b.y + 1 && y < b.y + b.h - 1) return true; } return false; }));
-  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !within(r, b) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) ? 4 : 0);
+  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) ? 4 : 0);
   let best = spots[0], bh = Infinity;
   for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
   // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
   // within 36 px of it (at most 900 tried); the clearest wins, then the nearest the line (pods-nodes' "GET /cart" on a phone
   // has a clean spot beside the lower turn)
-  if (bh > 0 && best && pts.length > 1) {
+  // pass 21 (mesh): then a ring 72 px wide when the 36 px one has no clear spot either (the service mesh's "encrypted" on its
+  // 18 px line between the orders pod and node 1's card: the nearest clear room is past the node's edge, 60 px off; it sat on
+  // the card's name)
+  for (const RING of [36, 72]) if (bh > 0 && best && pts.length > 1) {
     const BW = best.box.w, BH = best.box.h, xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-    const x0 = Math.min(...xs) - BW - 36, x1 = Math.max(...xs) + 36, y0 = Math.min(...ys) - BH - 36, y1 = Math.max(...ys) + 36;
+    const x0 = Math.min(...xs) - BW - RING, x1 = Math.max(...xs) + RING, y0 = Math.min(...ys) - BH - RING, y1 = Math.max(...ys) + RING;
     const step = Math.max(6, Math.sqrt(((x1 - x0) * (y1 - y0)) / 900));
     const samples: Pt[] = []; for (let j = 1; j < pts.length; j++) { const a = pts[j - 1], q = pts[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 4)); for (let u = 0; u <= n; u++) samples.push({ x: a.x + ((q.x - a.x) * u) / n, y: a.y + ((q.y - a.y) * u) / n }); }
     const near = (b: Rect) => Math.min(...samples.map((p) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h))));
     let bd = near(best.box); const start = bh;
     for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
-      const box = { x, y, w: BW, h: BH }, dd = near(box); if (dd > 36 || dd < 2) continue;
+      const box = { x, y, w: BW, h: BH }, dd = near(box); if (dd > RING || dd < 2) continue;
       const k = hits(box); if (k < bh || (k === bh && bh < start && dd < bd)) { bh = k; bd = dd; best = { x: x + BW / 2, y: y + Q + 11, anchor: "middle", box }; }
     }
   }
-  return best ?? { x: 0, y: 0, anchor: "middle", box: { x: 0, y: 0, w: 0, h: 0 } };
+  // pass 21 (place): still no clear spot: just outside the container that holds the whole line (beside it at the line's
+  // middle, then over or under it), when that is clear. "deliver" (van -> r, inside the road group) had no room between the
+  // load line and the group's edge once the semibold words were measured at their real width; it crossed the border
+  if (bh > 0 && best && pts.length > 1) {
+    const BW = best.box.w, BH = best.box.h, mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    for (const c of rects) {
+      if (!open(c) || !pts.every((p) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h)) continue;
+      const tries = [{ x: c.x + c.w + 4, y: my - BH / 2 }, { x: c.x - 4 - BW, y: my - BH / 2 }, { x: mx - BW / 2, y: c.y - BH - 4 }, { x: mx - BW / 2, y: c.y + c.h + 4 }]
+        .map((q, i) => ({ q, d: i < 2 ? Math.abs(q.x + BW / 2 - mx) : 1e6 + Math.abs(q.y + BH / 2 - my) })).sort((a, b) => a.d - b.d).map((t) => t.q); // beside first (the nearer side), level with the line
+      for (const q of tries) { const box = { x: q.x, y: q.y, w: BW, h: BH }, k = hits(box); if (k < bh) { bh = k; best = { x: q.x + BW / 2, y: q.y + (best.y - best.box.y), anchor: "middle", box }; } if (!bh) break; }
+      if (!bh) break;
+    }
+  }
+  return best ? { ...best, cost: bh } : { x: 0, y: 0, anchor: "middle", box: { x: 0, y: 0, w: 0, h: 0 }, cost: Infinity };
 }
 
 // ------------------------------------------------------------------ drawing one primitive
@@ -495,6 +515,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const tipOf = (p: Prim): string | undefined => { if (p.k !== "text" || !p.id || !p.key.endsWith(":title") || !/…$/.test(p.lines[p.lines.length - 1] ?? "")) return undefined; return m.things[p.id]?.title || undefined; };
   const rects = plan.rects(to);
   const things = Object.values(rects);
+  // pass 21 (place): the containers (a group, a card that holds cards): words may sit wholly inside one; any other thing is in the way
+  const holds = new Set(Object.entries(rects).flatMap(([id, r]) => (m.things[id]?.container ? [r] : []))), open = (r: Rect) => holds.has(r);
   const beats = Math.max(1, mo?.beats ?? 1);
   const local = (beat: number) => clamp01(t * beats - beat);
   const paths = new Map<string, Prim & { k: "path" }>(); for (const p of B) if (p.k === "path") paths.set(p.key, p);
@@ -511,10 +533,23 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
-    const s = labelSpot(curvePoints(p.d), words, [...things, ...wordBoxes, ...placedLabels], plan.phone, bound, drawnLines, said.has(rel.id)), hot = said.has(rel.id);
+    const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
+    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open);
+    // Keep a clear one-line label as it was. If the semibold words cannot fit
+    // beside their line, try two lines before accepting an overlap with a node.
+    if (hot && s.cost > 0) {
+      const parts = words.split(/\s+/);
+      for (const split of new Set([Math.floor(parts.length / 2), Math.ceil(parts.length / 2)])) {
+        if (!split || split === parts.length) continue;
+        const ls = [parts.slice(0, split).join(" "), parts.slice(split).join(" ")];
+        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open);
+        if (q.cost < s.cost) { s = q; rows = ls; }
+        if (s.cost === 0) break;
+      }
+    }
     placedLabels.push(s.box);
     const o = hot && forward ? ease(clamp01((t - 0.3) / 0.5)) : 1;
-    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{words}</text>;
+    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
     const n = hot ? pal((saidRole.get(rel.id) ?? rel.role) || null) : 0, b = s.box;
@@ -527,6 +562,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   }
   // events in motion: a dot along the line, a lost one (a cross, a fade), a stream; speech
   const fx: React.ReactNode[] = [];
+  const speechBoxes: Rect[] = [];
   const whole = wholeOf(P), blockers = things;
   const words = [...wordBoxes, ...placedLabels];
   // pass 19: the lines of this frame as points, so a say's bubble can keep off them (it is opaque: a line under it looks cut)
@@ -563,23 +599,49 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       // the words on one line (two when long), else wrapped narrower when that finds a free spot the wide one does not
       const said = plainOf(e.words), forms = [said.length > 34 ? splitWords(said, 30) : [said]];
       if (said.length > 12) forms.push(splitWords(said, Math.ceil(said.length / 2) + 2));
+      // pass 21 (mesh): and in three lines, narrower still (a phone's "retries twice on failure" fits past node 1's edge only so)
+      if (said.length > 20) forms.push(splitWords(said, Math.ceil(said.length / 3) + 2));
       let lines = forms[0], w = 0, h = 0, bx = 0, by = 0, bestAll = Infinity;
       for (const ls of forms) {
-      w = Math.max(...ls.map((l) => measureAt(l, "sub", plan.phone))) + 16; h = ls.length * LINE_H.sub + 10;
+      w = Math.ceil(Math.max(...ls.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = ls.length * LINE_H.sub + 10;
       // the side the author asked for first, then above, right, below, left; above and below may slide along the thing; the
       // first that covers no thing and no word (else the one that covers least)
       const spot = (sd: string) => { const [side, sh] = sd.split(":"), dx = (+sh || 0) * w; return side === "right" ? { x: r.x + r.w + 10, y: r.y + r.h / 2 - h / 2 } : side === "left" ? { x: r.x - 10 - w, y: r.y + r.h / 2 - h / 2 } : side === "below" ? { x: r.x + r.w / 2 - w / 2 + dx, y: r.y + r.h + 10 } : { x: r.x + r.w / 2 - w / 2 + dx, y: r.y - h - 10 }; };
       const base = ["above", "right", "below", "left"], first = e.side ? [e.side] : [];
       const sides = [...first, ...base.filter((x) => x !== e.side), ...[0.15, -0.15, 0.3, -0.3, 0.45, -0.45].flatMap((d) => [`above:${d}`, `below:${d}`])];
-      const cost = (q: { x: number; y: number }) => { const b = { x: q.x, y: q.y, w, h }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !within(x, r) && !within(x, b) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
+      // pass 21 (place): a container is excused only when it holds the whole bubble; its border crossed (the van's "ready" on the
+      // road group's edge: the thing's own holder was left out whole) costs as any big thing's does
+      const cost = (q: { x: number; y: number }) => { const b = { x: q.x, y: q.y, w, h }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !(within(x, b) && open(x)) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
       let best = spot(sides[0]), bc = cost(best);
       for (const sd of sides.slice(1)) { if (bc === 0) break; const q = spot(sd), k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } }
-      if (bc < bestAll - 0.5) { bestAll = bc; lines = ls; bx = best.x; by = best.y; }
+      // pass 21 (place): then just outside each container that holds the thing (over, under, beside it): on a desktop the road
+      // group's van had a line under it and the group's border on every other side
+      for (const x of blockers) { if (bc === 0) break; if (x === r || !within(x, r) || !open(x)) continue;
+        for (const q of [{ x: r.x + r.w / 2 - w / 2, y: x.y - h - 6 }, { x: r.x + r.w / 2 - w / 2, y: x.y + x.h + 6 }, { x: x.x + x.w + 8, y: r.y + r.h / 2 - h / 2 }, { x: x.x - 8 - w, y: r.y + r.h / 2 - h / 2 }]) { const k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } } }
+      // pass 21 (mesh): when no side is clear, a wider ring: every spot on a 6 px grid whose bubble is within 60 px of the thing;
+      // the clearest wins, then the nearest. On a phone a say by a thing deep in a pod in a node had no clear side (the pod's
+      // and the node's borders all round it) though the room just past the node was free
+      if (bc > 0) {
+        const gap = (q: { x: number; y: number }) => Math.hypot(Math.max(r.x - (q.x + w), 0, q.x - (r.x + r.w)), Math.max(r.y - (q.y + h), 0, q.y - (r.y + r.h)));
+        let bd = gap(best);
+        // (round 2: and every spot flush against an outline or the view's edge: a 6 px grid stepped over a gap one bubble wide,
+        // 66 px beside node 1 for a 65 px bubble on a 327 px phone)
+        const grid = (lo: number, hi: number, size: number, edges: number[]) => [...new Set([...Array.from({ length: Math.floor((hi - lo) / 6) + 1 }, (_, i) => lo + i * 6), ...edges.flatMap((v) => [v + 2, v - size - 2]).filter((v) => v >= lo && v <= hi)])];
+        const ys = grid(r.y - h - 60, r.y + r.h + 60, h, [bound.y - 2, bound.y + bound.h + 2, ...blockers.flatMap((o) => [o.y, o.y + o.h])]);
+        const xs = grid(r.x - w - 60, r.x + r.w + 60, w, [bound.x - 2, bound.x + bound.w + 2, ...blockers.flatMap((o) => [o.x, o.x + o.w])]);
+        for (const y of ys) for (const x of xs) {
+          const q = { x, y }, d = gap(q); if (d > 60 || d < 4) continue;
+          const k2 = cost(q); if (k2 < bc - 0.05 || (Math.abs(k2 - bc) <= 0.05 && d < bd)) { bc = k2; best = q; bd = d; }
+        }
+      }
+      // (pass 21: a clear spot always beats one that is not, however small the difference in cost)
+      if (bc < bestAll - 0.5 || (bc === 0 && bestAll > 0)) { bestAll = bc; lines = ls; bx = best.x; by = best.y; }
       if (bestAll === 0) break;
       }
-      w = Math.max(...lines.map((l) => measureAt(l, "sub", plan.phone))) + 16; h = lines.length * LINE_H.sub + 10;
+      w = Math.ceil(Math.max(...lines.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = lines.length * LINE_H.sub + 10;
       const runs = runsOfLines(e.words, lines);
       const o = forward ? ease(clamp01((local(e.beat) - 0.2) / 0.5)) : 1, n = pal(e.role ?? roleOf(e.id));
+      speechBoxes.push({ x: bx, y: by, w, h });
       fx.push(
         <g key={`say${i}`} data-key={`say:${e.id}`} {...atomsOf({ opacity: o < 1 ? o : undefined }, "eng-say")}>
           <rect x={q2(bx)} y={q2(by)} width={q2(w)} height={q2(h)} rx={8} {...atomsOf({ fill: "var(--surface)", stroke: n ? lineOf(n) : "var(--line-2)", strokeWidth: 1.2 })} />
@@ -594,6 +656,22 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const f = (n: number) => Math.round(n * 100) / 100;
   // each edge with more of the scene beyond it is shaded, with a small arrow (SPEC 6.8)
   const gid = "eng-sh-" + plan.width, sw = cam.w * 0.045, more = { l: cam.x > whole.x + 2, r: cam.x + cam.w < whole.x + whole.w - 2, t: cam.y > whole.y + 2, b: cam.y + cam.h < whole.y + whole.h - 2 };
+  const hintWords: Rect[] = [];
+  if (!fitted && (more.l || more.r)) {
+    hintWords.push(...placedLabels, ...speechBoxes);
+    for (const d of drawn) if (d.o > .02) {
+      if (d.p.k === "text") {
+        const p = d.p, b = textBox(p, plan.phone), w = Math.max(b.w, ...p.lines.map(l => poppinsAt(l, p.font, plan.phone)));
+        hintWords.push({ ...b, x: p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, w });
+      } else if (d.p.k === "chip") {
+        const p = d.p;
+        hintWords.push({ x: p.x, y: p.y, w: atSizes(plan.phone, () => chipW(p.words)), h: CHIP_H });
+      }
+    }
+  }
+  const leftX = cam.x + sw * .55, rightX = cam.x + cam.w - sw * .55;
+  const leftY = !fitted && more.l ? edgeHintY(cam, leftX - 6, leftX, hintWords) : null;
+  const rightY = !fitted && more.r ? edgeHintY(cam, rightX, rightX + 6, hintWords) : null;
   const shade = fitted ? null : (
     <g aria-hidden="true" {...atomsOf({ pointerEvents: "none" }, "eng-edges")}>
       <defs>{(["l", "r", "t", "b"] as const).map((s) => <linearGradient key={s} id={`${gid}-${s}`} x1={s === "r" ? 1 : 0} x2={s === "l" ? 1 : 0} y1={s === "b" ? 1 : 0} y2={s === "t" ? 1 : 0}><stop offset="0" {...atomsOf({ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0.95 })} /><stop offset="1" {...atomsOf({ stopColor: "var(--lk-canvas, var(--surface))", stopOpacity: 0 })} /></linearGradient>)}</defs>
@@ -601,8 +679,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       {more.r && <rect x={cam.x + cam.w - sw} y={cam.y} width={sw} height={cam.h} fill={`url(#${gid}-r)`} />}
       {more.t && <rect x={cam.x} y={cam.y} width={cam.w} height={sw} fill={`url(#${gid}-t)`} />}
       {more.b && <rect x={cam.x} y={cam.y + cam.h - sw} width={cam.w} height={sw} fill={`url(#${gid}-b)`} />}
-      {more.l && <path d={`M${cam.x + sw * 0.55} ${cam.y + cam.h / 2 - 6}l-6 6 6 6`} {...atomsOf(MORE)} />}
-      {more.r && <path d={`M${cam.x + cam.w - sw * 0.55} ${cam.y + cam.h / 2 - 6}l6 6-6 6`} {...atomsOf(MORE)} />}
+      {leftY !== null && <path d={`M${leftX} ${leftY - 6}l-6 6 6 6`} {...atomsOf(MORE)} />}
+      {rightY !== null && <path d={`M${rightX} ${rightY - 6}l6 6-6 6`} {...atomsOf(MORE)} />}
     </g>
   );
   // eng-polish (v0.7.0 149ccb8): a container whose heading the view cuts keeps it just inside the view's edge, in its container, off every word and thing
@@ -652,6 +730,25 @@ const overlapR = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y
 export function textBox(q: Prim & { k: "text" }, phone: boolean): Rect {
   const w = Math.max(0, ...q.lines.map((l) => measureAt(l, q.font, phone))), pitch = LINE_H[q.font] ?? 16, top = q.y - pitch + 4;
   return { x: q.anchor === "middle" ? q.x - w / 2 : q.anchor === "end" ? q.x - w : q.x, y: top, w, h: q.lines.length * pitch };
+}
+/** Keep the viewport's hint at the middle unless words occupy that edge. Search
+ * the free vertical gaps; if none fits, the edge fade still signals more content. */
+function edgeHintY(cam: Rect, left: number, right: number, words: Rect[]): number | null {
+  const lo = cam.y + 10, hi = cam.y + cam.h - 10, middle = (lo + hi) / 2;
+  if (hi < lo) return null;
+  // Six pixels around words, seven for the chevron's half height and stroke.
+  const intervals = words.filter(b => left - 7 < b.x + b.w && right + 7 > b.x)
+    .map(b => [Math.max(lo, b.y - 13), Math.min(hi, b.y + b.h + 13)])
+    .filter(([a, b]) => a <= b).sort((a, b) => a[0] - b[0]);
+  let start = lo, best: number | null = null, distance = Infinity;
+  const gap = (a: number, b: number) => {
+    if (a > b) return;
+    const y = Math.max(a, Math.min(middle, b)), d = Math.abs(y - middle);
+    if (d < distance) { distance = d; best = y; }
+  };
+  for (const [a, b] of intervals) { gap(start, a - 1); start = Math.max(start, b + 1); }
+  gap(start, hi);
+  return best;
 }
 function splitWords(s: string, n: number): string[] { const out: string[] = []; let cur = ""; for (const w of s.split(" ")) { if (cur && (cur + " " + w).length > n) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; } if (cur) out.push(cur); return out; }
 

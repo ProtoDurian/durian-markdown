@@ -1426,7 +1426,9 @@ function around(a: Rect, w: number, h: number, sides: ("up" | "down" | "left" | 
 // keep: the size each thing has at its largest in the story (by kind and id): a thing keeps one size for the whole story
 // attrs.room: the widest connector or arrow label of the story, so a graph leaves room for it between its layers
 // heads: where each container's heading sits along its top (0 left, 1 right), chosen for the story so no line crosses it
-export function layoutState(s: State, attrs: { layout: string; dir: string; loose?: boolean; fit?: number; entered?: boolean; apart?: boolean; size?: string; fill?: string; room?: number; narrow?: boolean; view?: string; only3d?: boolean; phone?: boolean }, story: [string, string][] = [], keep: Map<string, [number, number]> = new Map(), heads: Map<string, number> | null = null): Frame {
+/** pass 21: the room under a row a line passes below (see skips in layoutState) */
+const ROW_PASS = 30; // a 20 px straight end each side, a 10 px corner and a few px clear of the outline
+export function layoutState(s: State, attrs: { passes?: [string, string][]; layout: string; dir: string; loose?: boolean; fit?: number; entered?: boolean; apart?: boolean; size?: string; fill?: string; room?: number; narrow?: boolean; view?: string; only3d?: boolean; phone?: boolean }, story: [string, string][] = [], keep: Map<string, [number, number]> = new Map(), heads: Map<string, number> | null = null): Frame {
   // a story link to a thing that is not here now goes to its kept slot, so a graph places the slot where the thing goes
   const slotOf = new Map<string, string>();
   for (const e of Object.values(s.ents)) if (e.ghost && !s.ents[e.ghost] && !slotOf.has(e.ghost)) slotOf.set(e.ghost, e.id);
@@ -1493,7 +1495,11 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
     const idx = e.kind === "array" ? 16 : 0;
     const lead = e.kind === "bucket" ? 34 : 0;
     head.set(id, hh);
-    const [w, h] = kept(e, Math.max(iw + 2 * pad + lead, hh ? (headW(e.label, z) + 2 * z.pad + 6) * (attrs.entered && e.kind === "group" ? 2 : 1) : 0, e.kind === "bucket" ? 120 : 40), Math.max(Math.max(ih, e.kind === "bucket" ? 32 : 0) + 2 * pad + hh + idx, 40));
+    // pass 21 (mesh): a row of things with a send between two that are not neighbours (kube-proxy's conntrack -> veth, past
+    // "rules") keeps room under the things for the line to pass below its middle ones; with only its padding there the
+    // line ran straight through the thing between
+    const under = lay0 === "row" && e.kind === "group" && skips(kids) ? ROW_PASS : 0;
+    const [w, h] = kept(e, Math.max(iw + 2 * pad + lead, hh ? (headW(e.label, z) + 2 * z.pad + 6) * (attrs.entered && e.kind === "group" ? 2 : 1) : 0, e.kind === "bucket" ? 120 : 40), Math.max(Math.max(ih, e.kind === "bucket" ? 32 : 0) + 2 * pad + hh + idx + under, 40));
     // what it holds sits in the padded inner box: a row from the left (so a thing that moves between floors keeps its
     // shaft), any other layout centred
     const ox = pad + lead + (e.kind === "queue" && lay0 === "row" ? Math.max(0, w - 2 * pad - lead - iw) : rowLike(e) ? 0 : Math.max(0, (w - 2 * pad - lead - iw) / 2));
@@ -1519,6 +1525,9 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
   };
   // two of these things are joined by a line (between them, or between anything inside them)
   const joined = (kids: string[]) => { if (kids.length < 2) return false; work(kids.length * 4 + links.length * 4); const names = new Map(kids.flatMap((k) => [[k, k], [s.ents[k]?.ghost ?? k, k]] as [string, string][])); const own = (id: string) => { for (let x: string | null = id, n = 0; x && n < 64; x = s.ents[x]?.parent ?? null, n++) if (names.has(x)) return names.get(x)!; return null; }; return links.some(([a, b]) => { const p = own(a), q = own(b); return !!p && !!q && p !== q; }); };
+  /** a step's send between two of these things (or what they hold) that are not side by side (a lasting line is routed with
+   *  the layout's own room: the graph router takes it round; a send is routed late, in the room that is left) */
+  const skips = (kids: string[]) => { if (kids.length < 3) return false; work(kids.length * 4 + (attrs.passes?.length ?? 0) * 4); const at = new Map(kids.map((k, i) => [k, i] as [string, number])); const own = (id: string) => { for (let x: string | null = id, n = 0; x && n < 64; x = s.ents[x]?.parent ?? null, n++) if (at.has(x)) return at.get(x)!; return -1; }; return (attrs.passes ?? []).some(([a, b]) => { const p = own(a), q = own(b); return p >= 0 && q >= 0 && Math.abs(p - q) >= 2; }); };
   const gapOf = (kind: string, z: SizeTok) => (kind === "array" ? 4 : kind === "list" ? LINK_GAP : kind === "bucket" ? LINK_GAP : kind === "stack" ? 4 : kind === "queue" ? 6 : kind === "table" ? 0 : z.gap);
   const place = (owner: string | null, kids: string[], layout: string, dir: string, cols: number, gap: number, z: SizeTok): [number, number] => {
     const sz = kids.map((k) => measure(k));
@@ -2460,6 +2469,8 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
   const r = play(scene);
   errors.push(...r.errors);
   const story: [string, string][] = [];
+  // pass 21 (mesh): the steps' sends too, for the room a row keeps under it for a line past its middle (layoutState skips)
+  const passes: [string, string][] = scene.steps.flatMap((x) => x.ops).flatMap((o) => (o.op === "send" ? o.path.slice(1).map((b, i) => [o.path[i], b] as [string, string]) : []));
   for (const st of r.states) { work(1 + st.conns.length * (1 + story.length)); for (const c of st.conns) if (!story.some(([a, b]) => a === c.from && b === c.to)) story.push([c.from, c.to]); }
   // one size per thing for the whole story: lay out every step, keep each thing's largest size, lay out again until
   // nothing grows (a lift that fills with people, or moves to another floor, keeps its size; so does its floor)
@@ -2474,7 +2485,7 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
   let slotted = keepSlots(seq);
   const grow = () => {
     for (let pass = 0; pass < 6; pass++) {
-      frames = slotted.map((st) => layoutState(st, { ...scene.attrs, room }, story, keep));
+      frames = slotted.map((st) => layoutState(st, { ...scene.attrs, room, passes }, story, keep));
       let grew = false;
       const next = new Map(keep);
       for (const f of frames) for (const b of f.boxes) {
@@ -2523,7 +2534,7 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
     }
     if (best) heads.set(id, best);
   }
-  frames = deco(mainOf(slotted.map((st) => layoutState(st, { ...scene.attrs, room }, story, keep, heads))));
+  frames = deco(mainOf(slotted.map((st) => layoutState(st, { ...scene.attrs, room, passes }, story, keep, heads))));
   // one stage size for every step, so the buttons never move: the shape of everything the story ever shows
   const all = union([...frames, ...beatFrames.flat()].map((f) => f.bounds));
   // a scene with layers, or one that opens in 3D, gets a taller stage (at most 1.5 wide per unit of height): in 3D its layers stack upward

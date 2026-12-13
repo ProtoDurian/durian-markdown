@@ -41,11 +41,9 @@ test("a say's bubble keeps off the lines of its frame where a free place exists"
   // (the service-mesh queue's w1 at 700, the database region's db1 at 356) and no free place is near
   // round 2, at the common widths: the same two by scene and say, at more widths, and the layers' box1 on a 300 px phone
   // (its say stands by the card its line runs into, with no free place near)
-  expect([...new Set(rows.map((r) => r.replace(/ w\d+ k\d+/, "")))].sort()).toEqual([
-    "format/60-animation-by-a-new-author-a-queue-with-workers#1 say w1: q-&gt;w1",
-    "format/64-3d-the-stateless-replay-system-in-layers#1 say box1: img-&gt;coord",
-    "format/70-3d-a-database-in-three-regions#1 say db1: db1-&gt;db2",
-  ]);
+  // pass 21 (mesh): none left. When no side of the thing is clear, the bubble now tries every spot within 60 px of it (and a
+  // three-line form): those three found a free place a little further off
+  expect([...new Set(rows.map((r) => r.replace(/ w\d+ k\d+/, "")))].sort()).toEqual([]);
 }, 600000);
 
 afterAll(() => beginDocument());

@@ -26,15 +26,17 @@ test("finishing a two-headed render route preserves a straight approach at both 
   expect(headOf(p.d)!.tip).toEqual(old.tip); expect(headOf(p.d, true)!.tip).toEqual(back.tip);
 });
 
+// pass 21: a short last leg now keeps 10 px straight by itself (its corner is tighter), so the barrier sits 5 px further
+// out: room for more than 10 px but less than 20 (at 75 the only gain was a jog for 9 px; now no jog is worth it there)
 test("a blocked approach uses the extra room that fits even when 20 px cannot fit", () => {
   const a = { x: 82, y: -23, w: 10, h: 20 }, b = { x: 103, y: 90, w: 10, h: 20 };
   const p: Extract<Prim, { k: "path" }> = { k: "path", key: "rel:a->b", role: null, arrow: "end", d: roundedPath([{ x: 87, y: 0 }, { x: 87, y: 100 }, { x: 100, y: 100 }]) };
-  const barrier: Prim = { k: "path", key: "barrier", role: null, d: "M75 70L75 130" };
+  const barrier: Prim = { k: "path", key: "barrier", role: null, d: "M70 70L70 130" };
   const old = headOf(p.d)!;
   finishHeads([p, barrier], [{ key: p.key, a, b }], false);
   const head = headOf(p.d)!;
   expect(head.run).toBeGreaterThan(old.run + 0.5);
   expect(head.run).toBeLessThan(20);
   expect(head.tip).toEqual(old.tip);
-  expect(through(pathPts(p.d), { x: 74, y: 70, w: 2, h: 60 }, 0)).toBe(false);
+  expect(through(pathPts(p.d), { x: 69, y: 70, w: 2, h: 60 }, 0)).toBe(false);
 });

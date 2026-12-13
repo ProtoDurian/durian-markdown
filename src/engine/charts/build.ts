@@ -16,7 +16,7 @@ export const XY_NAMES: string[] = ["bar", "line", "area", "scatter", "bubble", "
 export const isKindsChart = (k: string): boolean => KIND_NAMES.includes(k as ChartKind);
 
 /** `h` (when set): the height the chart needs, more than `rect.h` (a legend that grows the chart, so the plot keeps its size) */
-export function buildChart(spec: ChartSpec, values: number[][], rect: Rect, ctx: BuildCtx): { prims: Prim[]; marks: PMark[]; h?: number; tagRows?: number } {
+export function buildChart(spec: ChartSpec, values: number[][], rect: Rect, ctx: BuildCtx): { prims: Prim[]; marks: PMark[]; h?: number; tagRows?: number; fit?: boolean } {
   // B25: a chart whose layers are all ported draws through the core (core/build.ts); the rest below, unchanged
   const viaCore = coreBuild(spec, values, rect, ctx);
   if (viaCore) return viaCore;

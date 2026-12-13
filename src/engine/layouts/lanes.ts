@@ -13,7 +13,7 @@ import type { Id, LayoutCtx, LayoutInput, LayoutPlugin, Model, Placed, Prim, Rec
 import { idOfBox, isWire, itemPrims, pathD, shownAt } from "./lanes/items";
 import { cardGeos, cardItems, cardPrims, pillRect } from "./lanes/cards";
 import { cardSteps } from "./lanes/words";
-import { chipsOffLines, chipsOffTitles, chipsToKey, keyAt, saysOffLines, tagSlider } from "./lanes/chips"; // render2, pass 19
+import { chipsOffLines, chipsOffTitles, chipsToKey, keyAt, moreOffLines, saysOffLines, tagSlider } from "./lanes/chips"; // render2, pass 19, pass 21
 import { wiresApart } from "./lanes/wires-apart"; // pass 19
 import { straightHeads } from "./lanes/heads"; // pass 20
 import { stageRoles, stageSrcOf } from "./lanes/stage-src";
@@ -101,7 +101,7 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
   const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem); // a lanes scene inside another layout lays out at the width its parent gives it
   const last0 = Math.max(1, input.states.length - 1);
-  const items = chipsToKey(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say
+  const items = chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   const known = new Set(Object.keys(model.things));
   // the stage draws a line to or from a card inside a card at the card that holds it, and names it by the holders
   const top = (id: Id): Id => { let t = id; for (let i = 0; i < 8; i++) { const p = model.things[t]?.parent; if (!p) break; t = p; } return t; };

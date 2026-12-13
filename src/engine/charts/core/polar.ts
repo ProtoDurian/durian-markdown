@@ -30,6 +30,12 @@ export const buildPolar: CoordBuild = (model, rect, ctx0) => {
   while (out.stuck > 0 && rows < anns.length) { /* (pass 20 ANNOT: a pie's or a ring's point tag too) */ rows = Math.min(anns.length, rows + out.stuck); out = drawPolar(rows); }
   for (let r = rows - 1; r >= 0; r--) { const o2 = drawPolar(r); if (o2.stuck > out.stuck) break; out = o2; rows = r; } // pass 20 ANNOT: no empty rows
   if (ctx0.keepH !== undefined && ctx0.keepH > out.h + 0.5) { rows += (ctx0.keepH - out.h) / ANN_ROW; out = drawPolar(rows); }
+  // pass 21: a phone's radar is as tall as it is wide, so its own height left a blank band under its legend (up to 120 px): it is drawn as tall
+  // as what it draws (its tags' rows, the radar, its legend), no taller (not a stepped one: its steps keep one height)
+  if (radar && ctx0.phone && ctx0.keepH === undefined) {
+    const bottom = Math.max(...out.prims.map((q) => { const b = primBox(q, ctx); return b ? b.y + b.h : -Infinity; }));
+    if (Number.isFinite(bottom) && Math.ceil(bottom - rect.y + 8) < out.h) return { prims: out.prims, marks: out.marks, h: Math.ceil(bottom - rect.y + 8), fit: true, ...(rows ? { tagRows: rows } : {}) };
+  }
   return { prims: out.prims, marks: out.marks, ...(out.h > rect.h ? { h: out.h } : {}), ...(rows ? { tagRows: rows } : {}) };
 
   function drawPolar(rows: number): { prims: Prim[]; marks: Mark[]; h: number; stuck: number } {

@@ -25,7 +25,17 @@ export function headCandidates(points: Point[], radius: number): Point[][] {
     return out;
   }
   if (pts.length < 4) return [];
-  const n = pts.length, a = pts[n - 4], b = pts[n - 3], c = pts[n - 2], q = pts[n - 1];
+  const n = pts.length, a = pts[n - 4], b = pts[n - 3], q = pts[n - 1];
+  // pass 21 (still architecture orders -> events): a free-space way ends on its grid's nearest line, up to 2 px off the
+  // port's own line, so the last leg ran slanted into the head. Square it: the last corner moves along its upright leg
+  // onto the port's line (the leg before it only gets longer or shorter, and stays upright).
+  let c = pts[n - 2];
+  const sx = Math.abs(q.x - c.x), sy = Math.abs(q.y - c.y);
+  if (Math.min(sx, sy) > 0.01 && Math.min(sx, sy) <= 2) {
+    if (sx > sy && Math.abs(b.x - c.x) < 0.01) c = { x: c.x, y: q.y };
+    else if (sy > sx && Math.abs(b.y - c.y) < 0.01) c = { x: q.x, y: c.y };
+    pts[n - 2] = c;
+  }
   const last = Math.hypot(q.x - c.x, q.y - c.y), prior = Math.hypot(b.x - a.x, b.y - a.y);
   if (!last || !prior || last >= HEAD_RUN + radius) return [];
   const ux = (c.x - q.x) / last, uy = (c.y - q.y) / last;

@@ -96,7 +96,7 @@ function along(p: Pt, p2: Pt, q: Pt, q2: Pt, apart = 6): number {
 }
 const len = (pts: Pt[]) => pts.slice(1).reduce((a, q, i) => a + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0);
 
-function score(pts: Pt[], obst: Rect[], others: Pt[][]): { score: number; hard: number } {
+function scoreOf(pts: Pt[], obst: Rect[], others: Pt[][]): { score: number; hard: number } {
   let hard = 0, soft = 0;
   for (let i = 1; i < pts.length; i++) for (const o of obst) if (segHits(pts[i - 1], pts[i], o)) hard++;
   for (const ln of others) {
@@ -215,7 +215,9 @@ function simplify(pts: Pt[]): Pt[] {
 }
 
 // ------------------------------------------------------------------ the path
-/** a polyline with rounded corners, as absolute M, L and Q commands */
+/** a polyline with rounded corners, as absolute M, L and Q commands. The last corner leaves 10 px of the last leg straight
+ * (pass 21, as core/route.ts roundPts): with PORT_GAP that is 13 px into the head, not the head alone (7 + 3 before; the
+ * colour families' c2 -> van 2 on a phone) */
 export function roundedPath(pts: Pt[]): string {
   const f = (n: number) => +n.toFixed(1);
   if (pts.length < 2) return "M0 0";
@@ -223,7 +225,7 @@ export function roundedPath(pts: Pt[]): string {
   for (let i = 1; i < pts.length - 1; i++) {
     const p = pts[i - 1], c = pts[i], n = pts[i + 1];
     const l1 = Math.hypot(c.x - p.x, c.y - p.y), l2 = Math.hypot(n.x - c.x, n.y - c.y);
-    const r = Math.max(0, Math.min(RADIUS, (i === 1 ? l1 : l1 / 2) - 1, (i === pts.length - 2 ? l2 - 6 : l2 / 2) - 1));
+    const r = Math.max(0, Math.min(RADIUS, (i === 1 ? l1 : l1 / 2) - 1, (i === pts.length - 2 ? l2 - 9 : l2 / 2) - 1));
     const A = { x: c.x - ((c.x - p.x) / (l1 || 1)) * r, y: c.y - ((c.y - p.y) / (l1 || 1)) * r }, B = { x: c.x + ((n.x - c.x) / (l2 || 1)) * r, y: c.y + ((n.y - c.y) / (l2 || 1)) * r };
     d += `L${f(A.x)} ${f(A.y)}` + (r > 0.2 ? `Q${f(c.x)} ${f(c.y)} ${f(B.x)} ${f(B.y)}` : "");
   }
@@ -286,6 +288,9 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferH
     return roundedPath(deferHead ? pts : extendHead(pts, [...obst, a], others));
   }
   const gaps = gapsBetween(a, b, obst);
+  // pass 21 (mesh): a way that runs through one of its own ends is blocked (kube-proxy's conntrack -> veth, once its row had
+  // room under it, went down, along and up through veth to the port on its top: its ends were never in the way)
+  const score = (pts: Pt[], o: Rect[], ln: Pt[][]) => { const sc = scoreOf(pts, o, ln); return pts.slice(1).some((q, i) => segHits(pts[i], q, a, -1) || segHits(pts[i], q, b, -1)) ? { score: sc.score + 1000, hard: sc.hard + 1 } : sc; };
   let best: { pts: Pt[]; score: number; hard: number } | null = null;
   // two things one above the other (or side by side) that share a span: a straight line in that span, clear of the lines
   // already there (a pair of lines both ways between two things runs as two parallel lines, never a crossing jog)
@@ -314,7 +319,7 @@ function headRun(p: Pt[]): number {
   const n = p.length, q = p[n - 1], c = p[n - 2];
   if (n < 3) return Math.hypot(q.x - c.x, q.y - c.y);
   const b = p[n - 3], l1 = Math.hypot(c.x - b.x, c.y - b.y), l2 = Math.hypot(q.x - c.x, q.y - c.y);
-  return l2 - Math.max(0, Math.min(RADIUS, (n === 3 ? l1 : l1 / 2) - 1, l2 - 7));
+  return l2 - Math.max(0, Math.min(RADIUS, (n === 3 ? l1 : l1 / 2) - 1, l2 - 10));
 }
 function extendHead(pts: Pt[], shapes: Rect[], others: Pt[][], find = false, startNeed = 0): Pt[] {
   const oldRun = headRun(pts); if (oldRun >= 20 - 0.01 || pts.length < 3) return pts;

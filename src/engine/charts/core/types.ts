@@ -98,7 +98,8 @@ export type AnyFrame = CartesianFrame | PolarFrame | PartitionFrame | CalendarFr
 export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string } };
 /** `h`: the chart's height when it needs more than its rect (pfix: a legend that needs more room than 0.10.0's grows the chart instead of shrinking the plot) */
 /** `tagRows` (pass 19 TAGS): the rows of tags the chart opened above its plot for tags with no free spot */
-export interface Built { prims: Prim[]; marks: Mark[]; h?: number; tagRows?: number }
+/** `fit` (pass 21): `h` is the height the drawing fills, the page draws it that tall even when that is less than its own height (a phone radar) */
+export interface Built { prims: Prim[]; marks: Mark[]; h?: number; tagRows?: number; fit?: boolean }
 
 // ------------------------------------------------------------------ layers
 /** one layer as the chart's words give it (design 5a `layers:` or the old syntax, mapped by ./read.ts): which preset, which series

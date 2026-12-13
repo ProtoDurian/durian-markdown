@@ -51,6 +51,10 @@ function domMeasure(el: Element | null, phone: boolean): typeof measure | null {
 const reduced = (): boolean => typeof matchMedia === "function" && (matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector('[data-dh-motion="off"]'));
 
 /** the height of a chart that is not one of the eight kinds (it never depends on the width inside a phone or desktop class) */
+/** the height a chart is drawn: its own (0.10.0's), or more when its drawing needs more (a legend that grows); pass 21: exactly what the
+ *  drawing fills when it says so (`fit`: a phone's radar, as tall as it is wide, with no blank band under its legend) */
+export function chartH(own: number, built: { h?: number; fit?: boolean }): number { return built.fit && built.h ? built.h : Math.max(own, built.h ?? 0); }
+
 export function heightOf(spec: ChartSpec, d: any, narrow: boolean): number {
   const n = spec.x.length, ns = spec.series.length;
   if (spec.kind === "heatmap") return Math.max(narrow ? 200 : 220, 70 + ns * (narrow ? 34 : 40)) + 60;
@@ -125,7 +129,7 @@ export function ChartCanvas(p: CanvasProps) {
     catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
   }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
-  const H = Math.max(h, built.h ?? 0);
+  const H = chartH(h, built);
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);

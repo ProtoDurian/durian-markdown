@@ -8,7 +8,7 @@ import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { buildChart, isKindsChart, kindHeight } from "../../../src/engine/charts/build";
 import { chartFrom } from "../../../src/engine/charts/legacy";
 import { specOfView } from "../../../src/engine/charts/kinds";
-import { heightOf } from "../../../src/engine/charts/page";
+import { chartH, heightOf } from "../../../src/engine/charts/page";
 import { legendOpts } from "../../../src/core/chart-layers";
 import { parseChartKinds } from "../../../src/parts/chart-kinds/part";
 import { nearRect, polysOf, primBox, tagText } from "../../../src/engine/charts/xy/shared";
@@ -370,5 +370,38 @@ describe("round 7: a phone's pointers never cross or run along another annotatio
   // (landscape and desktop keep every pointer: they were better than the preview)
   for (const w of [640, 1280]) test(`bar (chart1) at ${w} keeps its pointers`, () => {
     expect(drawPage(FENCES["bar (chart1)"], w).filter((q) => q.k === "path" && /^ann:\d+:p$/.test(q.key) && /ca-hid/.test(q.cls ?? "")).map((q) => q.key)).toEqual([]);
+  });
+});
+
+// pass 21 (lane cheap): a tag in the rows above the plot keeps 4 px off the plot's top (the page drew Team target and Busy 2 px over the
+// Thu bar's top at 360 to 430: read as resting on it)
+describe("pass 21: a tag in the rows above the plot keeps clear of the bars that reach its top", () => {
+  for (const name of ["bar (chart1)", "candles with layers (chart1)"]) for (const w of [268, 281, 295, 315, 331, 640, 1280]) test(`${name} at ${w}`, () => {
+    const ps = drawPage(FENCES[name], w);
+    const marks = ps.filter((q) => (q.k === "rect" || q.k === "box") && !q.key.startsWith("ann:") && !/legend|key|grid/.test(q.key + (q.cls ?? "")) && q.rect.w > 0 && q.rect.h > 0) as Extract<Prim, { k: "rect" }>[];
+    setPhoneFont(w < 480);
+    try {
+      for (const c of ps.filter((q) => q.k === "chip" && /^ann:\d+:c$/.test(q.key))) {
+        const b = primBox(c, { measure: (t, f) => measure(t, f) * 1.25 })!;
+        const below = marks.filter((m) => m.rect.x < b.x + b.w && m.rect.x + m.rect.w > b.x && m.rect.y >= b.y + b.h - 0.5);
+        const gap = Math.min(99, ...below.map((m) => m.rect.y - (b.y + b.h)));
+        expect({ key: c.key, gap: gap >= 4 }).toEqual({ key: c.key, gap: true });
+      }
+    } finally { setPhoneFont(false); }
+  });
+});
+
+// pass 21 (lane cheap): a phone's radar is as tall as it is wide; drawn at the chart's own 300 px (and more for its tag rows) it left a blank
+// band under its legend, 90 px at 390 (the page only let a chart grow). It is drawn as tall as what it draws now; a desktop one is unchanged.
+describe("pass 21: a phone's radar has no blank band under its legend", () => {
+  for (const w of [268, 281, 295, 315, 331, 640, 1280]) test(`radar (chart1) at ${w}`, () => {
+    const d = Bun.YAML.parse(FENCES["radar (chart1)"]) as any, phone = w < 480, lg = chartFrom(d)!, m = (t: string, ft: any) => measure(t, ft) * 1.25;
+    setPhoneFont(phone);
+    try {
+      const own = heightOf(lg.spec, d, phone), b = buildChart(lg.spec, lg.values, { x: 0, y: 0, w, h: own }, { phone, look: "stage", measure: m } as any), H = chartH(own, b);
+      const bottom = Math.max(...b.prims.map((q) => { const r = primBox(q, { measure: m }); return r ? r.y + r.h : 0; }));
+      expect(bottom).toBeLessThanOrEqual(H); // (nothing cut)
+      if (phone) expect(H - bottom).toBeLessThanOrEqual(12); else expect(H).toBe(Math.max(own, b.h ?? 0));
+    } finally { setPhoneFont(false); }
   });
 });

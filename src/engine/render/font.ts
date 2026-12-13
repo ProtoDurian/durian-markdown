@@ -1,6 +1,6 @@
 // The stage measures words at the phone's sizes or the stage's own through a module flag (core/stage-core.ts setPhoneFont).
 // The renderer never leaves that flag changed: every measure here says which sizes it wants and puts the flag back.
-import { FONT, fontSize, measure, setPhoneFont, type Font } from "../../core/stage-core";
+import { FONT, fontSize, measure, poppinsW, setPhoneFont, type Font } from "../../core/stage-core";
 
 /** whether the flag is set now (the phone's title size differs from the stage's) */
 export const phoneNow = (): boolean => fontSize("title") !== FONT.title.size;
@@ -12,3 +12,5 @@ export function atSizes<T>(phone: boolean, f: () => T): T {
 }
 /** `measure` at the phone's sizes or the stage's own */
 export const measureAt = (s: string, f: Font, phone: boolean): number => atSizes(phone, () => measure(s, f));
+/** The default face's full advance, for backings that must keep their side padding. */
+export const poppinsAt = (s: string, f: Font, phone: boolean): number => atSizes(phone, () => Math.max(measure(s, f), poppinsW(s, f)));
