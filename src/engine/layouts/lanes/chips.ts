@@ -185,7 +185,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     hit = out.flatMap((it) => (it.k === "box" && it.id && shownAt(it, k) && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && holders.has(idOfBox(it.id)!) ? [{ x: it.x, y: it.y, w: it.w, h: it.h }] : []));
     holdersAt.set(k, hit); return hit;
   };
-  const across = (r: R, k: number) => { const p = { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }; return holderBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
+  // place r3: 4 px from the edge (a border is drawn up to 1.6 px either side of it), so 2 px of the eye's gap stay clear
+  const across = (r: R, k: number) => { const p = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }; return holderBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
   for (const i of chipIdx) {
     const it = out[i]; if (it.k !== "box") continue;
     const label = it.bar?.["edge-label"]; if (label === undefined) continue;

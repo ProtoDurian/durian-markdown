@@ -60,3 +60,20 @@ test("service mesh: no bubble across a border or on a box's name, no line throug
   // fill the room round the proxy; it crosses node 1's edge
   expect(meshFaults("service-mesh")).toEqual(["service-mesh w300 k7 say pxa crosses n1"]);
 }, 600000);
+// round 3 (stepped review): "retries twice on failure" sat flush on node 1's outline on the 390-430 phones (0.8 px off: it read
+// as touching). From a 312 px stage (WebKit iPhone emulation 375 draws at 312) every plan keeps it at least 2 px off every
+// outline; narrower (Chromium Android emulation 360 draws at 286) the view leaves no room and it crosses node 1's corner
+test("service mesh: the retry bubble keeps 2 px off every outline from a 312 px stage up", () => {
+  const c = compile(src("service-mesh")), rows: string[] = [];
+  for (let w = 312; w <= 400; w += 2) {
+    beginDocument(); const plan = c.plan(w), rects = plan.rects(7);
+    const html = renderToStaticMarkup(<Draw c={c} plan={plan} from={6} to={7} t={1} cam={cameraOf(c, plan, 7)} still={true} />);
+    const m = /data-key="say:pxa"[^>]*><rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/.exec(html)!;
+    const b = { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
+    for (const [id, o] of Object.entries(rects)) {
+      const holds = inside(o, b), apart = holds ? Math.min(b.x - o.x, b.y - o.y, o.x + o.w - b.x - b.w, o.y + o.h - b.y - b.h) : Math.max(o.x - b.x - b.w, b.x - o.x - o.w, o.y - b.y - b.h, b.y - o.y - o.h);
+      if (apart < 2 - 0.05) rows.push(`w${w} ${id} ${apart.toFixed(1)}`);
+    }
+  }
+  expect(rows).toEqual([]);
+}, 600000);

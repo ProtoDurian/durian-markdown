@@ -306,6 +306,8 @@ export function polyAt(pts: Pt[], f: number, back = 0): Pt {
   return pts[pts.length - 1];
 }
 /** where a line's words sit: beside its longest leg, off the line, clear of things when a spot is free */
+/** pass 21 (mesh r3): how far a say's bubble keeps off an outline, a word or a line it does not sit on */
+const SAY_CLEAR = 2;
 function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false, open: (r: Rect) => boolean = () => true): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect; cost: number } {
   // Spoken line labels draw at weight 600. Measure that weight at the label's
   // actual size; an eight-percent allowance on regular type could still run short.
@@ -350,7 +352,12 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
   // pass 20 (C3): a line through the pill costs more than a word it touches (a snap beside a box could land on the line
   // itself: the service mesh's "retry: 2" on its own line, once the line's last leg moved for a straight head)
   const crossed = (b: Rect) => lines.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x + 1 && x < b.x + b.w - 1 && y > b.y + 1 && y < b.y + b.h - 1) return true; } return false; }));
-  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) ? 4 : 0);
+  // place r3 (stepped review): a pill may rest on its own line, but another line within 3 px of it (2 px clear of the stroke)
+  // touches it to the eye ("storm: every second" on the line from the hub down; "service: web" by the line to w2): as a crossing
+  const mine = (ln: Pt[]) => ln.length === pts.length && ln.every((q, i) => Math.abs(q.x - pts[i].x) < 0.01 && Math.abs(q.y - pts[i].y) < 0.01);
+  const others = lines.filter((ln) => !mine(ln));
+  const grazed = (b: Rect) => others.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 3 && y < b.y + b.h + 3) return true; } return false; }));
+  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) || grazed(b) ? 4 : 0);
   let best = spots[0], bh = Infinity;
   for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
   // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
@@ -603,6 +610,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       if (said.length > 12) forms.push(splitWords(said, Math.ceil(said.length / 2) + 2));
       // pass 21 (mesh): and in three lines, narrower still (a phone's "retries twice on failure" fits past node 1's edge only so)
       if (said.length > 20) forms.push(splitWords(said, Math.ceil(said.length / 3) + 2));
+      // (round 3: and as narrow as its longest word, for a phone whose view leaves a gap only just wider than that)
+      const longest = Math.max(...said.split(" ").map((x) => x.length));
+      if (said.length > 20 && longest < Math.ceil(said.length / 3) + 2) forms.push(splitWords(said, longest));
       let lines = forms[0], w = 0, h = 0, bx = 0, by = 0, bestAll = Infinity;
       for (const ls of forms) {
       w = Math.ceil(Math.max(...ls.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = ls.length * LINE_H.sub + 10;
@@ -613,7 +623,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       const sides = [...first, ...base.filter((x) => x !== e.side), ...[0.15, -0.15, 0.3, -0.3, 0.45, -0.45].flatMap((d) => [`above:${d}`, `below:${d}`])];
       // pass 21 (place): a container is excused only when it holds the whole bubble; its border crossed (the van's "ready" on the
       // road group's edge: the thing's own holder was left out whole) costs as any big thing's does
-      const cost = (q: { x: number; y: number }) => { const b = { x: q.x, y: q.y, w, h }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !(within(x, b) && open(x)) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
+      // (round 3: the bubble keeps SAY_CLEAR px off every outline and word: flush against the node's border it read as touching it)
+      const cost = (q: { x: number; y: number }) => { const b = { x: q.x - SAY_CLEAR, y: q.y - SAY_CLEAR, w: w + 2 * SAY_CLEAR, h: h + 2 * SAY_CLEAR }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !(within(x, b) && open(x)) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
       let best = spot(sides[0]), bc = cost(best);
       for (const sd of sides.slice(1)) { if (bc === 0) break; const q = spot(sd), k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } }
       // pass 21 (place): then just outside each container that holds the thing (over, under, beside it): on a desktop the road
@@ -628,7 +639,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
         let bd = gap(best);
         // (round 2: and every spot flush against an outline or the view's edge: a 6 px grid stepped over a gap one bubble wide,
         // 66 px beside node 1 for a 65 px bubble on a 327 px phone)
-        const grid = (lo: number, hi: number, size: number, edges: number[]) => [...new Set([...Array.from({ length: Math.floor((hi - lo) / 6) + 1 }, (_, i) => lo + i * 6), ...edges.flatMap((v) => [v + 2, v - size - 2]).filter((v) => v >= lo && v <= hi)])];
+        const grid = (lo: number, hi: number, size: number, edges: number[]) => [...new Set([...Array.from({ length: Math.floor((hi - lo) / 6) + 1 }, (_, i) => lo + i * 6), ...edges.flatMap((v) => [v + SAY_CLEAR + 1, v - size - SAY_CLEAR - 1]).filter((v) => v >= lo && v <= hi)])];
         const ys = grid(r.y - h - 60, r.y + r.h + 60, h, [bound.y - 2, bound.y + bound.h + 2, ...blockers.flatMap((o) => [o.y, o.y + o.h])]);
         const xs = grid(r.x - w - 60, r.x + r.w + 60, w, [bound.x - 2, bound.x + bound.w + 2, ...blockers.flatMap((o) => [o.x, o.x + o.w])]);
         for (const y of ys) for (const x of xs) {
