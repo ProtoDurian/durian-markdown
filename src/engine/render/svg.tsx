@@ -516,7 +516,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const rects = plan.rects(to);
   const things = Object.values(rects);
   // pass 21 (place): the containers (a group, a card that holds cards): words may sit wholly inside one; any other thing is in the way
-  const holds = new Set(Object.entries(rects).flatMap(([id, r]) => (m.things[id]?.container ? [r] : []))), open = (r: Rect) => holds.has(r);
+  // place r2: so may a container's own parts (a hash table's buckets h.2 / h.b2: rects of the table, not things), as before
+  // pass 21 (the hash table's "find o-3380" on and360 straddled two buckets once the bucket it sat in counted as a thing)
+  const holds = new Set(Object.entries(rects).flatMap(([id, r]) => (m.things[id]?.container || (!m.things[id] && m.things[id.split(".")[0]]?.container) ? [r] : []))), open = (r: Rect) => holds.has(r);
   const beats = Math.max(1, mo?.beats ?? 1);
   const local = (beat: number) => clamp01(t * beats - beat);
   const paths = new Map<string, Prim & { k: "path" }>(); for (const p of B) if (p.k === "path") paths.set(p.key, p);
