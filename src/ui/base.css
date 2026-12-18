@@ -83,6 +83,8 @@ kbd { font: 500 .8em var(--font-mono); padding: .1em .5em; border: 1px solid var
   .page.has-side { max-width: calc(var(--col) + 15rem + 48px); display: grid; grid-template-columns: 15rem minmax(0, var(--col)); gap: 48px; }
   .toc-side { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 110px); overflow: auto; font-size: var(--fs-xs); }
   .toc-inline, .has-side .toc-block.toc-page { display: none; }
+  /* pass 21c: a wide table widens at most 24 px each side beside the side nav (the nav's gap is 48 px): never over the nav (--dh-table-max, dh.css) */
+  .page.has-side { --dh-table-max: calc(100% + 48px); }
 }
 @media (max-width: 1239px) { .toc-side { display: none; } }
 .toc-title { font-weight: 600; color: var(--ink); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; margin-bottom: 8px; }

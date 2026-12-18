@@ -121,7 +121,23 @@ const gOf = (b?: Box) => (b?.faint ? FAINT : 1);
 const wordsO = (g?: number) => (g == null ? 1 : Math.max(0, Math.min(1, (g - FAINT) / (1 - FAINT))));
 const bandOff = (b: Box) => b.y - b.ly;
 
-export function Animation({ src, ui, srText, static: staticProp }: { src: SceneSrc; ui: Ui; srText: string | null; static?: StaticProp }) {
+/** pass 21c: how long a step's own change (boxes and lines that come, go or move) takes first, in a step whose sends travel */
+export const SCENE_FIRST_OLD_MS = 700;
+/** pass 21c (as the stage's stepTiming): does the step from `from` to `to` send (a send that is not a stream running on) while
+ * a box or a line comes, goes or moves? Then those come first, and the sends run after (what comes is in before a send leaves) */
+export function sceneFirstOld(c: Compiled, from: number, to: number): boolean {
+  const A = c.frames[from], B = c.frames[to];
+  if (to !== from + 1 || !A || !B || c.nest?.via[to]) return false;
+  const runs = (g: SendGeom) => g.show === "stream" && A.sends.some((x) => x.show === "stream" && x.path.join(">") === g.path.join(">"));
+  if (!B.sends.some((g) => !runs(g))) return false;
+  const was = new Map(A.boxes.map((b) => [b.key, b]));
+  const ea = new Set(A.edges.map((e) => e.key)), eb = new Set(B.edges.map((e) => e.key));
+  return A.boxes.length !== B.boxes.length || B.boxes.some((b) => { const a = was.get(b.key); return !a || Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 || Math.abs(a.w - b.w) > 0.5 || Math.abs(a.h - b.h) > 0.5; })
+    || ea.size !== eb.size || [...eb].some((k) => !ea.has(k));
+}
+
+/** moment (tests only, pass 21c): draw one moment of one step (from, to, t) on the server, as the player would mid-step */
+export function Animation({ src, ui, srText, static: staticProp, moment }: { src: SceneSrc; ui: Ui; srText: string | null; static?: StaticProp; moment?: { from: number; to: number; t: number } }) {
   // the scene, and its phone variant (format version 8) for a stage under NARROW pixels: the phone's tokens (the same
   // type, tighter spacing), and the narrow layout when the scene is wide (a wide row or left-to-right graph runs top to
   // bottom). The story camera then never draws a phone's smallest words under 11 px (tools/scene.ts storyView)
@@ -172,9 +188,9 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   const tall = useMemo(() => (!whole && phone && c.frames.length ? calmHeight(c, layoutWidth(px0), PHONE_WIN) : null), [c, px0, whole]);
   const Z = tokens(c.scene.attrs.phone);
   const n = c.frames.length;
-  const [liveI, setI] = useState(0);
-  const [liveFrom, setFrom] = useState(0);
-  const [liveT, setT] = useState(1);
+  const [liveI, setI] = useState(moment?.to ?? 0);
+  const [liveFrom, setFrom] = useState(moment?.from ?? 0);
+  const [liveT, setT] = useState(moment?.t ?? 1);
   const i = st.on ? st.i : liveI, from = st.on ? st.i : liveFrom, t = st.on ? 1 : liveT;
   const [howOpen, setHowOpen] = useState(false); // the ? button under the stage: the whole "how to move" text
   const [playing, setPlaying] = useState(false);
@@ -267,6 +283,16 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   const PACE: Record<string, number> = { slow: 1.8, normal: 1, fast: 0.55 };
   // a written time (pace 1.5s, pace=1.5s on the fence) is the step's whole length; the words scale the usual one
   const dur = (k: number) => { const own = c.fx[k]?.pace, t = paceTime(own && own !== "normal" ? own : src.info.pace); return t != null ? Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, t)) : dur0(k); };
+  // pass 21c: a step whose boxes and lines change while it sends: that change first (SCENE_FIRST_OLD_MS, scaled by pace), then the
+  // sends their usual time; a written time stays the step's whole length (the change takes at most .35 of it)
+  const paceOf = (k: number) => PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1;
+  const written = (k: number) => { const own = c.fx[k]?.pace; return paceTime(own && own !== "normal" ? own : src.info.pace) != null; };
+  const stepOf = (from: number, k: number): { ms: number; scene: number } => {
+    const base = dur(k);
+    if (!sceneFirstOld(c, from, k)) return { ms: base, scene: 1 };
+    if (written(k)) return { ms: base, scene: Math.min(SCENE_FIRST_OLD_MS, base * 0.35) / base };
+    const first = SCENE_FIRST_OLD_MS * paceOf(k); return { ms: base + first, scene: first / (base + first) };
+  };
   const dur0 = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
 
   const go = (k: number, keepCam = false) => {
@@ -277,7 +303,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
     if (!keepCam) { setUser(null); s3.current?.back(); fitAsked.current = false; }
     if (reducedMotion()) { setT(1); return; }
     setT(0);
-    const start = performance.now(), d = dur(to) / speed;
+    const start = performance.now(), d = stepOf(i, to).ms / speed;
     // (format version 11) a frame's time can be a little before the click: clamped, so a step never runs back first
     const tick = (now: number) => { const p = stepT(now, start, d); setT(p); if (p < 1) raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
@@ -306,7 +332,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   useEffect(() => {
     if (!playing || st.on) return;
     if (i >= n - 1) { setPlaying(false); return; }
-    const tm = setTimeout(() => go(i + 1), (dur(i) + 1700) / speed);
+    const tm = setTimeout(() => go(i + 1), (stepOf(i - 1, i).ms + 1700) / speed);
     return () => clearTimeout(tm);
   }, [playing, i, st.on, speed]);
   // the stage keeps its shape from the scene, but has a minimum height; read the real shape for the camera
@@ -331,11 +357,14 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   // the frame at the end of one beat to the frame at the end of the next; backwards, everything moves at once
   const NB = forward ? Math.max(1, fx.beats ?? 1) : 1;
   const local = (b: number) => Math.max(0, Math.min(1, t * NB - b));
+  // pass 21c: in a step whose boxes and lines change while it sends, each beat gives that change its first part, then the sends
+  const sc = forward ? stepOf(from, i).scene : 1;
+  const scn = (u: number) => (sc < 1 ? Math.max(0, Math.min(1, u / sc)) : u), mvf = (u: number) => (sc < 1 ? Math.max(0, Math.min(1, (u - sc) / (1 - sc))) : u);
   // the beat now: things move from the frame at the end of the beat before to the frame at the end of this one
   const seg = NB < 2 ? 0 : Math.max(0, Math.min(NB - 1, Math.floor(t * NB)));
   const beatF = forward ? c.beats?.[i] ?? [] : [];
   const SA = NB < 2 || seg === 0 ? A : beatF[seg - 1] ?? A, SB = NB < 2 || seg === NB - 1 ? B : beatF[seg] ?? B;
-  const tSeg = NB < 2 ? te : ease(local(seg));
+  const uSeg = scn(NB < 2 ? t : local(seg)), tSeg = NB < 2 && sc >= 1 ? te : ease(uSeg);
   const teOf = (_b: Box) => tSeg;
   // spotlight (format version 9): this step dims everything but these things, what holds them and what they hold
   const spot = forward || i === from ? new Set(fx.spot ?? []) : new Set<number>();
@@ -380,6 +409,9 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
     if (src0) { const r = lerpR(src0, b, tb); shown.push({ box: b, r, o: Math.min(1, tb * 2) * fo(b) * dimOf(b) * visOf(b), enter: true, ly: r.y - lerp(bandOff(src0), bandOff(b), tb), L: lerp(src0.layer, b.layer, tb), g: gOfS(b) }); }
     else { const s = lerp(0.85, 1, tb); const cc = center(b); const r = { x: cc.x - (b.w * s) / 2, y: cc.y - (b.h * s) / 2, w: b.w * s, h: b.h * s }; shown.push({ box: b, r, o: tb * fo(b) * dimOf(b) * visOf(b), enter: true, ly: r.y - bandOff(b), L: b.layer, g: gOfS(b), lift: liftOf(b) }); }
   }
+  // pass 21c: when boxes and lines both go, the lines go first (the first half of the change), then the boxes
+  const boxGoes = SA.boxes.some((p) => !curSeg.has(p.key) && !(forward && (c.fx[i].merge[p.key] != null || c.fx[i].dropped?.some((d) => d.key === p.key))));
+  const lineGoes = SA.edges.some((e) => !SB.edges.some((x) => x.key === e.key)), leaveSplit = boxGoes && lineGoes;
   if (t < 1) for (const p of SA.boxes) {
     if (curSeg.has(p.key)) continue;
     const into = forward ? cur.get(c.fx[i].merge[p.key]) : undefined;
@@ -388,7 +420,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
     const dr = forward ? c.fx[i].dropped?.find((d) => d.key === p.key) : undefined;
     if (dr) { const s = droppedAt(p, dr.at != null ? cur.get(dr.at) ?? prev.get(dr.at) : undefined, tp); shown.push({ ...s, ly: s.r.y - bandOff(p), L: p.layer, g: gOfS(p), o: s.o * fo(p) * visOf(p) }); continue; }
     const r = into ? lerpR(p, into, tp) : p;
-    shown.push({ box: p, r, o: (1 - tp) * fo(p) * visOf(p), enter: false, ly: r.y - bandOff(into ?? p), L: into ? lerp(p.layer, into.layer, te) : p.layer, g: gOfS(p) });
+    shown.push({ box: p, r, o: (leaveSplit && !into ? 1 - ease(Math.max(0, Math.min(1, (uSeg - 0.5) / 0.5))) : 1 - tp) * fo(p) * visOf(p), enter: false, ly: r.y - bandOff(into ?? p), L: into ? lerp(p.layer, into.layer, te) : p.layer, g: gOfS(p) });
   }
   for (const s of shown) if (s.box.kind === "pointer") s.anchorY = B.boxes.find((x) => x.id === s.box.ent.anchor)?.y;
   for (const s of shown) if (s.box.ent.level != null) { const p = prev.get(s.box.key)?.ent.level; s.lv = lerp(p ?? s.box.ent.level, s.box.ent.level, te); }
@@ -401,7 +433,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   // a connector that stays keeps sliding its ends to their new places along the step (format version 10)
   const prevEdge = new Map(SA.edges.map((e) => [e.key, e]));
   for (const e of SB.edges) { const ea = t < 1 ? prevEdge.get(e.key) : undefined; edgesNow.push({ e: ea && ea.rt && e.rt ? { ...e, rt: lerpRoute(ea.rt, e.rt, tSeg) } : e, o: (prevEdges.has(e.key) ? 1 : teEdge(e)) * litEdge(e) }); }
-  if (t < 1) for (const e of SA.edges) if (!curEdges.has(e.key)) edgesNow.push({ e, o: 1 - teEdge(e) });
+  if (t < 1) for (const e of SA.edges) if (!curEdges.has(e.key)) edgesNow.push({ e, o: leaveSplit ? 1 - ease(Math.max(0, Math.min(1, uSeg / 0.5))) : 1 - teEdge(e) });
 
   // ---- the camera: the story's, unless the reader moved it
   // the story's camera (tools/scene.ts storyView): what the author framed plus everything this step touches, in frame
@@ -508,7 +540,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
         cam, px / cam.w)
     : new Map<number, { dx: number; dy: number }>();
   const rideRects = [...rides].map(([k, d]) => { const s = conts.find((x) => x.box.key === k)!, b = s.box, l = b.lbl!; return { x: s.r.x + l.x - b.x + d.dx, y: s.r.y + l.y - b.y + d.dy, w: l.w, h: l.h }; });
-  const fxO = Math.max(0, Math.min(1, (t - 0.55) / 0.45));
+  const fxO = Math.max(0, Math.min(1, (mvf(t) - 0.55) / 0.45));
   const selBox = sel != null ? cur.get(sel) : null;
   const zoomIn = () => (mode === "3d" ? s3.current?.zoom(0.8) : zoomBy(0.8));
   const zoomOut = () => (mode === "3d" ? s3.current?.zoom(1.25) : zoomBy(1.25));
@@ -542,7 +574,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   const quiet = mode === "3d" && !labelsAll && !user3 && (t < 1 || playing || !rest);
   const layerName = (L: number) => B.layers[L]?.label ?? `${ui.layer ?? "layer"} ${L + 1}`;
   // ---- the same moment, for the 3D stage
-  const sendP = forward ? Math.max(0, Math.min(1, (t - 0.12) / 0.88)) : 1;
+  const sendP = forward ? Math.max(0, Math.min(1, (mvf(t) - 0.12) / 0.88)) : 1;
   // streams that run in the step before and in this one keep flowing (format version 8): the same path keeps its key
   // and its dots and does not fade in again; a stream that stops fades out; only a step that starts one starts it
   const isStream = (g: SendGeom) => g.show === "stream";
@@ -550,8 +582,8 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
   const prevStreams = new Set(A.sends.filter(isStream).map(streamKey));
   const curStreams = new Set(B.sends.filter(isStream).map(streamKey));
   // a send runs in its own beat (format version 9)
-  const sendPOf = (g: SendGeom, k = 0) => (isStream(g) && prevStreams.has(streamKey(g)) ? 1 : NB < 2 ? sendP : Math.max(0, Math.min(1, (local(fx.sendBeat?.[k] ?? 0) - 0.12) / 0.88)));
-  const sayO = (k: number) => (!forward ? 1 : NB < 2 ? fxO : Math.max(0, Math.min(1, (local(fx.sayBeat?.[k] ?? 0) - 0.55) / 0.45)));
+  const sendPOf = (g: SendGeom, k = 0) => (isStream(g) && prevStreams.has(streamKey(g)) ? 1 : NB < 2 ? sendP : Math.max(0, Math.min(1, (mvf(local(fx.sendBeat?.[k] ?? 0)) - 0.12) / 0.88)));
+  const sayO = (k: number) => (!forward ? 1 : NB < 2 ? fxO : Math.max(0, Math.min(1, (mvf(local(fx.sayBeat?.[k] ?? 0)) - 0.55) / 0.45)));
   const seenKey = new Map<string, number>();
   const sendKey = (g: SendGeom, k: number) => { if (!isStream(g)) return `s${i}-${k}`; const b = streamKey(g), n = seenKey.get(b) ?? 0; seenKey.set(b, n + 1); return n ? `${b}#${n}` : b; };
   const endingStreams = t < 1 && A !== B ? A.sends.filter((g) => isStream(g) && !curStreams.has(streamKey(g))) : [];
@@ -676,7 +708,7 @@ export function Animation({ src, ui, srText, static: staticProp }: { src: SceneS
       {!still && !st.on && <><div className="scn-caps" aria-live="polite">
         {src.steps.map((s, k) => <div key={k} className={cx("scn-cap", k === i && "is-active")} aria-hidden={k !== i}><span className="cw-num">{k + 1}</span><span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
       </div>
-      <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={(dur(i) + 1700) / speed} onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }} />
+      <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={(stepOf(i - 1, i).ms + 1700) / speed} onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }} />
       <details className="scn-steps">
         <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
         {c.nest ? <StepList c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol>{src.steps.map((s, k) => <li key={k}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}
@@ -777,7 +809,7 @@ function Connector({ e, a, b, ak, bk, o, mk, labelOnly, sl = {} }: { sl?: LineSl
   // the label sits where the engine placed it (t along the curve, o beside it), so it covers no label or shape
   const m = e.label ? bezOff(g, e.lt, e.lo) : null;
   return (
-    <g data-dh-slot={sl.line} className={cx("scn-conn", e.implicit && "is-implicit", e.style === "-->" && "is-dashed", !!e.cc && `cc cc-${e.cc}`)} style={{ opacity: o }}>
+    <g data-dh-slot={sl.line} data-key={e.key} className={cx("scn-conn", e.implicit && "is-implicit", e.style === "-->" && "is-dashed", !!e.cc && `cc cc-${e.cc}`)} style={{ opacity: o }}>
       {!labelOnly && <path d={bezPath(g)} markerEnd={head ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} markerStart={head && e.style === "<->" ? `url(#${mk}${e.cc ? `-c${e.cc}` : ""})` : undefined} />}
       {!labelOnly && <LineEnds e={e} g={g} slot={sl.mark} />}
       <EndLabels e={e} g={g} slot={sl.end} />
@@ -822,7 +854,7 @@ function Send({ g, at, fin, marks, p, o = 1, still }: { g: SendGeom; at: Map<num
   const alq = al ? bezAt(geo[g.seg], g.t) : null, alp = alq ? { x: alq.x + g.ox, y: alq.y + g.oy } : null;
   const alo = al ? Math.max(0, Math.min(1, (ep * n - g.seg - g.t + 0.15) / 0.3)) : 0;
   return (
-    <g className={cx("scn-send", arrow && "is-arrow", !!g.cc && `cc cc-${g.cc}`)} style={{ opacity: p === 0 ? 0 : 1 }}>
+    <g className={cx("scn-send", arrow && "is-arrow", !!g.cc && `cc cc-${g.cc}`)} data-send={g.path.join(">")} style={{ opacity: p === 0 ? 0 : 1 }}>
       {arrow && geo.map((gg, k) => (k < seg || k === seg) && <path key={k} className="scn-arrow" d={bezPath(gg)} pathLength={1} strokeDasharray="1 1" strokeDashoffset={k < seg ? 0 : 1 - f} />)}
       {arrow && <path className="scn-arrow-head" d={`M${tip.x} ${tip.y}l${-tan.x * 9 - tan.y * 4.5} ${-tan.y * 9 + tan.x * 4.5}l${tan.y * 9} ${-tan.x * 9}z`} />}
       {token && !(g.landed && p >= 0.999) && <><circle className="scn-send-halo" cx={dot.x} cy={dot.y} r={SEND_HALO} /><circle className="scn-send-dot" cx={dot.x} cy={dot.y} r={CHIP.dot + 1} /></>}

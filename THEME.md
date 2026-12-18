@@ -284,7 +284,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--stg-f8-l` | read by .stg-svg[data-fills~="c8"] | `-` | `-` |
 | `--stg-fade` | read by .stg-i | `-` | `-` |
 | `--stg-fig-ml` | read by figure.part-animation:has(.stg), .page.has-side figure.part-animation:has, stage (code) | `-` | `-` |
-| `--stg-fig-w` | read by figure.part-animation:has(.stg), stage (code) | `-` | `-` |
+| `--stg-fig-w` | read by figure.part-animation:has(.stg), .page.has-side figure.part-animation:has, stage (code) | `-` | `-` |
 | `--stg-flow` | read by .stg-dot | `-` | `-` |
 | `--stg-font` | read by .stg-t | `-` | `-` |
 | `--stg-fs-big` | read by .stg-f-big | `-` | `-` |
@@ -317,7 +317,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--stg-struck-w` | read by .stg-struck-line | `-` | `-` |
 | `--stg-thick` | read by .stg-box.stg-thick | `-` | `-` |
 | `--stg-title-weight` | read by .stg-f-title, .stg-f-lane | `-` | `-` |
-| `--stg-want` | read by figure.part-animation:has(.stg), .page.has-side figure.part-animation:has | `-` | `-` |
+| `--stg-want` | read by figure.part-animation:has(.stg) | `-` | `-` |
 | `--stg-z` | read by .stg | `-` | `-` |
 | `--surface` | cards, panels, chart surface; read by .dh-chip, .dh-chip.has-note::after, .tl | `#FFFFFF` | `#0F1424` |
 | `--surface-2` | inset rows, zebra, inactive tabs; read by .scn .scn-code, .scn-code-bg, .dh-note | `#F2F4F9` | `#151B2E` |

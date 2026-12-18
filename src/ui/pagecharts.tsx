@@ -9,6 +9,7 @@ import { fmtValue } from "../core/chart11";
 import { UNIT_TILES, formulaText, type CalcRow, type PcExt } from "../core/pagecharts";
 import type { Val } from "../core/expr";
 import type { Ui } from "./ui";
+import { placeWide, railsOf } from "./wide-place";
 
 // English for every language for now, like words11.ts: the rest of the page's words are in ui.ts per language
 const en = {
@@ -32,7 +33,7 @@ export function ScaleToggle({ log, onChange, w }: { log: boolean; onChange: (log
   );
 }
 
-/** full width: the figure of a calculator leaves the text column the way the stage's does, centred on the page and at most
+/** full width: the figure of a calculator leaves the text column the way the stage's does, centred on the page where there is room, never over a side nav or a rail (wide-place.ts), and at most
  *  --pc-max wide (the same 1180 px as the stage's --stg-max, so a scene stage and its calculator line up). Sets two variables on the figure; print and a narrow page keep the column. */
 export function useBreakout(ref: React.RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
@@ -43,9 +44,9 @@ export function useBreakout(ref: React.RefObject<HTMLElement | null>, on: boolea
       const page = document.documentElement.clientWidth, cs = getComputedStyle(fig);
       const max = parseFloat(cs.getPropertyValue("--pc-max")) || parseFloat(cs.getPropertyValue("--stg-max")) || 1180;
       const gut = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gutter")) || 16, col = fig.getBoundingClientRect();
-      const want = Math.min(max, page - 2 * Math.min(gut, 24));
-      if (want <= col.width + 1) return;
-      fig.style.setProperty("--pc-fig-w", `${want}px`); fig.style.setProperty("--pc-fig-ml", `${(page - want) / 2 - col.left}px`);
+      const o = placeWide({ page, col: { l: col.left, r: col.right }, want: Math.min(max, page - 2 * Math.min(gut, 24)), gutter: gut, rails: railsOf(), gap: 24 });
+      if (!o) return;
+      fig.style.setProperty("--pc-fig-w", `${o.width}px`); fig.style.setProperty("--pc-fig-ml", `${o.ml}px`);
     };
     place();
     addEventListener("resize", place);

@@ -100,3 +100,47 @@ export function besideHits(c: Compiled, plan: Plan, k: number, w: number, near =
   });
   return rows;
 }
+
+/** pass 21c (Kirin: "line still overlays", the Format page's "GET /" and "SELECT" pills with their own arrow along their bottom edge): a
+ *  renderer pill keeps 2 px of clear ink from its OWN line too (the line drawn up to 1.1 px either side of its middle when it is the
+ *  step's send, the pill's 1 px stroke 0.5 px), and its own line is the nearest line to it (another line nearer by more than
+ *  `tie` px reads as that line's words). Lanes chips draw their own words: not here. */
+export function ownHits(c: Compiled, plan: Plan, k: number, w: number, tie = 0.05): string[] {
+  const { pills, lines } = drawnAt(c, plan, k, w), rows: string[] = [];
+  for (const p of pills) {
+    if (!p.name.startsWith("pill ")) continue;
+    const ds = lines.map((l) => ({ id: l.id, g: lineGap(p.box, l.pts) })).sort((a, b) => a.g - b.g), mine = ds.filter((x) => p.own.has(x.id));
+    if (!mine.length) continue;
+    const g = mine[0].g - 1.1 - p.half;
+    if (g < 2) rows.push(`w${w} k${k} ${p.name} own line gap ${g.toFixed(1)}`);
+    if (ds[0].g < mine[0].g - tie) rows.push(`w${w} k${k} ${p.name} nearest ${ds[0].id} ${ds[0].g.toFixed(1)}, own ${mine[0].g.toFixed(1)}`);
+  }
+  return rows;
+}
+
+/** pass 21c: the renderer pills of the classic look's scenes (graph and layers layouts) and the graph layout's in the stage look */
+export const P21C_WIDTHS = [...Array.from({ length: 161 }, (_, i) => 280 + i), 768, 1024, 1280, 1440, 1920];
+/** pass 21c: every renderer pill's rows (gapHits' card and other-line rows, ownHits' own-line and nearest rows) at every width and step;
+ *  a row matching `known` (fence-specific, the same at pass 21b: the 0.11.1 list) is left out */
+export function pillSweep(c: Compiled, plans: (w: number) => Plan, known: RegExp[] = []) {
+  const rows: string[] = []; let seen = 0;
+  for (const w of P21C_WIDTHS) { const plan = plans(w);
+    for (let k = 1; k < c.states.length; k++) {
+      seen += drawnAt(c, plan, k, w).pills.filter((p) => p.name.startsWith("pill ")).length;
+      rows.push(...gapHits(c, plan, k, w).filter((r) => / pill /.test(r)), ...ownHits(c, plan, k, w).filter((r) => !known.some((re) => re.test(r))));
+    } }
+  return { rows, seen };
+}
+/** pass 21c: rows where another line is nearer the pill than its own, all at pass 21b too and all with 4 px or more of clear ink (no line
+ *  through the words): on the 0.11.1 list, not this pass. Keyed by fence (the stage look over a graph scene has the same ones) */
+export const P21C_NEAREST_KNOWN: Record<string, RegExp[]> = {
+  "format/51-animation-replicas-and-failover#1": [/ k[1-4] pill d1->d2 nearest (d1->d3|app->d2) /],
+  "format/52-animation-pods-nodes-a-service#1": [/ k2 pill svc->w2 nearest svc->w3 /],
+  "format/72-3d-a-2d-scene-unchanged#1": [/ k2 pill svc->w2 nearest svc->w3 /],
+  "format/57-animation-a-balancer-evens-out-the-load#1": [/ k2 pill pass->c2 nearest pass->c1 /],
+  "format/58-animation-one-question-becomes-three#1": [/ k3 pill b2->merge nearest b[13]->merge /],
+  // the stage look only, on a phone 280 to 296 px (pass 21b: 280 to 319), step 6: the purchase order's v1 -> po under v2 -> po
+  "format/55-animation-colour-families-the-way-a-diagram-uses-them#1": [/^w2(8\d|9[0-6]) k6 pill v1->po nearest v2->po /],
+  "format/64-3d-the-stateless-replay-system-in-layers#1": [/ k7 pill box1->coord nearest cli->coord /],
+  "format/67-3d-a-request-through-the-network-layers#1": [/ k\d+ pill a5->b5 nearest (b5->b4|a4->a5) /],
+};

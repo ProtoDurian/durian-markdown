@@ -85,15 +85,24 @@ function wordBox(t: Extract<Prim, { k: "text" }>, x: number, y: number): [number
   const w = Math.max(...t.lines.map((l) => l.length)) * 8.2, x0 = t.anchor === "end" ? x - w : t.anchor === "middle" ? x - w / 2 : x;
   return [x0, y - 13, x0 + w, y + 5 + (t.lines.length - 1) * 18];
 }
-/** the primitives at time t between frame A (step from) and frame B (step to) */
-export function tweenFrames(A: Prim[], B: Prim[], t: number): Drawn[] {
+/** the primitives at time t between frame A (step from) and frame B (step to). pass 21c: `scene` (0 to 1, default 1) is the
+ * part of the step the frame's own change takes (what comes, goes or moves, at the step's usual fades); a word that changes in
+ * place keeps the whole step, as before. A step whose dots travel gives the frame the first part, so what appears is in before
+ * a dot leaves (stepTiming). `body` (the stage passes it, a chart does not) names what of a frame is a thing (a card, its words):
+ * when things and lines both go in one step, the lines (and every other piece) go first, then the things */
+export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (p: Prim) => boolean): Drawn[] {
   if (t >= 1 || A === B) return B.map((p) => ({ p, o: 1, key: p.key }));
-  const te = ease(t), fin = ease(clamp01((t - 0.35) / 0.65)), fout = 1 - ease(clamp01(t / 0.5));
+  const ts = scene < 1 ? clamp01(t / scene) : t;
+  const te = ease(ts), fin = ease(clamp01((ts - 0.35) / 0.65)), fout = 1 - ease(clamp01(ts / 0.5));
+  // a word that changes in place (the same thing, new words) fades over the whole step, as it always did
+  const winT = ease(clamp01((t - 0.35) / 0.65)), woutT = 1 - ease(clamp01(t / 0.5));
   const byKey = new Map(A.map((p) => [p.key, p]));
   const inB = new Set(B.map((p) => p.key));
   const out: Drawn[] = [], hop: Drawn[] = [];
-  // what goes fades out first, under the rest
-  for (const p of A) if (!inB.has(p.key)) out.push({ p, o: fout, key: p.key + "~out" });
+  // what goes fades out first, under the rest (pass 21c: a card that goes waits for its lines: they go in the first half)
+  const going = A.filter((p) => !inB.has(p.key)), split = !!body && going.some((p) => body(p)) && going.some((p) => !body(p));
+  const foutLink = 1 - ease(clamp01(ts / 0.25)), foutBody = 1 - ease(clamp01((ts - 0.25) / 0.25));
+  for (const p of going) out.push({ p, o: !split ? fout : body!(p) ? foutBody : foutLink, key: p.key + "~out" });
   for (const p of B) {
     const a = byKey.get(p.key);
     if (!a) { out.push({ p, o: fin, key: p.key }); continue; }
@@ -104,6 +113,7 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number): Drawn[] {
       const moved = blend({ ...a, ...(a.k === "text" || a.k === "chip" ? {} : {}) } as Prim, a, 1);
       // a funnel word that moves between two looks does not travel: it fades out where it was (early) and in where it goes (late), the bars move in between
       if (a.k === "text" && p.k === "text" && FUN_WORD.test(p.cls ?? "")) { const was = { p: a, o: 1 - ease(clamp01(t / 0.2)), key: p.key + "~was" }, now = { p, o: ease(clamp01((t - 0.8) / 0.2)), key: p.key }; out.push(was, now); hop.push(was, now); }
+      else if (scene < 1 && (p.k === "text" || p.k === "chip")) out.push({ p: moved ?? a, o: woutT, key: p.key + "~was" }, { p, o: winT, key: p.key });
       else out.push({ p: moved ?? a, o: fout, key: p.key + "~was" }, { p, o: fin, key: p.key });
     }
   }
@@ -308,6 +318,12 @@ export function polyAt(pts: Pt[], f: number, back = 0): Pt {
 /** where a line's words sit: beside its longest leg, off the line, clear of things when a spot is free */
 /** pass 21 (mesh r3): how far a say's bubble keeps off an outline, a word or a line it does not sit on */
 const SAY_CLEAR = 2;
+/** pass 21c: how far a pill's edge keeps from the middle of a line, its own or another: 2 px of clear ink between a send's 2.2 px
+ *  line (1.1 px either side) and the pill's 1 px stroke (0.5 px), and 0.1 px to spare */
+const OWN_CLEAR = 3.7;
+/** pass 21c: how far a pill's edge keeps from a card's edge: 2 px of clear ink between the card's border (1.6 px) and the pill's
+ *  (0.5 px), and 0.1 px to spare (the snaps took 4: 1.9 px, the checker's rows at 1.9) */
+const EDGE_CLEAR = 4.2;
 function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false, open: (r: Rect) => boolean = () => true, cards: Rect[] = []): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect; cost: number } {
   // Spoken line labels draw at weight 600. Measure that weight at the label's
   // actual size; an eight-percent allowance on regular type could still run short.
@@ -319,12 +335,18 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
   // beside the middle of the longest legs first, then points along them, then a little further off the line; the words
   // never sit on the line itself. The box counts the chip drawn round the words
   const P = 6, Q = 2;
+  // pass 21c (Kirin: "line still overlays"): the pill over a level line had its bottom edge on the line's middle ("GET /" and
+  // "SELECT" on desktop, the arrow along their border), the one under it 2 px off: each now keeps OWN_CLEAR off its own line
   for (const off of [0, 12, 24]) for (const at of [0.5, 0.3, 0.7, 0.15, 0.85]) for (const g of legs.slice(0, 4)) {
     if (at !== 0.5 && g.l < w + 30) continue;
     const m = { x: g.a.x + (g.b.x - g.a.x) * at, y: g.a.y + (g.b.y - g.a.y) * at }, horiz = Math.abs(g.a.y - g.b.y) < Math.abs(g.a.x - g.b.x);
-    if (horiz) { spots.push({ x: m.x, y: m.y - 6 - off - extraH, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y - 6 - off - 11 - Q - extraH, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x, y: m.y + 15 + off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y + 4 + off - Q, w: w + 2 * P, h: h + 2 * Q } }); }
+    // (a leg that is not quite level, "SELECT" from the web server down to the database's middle, rises under one end of the pill: the
+    // pill keeps OWN_CLEAR off it at that end too, not only at its middle)
+    const lean = horiz ? (Math.abs(g.b.y - g.a.y) / Math.max(1e-6, Math.abs(g.b.x - g.a.x))) * (w / 2 + P) : (Math.abs(g.b.x - g.a.x) / Math.max(1e-6, Math.abs(g.b.y - g.a.y))) * (h / 2 + Q);
+    const dy = OWN_CLEAR + lean, dx = Math.max(5, OWN_CLEAR + lean);
+    if (horiz) { spots.push({ x: m.x, y: m.y - 6 - dy - off - extraH, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y - 6 - dy - off - 11 - Q - extraH, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x, y: m.y + dy + 13 + off, anchor: "middle", box: { x: m.x - w / 2 - P, y: m.y + dy + off, w: w + 2 * P, h: h + 2 * Q } }); }
     // pass 20 (C2): the words sit in the middle of their pill (they had 6 px on the line's side and 12 on the other)
-    else { spots.push({ x: m.x + 5 + off + w / 2 + P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x + 5 + off, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - 5 - off - w / 2 - P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x - 5 - off - w - 2 * P, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }); }
+    else { spots.push({ x: m.x + dx + off + w / 2 + P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x + dx + off, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }, { x: m.x - dx - off - w / 2 - P, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: m.x - dx - off - w - 2 * P, y: m.y - 8 - Q - extraH / 2, w: w + 2 * P, h: h + 2 * Q } }); }
   }
   // then spots snapped just clear of a thing's edge near the middle of the longest leg (a short line between two things
   // inside a container: the words sit just under or over the two things, or beside them)
@@ -335,10 +357,10 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     for (const r of rects) {
       if (horiz) {
         if (r.x >= m.x + BW / 2 || r.x + r.w <= m.x - BW / 2) continue;
-        for (const top of [r.y + r.h + 4, r.y - BH - 4]) /* pass 21b: 4 px off the edge (its border is drawn 1.6 px either side) */ if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
+        for (const top of [r.y + r.h + EDGE_CLEAR, r.y - BH - EDGE_CLEAR]) /* pass 21b: off the edge (its border is drawn 1.6 px either side) */ if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
       } else {
         if (r.y >= m.y + BH / 2 || r.y + r.h <= m.y - BH / 2) continue;
-        for (const left of [r.x + r.w + 4, r.x - BW - 4]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: left, y: m.y - 8 - Q - extraH / 2, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
+        for (const left of [r.x + r.w + EDGE_CLEAR, r.x - BW - EDGE_CLEAR]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: left, y: m.y - 8 - Q - extraH / 2, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
       }
     }
     snaps.sort((p, q) => p.d - q.d);
@@ -354,12 +376,14 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
   const crossed = (b: Rect) => lines.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x + 1 && x < b.x + b.w - 1 && y > b.y + 1 && y < b.y + b.h - 1) return true; } return false; }));
   // place r3 (stepped review): a pill may rest on its own line, but another line within 3 px of it (2 px clear of the stroke)
   // touches it to the eye ("storm: every second" on the line from the hub down; "service: web" by the line to w2): as a crossing
+  // pass 21c: its own line too (Kirin: "line still overlays", "GET /" with its arrow along its border), every line within OWN_CLEAR
+  // of the pill's edge (sampled every 1 px)
   const mine = (ln: Pt[]) => ln.length === pts.length && ln.every((q, i) => Math.abs(q.x - pts[i].x) < 0.01 && Math.abs(q.y - pts[i].y) < 0.01);
   const others = lines.filter((ln) => !mine(ln));
-  const grazed = (b: Rect) => others.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 3 && y < b.y + b.h + 3) return true; } return false; }));
+  const grazed = (b: Rect) => lines.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y))); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x - OWN_CLEAR && x < b.x + b.w + OWN_CLEAR && y > b.y - OWN_CLEAR && y < b.y + b.h + OWN_CLEAR) return true; } return false; }));
   // pass 21b: a card's border is drawn up to 1.6 px either side of its edge; words within 3.6 px of it touch it to the eye
   // (replicas' "write" sat 1 px under the app card, snapped to its foot). Less than covering it, so no crossing comes back
-  const RIM = 3.6;
+  const RIM = EDGE_CLEAR - 0.1; // pass 21c: 2 px of ink between the card's border (1.6 px) and the pill's (0.5 px): 4.1 (was 3.6, 1.5 px)
   const rimmed = (b: Rect) => cards.reduce((n, r) => {
     const p = { x: b.x - RIM, y: b.y - RIM, w: b.w + 2 * RIM, h: b.h + 2 * RIM };
     if (!(p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h)) return n;
@@ -400,10 +424,12 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     return kv < k ? [{ ...s, x: s.x + v.x - s.box.x, y: s.y + v.y - s.box.y, box: v }, kv] : [s, k];
   };
   let best = spots[0], bh = Infinity;
-  for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
+  // pass 21c: by the line too, a spot nearer another line than its own costs 0.4, as in the wide searches below (the Layers page's "the wire",
+  // a1 -> b1, a 39 px line: 3.7 px further up it sat nearer the server's b1 -> b2; colour families' v1 -> po on a phone, by v2 -> po)
+  for (const s of spots) { const k = hits(s.box) + foreign(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
   // (only when none of them is clear as it is: a clear spot as before keeps its place)
   // (and the slid spot still by its line: within 16 px of it)
-  if (bh > 0) for (const s0 of spots) { const [s, k] = slid(s0, hits(s0.box)); if (s !== s0 && gapTo(s.box, ownS) > 16) continue; if (k < bh) { bh = k; best = s; } if (!k) break; }
+  if (bh > 0) for (const s0 of spots) { const [s, k0] = slid(s0, hits(s0.box)), k = k0 + foreign(s.box); if (s !== s0 && gapTo(s.box, ownS) > 16) continue; if (k < bh) { bh = k; best = s; } if (!k) break; }
   // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
   // within 36 px of it (at most 900 tried); the clearest wins, then the nearest the line (pods-nodes' "GET /cart" on a phone
   // has a clean spot beside the lower turn)
@@ -434,7 +460,7 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     const BW = best.box.w, BH = best.box.h, mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
     for (const c of rects) {
       if (!open(c) || !pts.every((p) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h)) continue;
-      const tries = [{ x: c.x + c.w + 4, y: my - BH / 2 }, { x: c.x - 4 - BW, y: my - BH / 2 }, { x: mx - BW / 2, y: c.y - BH - 4 }, { x: mx - BW / 2, y: c.y + c.h + 4 }]
+      const tries = [{ x: c.x + c.w + EDGE_CLEAR, y: my - BH / 2 }, { x: c.x - EDGE_CLEAR - BW, y: my - BH / 2 }, { x: mx - BW / 2, y: c.y - BH - EDGE_CLEAR }, { x: mx - BW / 2, y: c.y + c.h + EDGE_CLEAR }]
         .map((q, i) => ({ q, d: i < 2 ? Math.abs(q.x + BW / 2 - mx) : 1e6 + Math.abs(q.y + BH / 2 - my) })).sort((a, b) => a.d - b.d).map((t) => t.q); // beside first (the nearer side), level with the line
       for (const q of tries) { const box = { x: q.x, y: q.y, w: BW, h: BH }, k = hits(box) + foreign(box); if (k < bh) { bh = k; best = { x: q.x + BW / 2, y: q.y + (best.y - best.box.y), anchor: "middle", box }; } if (!bh) break; }
       if (!bh) break;
@@ -563,8 +589,11 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const pal: Pal = (role) => (role ? m.roles[role]?.colour ?? (/^c[0-8]$/.test(role) ? +role.slice(1) : 0) : 0);
   const roleOf = (id?: Id) => (id && m.things[id] ? m.things[id].role : null);
   const A = sceneOf(c, from) === sceneOf(c, to) ? frameOf(plan, from) : [], B = frameOf(plan, to);
-  const drawn = tweenFrames(A, B, still ? 1 : t);
   const mo = c.motions[to], forward = to === from + 1 && !still;
+  // pass 21c: a step whose dots travel while its frame changes: the frame first (what appears is in), then the dots
+  const sc = forward ? stepTiming(c, plan, from, to).scene : 1, tScene = sc < 1 ? clamp01(t / sc) : t, tMove = sc < 1 ? clamp01((t - sc) / (1 - sc)) : t;
+  const mFrom = modelAt(c, from), drawn = tweenFrames(A, B, still ? 1 : t, sc, (p) => p.k !== "path" && "id" in p && !!p.id && !!mFrom.things[p.id as string]);
+  const drawnO = new Map(drawn.map((d) => [d.key, d.o]));
   const events: Event[] = mo?.events ?? [];
   const lit = new Set<string>(); for (const e of events) if (e.k === "light") for (const id of e.ids) lit.add(id);
   // a title cut with an ellipsis keeps its whole words as a tip (the model holds them)
@@ -576,7 +605,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // pass 21 (the hash table's "find o-3380" on and360 straddled two buckets once the bucket it sat in counted as a thing)
   const holds = new Set(Object.entries(rects).flatMap(([id, r]) => (m.things[id]?.container || (!m.things[id] && m.things[id.split(".")[0]]?.container) ? [r] : []))), open = (r: Rect) => holds.has(r);
   const beats = Math.max(1, mo?.beats ?? 1);
-  const local = (beat: number) => clamp01(t * beats - beat);
+  const local = (beat: number) => clamp01(tMove * beats - beat);
   const paths = new Map<string, Prim & { k: "path" }>(); for (const p of B) if (p.k === "path") paths.set(p.key, p);
 
   // the lines' own words (setup labels) and this step's words on its lines, off the lines
@@ -590,7 +619,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // what the reader sees: the camera's view within the scene (words placed outside it are cut on a phone)
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
-  for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); }
+  const saidBeat = new Map<string, number>();
+  for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); saidBeat.set(e.rel, Math.min(saidBeat.get(e.rel) ?? Infinity, e.beat)); }
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
@@ -609,7 +639,10 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       }
     }
     placedLabels.push(s.box);
-    const o = hot && forward ? ease(clamp01((t - 0.3) / 0.5)) : 1;
+    // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
+    // goes first, what its sends say is in with the frame, before the dots)
+    // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
+    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1);
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
@@ -646,14 +679,14 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       if (atRest && e.style !== "lost") { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col }, "eng-dot eng-rest")} />); } continue; }
       const tb = atRest ? 1 : local(e.beat);
       if (e.style === "stream") {
-        for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} cx={q.x} cy={q.y} r={3.4} {...atomsOf({ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }, "eng-dot")} />); }
+        for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} data-key={`dot:${e.rel}`} cx={q.x} cy={q.y} r={3.4} {...atomsOf({ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }, "eng-dot")} />); }
       } else if (e.style === "lost") {
         const stop = 0.6, run = clamp01(tb / 0.6), q = polyAt(pts, run * stop), gone = clamp01((tb - 0.6) / 0.4);
-        fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y + gone * 6} r={4.2} {...atomsOf({ fill: gone ? "var(--bad)" : col, opacity: tb > 0 ? 1 - gone : 0 }, "eng-dot")} />);
+        fx.push(<circle key={`fx${i}`} data-key={`dot:${e.rel}`} cx={q.x} cy={q.y + gone * 6} r={4.2} {...atomsOf({ fill: gone ? "var(--bad)" : col, opacity: tb > 0 ? 1 - gone : 0 }, "eng-dot")} />);
         if (gone > 0) fx.push(<path key={`fx${i}x`} d={`M${q.x - 6} ${q.y - 6}L${q.x + 6} ${q.y + 6}M${q.x + 6} ${q.y - 6}L${q.x - 6} ${q.y + 6}`} {...atomsOf({ stroke: "var(--bad)", strokeWidth: 2.4, strokeLinecap: "round", fill: "none", opacity: 1 - gone * 0.6 }, "eng-lost")} />);
       } else {
         const run = clamp01((tb - 0.1) / 0.8), q = polyAt(pts, ease(run), back);
-        fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col, opacity: run > 0 && run < 1 ? 1 : 0 }, "eng-dot")} />);
+        fx.push(<circle key={`fx${i}`} data-key={`dot:${e.rel}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col, opacity: run > 0 && run < 1 ? 1 : 0 }, "eng-dot")} />);
       }
     } else if (e.k === "say") {
       const r = rects[e.id]; if (!r || plan.words === "own") continue; // the stage's layout draws its says itself
@@ -827,6 +860,26 @@ export function stepMs(c: Compiled, k: number): number {
   const fence = c.model.fence.pace && c.model.fence.pace !== "normal" ? c.model.fence.pace : null;
   return (busy ? 1500 : 850) * Math.max(1, mo.beats) * (PACE[mo.pace !== "normal" ? mo.pace : fence ?? "normal"] ?? 1);
 }
+/** pass 21c: how long the frame's own change takes first in a step whose dots travel (ms at speed 1, scaled by pace) */
+export const SCENE_FIRST_MS = 700;
+const geomOf = (p: Prim): string => p.k === "box" || p.k === "rect" ? JSON.stringify(p.rect) : p.k === "path" ? p.d : p.k === "text" || p.k === "chip" || p.k === "dot" ? `${p.x},${p.y}` : "";
+/** pass 21c: a step's whole length (ms at speed 1) and the part of it its frame takes first. A step from k-1 to k whose dots
+ * travel (a send, a token, a stream, a lost one) while its frame changes (a thing or a line comes or goes, or moves) gives the
+ * frame SCENE_FIRST_MS first, then the dots run their usual time: what appears is in before a dot leaves (Kirin, the Desk row of
+ * "cards inside cards": the dots ran on lines that faded in after them). The writer's own time (`pace 1.5s`) stays the whole
+ * step, the frame takes at most .35 of it. Any other step: scene 1, stepMs, as before */
+export function stepTiming(c: Compiled, plan: Plan | null, from: number, to: number): { ms: number; scene: number } {
+  const base = stepMs(c, to), mo = c.motions[to];
+  if (!plan || !mo || to !== from + 1 || !mo.events.some((e) => e.k === "send")) return { ms: base, scene: 1 };
+  const A = sceneOf(c, from) === sceneOf(c, to) ? frameOf(plan, from) : [], B = frameOf(plan, to);
+  const was = new Map(A.map((p) => [p.key, p]));
+  const changes = A.length !== B.length || B.some((p) => { const a = was.get(p.key); return !a || a.k !== p.k || geomOf(a) !== geomOf(p); });
+  if (!changes) return { ms: base, scene: 1 };
+  if (mo.ms != null) { const first = Math.min(SCENE_FIRST_MS, base * 0.35); return { ms: base, scene: first / base }; }
+  const fence = c.model.fence.pace && c.model.fence.pace !== "normal" ? c.model.fence.pace : null;
+  const first = SCENE_FIRST_MS * (PACE[mo.pace !== "normal" ? mo.pace : fence ?? "normal"] ?? 1);
+  return { ms: base + first, scene: first / (base + first) };
+}
 const PAUSE = 1700;
 // the reader moving the page (wheel, touch, scroll keys, a scroll the page did not make): a step's scroll waits for it
 const USER_SCROLL_MS = 800;
@@ -931,7 +984,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
     setFrom(kLive); setK(to); setUser(null);
     if (reduced()) { setT(1); return; }
     setT(0);
-    const start = performance.now(), d = stepMs(c, to) / speed;
+    const start = performance.now(), d = (mode3 ? stepMs(c, to) : stepTiming(c, plan, kLive, to).ms) / speed; // pass 21c: the frame first, then the dots (2D)
     const tick = (now: number) => { const p = clamp01((now - start) / d); setT(p); if (p < 1) raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
   };
@@ -962,7 +1015,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
     });
     return () => cancelAnimationFrame(frame);
   }, [kLive, t, st.on]);
-  const dwell = (stepMs(c, kLive) + PAUSE) / speed;
+  const dwell = ((mode3 ? stepMs(c, kLive) : stepTiming(c, plan, kLive - 1, kLive).ms) + PAUSE) / speed;
   useEffect(() => {
     if (!playing || st.on) return;
     if (kLive >= n) { setPlaying(false); return; }

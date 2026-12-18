@@ -17,9 +17,9 @@
 /* full width: the stage leaves the text column, up to --stg-max, centred on the page. The CSS does it before any script
  runs (the page paints at its final width: no jump on load); site/src/stage.tsx then sets the two variables exactly
  (100vw counts a classic scrollbar: then the figure is up to 15 px wider until the script runs, still 8 px inside the page;
- with a side column the text column sits 15rem + 48px right) */
+ with a side column the figure keeps the column until the script has run: see the rule below) */
 figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px); max-width: none; width: var(--stg-fig-w, max(100%, var(--stg-want))); margin-left: var(--stg-fig-ml, min(0px, 50% - var(--stg-want) / 2)); position: relative; z-index: 2; }
-@media (min-width: 1240px) { .page.has-side figure.part-animation:has(.stg) { margin-left: var(--stg-fig-ml, min(0px, 50% - var(--stg-want) / 2 - (15rem + 48px) / 2)); } }
+@media (min-width: 1240px) { .page.has-side figure.part-animation:has(.stg) { width: var(--stg-fig-w, 100%); margin-left: var(--stg-fig-ml, 0px); } } /* pass 21c: beside a side nav the figure keeps the column until the script (wide-place.ts) has found the free space; it never lies over the nav */
 @media print { figure.part-animation:has(.stg) { width: auto; margin-left: 0; } }
 .stg { background: var(--stg-bg); border: 1px solid var(--stg-edge); border-radius: var(--stg-radius); padding: var(--stg-gap) 0 calc(var(--stg-gap) + 2px); outline: none; }
 .stg:focus-visible { box-shadow: 0 0 0 3px var(--acc-soft); border-color: var(--acc); }
