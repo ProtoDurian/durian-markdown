@@ -308,7 +308,7 @@ export function polyAt(pts: Pt[], f: number, back = 0): Pt {
 /** where a line's words sit: beside its longest leg, off the line, clear of things when a spot is free */
 /** pass 21 (mesh r3): how far a say's bubble keeps off an outline, a word or a line it does not sit on */
 const SAY_CLEAR = 2;
-function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false, open: (r: Rect) => boolean = () => true): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect; cost: number } {
+function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, bound?: Rect, lines: Pt[][] = [pts], bold = false, open: (r: Rect) => boolean = () => true, cards: Rect[] = []): { x: number; y: number; anchor: "start" | "middle" | "end"; box: Rect; cost: number } {
   // Spoken line labels draw at weight 600. Measure that weight at the label's
   // actual size; an eight-percent allowance on regular type could still run short.
   const scale = bold ? atSizes(phone, () => fontSize("sub") / fontSize("small-b")) : 1;
@@ -335,10 +335,10 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     for (const r of rects) {
       if (horiz) {
         if (r.x >= m.x + BW / 2 || r.x + r.w <= m.x - BW / 2) continue;
-        for (const top of [r.y + r.h + 1, r.y - BH - 1]) if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
+        for (const top of [r.y + r.h + 4, r.y - BH - 4]) /* pass 21b: 4 px off the edge (its border is drawn 1.6 px either side) */ if (Math.abs(top + BH / 2 - m.y) < 48) snaps.push({ s: { x: m.x, y: top + Q + 11, anchor: "middle", box: { x: m.x - BW / 2, y: top, w: BW, h: BH } }, d: Math.abs(top + BH / 2 - m.y) });
       } else {
         if (r.y >= m.y + BH / 2 || r.y + r.h <= m.y - BH / 2) continue;
-        for (const left of [r.x + r.w + 1, r.x - BW - 1]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: left, y: m.y - 8 - Q - extraH / 2, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
+        for (const left of [r.x + r.w + 4, r.x - BW - 4]) if (Math.abs(left + BW / 2 - m.x) < 72) snaps.push({ s: { x: left + BW / 2, y: m.y + 4 - extraH / 2, anchor: "middle", box: { x: left, y: m.y - 8 - Q - extraH / 2, w: BW, h: BH } }, d: Math.abs(left + BW / 2 - m.x) });
       }
     }
     snaps.sort((p, q) => p.d - q.d);
@@ -357,7 +357,17 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
   const mine = (ln: Pt[]) => ln.length === pts.length && ln.every((q, i) => Math.abs(q.x - pts[i].x) < 0.01 && Math.abs(q.y - pts[i].y) < 0.01);
   const others = lines.filter((ln) => !mine(ln));
   const grazed = (b: Rect) => others.some((ln) => ln.slice(1).some((q, j) => { const a = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 2)); for (let u = 0; u <= n; u++) { const x = a.x + ((q.x - a.x) * u) / n, y = a.y + ((q.y - a.y) * u) / n; if (x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 3 && y < b.y + b.h + 3) return true; } return false; }));
-  const hits = (b: Rect) => rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) || grazed(b) ? 4 : 0);
+  // pass 21b: a card's border is drawn up to 1.6 px either side of its edge; words within 3.6 px of it touch it to the eye
+  // (replicas' "write" sat 1 px under the app card, snapped to its foot). Less than covering it, so no crossing comes back
+  const RIM = 3.6;
+  const rimmed = (b: Rect) => cards.reduce((n, r) => {
+    const p = { x: b.x - RIM, y: b.y - RIM, w: b.w + 2 * RIM, h: b.h + 2 * RIM };
+    if (!(p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h)) return n;
+    const over = b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h;
+    if (over && !(within(r, b) && open(r))) return n; // covered: counted below
+    return within(r, p) ? n : n + 0.5;
+  }, 0);
+  const hits = (b: Rect) => rimmed(b) + rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) || grazed(b) ? 4 : 0);
   let best = spots[0], bh = Infinity;
   for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
   // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
@@ -543,7 +553,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
     const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
-    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open);
+    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, things);
     // Keep a clear one-line label as it was. If the semibold words cannot fit
     // beside their line, try two lines before accepting an overlap with a node.
     if (hot && s.cost > 0) {
@@ -551,7 +561,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       for (const split of new Set([Math.floor(parts.length / 2), Math.ceil(parts.length / 2)])) {
         if (!split || split === parts.length) continue;
         const ls = [parts.slice(0, split).join(" "), parts.slice(split).join(" ")];
-        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open);
+        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open, things);
         if (q.cost < s.cost) { s = q; rows = ls; }
         if (s.cost === 0) break;
       }

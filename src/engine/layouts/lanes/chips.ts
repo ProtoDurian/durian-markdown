@@ -179,14 +179,16 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
   const chipIdx = out.flatMap((it, i) => (it.k === "box" && /(^|\s)stg-chip(\s|$)/.test(it.cls ?? "") ? [i] : []));
   // pass 21 (place): a holder's whole outline, not only its heading (cards() above): words across it hide its border (cards
   // inside cards' "drop-off" sat across the book van's and the readers' outlines, below their headings)
-  const holdersAt = new Map<number, R[]>();
-  const holderBoxes = (k: number): R[] => {
-    let hit = holdersAt.get(k); if (hit) return hit;
-    hit = out.flatMap((it) => (it.k === "box" && it.id && shownAt(it, k) && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && holders.has(idOfBox(it.id)!) ? [{ x: it.x, y: it.y, w: it.w, h: it.h }] : []));
-    holdersAt.set(k, hit); return hit;
+  // pass 21b: EVERY card's outline, not only a holder's: a card inside a card has a border too (cards inside cards' "drop-off"
+  // sat 0.7 px under the nested "evening run" card; "next" across the desk's "lend" and "shelve" cards)
+  const rimsAt = new Map<number, R[]>();
+  const rimBoxes = (k: number): R[] => {
+    let hit = rimsAt.get(k); if (hit) return hit;
+    hit = out.flatMap((it) => (it.k === "box" && it.id && shownAt(it, k) && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && known.has(idOfBox(it.id)!) ? [{ x: it.x, y: it.y, w: it.w, h: it.h }] : []));
+    rimsAt.set(k, hit); return hit;
   };
   // place r3: 4 px from the edge (a border is drawn up to 1.6 px either side of it), so 2 px of the eye's gap stay clear
-  const across = (r: R, k: number) => { const p = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }; return holderBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
+  const across = (r: R, k: number) => { const p = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }; return rimBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
   for (const i of chipIdx) {
     const it = out[i]; if (it.k !== "box") continue;
     const label = it.bar?.["edge-label"]; if (label === undefined) continue;
@@ -224,7 +226,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
         // router pass (B1 finish): how far the chip's edge is from its line (a wide chip beside an upright line has its middle far off)
         const d = rectGap(wirePts(ownLine), r);
         if (d <= 28) cand.push({ r, d: Math.hypot(dx, dy * 1.4) + Math.abs(f - 0.5) * 30 });
-        else if (d <= 42 && onOwnLine) cand.push({ r, d: 1000 + d });
+        // pass 21b: so may a chip on a card's border (a key's "two wheels" under a 24 px gap: the room is 4 px lower, 30 px off)
+        else if (d <= 42 && (onOwnLine || onRim)) cand.push({ r, d: 1000 + d });
       }
     }
     cand.sort((a, b) => a.d - b.d);
