@@ -364,7 +364,7 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     const p = { x: b.x - RIM, y: b.y - RIM, w: b.w + 2 * RIM, h: b.h + 2 * RIM };
     if (!(p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h)) return n;
     const over = b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h;
-    if (over && !(within(r, b) && open(r))) return n; // covered: counted below
+    if (over && !(within(r, b) && open(r))) return rects.includes(r) ? n : n + 0.5; // covered: counted below (a ring is not a thing: here)
     // pass 21b r2: wholly inside by the full 3.6 px (within() allows 0.5 px slack: the service mesh's "retry" sat 3.4 px inside
     // node 2's edge, 1.8 px clear of its border, at no cost)
     return p.x >= r.x && p.y >= r.y && p.x + p.w <= r.x + r.w && p.y + p.h <= r.y + r.h ? n : n + 0.5;
@@ -546,6 +546,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const labels: React.ReactNode[] = [];
   const wordBoxes = B.flatMap((q) => q.k === "text" ? [textBox(q, plan.phone)] : q.k === "chip" ? [{ x: q.x, y: q.y, w: atSizes(plan.phone, () => chipW(q.words)), h: CHIP_H }] : []);
   const placedLabels: Rect[] = [];
+  // pass 21b r3: a lit card's ring (Shape: 4 px outside it, a 2 px stroke) is an outline the words keep clear of too (the parcel's
+  // "load" sat 1.45 px from the lit van's ring)
+  const rings = B.flatMap((q) => (q.k === "box" && q.id && lit.has(q.id) && !q.container && !has(q.cls, /(^|\s)eng-noring(\s|$)/) ? [{ x: q.rect.x - 4, y: q.rect.y - 4, w: q.rect.w + 8, h: q.rect.h + 8 }] : []));
   const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
   // what the reader sees: the camera's view within the scene (words placed outside it are cut on a phone)
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
@@ -555,7 +558,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
     const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
-    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, things);
+    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
     // Keep a clear one-line label as it was. If the semibold words cannot fit
     // beside their line, try two lines before accepting an overlap with a node.
     if (hot && s.cost > 0) {
@@ -563,7 +566,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       for (const split of new Set([Math.floor(parts.length / 2), Math.ceil(parts.length / 2)])) {
         if (!split || split === parts.length) continue;
         const ls = [parts.slice(0, split).join(" "), parts.slice(split).join(" ")];
-        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open, things);
+        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
         if (q.cost < s.cost) { s = q; rows = ls; }
         if (s.cost === 0) break;
       }

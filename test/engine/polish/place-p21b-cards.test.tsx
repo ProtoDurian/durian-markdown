@@ -6,8 +6,8 @@ import { afterAll, expect, test } from "bun:test";
 import { beginDocument } from "../../../src/core/stage-budget";
 import { compile } from "../../../src/engine/pipeline";
 import type { EngineSrc } from "../../../src/engine/types";
-import { allFixtureFences } from "../parse/fixtures";
-import { gapHits, pillsAt } from "./clear-gap";
+import { allFixtureFences, fencesOf } from "../parse/fixtures";
+import { besideHits, gapHits, pillsAt } from "./clear-gap";
 afterAll(() => beginDocument());
 const WIDTHS = [...Array.from({ length: 161 }, (_, i) => 280 + i), 768, 1024, 1280, 1440, 1920];
 const fixture = (id: string) => allFixtureFences().find((x) => x.id === id)!.src;
@@ -42,5 +42,33 @@ test("two arrows, a key, Learn's lanes: words keep 2 px clear of every card's bo
 test("a service mesh: every pill keeps 2 px clear of every card's border and every other line, every width and step", () => {
   const { rows, seen } = sweep(fixture("format/53-animation-a-service-mesh#1"));
   expect(seen).toBeGreaterThan(1000);
+  expect(rows).toEqual([]);
+}, 300000);
+
+// pass 21b r3: the Format page's "words of a step" (a parcel's trip): at step 6 the van is lit, and its ring (4 px outside the card, a
+// 2 px stroke) is an outline too: "load" (hub -> van) sat 1.45 px from the ring, the same since pass 21
+const FM = "---\ntitle: p21\nroles:\n  client: c1\n  server: c2\n  store: c3\n  job: c4\n  cache: c5\n  ops: c6\n  plain: c0\nformat: 12\n---\n\n";
+const PARCEL = ["```animation", "title: A parcel's trip | one word at a time", "layout: graph", "role sender c1: the sender", "role depot c2: the depot", "role road c3: the road", "role door c4: the recipient",
+  "sender s [person]: sender", "depot hub [box]: depot", 'depot shelf [queue] title="shelf"', 'road way [group] title="road" legacy-layout="column"', "  road van [box]: van", "  door r [person]: recipient", "sender p [token]: parcel",
+  "s -> hub: drop off", "hub -> van: load", "van -> r: deliver", "hide p", "hide way", "hide van", "hide r",
+  "@step show, at: The parcel appears at the sender.", "show p", "p at s", "@step at: It moves to the depot.", "p at hub", "@step in: It goes onto the shelf, a queue.", "p in shelf",
+  "@step is: A word under a thing tells its state.", "hub is open", "p is sorted", "@step tone, dim: A colour for the good news; the van waits, dimmed.", "show way, van", "tone hub good", "dim van",
+  "@step light, say: The van is lit, and a note stands beside it.", "dim van off", "light van: next to leave", "say van above: ready",
+  "@step then: One hop after the other, in beats. The van is loaded, then the parcel is on it.", "hub -> van: load", "then", "p at van",
+  "@step at: The van drives to the recipient, and the parcel arrives with it.", "show r", "van -> r: deliver", "p at r",
+  "@step hide, text: The van leaves, and the depot's text changes.", "hide van", "text hub: depot | closed", "foot: Every line above is one word of a step.", "```"].join("\n");
+test("the words of a step: every pill keeps 2 px clear of every card's border and a lit card's ring, every width and step", () => {
+  const { rows, seen } = sweep(fencesOf("p21b.dh.md", FM + PARCEL + "\n")[0].src);
+  expect(seen).toBeGreaterThan(500);
+  expect(rows).toEqual([]);
+}, 300000);
+
+// pass 21b r4 (review of the moved drop-off section): a pill must stay readable as its own line's label. Cards inside cards has two
+// "next"s (check in -> shelve, shelve -> lend); at step 3 both sat by shelve -> lend, the check in -> shelve one 27 px from its line
+// (the same since pass 21): the 24 px gap between check in and shelve has no room for the pill. Each words chip sits by its own
+// line (the nearest line, within 16 px), or becomes a numbered mark by it with its words in the key under the picture
+test("cards inside cards: every line's words sit by their own line (or a numbered mark by it), every width and step", () => {
+  const c = compile(fixture("stage/15-animation-cards-inside-cards#1")), rows: string[] = [];
+  for (const w of WIDTHS) { beginDocument(); const plan = c.plan(w); for (let k = 1; k < c.states.length; k++) rows.push(...besideHits(c, plan, k, w)); }
   expect(rows).toEqual([]);
 }, 300000);
