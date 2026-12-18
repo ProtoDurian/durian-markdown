@@ -365,7 +365,9 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     if (!(p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h)) return n;
     const over = b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h;
     if (over && !(within(r, b) && open(r))) return n; // covered: counted below
-    return within(r, p) ? n : n + 0.5;
+    // pass 21b r2: wholly inside by the full 3.6 px (within() allows 0.5 px slack: the service mesh's "retry" sat 3.4 px inside
+    // node 2's edge, 1.8 px clear of its border, at no cost)
+    return p.x >= r.x && p.y >= r.y && p.x + p.w <= r.x + r.w && p.y + p.h <= r.y + r.h ? n : n + 0.5;
   }, 0);
   const hits = (b: Rect) => rimmed(b) + rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) || grazed(b) ? 4 : 0);
   let best = spots[0], bh = Infinity;

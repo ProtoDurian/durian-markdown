@@ -36,3 +36,11 @@ test("two arrows, a key, Learn's lanes: words keep 2 px clear of every card's bo
   expect(pills).toBeGreaterThan(1000);
   expect(all).toEqual([]);
 }, 300000);
+
+// pass 21b r2: the service mesh's "retry" (net -> e2) sat 3.4 px inside node 2's border on desktop at step 11 (1.8 px clear):
+// the gap between node 2's edge and e2 has room, but the placer's grid stopped 0.2 px short of it
+test("a service mesh: every pill keeps 2 px clear of every card's border and every other line, every width and step", () => {
+  const { rows, seen } = sweep(fixture("format/53-animation-a-service-mesh#1"));
+  expect(seen).toBeGreaterThan(1000);
+  expect(rows).toEqual([]);
+}, 300000);
