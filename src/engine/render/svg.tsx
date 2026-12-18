@@ -370,14 +370,50 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     return p.x >= r.x && p.y >= r.y && p.x + p.w <= r.x + r.w && p.y + p.h <= r.y + r.h ? n : n + 0.5;
   }, 0);
   const hits = (b: Rect) => rimmed(b) + rects.reduce((n, r) => (b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h && !(within(r, b) && open(r)) ? n + (r.w * r.h > 6 * b.w * b.h ? 1.2 : 1) : n), 0) + out(b) + (crossed(b) || grazed(b) ? 4 : 0);
+  // pass 21b r6: a spot that touches a card's border slides to the nearest place, along one axis and within 8 px, where it keeps
+  // 4.2 px off every card's edge (2 px of clear ink: the card's border 1.6 px, the pill's 0.5 px). Sharding's "user 250" (router ->
+  // s2): the 84 px between the router and shard 2 left the 76 px pill no room beside its line, and it went under the router, 17 px
+  // off it; 12 px under its line, slid 1.4 px toward the router, it is clear
+  const CLEAR = 4.2; // (4.1 is 2 px to a float: 0.1 px to spare)
+  const slide = (b: Rect): Rect | null => {
+    let out: Rect | null = null, bd = 8.0001;
+    for (const ax of ["x", "y"] as const) {
+      const lo0 = ax === "x" ? "y" : "x", len = ax === "x" ? "w" : "h", wid = ax === "x" ? "h" : "w";
+      let lo = -Infinity, hi = Infinity; const blocked: [number, number][] = [];
+      for (const r of cards) {
+        if (!(r[lo0] - CLEAR < b[lo0] + b[wid] && b[lo0] < r[lo0] + r[wid] + CLEAR)) continue; // not beside it on this axis
+        const across = r[lo0] + CLEAR <= b[lo0] && b[lo0] + b[wid] <= r[lo0] + r[wid] - CLEAR, mid = b[ax] + b[len] / 2;
+        if (across && mid > r[ax] && mid < r[ax] + r[len]) { lo = Math.max(lo, r[ax] + CLEAR); hi = Math.min(hi, r[ax] + r[len] - CLEAR - b[len]); }
+        else blocked.push([r[ax] - CLEAR - b[len], r[ax] + r[len] + CLEAR]);
+      }
+      const ok = (v: number) => v >= lo - 1e-6 && v <= hi + 1e-6 && blocked.every(([p, q]) => v <= p + 1e-6 || v >= q - 1e-6);
+      if (ok(b[ax])) continue; // already clear along this axis
+      for (const v of [lo, hi, ...blocked.flat()]) if (Number.isFinite(v) && ok(v) && Math.abs(v - b[ax]) < bd) { bd = Math.abs(v - b[ax]); out = { ...b, [ax]: v }; }
+    }
+    return out;
+  };
+  const along = (ln: Pt[]) => { const o: Pt[] = []; for (let j = 1; j < ln.length; j++) { const a = ln[j - 1], q = ln[j], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 4)); for (let u = 0; u <= n; u++) o.push({ x: a.x + ((q.x - a.x) * u) / n, y: a.y + ((q.y - a.y) * u) / n }); } return o; };
+  const ownS = along(pts), otherS = others.map(along), gapTo = (b: Rect, ln: Pt[]) => Math.min(Infinity, ...ln.map((p) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h))));
+  const foreign = (b: Rect) => { const own = gapTo(b, ownS); return otherS.some((ln) => gapTo(b, ln) < own) ? 0.4 : 0; };
+  const slid = <T extends { x: number; y: number; box: Rect }>(s: T, k: number): [T, number] => {
+    if (!k) return [s, k]; const v = slide(s.box); if (!v) return [s, k]; const kv = hits(v);
+    return kv < k ? [{ ...s, x: s.x + v.x - s.box.x, y: s.y + v.y - s.box.y, box: v }, kv] : [s, k];
+  };
   let best = spots[0], bh = Infinity;
   for (const s of spots) { const k = hits(s.box); if (k < bh) { bh = k; best = s; } if (!k) break; }
+  // (only when none of them is clear as it is: a clear spot as before keeps its place)
+  // (and the slid spot still by its line: within 16 px of it)
+  if (bh > 0) for (const s0 of spots) { const [s, k] = slid(s0, hits(s0.box)); if (s !== s0 && gapTo(s.box, ownS) > 16) continue; if (k < bh) { bh = k; best = s; } if (!k) break; }
   // round 2: when no spot by the line's legs is clear, a wider ring: every spot on a 6 px grid round the line whose pill is
   // within 36 px of it (at most 900 tried); the clearest wins, then the nearest the line (pods-nodes' "GET /cart" on a phone
   // has a clean spot beside the lower turn)
   // pass 21 (mesh): then a ring 72 px wide when the 36 px one has no clear spot either (the service mesh's "encrypted" on its
   // 18 px line between the orders pod and node 1's card: the nearest clear room is past the node's edge, 60 px off; it sat on
   // the card's name)
+  // pass 21b r6: from here on, far from the line, a place nearer another line than its own reads as that line's words: it costs 0.4
+  // (less than touching a border, so a clear place still wins over one that touches). The service mesh's "encrypted" (pxa -> e1, an
+  // 18 px line) on a phone sat 6 px from the network card's line to the network, which carries "encrypted" the step after
+  // (a place on the grid that touches a border slides clear of it too, as a spot by the line does)
   for (const RING of [36, 72]) if (bh > 0 && best && pts.length > 1) {
     const BW = best.box.w, BH = best.box.h, xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const x0 = Math.min(...xs) - BW - RING, x1 = Math.max(...xs) + RING, y0 = Math.min(...ys) - BH - RING, y1 = Math.max(...ys) + RING;
@@ -386,8 +422,9 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
     const near = (b: Rect) => Math.min(...samples.map((p) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h))));
     let bd = near(best.box); const start = bh;
     for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
-      const box = { x, y, w: BW, h: BH }, dd = near(box); if (dd > RING || dd < 2) continue;
-      const k = hits(box); if (k < bh || (k === bh && bh < start && dd < bd)) { bh = k; bd = dd; best = { x: x + BW / 2, y: y + Q + 11, anchor: "middle", box }; }
+      const box0 = { x, y, w: BW, h: BH };
+      const [{ box }, k0] = slid({ x: 0, y: 0, box: box0 }, hits(box0)), dd = near(box); if (dd > RING || dd < 2) continue;
+      const k = k0 + foreign(box); if (k < bh || (k === bh && bh < start && dd < bd)) { bh = k; bd = dd; best = { x: box.x + BW / 2, y: box.y + Q + 11, anchor: "middle", box }; }
     }
   }
   // pass 21 (place): still no clear spot: just outside the container that holds the whole line (beside it at the line's
@@ -399,7 +436,7 @@ function labelSpot(pts: Pt[], words: string, rects: Rect[], phone: boolean, boun
       if (!open(c) || !pts.every((p) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h)) continue;
       const tries = [{ x: c.x + c.w + 4, y: my - BH / 2 }, { x: c.x - 4 - BW, y: my - BH / 2 }, { x: mx - BW / 2, y: c.y - BH - 4 }, { x: mx - BW / 2, y: c.y + c.h + 4 }]
         .map((q, i) => ({ q, d: i < 2 ? Math.abs(q.x + BW / 2 - mx) : 1e6 + Math.abs(q.y + BH / 2 - my) })).sort((a, b) => a.d - b.d).map((t) => t.q); // beside first (the nearer side), level with the line
-      for (const q of tries) { const box = { x: q.x, y: q.y, w: BW, h: BH }, k = hits(box); if (k < bh) { bh = k; best = { x: q.x + BW / 2, y: q.y + (best.y - best.box.y), anchor: "middle", box }; } if (!bh) break; }
+      for (const q of tries) { const box = { x: q.x, y: q.y, w: BW, h: BH }, k = hits(box) + foreign(box); if (k < bh) { bh = k; best = { x: q.x + BW / 2, y: q.y + (best.y - best.box.y), anchor: "middle", box }; } if (!bh) break; }
       if (!bh) break;
     }
   }

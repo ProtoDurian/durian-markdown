@@ -7,7 +7,7 @@ import { beginDocument } from "../../../src/core/stage-budget";
 import { compile } from "../../../src/engine/pipeline";
 import type { EngineSrc } from "../../../src/engine/types";
 import { allFixtureFences, fencesOf } from "../parse/fixtures";
-import { besideHits, gapHits, pillsAt } from "./clear-gap";
+import { besideHits, drawnAt, gapHits, lineGap, pillsAt } from "./clear-gap";
 afterAll(() => beginDocument());
 const WIDTHS = [...Array.from({ length: 161 }, (_, i) => 280 + i), 768, 1024, 1280, 1440, 1920];
 const fixture = (id: string) => allFixtureFences().find((x) => x.id === id)!.src;
@@ -88,4 +88,22 @@ test("the session, set up and kept: on a phone every pill keeps 2 px of ink off 
   for (const w of PHONES) { beginDocument(); const plan = c.plan(w);
     for (let k = 1; k < c.states.length; k++) rows.push(...gapHits(c, plan, k, w), ...besideHits(c, plan, k, w).filter((r) => !KNOWN.has(r))); }
   expect(rows).toEqual([]);
+}, 300000);
+
+// pass 21b r6 (picture review of the moved pills): two renderer pills r1..r5 moved off their own line. The service mesh's "encrypted"
+// (pxa -> e1, step 2, an 18 px line boxed in by the orders pod, the network card and node 1's edge) sat 6 px from e1 -> net on a
+// phone, the line that carries "encrypted" the step after; sharding's "user 250" (router -> s2, step 1) went under the router, 17 px
+// off its line, beside the router's other arrow. Each keeps 2 px of clear ink (the sweeps above) and its own line is the nearest:
+// "user 250" within 16 px of it ("encrypted" has no such place: it sits in the orders pod, above the proxy its line leaves)
+const ownLine = (id: string, k: number, rel: string, within: number) => {
+  const c = compile(fixture(id)), rows: string[] = [];
+  for (const w of WIDTHS) { beginDocument(); const plan = c.plan(w); const d = drawnAt(c, plan, k, w);
+    for (const p of d.pills) { if (p.name !== `pill ${rel}`) continue;
+      const ds = d.lines.map((l) => ({ id: l.id, g: lineGap(p.box, l.pts) })).sort((a, b) => a.g - b.g);
+      if (ds[0]?.id !== rel || ds[0].g > within) rows.push(`w${w} ${rel} nearest ${ds[0]?.id} ${ds[0]?.g.toFixed(1)}`); } }
+  return rows;
+};
+test("the service mesh's \"encrypted\" and sharding's \"user 250\" sit nearest their own line, every width", () => {
+  expect([...ownLine("format/53-animation-a-service-mesh#1", 2, "pxa->e1", Infinity), ...ownLine("format/50-animation-sharding-then-rebalancing#1", 1, "router->s2", 16)]).toEqual([]);
+  expect(sweep(fixture("format/50-animation-sharding-then-rebalancing#1")).rows.filter((r) => / k1 pill router->s2 /.test(r))).toEqual([]);
 }, 300000);
