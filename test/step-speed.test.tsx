@@ -42,8 +42,8 @@ describe("every player has the control", () => {
     expect(read("src/parts/kit/view.tsx")).toContain("speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell}");
     expect(read("src/parts/kit/view.tsx")).toContain("KIT_DWELL / speed");
     expect(read("src/ui/parts.tsx")).toContain("setTimeout(() => setTyped(typed + 1), delay / speed)");
-    expect(read("src/ui/anim.tsx")).toContain("(dur(i) + 1700) / speed");
-    expect(read("src/ui/anim.tsx")).toContain("d = dur(to) / speed");
+    expect(read("src/ui/anim.tsx")).toContain("(stepOf(i - 1, i).ms + 1700) / speed");
+    expect(read("src/ui/anim.tsx")).toContain("d = stepOf(i, to).ms / speed");
     expect(read("src/ui/stage.tsx")).toContain("STAGE_DWELL / speed");
   });
   test("the speed button hides wherever Play hides (static, print)", () => {
