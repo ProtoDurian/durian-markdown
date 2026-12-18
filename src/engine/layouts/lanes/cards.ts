@@ -208,7 +208,7 @@ export function cardPrims(t: Thing, st: ThingState, r: Rect, c: CardCtx): Prim[]
   const sv: ThingState = { ...st, text: null, is: tagged || card ? null : st.is, dim: st.dim || gone, tone: gone ? null : st.tone };
   // a stage card's lines sit right under its title (stage-cards.ts drawCard: no gap; the stage placed the line words in
   // the lane gaps by that), so the gap thingPrims keeps between them is taken back
-  const raw = thingPrims(view, sv, room, look, phone), titled = card && raw.some((p) => p.key === `t:${t.id}:title`);
+  const raw = thingPrims(view, sv, room, look, phone, card), titled = card && raw.some((p) => p.key === `t:${t.id}:title`);
   const out = raw.map((p): Prim => {
     if (titled && p.k === "text" && (p.key === `t:${t.id}:lines` || p.key === `t:${t.id}:vals`)) return { ...p, y: p.y - TITLE_GAP };
     if (p.key !== `t:${t.id}` || p.k !== "box") return p;

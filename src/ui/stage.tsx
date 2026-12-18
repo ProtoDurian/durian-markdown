@@ -5,7 +5,6 @@
 // as numbered buttons; one caption. Static (SPEC 4.1): one step, drawn whole, no player.
 import { useSpeed, speedText } from "./speed";
 import { SelectorRow } from "../parts/kit/selector";
-import { placeWide, railsOf } from "./wide-place";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BudgetError, newBudget, withStageBudget } from "../core/stage-budget";
@@ -260,22 +259,6 @@ export function Stage({ src, roles, ui, static: stp, srText, hydrate }: { src: S
   const box = useRef<HTMLDivElement>(null);
   const wNow = useRef(0); wNow.current = w;
   const k = st.on ? st.i + 1 : kLive;
-  // full width: the figure leaves the text column, centred on the page where there is room, never over a side nav or a rail (wide-place.ts), at most --stg-max wide
-  useEffect(() => {
-    const fig = box.current?.closest("figure") as HTMLElement | null; if (!fig) return;
-    const place = () => {
-      // the column as it is without the breakout (stage.css already widens the figure before this runs; read in one go, nothing paints in between)
-      fig.style.setProperty("--stg-fig-w", "auto"); fig.style.setProperty("--stg-fig-ml", "0px");
-      const page = document.documentElement.clientWidth, cs = getComputedStyle(fig), max = parseFloat(cs.getPropertyValue("--stg-max")) || 1180;
-      const gut = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gutter")) || 16, col = fig.getBoundingClientRect();
-      const o = placeWide({ page, col: { l: col.left, r: col.right }, want: Math.min(max, page - 2 * Math.min(gut, 24)), gutter: gut, rails: railsOf(), gap: 24 });
-      if (!o) return;
-      fig.style.setProperty("--stg-fig-w", `${o.width}px`); fig.style.setProperty("--stg-fig-ml", `${o.ml}px`);
-    };
-    place();
-    addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
-  }, []);
   useEffect(() => {
     const el = box.current; if (!el) return;
     const set = () => {

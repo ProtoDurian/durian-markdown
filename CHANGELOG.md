@@ -36,7 +36,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ### Fixed
 
-- **A wide part widens only into free space.** On a desktop with a side nav, the calculator (and a stage, and a wide table) no longer lies over the nav: the part is placed between the nav (a `.toc-side`, or any element a host marks `data-dh-rail`) and the window edge, at every width, and keeps its width where there is no nav. A host that has a side column beside the text column marks it `data-dh-rail`. A wide table beside a side nav widens by at most 24 px each side (`--dh-table-max`). Phones are unchanged.
+- **No part leaves its column.** A calculator and a stage no longer break out of the text column on a wide screen (they lay over the side nav, and past the border of the card that holds the section). From 768 px up they use their column's width at every width; a calculator's two-column band follows its box's own width. Under 768 px (phones) nothing changes: a calculator still takes the page's width. A wide Markdown table keeps its old breakout in the package (`--dh-table-max` caps it, `100%` turns it off); the example host's `.page` sets `100%` from 768 px up, so a wide table scrolls in its own box, with the shaded edge.
 
 - Swimlane captions, card notes and speech bubbles keep room around their words. Bin addition counts stay clear of the first row of items, and viewport edge arrows move clear of nearby labels.
 - A spoken line label can use two lines when its full bold text cannot fit beside a node; its words stay whole and clear of meters.

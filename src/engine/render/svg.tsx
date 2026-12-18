@@ -180,10 +180,14 @@ export function touchEnds(frame: Prim[], rects: Record<string, Rect>): Prim[] {
  * frame runs through slides along its thing's top edge, then along its foot, to the nearest place 2 px clear of every line and
  * covering no word, no other chip and no other thing; with no such place it stays (the key stays the same: a glide still glides) */
 export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone: boolean): Prim[] {
-  const wires = frame.flatMap((p) => (p.k === "path" && (p.key.startsWith("rel:") || !!p.arrow) ? [curvePoints(p.d)] : []));
+  // pass 21c r4: a tree's edges are lines too (binary search tree insert, stage look: the token "6", on n8's foot where both edges
+  // leave, lay on n8 -> n10), and a chip keeps 2 px of ink off a line: the line up to 1.1 px either side of its middle, the chip's
+  // 1.2 px stroke 0.6 px (WIRE_CLEAR, 2 px of ink and 0.1 to spare; it kept 2 px from the middle)
+  const wires = frame.flatMap((p) => (p.k === "path" && (p.key.startsWith("rel:") || p.key.startsWith("tree:") || !!p.arrow) ? [curvePoints(p.d)] : []));
   if (!wires.length) return frame;
   type B = { x: number; y: number; w: number; h: number };
-  const hitsWire = (b: B) => wires.some((pts) => { for (let j = 1; j < pts.length; j++) { const p = pts[j - 1], q = pts[j], L = Math.hypot(q.x - p.x, q.y - p.y), k = Math.max(1, Math.ceil(L / 2)); for (let u = 0; u <= k; u++) { const x = p.x + ((q.x - p.x) * u) / k, y = p.y + ((q.y - p.y) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return true; } } return false; });
+  const WIRE_CLEAR = 3.8;
+  const hitsWire = (b: B) => wires.some((pts) => { for (let j = 1; j < pts.length; j++) { const p = pts[j - 1], q = pts[j], L = Math.hypot(q.x - p.x, q.y - p.y), k = Math.max(1, Math.ceil(L)); for (let u = 0; u <= k; u++) { const x = p.x + ((q.x - p.x) * u) / k, y = p.y + ((q.y - p.y) * u) / k; if (Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)) < WIRE_CLEAR) return true; } } return false; });
   const meets = (a: B, b: B) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const words: B[] = frame.flatMap((q) => (q.k === "text" ? [textBox(q, phone)] : []));
   const placed: B[] = frame.flatMap((q) => (q.k === "chip" ? [{ x: q.x, y: q.y, w: atSizes(phone, () => chipW(q.words)), h: CHIP_H }] : []));
@@ -271,6 +275,7 @@ export function cameraOf(c: Compiled, plan: Plan, step: number, px = 0): Rect {
       cams.push(fit ? toAspect(fit, ar) : prev && touched.length && touched.every((t) => within(prev, t)) ? prev : !touched.length && prev ? prev : toAspect(storyCamera(k, whole, view, Object.values(r), touched), ar));
     }
     cams = filledFrames(c, plan, cams, view); // render2: a graph scene fills its stage (render/fill.ts)
+    if (sx) cams = cams.map((cam, k) => showWords(c, plan, k, cam)); // pass 21c r2
     byPx.set(sx, cams);
   }
   return cams[Math.max(0, Math.min(cams.length - 1, step))] ?? wholeOf(plan);
@@ -513,7 +518,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     case "box": {
       const n = pal(p.role), r = rq(p.rect), hot = lit || p.lit;
       const style: React.CSSProperties = {
-        ...paint(n > 0 ? softOf(n, null, p.container) : softOf(0, p.tone, p.container), lineOf(n, p.tone), { dash: p.dashed ? "var(--lk-box-dash, 4 4)" : undefined }),
+        ...paint(p.tone && p.tone !== "off" ? softOf(0, p.tone, p.container) : softOf(n, null, p.container), lineOf(n, p.tone), { dash: p.dashed ? "var(--lk-box-dash, 4 4)" : undefined }),
         ...(has(p.cls, OWN_W) ? {} : { strokeWidth: hot ? "var(--lk-box-hot-w, 3.2px)" : p.container ? "var(--lk-frame-w, 1.3px)" : "var(--lk-box-w, 1.3px)" }),
         filter: hot ? "drop-shadow(var(--lk-halo, 0 1px 5px rgba(15, 23, 42, .28)))" : undefined,
         opacity: p.dim ? `calc(var(--lk-dim, .38) * ${op ?? 1})` : op,
@@ -544,7 +549,8 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     }
     case "text": {
       const n = pal(p.role ?? roleOf(p.id)), strong = has(p.cls, /(^|\s)(stg-ink-strong|pi-strong)/) && n > 0;
-      const fill = strong ? lineOf(n) : p.ink === "muted" ? MUTED : p.ink === "role" ? inkOf(n) : p.ink === "tone" ? inkOf(0, p.tone) : INK;
+      // pass 21c (STATE): a role's words on a toned thing (a group's heading) sit on the tone's tint: they are in ink (SPEC 6.10 "a thing with a tone shows the tone; its words stay in ink"; c3 on the bad tint was 4.38:1)
+      const fill = strong ? lineOf(n) : p.ink === "muted" ? MUTED : p.ink === "role" ? (p.tone && p.tone !== "off" ? INK : inkOf(n)) : p.ink === "tone" ? inkOf(0, p.tone) : INK;
       const pitch = LINE_H[p.font] ?? 16;
       const turn = has(p.cls, /(^|\s)stg-rot90/) ? `rotate(-90 ${p.x} ${p.y})` : rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${p.x} ${p.y})` : undefined;
       // eng-polish: struck words: SVG text ignores text-decoration-color, so the strike is its own line in the stage's red (--stg-struck-line)
@@ -582,6 +588,63 @@ function headAt(a: Pt, b: Pt, s = 10): string { // eng-polish: the stage's head:
   return `M${f(b.x)} ${f(b.y)}L${f(b.x - dx * s - dy * s * q)} ${f(b.y - dy * s + dx * s * q)}L${f(b.x - dx * s + dy * s * q)} ${f(b.y - dy * s - dx * s * q)}Z`;
 }
 
+/** where each line's words sit at step `to` seen through `cam` (Draw's pills; cameraOf asks it too): the lines' own words and
+ *  what this step's sends carry, each off its line, clear of the things, the words and the pills placed before it */
+function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }> {
+  const m = modelAt(c, to), P = planAt(c, plan, to), B = frameOf(plan, to), events: Event[] = c.motions[to]?.events ?? [];
+  const lit = new Set<string>(); for (const e of events) if (e.k === "light") for (const id of e.ids) lit.add(id);
+  const rects = plan.rects(to), things = Object.values(rects);
+  const holds = new Set(Object.entries(rects).flatMap(([id, r]) => (m.things[id]?.container || (!m.things[id] && m.things[id.split(".")[0]]?.container) ? [r] : []))), open = (r: Rect) => holds.has(r);
+  const paths = new Map<string, Prim & { k: "path" }>(); for (const p of B) if (p.k === "path") paths.set(p.key, p);
+  const wordBoxes = B.flatMap((q) => q.k === "text" ? [textBox(q, plan.phone)] : q.k === "chip" ? [{ x: q.x, y: q.y, w: atSizes(plan.phone, () => chipW(q.words)), h: CHIP_H }] : []);
+  const rings = B.flatMap((q) => (q.k === "box" && q.id && lit.has(q.id) && !q.container && !has(q.cls, /(^|\s)eng-noring(\s|$)/) ? [{ x: q.rect.x - 4, y: q.rect.y - 4, w: q.rect.w + 8, h: q.rect.h + 8 }] : []));
+  const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
+  const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
+  const said = new Map<string, string>(); for (const e of events) if (e.k === "send" && e.words) said.set(e.rel, e.words);
+  const placedLabels: Rect[] = [], out = new Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }>();
+  for (const rel of Object.values(m.relations)) {
+    const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
+    const words = said.get(rel.id) ?? rel.label; if (!words) continue;
+    const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
+    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
+    // Keep a clear one-line label as it was. If the semibold words cannot fit
+    // beside their line, try two lines before accepting an overlap with a node.
+    if (hot && s.cost > 0) {
+      const parts = words.split(/\s+/);
+      for (const split of new Set([Math.floor(parts.length / 2), Math.ceil(parts.length / 2)])) {
+        if (!split || split === parts.length) continue;
+        const ls = [parts.slice(0, split).join(" "), parts.slice(split).join(" ")];
+        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
+        if (q.cost < s.cost) { s = q; rows = ls; }
+        if (s.cost === 0) break;
+      }
+    }
+    placedLabels.push(s.box); out.set(rel.id, { s, rows, hot });
+  }
+  return out;
+}
+/** pass 21c r2: on a phone, a step whose send's words find no clear place by their own line inside the camera, but do in the
+ *  scene, has its camera moved (same size) just far enough to show that place, its things still in view. Format's colour families,
+ *  step 6, 280 to 366 px: the camera framed van 1 and the post office and cut "delivery"'s line where it bends round the office;
+ *  every place by that line was out of view, and the words sat by van 2's line, 64 px from their own */
+function showWords(c: Compiled, plan: Plan, k: number, cam: Rect): Rect {
+  if (!plan.phone || k < 1 || !(c.motions[k]?.events ?? []).some((e) => e.k === "send" && e.words)) return cam;
+  const hotCost = (pl: ReturnType<typeof placeWords>) => [...pl.values()].reduce((n, x) => n + (x.hot ? x.s.cost : 0), 0);
+  const now = placeWords(c, plan, k, cam), was = hotCost(now); if (was === 0) return cam;
+  const P = planAt(c, plan, k), W = wholeOf(P), r = plan.rects(k), keep = (c.motions[k]?.touched ?? []).map((id) => r[id]).filter(Boolean);
+  const free = placeWords(c, plan, k, W);
+  let best = cam, bestCost = was;
+  for (const [id, x] of free) {
+    if (!x.hot || x.s.cost > 0 || within(cam, x.s.box)) continue;
+    const need = [...keep, { x: x.s.box.x - 4, y: x.s.box.y - 4, w: x.s.box.w + 8, h: x.s.box.h + 8 }], u = union(need)!;
+    if (u.w > cam.w + 0.5 || u.h > cam.h + 0.5) continue;
+    const cx = Math.max(W.x, Math.min(W.x + W.w - cam.w, Math.min(u.x, Math.max(cam.x, u.x + u.w - cam.w))));
+    const cy = Math.max(W.y, Math.min(W.y + W.h - cam.h, Math.min(u.y, Math.max(cam.y, u.y + u.h - cam.h))));
+    const moved = { ...cam, x: cx, y: cy }; if (!need.every((q) => within(moved, q))) continue;
+    const pl = placeWords(c, plan, k, moved), n = hotCost(pl); if (n < bestCost && pl.get(id)!.s.cost === 0) { best = moved; bestCost = n; }
+  }
+  return best;
+}
 // ------------------------------------------------------------------ the drawing of one plan at one moment
 type DrawProps = { c: Compiled; plan: Plan; from: number; to: number; t: number; cam: Rect; still: boolean; camA?: Rect; camB?: Rect; active?: boolean; svgRef?: React.Ref<SVGSVGElement>; handlers?: Record<string, unknown> };
 export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svgRef, handlers }: DrawProps) {
@@ -615,8 +678,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // pass 21b r3: a lit card's ring (Shape: 4 px outside it, a 2 px stroke) is an outline the words keep clear of too (the parcel's
   // "load" sat 1.45 px from the lit van's ring)
   const rings = B.flatMap((q) => (q.k === "box" && q.id && lit.has(q.id) && !q.container && !has(q.cls, /(^|\s)eng-noring(\s|$)/) ? [{ x: q.rect.x - 4, y: q.rect.y - 4, w: q.rect.w + 8, h: q.rect.h + 8 }] : []));
-  const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
   // what the reader sees: the camera's view within the scene (words placed outside it are cut on a phone)
+  const placed = placeWords(c, plan, to, cam);
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
   const saidBeat = new Map<string, number>();
@@ -624,20 +687,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
-    const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
-    let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
-    // Keep a clear one-line label as it was. If the semibold words cannot fit
-    // beside their line, try two lines before accepting an overlap with a node.
-    if (hot && s.cost > 0) {
-      const parts = words.split(/\s+/);
-      for (const split of new Set([Math.floor(parts.length / 2), Math.ceil(parts.length / 2)])) {
-        if (!split || split === parts.length) continue;
-        const ls = [parts.slice(0, split).join(" "), parts.slice(split).join(" ")];
-        const q = labelSpot(points, ls.join("\n"), obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
-        if (q.cost < s.cost) { s = q; rows = ls; }
-        if (s.cost === 0) break;
-      }
-    }
+    const hot = said.has(rel.id), { s, rows } = placed.get(rel.id)!;
     placedLabels.push(s.box);
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
@@ -739,10 +789,12 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       w = Math.ceil(Math.max(...lines.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = lines.length * LINE_H.sub + 10;
       const runs = runsOfLines(e.words, lines);
       const o = forward ? ease(clamp01((local(e.beat) - 0.2) / 0.5)) : 1, n = pal(e.role ?? roleOf(e.id));
+      // pass 21c (STATE): a say by a toned thing is edged in its tone, as its thing is ("hit" by a cache marked good is green, not the cache's red-orange)
+      const toned = B.find((q): q is Extract<Prim, { k: "box" }> => q.k === "box" && q.id === e.id)?.tone, sayTone = toned && toned !== "off" ? toned : null;
       speechBoxes.push({ x: bx, y: by, w, h });
       fx.push(
         <g key={`say${i}`} data-key={`say:${e.id}`} {...atomsOf({ opacity: o < 1 ? o : undefined }, "eng-say")}>
-          <rect x={q2(bx)} y={q2(by)} width={q2(w)} height={q2(h)} rx={8} {...atomsOf({ fill: "var(--surface)", stroke: n ? lineOf(n) : "var(--line-2)", strokeWidth: 1.2 })} />
+          <rect x={q2(bx)} y={q2(by)} width={q2(w)} height={q2(h)} rx={8} {...atomsOf({ fill: "var(--surface)", stroke: sayTone ? lineOf(0, sayTone) : n ? lineOf(n) : "var(--line-2)", strokeWidth: 1.2 })} />
           <text x={bx + 8} y={by + 5 + LINE_H.sub - 4} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: INK }, "stg-t stg-f-sub")}>{lines.map((l, k) => <tspan key={k} x={bx + 8} dy={k ? LINE_H.sub : 0}>{runs[k].map((r, j) => <Run key={j} r={r} />)}</tspan>)}</text>
         </g>,
       );

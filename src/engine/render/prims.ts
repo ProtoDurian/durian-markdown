@@ -72,11 +72,13 @@ function wordsRoom(t: Thing, r: Rect): { x: number; w: number; top: number; h: n
   }
 }
 
-/** One thing at one step in `r`: its shape, its words, its state chip. Tokens and refs get the rect of what they sit at. */
-export function thingPrims(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
-  return atSizes(phone, () => primsAt(t, st, r, look, phone));
+/** One thing at one step in `r`: its shape, its words, its state chip. Tokens and refs get the rect of what they sit at.
+ * `wordsTop`: a stage card's words keep to the top even when it shows only its name (the lanes give a card a room measured
+ * for its words from the top, so the card is already sized to them). */
+export function thingPrims(t: Thing, st: ThingState, r: Rect, look: Look, phone: boolean, wordsTop = false): Prim[] {
+  return atSizes(phone, () => primsAt(t, st, r, look, phone, wordsTop));
 }
-function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean): Prim[] {
+function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean, wordsTop: boolean): Prim[] {
   const s = st as Keyed;
   const t = s.keys?.label !== undefined ? { ...t0, title: s.keys.label } : t0; // `set id label=words`: from that step the words are the title
   const id = t.id, role = t.role, out: Prim[] = [];
@@ -175,18 +177,20 @@ function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean)
     return out;
   }
 
-  // the words: a card (stage look) reads left to right from its top-left; every other shape, and a classic look, centre them
+  // the words: a card (stage look) reads left to right from its padding; one that holds things (lines, values) from its top, one
+  // that shows only its name with the name in the middle of its height (as the lanes size a card to it). Every other shape, and
+  // a classic look, centre them both ways. A meter keeps its room under the words.
   const room = wordsRoom(t, r);
   if (level !== null) room.h = Math.max(8, room.h - METER_ROOM);
   const card = t.shape === "box" || t.shape === "pill";
-  const left = look !== "classic" && t.shape === "box";
   const values = s.values ?? t.values;
   const valsOn = !!values && values.length > 0 && !t.chart;
   const pad = t.shape === "box" ? { px, pt } : t.shape === "pill" ? { px: Math.min(px, 6), pt: Math.min(pt, 4) } : t.shape === "cylinder" ? { px: 2, pt: 0 } : { px: 2, pt: 2 };
   const valRows = valsOn ? wrap(values!.join("  "), Math.max(20, (room.w - 2 * pad.px) * 0.97), "mono", 3) : [];
   const fit = fitWords(t.title, lines, room.w, room.h - valRows.length * LINE_H.mono, pad);
+  const left = look !== "classic" && t.shape === "box", holds = fit.sub.length > 0 || valRows.length > 0;
   const block = fit.h + (valRows.length ? (fit.title.length || fit.sub.length ? TITLE_GAP : 0) + valRows.length * LINE_H.mono : 0);
-  const top = left ? room.top + fit.pt : room.top + Math.max(fit.pt, (room.h - block) / 2);
+  const top = left && (holds || wordsTop) ? room.top + fit.pt : room.top + Math.max(fit.pt, (room.h - block) / 2);
   const x = left ? room.x + fit.px : room.x + room.w / 2, anchor = left ? "start" : "middle";
   if (fit.title.length) out.push({ k: "text", key: `t:${id}:title`, id, x, y: top + LINE_H[fit.tf] - 4, lines: fit.title, font: fit.tf, anchor, ink: "ink", cls: dimCls });
   const y2 = top + fit.title.length * LINE_H[fit.tf] + (fit.title.length && fit.sub.length ? TITLE_GAP : 0);

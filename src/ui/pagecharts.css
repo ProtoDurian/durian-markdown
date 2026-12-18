@@ -93,9 +93,8 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
   .pc-units-key { flex: 0 0 auto; flex-direction: column; flex-wrap: nowrap; gap: 4px; }
 }
 
-/* full width: a calculator's figure leaves the text column like the stage's does (site/src/pagecharts.tsx sets the two variables) */
-figure:has(> .chart[data-dh-layout="calculator"]), figure:has(.chart[data-dh-layout="calculator"]) { max-width: none; width: var(--pc-fig-w, auto); margin-left: var(--pc-fig-ml, 0); position: relative; z-index: 2; }
-@media print { figure:has(.chart[data-dh-layout="calculator"]) { width: auto; margin-left: 0; } }
+/* pass 21c round 2: from 768 px a calculator stays in its column, and so inside the card that holds the section; only on a phone (under 768 px) its figure still takes the page's width, as before (pagecharts.tsx sets the two variables) */
+@media (max-width: 767px) { figure:has(> .chart[data-dh-layout="calculator"]), figure:has(.chart[data-dh-layout="calculator"]) { max-width: none; width: var(--pc-fig-w, auto); margin-left: var(--pc-fig-ml, 0); position: relative; z-index: 2; } }
 
 /* compact calculator (0.11.0). Each slider is two lines: the name and the number with its unit on one line, the slider under it; a choice and a
    switch are one line each (name left, control right); Reset sits on the Inputs heading. Wide boxes put the working beside the inputs from 640 px

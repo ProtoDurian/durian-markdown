@@ -134,13 +134,11 @@ export function pillSweep(c: Compiled, plans: (w: number) => Plan, known: RegExp
 /** pass 21c: rows where another line is nearer the pill than its own, all at pass 21b too and all with 4 px or more of clear ink (no line
  *  through the words): on the 0.11.1 list, not this pass. Keyed by fence (the stage look over a graph scene has the same ones) */
 export const P21C_NEAREST_KNOWN: Record<string, RegExp[]> = {
-  "format/51-animation-replicas-and-failover#1": [/ k[1-4] pill d1->d2 nearest (d1->d3|app->d2) /],
+  "format/51-animation-replicas-and-failover#1": [/ k4 pill d1->d2 nearest (d1->d3|app->d2) /],
   "format/52-animation-pods-nodes-a-service#1": [/ k2 pill svc->w2 nearest svc->w3 /],
   "format/72-3d-a-2d-scene-unchanged#1": [/ k2 pill svc->w2 nearest svc->w3 /],
   "format/57-animation-a-balancer-evens-out-the-load#1": [/ k2 pill pass->c2 nearest pass->c1 /],
   "format/58-animation-one-question-becomes-three#1": [/ k3 pill b2->merge nearest b[13]->merge /],
-  // the stage look only, on a phone 280 to 296 px (pass 21b: 280 to 319), step 6: the purchase order's v1 -> po under v2 -> po
-  "format/55-animation-colour-families-the-way-a-diagram-uses-them#1": [/^w2(8\d|9[0-6]) k6 pill v1->po nearest v2->po /],
   "format/64-3d-the-stateless-replay-system-in-layers#1": [/ k7 pill box1->coord nearest cli->coord /],
-  "format/67-3d-a-request-through-the-network-layers#1": [/ k\d+ pill a5->b5 nearest (b5->b4|a4->a5) /],
+  "format/67-3d-a-request-through-the-network-layers#1": [/ k5 pill a5->b5 nearest (b5->b4|a4->a5) /],
 };

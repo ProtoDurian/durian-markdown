@@ -24,11 +24,6 @@
 .eng rect.eng-meter { fill: var(--meter-track); stroke: var(--meter); stroke-width: 1; stroke-opacity: .55; }
 .eng g.eng-meter { fill: var(--meter); stroke: none; }
 
-/* the full-width breakout (ui/stage.css figure.part-animation:has(.stg)) is for look=stage only: look=classic (the graph
-   engine's pages) keeps the article column, as the old .scn stage did, so a graph lays out for the same width as before */
-figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }
-@media (min-width: 1240px) { .page.has-side figure.part-animation:has(.eng[data-look="classic"]) { margin-left: 0; } }
-
 .eng .eng-svg { user-select: none; -webkit-user-select: none; }
 .eng .eng-svg:active { cursor: grabbing; }
 .eng .eng-legend { line-height: 1.3; }
