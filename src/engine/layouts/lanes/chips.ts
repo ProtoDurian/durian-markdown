@@ -8,6 +8,7 @@ import { LINE_H, measure, type Item } from "../../../core/stage-core";
 import type { Model } from "../../types";
 import { wirePts } from "./wire-pts";
 import { idOfBox, isWire, shownAt } from "./items";
+import { cardGeos } from "./cards";
 
 type R = { x: number; y: number; w: number; h: number };
 const meets = (a: R, b: R) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -30,7 +31,9 @@ function linesForSameWords(out: Item[], chipIdx: number[], model: Model, lines: 
     if (idx.length < 2 || idx.length > 5) continue;
     const it0 = out[idx[0]] as Extract<Item, { k: "box" }>, label = it0.bar!["edge-label"];
     const said = (model.steps[(it0.from ?? 0) - 1]?.facts ?? []).flatMap((x) => (x.k === "rel" && x.words === label && model.relations[x.rel] ? [model.relations[x.rel]] : []));
-    const ls = lines.filter((p) => said.some((r) => p.id === `${r.from}>${r.to}` || p.id === `${r.to}>${r.from}`));
+    // pass 21b r5: the lines drawn in that step, one each, the way the words go (a stage keeps a line item per step: the handshake's
+    // blue SYN took step 2's server -> router line, the reverse of the red one)
+    const ls = [...new Map(lines.filter((p) => shownAt(p, it0.from ?? 0) && said.some((r) => p.id === `${r.from}>${r.to}`)).map((p) => [p.id, p] as const)).values()];
     if (ls.length < idx.length) continue;
     const cost = (i: number, p: Wire) => { const b = out[i] as R; return segDist(wirePts(p), b.x + b.w / 2, b.y + b.h / 2); };
     let best: number[] = [], bc = Infinity;
@@ -40,6 +43,9 @@ function linesForSameWords(out: Item[], chipIdx: number[], model: Model, lines: 
   }
   return res;
 }
+/** pass 21b r5: how far a words chip keeps off a card's edge: 2 px of clear ink between the card's painted border (1.6 px either side
+ *  of its edge, lit) and the chip's own (1.6 px outside it, lit): "next" sat 4 px from the nested check in card, 0.8 px of ink */
+const RIM = 2 + 1.6 + 1.6;
 const HEAD = 28; // a holder's heading band (its title)
 const CH = 20;   // a chip's height (stage-core chip)
 const PAD = 14;
@@ -206,13 +212,18 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
   // pass 21b: EVERY card's outline, not only a holder's: a card inside a card has a border too (cards inside cards' "drop-off"
   // sat 0.7 px under the nested "evening run" card; "next" across the desk's "lend" and "shelve" cards)
   const rimsAt = new Map<number, R[]>();
+  // pass 21b r5: a pill token (cards.ts draws it in its card's slot) has an outline too: every slot of every card, at every step (pills
+  // that move's "trays" sat 2 px over p1). A chip keeps off them as off a card
+  const pillSlots: R[] = Object.values(model.things).some((t) => t.shape === "pill") ? Object.values(cardGeos(out, model)).flatMap((g) => Object.values(g.pills)) : [];
   const rimBoxes = (k: number): R[] => {
     let hit = rimsAt.get(k); if (hit) return hit;
     hit = out.flatMap((it) => (it.k === "box" && it.id && shownAt(it, k) && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && known.has(idOfBox(it.id)!) ? [{ x: it.x, y: it.y, w: it.w, h: it.h }] : []));
+    hit = [...hit, ...pillSlots]; // pass 21b r5
     rimsAt.set(k, hit); return hit;
   };
   // place r3: 4 px from the edge (a border is drawn up to 1.6 px either side of it), so 2 px of the eye's gap stay clear
-  const across = (r: R, k: number) => { const p = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }; return rimBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
+  let rim = RIM; // pass 21b r5: RIM where there is room, else 4 px (below)
+  const across = (r: R, k: number) => { const p = { x: r.x - rim, y: r.y - rim, w: r.w + 2 * rim, h: r.h + 2 * rim }; return rimBoxes(k).some((h) => meets(p, h) && !(p.x >= h.x && p.y >= h.y && p.x + p.w <= h.x + h.w && p.y + p.h <= h.y + h.h)); };
   const sameWords = linesForSameWords(out, chipIdx, model, lines); // pass 21b r4
   for (const i of chipIdx) {
     const it0 = out[i]; if (it0.k !== "box") continue;
@@ -233,6 +244,9 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     const it = twin ? { ...it0, bar: { ...it0.bar, "edge-line": ownLine.id } } : it0; out[i] = it;
     const onSay = S.some((k) => chipIdx.some((j) => j !== i && isSay(out[j]) && shownAt(out[j], k) && meets(box, out[j] as R)));
     const onRim = S.some((k) => across(box, k)); // pass 21 (place)
+    // pass 21b r5: on a border at place r3's 4 px (the far places below are for those only: the cache stampede's "lock home:feed", 4.5 px
+    // under the cache card, went 40 px off its line on a phone, where it is a number)
+    rim = 4; const onRim4 = S.some((k) => across(box, k)); rim = RIM;
     const reads = !twin || readsAs(box, ownLine, mine);
     if (!onSay && !onRim && reads && !mine.some((p) => through(wirePts(p), box, -2))) continue; // (a chip within 2 px of a line counts: its lit border is 3 px wide)
     const own = new Set<number>(); for (let j = i + 1; j < out.length && out[j].k === "text" && (out[j] as { f?: string }).f === "chip"; j++) own.add(j);
@@ -242,9 +256,13 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
       const tw = measure(t.s, t.f), x = t.anchor === "middle" ? t.x - tw / 2 : t.anchor === "end" ? t.x - tw : t.x;
       return [{ x: x - 2, y: t.y - 13, w: tw + 4, h: 17 }];
     });
-    const free = (r: R) => r.x >= PAD - 0.5 && r.x + r.w <= width - PAD + 0.5 && r.y >= 2 && r.y + r.h <= height - 1
-      && S.every((k) => !cards(k).some((c) => meets(r, c)) && !others(k).some((c) => meets(r, c)) && !words(k).some((c) => meets(r, c)))
-      && !mine.some((p) => clearOf(wirePts(p), r, 4)) && S.every((k) => !across(r, k));
+    // pass 21b r5: all but the card rim once per place (the rim is tried at 5.2 px, then 4)
+    const base = new Map<R, boolean>();
+    const free = (r: R) => { let ok = base.get(r);
+      if (ok === undefined) base.set(r, ok = r.x >= PAD - 0.5 && r.x + r.w <= width - PAD + 0.5 && r.y >= 2 && r.y + r.h <= height - 1
+        && S.every((k) => !cards(k).some((c) => meets(r, c)) && !others(k).some((c) => meets(r, c)) && !words(k).some((c) => meets(r, c)))
+        && !pillSlots.some((c) => meets(r, c)) && !mine.some((p) => clearOf(wirePts(p), r, 4)));
+      return ok && S.every((k) => !across(r, k)); };
     const candFor = (line: Wire) => {
     const along = (f: number): [number, number] => { const pts = wirePts(line); const len = pts.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - pts[j][0], q[1] - pts[j][1]), 0); let d = len * f; for (let j = 1; j < pts.length; j++) { const sl = Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); if (d <= sl || j === pts.length - 1) { const u = sl ? Math.min(1, d / sl) : 0; return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * u, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * u]; } d -= sl; } return pts[0]; };
     // the chip stays by its line: within 38 px of it; a chip on its OWN line, with no such place, may go to 52 px
@@ -258,18 +276,30 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
         const d = rectGap(wirePts(line), r);
         if (d <= 28) cand.push({ r, d: Math.hypot(dx, dy * 1.4) + Math.abs(f - 0.5) * 30 });
         // pass 21b: so may a chip on a card's border (a key's "two wheels" under a 24 px gap: the room is 4 px lower, 30 px off)
-        else if (d <= 42 && (onOwnLine || onRim)) cand.push({ r, d: 1000 + d });
+        else if (d <= 42 && (onOwnLine || onRim4)) cand.push({ r, d: 1000 + d });
       }
     }
     cand.sort((a, b) => a.d - b.d);
     return cand;
     };
-    const cand = candFor(ownLine);
-    // pass 21b r4: a place where it reads as its line's label first, else any free place, as before
-    let spot = cand.find((c) => free(c.r) && (!twin || readsAs(c.r, ownLine, mine)))?.r ?? cand.find((c) => free(c.r))?.r;
-    // a twin with no free place at all by its own line goes by the nearest line with its words, as before (and carries that line)
-    if (!spot && twin) { const near = (byWords.length ? byWords : mine).slice().sort((a, b) => d0(a) - d0(b))[0];
-      if (near && near.id !== ownLine.id) { spot = candFor(near).find((c) => free(c.r))?.r; if (spot) it.bar = { ...it.bar, "edge-line": near.id }; } }
+    const cand = candFor(ownLine); // (its rects are free's keys)
+    let spot: R | undefined;
+    // pass 21b r5: RIM off every card's edge (2 px of clear ink) where there is room. A twin: by its own line, else anywhere free, else
+    // the nearest line with its words; never 4 px (the Layers page's blue "the server's flight" fitted by its line only 4.3 px inside
+    // the home router card: 1 px of ink; on a phone it is then a number by its line, chipsToKey). Any other chip as before (the first
+    // free place), RIM off where that reads as its line's label as well as the 4 px one does, else 4 px (cards inside cards' "drop-off"
+    // on desktop: the gap between the readers' cards is 30 px, a 20 px pill needs 30.4 px; at 768 px the only place 5.2 px off is 36 px
+    // from its line)
+    const first = (m: number, readable: boolean) => { rim = m; const r = cand.find((c) => free(c.r) && (!readable || readsAs(c.r, ownLine, mine)))?.r; rim = RIM; return r; };
+    if (twin) {
+      spot = first(RIM, true) ?? first(RIM, false);
+      if (!spot) { const near = (byWords.length ? byWords : mine).slice().sort((x, y) => d0(x) - d0(y))[0];
+        if (near && near.id !== ownLine.id) { spot = candFor(near).find((c) => free(c.r))?.r; if (spot) it.bar = { ...it.bar, "edge-line": near.id }; } }
+    } else {
+      const reads = (r?: R) => !!r && readsAs(r, ownLine, mine), s5 = first(RIM, false);
+      if (s5 && reads(s5)) spot = s5; else { const s4 = first(4, false); spot = s5 && !reads(s4) ? s5 : s4; }
+    }
+    rim = RIM;
     if (!spot) continue;
     const dx = spot.x - box.x, dy = spot.y - box.y;
     out[i] = { ...it, x: it.x + dx, y: it.y + dy };
@@ -376,9 +406,10 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
     const it = out[i]; if (it.k !== "box" || it.bar?.["edge-label"] === undefined) return false;
     const S = stepsOf(it); if (!S.length) return false;
     const box = it as R;
-    // pass 21b r4: or not by its own line (chipsOffLines found no place where it reads as that line's label)
+    // pass 21b r4: on a phone, or not by its own line (chipsOffLines found no place where it reads as that line's label); a wide
+    // stage keeps its words inline (the key is a phone's fallback)
     const mine = lines.filter((p) => S.some((k) => shownAt(p, k))), line = lines.find((p) => p.id === it.bar?.["edge-line"]);
-    if (line && !readsAs(box, line, mine)) return true;
+    if (phone && line && !readsAs(box, line, mine)) return true;
     return lines.some((p) => S.some((k) => shownAt(p, k)) && through(wirePts(p), box, -2)) || chipIdx.some((j) => j !== i && S.some((k) => shownAt(out[j], k)) && meets(box, out[j] as R));
   }).map((i) => ({ i, S: stepsOf(out[i]), y: (out[i] as R).y, x: (out[i] as R).x })).sort((a, b) => a.S[0] - b.S[0] || a.y - b.y || a.x - b.x);
   let n = 0;
@@ -399,13 +430,13 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
       const tw = measure(t.s, t.f), x = t.anchor === "middle" ? t.x - tw / 2 : t.anchor === "end" ? t.x - tw : t.x;
       return [{ x: x - 2, y: t.y - 13, w: tw + 4, h: 17 }];
     });
-    let gap = 0;
+    let gap = 0, strict = true;
     // pass 21b r4: a twin keeps 4 px off every card's edge here too (its border is drawn 1.6 px either side), as in chipsOffLines
-    const rimNear = (r: R, k: number) => { const p = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 };
+    const rimNear = (r: R, k: number) => { const p = { x: r.x - RIM, y: r.y - RIM, w: r.w + 2 * RIM, h: r.h + 2 * RIM };
       return out.some((b) => b.k === "box" && !!b.id && shownAt(b, k) && !/(^|\s)stg-(chip|pill)(\s|$)/.test(b.cls ?? "") && known.has(idOfBox(b.id)!) && meets(p, b as R) && !(p.x >= b.x && p.y >= b.y && p.x + p.w <= b.x + b.w && p.y + p.h <= b.y + b.h)); };
     const free = (r: R) => r.x >= PAD - 0.5 && r.x + r.w <= width - PAD + 0.5 && r.y >= 2 && r.y + r.h <= height - 1
       && S.every((k) => !cards(k).some((c) => meets(r.w === MARK ? { x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap } : r, c)) /* a number keeps off a card: 2 px past its lit border (1.5 px) where it can, else 2 px */ && !others(k).some((c) => meets(r, c)) && !words(k).some((c) => meets(r, c)))
-      && !mine.some((p) => clearOf(wirePts(p), r, 4)) && (!twin || (readsAs(r, ownLine, mine, r.w === MARK ? 24 : NEAR) && S.every((k) => !rimNear(r, k)))); // pass 21b r4: by its own line, the nearest (a number may stand just past the cards by a short line: 24 px)
+      && !mine.some((p) => clearOf(wirePts(p), r, 4)) && (!twin || !strict || (readsAs(r, ownLine, mine, r.w === MARK ? 24 : NEAR) && S.every((k) => !rimNear(r, k)))); // pass 21b r4: by its own line, the nearest (a number may stand just past the cards by a short line: 24 px)
     const pts = wirePts(ownLine);
     const len = pts.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - pts[j][0], q[1] - pts[j][1]), 0);
     const along = (f: number): [number, number] => { let d = len * f; for (let j = 1; j < pts.length; j++) { const sl = Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); if (d <= sl || j === pts.length - 1) { const u = sl ? Math.min(1, d / sl) : 0; return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * u, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * u]; } d -= sl; } return pts[0]; };
@@ -424,7 +455,9 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
     };
     // a wide stage: further from its line, still its words
     if (!phone) {
-      const spot = search(box.w, box.h, 60, 160);
+      // pass 21b r4: a twin by its own line where it can, else as before (never a key on a wide stage for that)
+      let spot = search(box.w, box.h, 60, 160);
+      if (!spot && twin) { strict = false; spot = search(box.w, box.h, 60, 160); strict = true; }
       if (spot) { const dx = spot.x - box.x, dy = spot.y - box.y; out[i] = { ...it, x: it.x + dx, y: it.y + dy }; for (const j of own) { const t = out[j]; if (t.k === "text") out[j] = { ...t, x: t.x + dx, y: t.y + dy }; } continue; }
     }
     // a number beside its line

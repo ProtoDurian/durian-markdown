@@ -27,7 +27,7 @@ export const lineGap = (b: Rect, ln: Pt[]) => {
   return d;
 };
 
-export type Pill = { name: string; box: Rect; own: Set<string> };
+export type Pill = { name: string; box: Rect; own: Set<string>; half: number };
 /** every words pill drawn at step k (lanes chips from the frame, renderer pills from the drawing) and the lines and cards */
 export function drawnAt(c: Compiled, plan: Plan, k: number, w: number) {
   const fr: Prim[] = frameOf(plan, k);
@@ -42,7 +42,7 @@ export function drawnAt(c: Compiled, plan: Plan, k: number, w: number) {
     if (p.k !== "rect" || !/(^|\s)stg-chip(\s|$)/.test(p.cls ?? "")) return;
     const t = fr[i + 1]; if (!t || t.k !== "text") return;
     const own = byWords.get(t.lines.join(" ")) ?? byWords.get(t.lines.join("")); if (!own) return;
-    pills.push({ name: `chip "${t.lines.join(" ")}"`, box: p.rect, own });
+    pills.push({ name: `chip "${t.lines.join(" ")}"`, box: p.rect, own, half: PILL_HALF });
   });
   // the renderer draws a pill only for a line that does not draw its own words (a lanes stage draws its own: no render needed)
   if (!fr.some((p) => p.k === "path" && p.key.startsWith("rel:") && !/(^|\s)eng-(words-own|inside-closed)(\s|$)/.test(p.cls ?? ""))) return { pills, cards, lines };
@@ -52,18 +52,22 @@ export function drawnAt(c: Compiled, plan: Plan, k: number, w: number) {
   for (const m of html.matchAll(/<g[^>]*data-key="t:([^"]*)"[^>]*>(?:(?!<\/g>).)*?<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"[^>]*class="eng-ring/g))
     cards.push({ id: `${m[1]} ring`, r: { x: +m[2], y: +m[3], w: +m[4], h: +m[5] }, half: 1 });
   for (const m of html.matchAll(/data-key="pill:([^"]*)"[^>]*><rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/g)) {
-    const id = m[1].replace(/&gt;/g, ">"); pills.push({ name: `pill ${id}`, box: { x: +m[2], y: +m[3], w: +m[4], h: +m[5] }, own: new Set([id]) });
+    const id = m[1].replace(/&gt;/g, ">"); pills.push({ name: `pill ${id}`, box: { x: +m[2], y: +m[3], w: +m[4], h: +m[5] }, own: new Set([id]), half: 0.5 }); // the renderer's pill: a 1 px stroke
   }
   return { pills, cards, lines };
 }
 
+/** pass 21b r5: the pill's own outline is painted too, up to 1.6 px outside its rect for a lanes chip (a lit chip's 3.2 px stroke),
+ *  0.5 px for the renderer's pill (1 px): the clear gap is between the two painted outlines (cards inside cards' "next" was 4 px from
+ *  the nested check in card: 0.8 px of clear ink) */
+export const PILL_HALF = 1.6;
 /** the rows where a words pill is closer than 2 px clear to a card's border or another line, at width w, step k. A card at an
  *  end of the pill's own line is tagged "own-end" (its words may have no room in a short gap); any other card is "foreign" */
 export function gapHits(c: Compiled, plan: Plan, k: number, w: number): string[] {
   const { pills, cards, lines } = drawnAt(c, plan, k, w), rows: string[] = [];
   for (const p of pills) {
     const ends = new Set([...p.own].flatMap((id) => { const r = c.model.relations[id]; return r ? [r.from, r.to] : []; }));
-    for (const h of cards) { const g = rimGap(p.box, h.r, h.half); if (g < 2) rows.push(`w${w} k${k} ${p.name} card ${h.id} ${ends.has(h.id.split(" ")[0]) ? "own-end" : "foreign"} gap ${g.toFixed(1)}`); }
+    for (const h of cards) { const g = rimGap(p.box, h.r, h.half) - p.half; if (g < 2) rows.push(`w${w} k${k} ${p.name} card ${h.id} ${ends.has(h.id.split(" ")[0]) ? "own-end" : "foreign"} gap ${g.toFixed(1)}`); }
     for (const ln of lines) { if (p.own.has(ln.id)) continue; const g = lineGap(p.box, ln.pts) - 1; if (g < 2) rows.push(`w${w} k${k} ${p.name} line ${ln.id} gap ${g.toFixed(1)}`); }
   }
   return rows;
