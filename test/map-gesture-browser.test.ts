@@ -44,7 +44,7 @@ async function load(n:number,w=1280,mobile=false):Promise<Box>{
 }
 async function watch(n:number):Promise<Box>{
  return q<Box>(`(()=>{const s=document.querySelectorAll('.map-stage')[${n}];window.__mut=0;window.__mo?.disconnect();
-  window.__mo=new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attributes'&&m.attributeName==='style'&&t.matches?.('.map-move,.map-pins'))continue;window.__mut++;}});
+  window.__mo=new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attributes'&&m.attributeName==='style'&&t.matches?.('.map-move,.map-pins,.map-scale span'))continue;if(m.type==='characterData'&&t.parentElement?.matches?.('.map-scale'))continue;window.__mut++;}});
   window.__mo.observe(s,{attributes:true,childList:true,subtree:true,characterData:true});
   window.__base=s.querySelector('.map-base').__c;window.__base.setView=0;window.__base.resize=0;const r=s.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};})()`);
 }
@@ -75,6 +75,23 @@ describe('the map moves one transform during a gesture and commits once after',(
   // no jump at the commit
   expect(Math.abs(s2.dot!.x-s1.dot!.x)).toBeLessThan(1.5);
   expect(Math.abs(s2.dot!.y-s1.dot!.y)).toBeLessThan(1.5);
+ },60000);
+ test.skipIf(!enabled)('the scale bar follows the live zoom during the gesture (metres per pixel shrink with the transform)',async()=>{
+  const b=await load(0);const cx=b.x+b.w/2,cy=b.y+b.h/2;
+  const bar=()=>q<{m:number;w:number}>(`(()=>{const e=document.querySelectorAll('.map-stage')[0].querySelector('.map-scale');const t=e.textContent.trim();const n=parseFloat(t);return {m:/km/.test(t)?n*1000:n,w:e.querySelector('span').getBoundingClientRect().width};})()`);
+  const b0=await bar();
+  for(let i=0;i<10;i++){await page!.wheel(cx,cy,0,-8,2);await page!.sleep(16);}
+  await page!.sleep(40);
+  const s1=await state(0);const k=scaleOf(s1.move);
+  expect(k).toBeGreaterThan(1.2);
+  const b1=await bar();
+  expect(s1.mut).toBe(0);
+  expect(s1.setView).toBe(0);
+  // metres per pixel of the bar = the committed ones over the live scale (3% for the bar's whole-pixel width)
+  expect(Math.abs((b1.m/b1.w)/((b0.m/b0.w)/k)-1)).toBeLessThan(.03);
+  await page!.sleep(450);
+  const b2=await bar();
+  expect(Math.abs((b2.m/b2.w)/(b1.m/b1.w)-1)).toBeLessThan(.03);
  },60000);
  test.skipIf(!enabled)('regions coloured by a value: the paths are not redrawn during the zoom',async()=>{
   const b=await load(1);const cx=b.x+b.w/2,cy=b.y+b.h/2;

@@ -16,6 +16,7 @@ import { StepTitle } from "../kit/view";
 import { usePop } from "../kit/places-pop";
 import { useStatic, StaticSteps, type StaticProp } from "../kit/static"; 
 import type { Ui } from "../../ui/ui";
+const barWords = (m: number): string => (m >= 1000 ? `${m / 1000} km` : `${m} m`);
 
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 /** pass 21d: the css transform that carries a drawing made for camera v0 in a w0 by h0 stage to camera v1 in a w1 by h1 stage
@@ -94,7 +95,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
   // (base tiles, still picture, regions, routes, areas, arcs) and three css variables move the pins at their own size. About
   // 150 ms after the last move (or at the end of a flight) the camera is committed once: one React render, one base setView.
   const live = useRef<Camera>(view), liveSize = useRef(size), measured = useRef(false);
-  const moveEl = useRef<HTMLDivElement>(null), pinsEl = useRef<HTMLDivElement>(null), frame = useRef(0), settleT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), flyTo = useRef<Camera | null>(null);
+  const moveEl = useRef<HTMLDivElement>(null), pinsEl = useRef<HTMLDivElement>(null), scaleEl = useRef<HTMLDivElement>(null), frame = useRef(0), settleT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), flyTo = useRef<Camera | null>(null);
   const popHost = useRef<HTMLDivElement|null>(null);
   const pop = usePop(popHost,!sx.on);
   const n = spec.steps.length;
@@ -141,6 +142,9 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
       if (still) for (const n of ["--map-tx", "--map-ty", "--map-kx", "--map-ky"]) p.style.removeProperty(n);
       else { p.style.setProperty("--map-tx", `${tx.toFixed(2)}px`); p.style.setProperty("--map-ty", `${ty.toFixed(2)}px`); p.style.setProperty("--map-kx", ((k * s0.w) / s1.w).toFixed(6)); p.style.setProperty("--map-ky", ((k * s0.h) / s1.h).toFixed(6)); }
     }
+    // the scale bar tells the live distance (a width and a text node; React writes the same values at the commit)
+    const sc = scaleEl.current, bar = sc && scaleBar(live.current, unmerc(live.current.cx, live.current.cy).lat);
+    if (sc && bar) { const span = sc.firstElementChild as HTMLElement | null, txt = sc.lastChild; if (span) span.style.width = `${Math.max(8, Math.round(bar.px))}px`; if (txt && txt.nodeType === 3) txt.nodeValue = barWords(bar.metres); }
   }, []);
   const schedule = useCallback(() => { if (!frame.current) frame.current = requestAnimationFrame(paint); }, [paint]);
   /** the gesture settled: React draws the live camera once (the layout effect below clears the transform in the same frame) */
@@ -483,7 +487,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
           <button disabled={sx.on} type="button" className="map-btn map-fit" aria-label="Show everything" onClick={fit}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </div>}
         {geoMap && !sx.on ? <div className="map-ctl-l" role="group" aria-label="View"><button type="button" className="map-btn map-mode" onClick={toggleMode}>Globe</button></div> : null}
-        <div className="map-scale" aria-hidden="true"><span style={{ width: Math.max(8, Math.round(bar.px)) }} />{bar.metres >= 1000 ? `${bar.metres / 1000} km` : `${bar.metres} m`}</div>
+        <div className="map-scale" aria-hidden="true" ref={scaleEl}><span style={{ width: Math.max(8, Math.round(bar.px)) }} />{barWords(bar.metres)}</div>
         {attribution ? <div className="map-attr" data-dh-slot="attribution">{host?.provider === "tiles" ? attribution : <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{attribution}</a>}</div> : null}
         {pop.node}
       </div>
