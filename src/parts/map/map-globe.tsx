@@ -6,7 +6,7 @@
 // three.js loads only when a globe is on a page (a dynamic import). With no WebGL the part falls back to the flat map.
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { inRegion, type RegionPoly } from "./geo";
-import { GLOBE_K, GLOBE_LIGHT, clampLat, globeR, liftedArc, project, unproject, wrapLng, type GCam, type Proj } from "./globe";
+import { GLOBE_K, GLOBE_LIGHT, arcOnScreen, clampLat, globeR, liftedArc, project, unproject, wrapLng, type GCam, type Proj } from "./globe";
 import type { MapSpec, MFill } from "./model";
 import { reducedMotion } from "../../ui/parts";
 import type { GeoData } from "./map-geo";
@@ -241,7 +241,7 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
   const api: GlobeApi = {
     w: size.w, h: size.h, R: r, cam,
     proj: (lat, lng, h = 0) => project(lat, lng, h, cam, size.w, size.h, r),
-    arcPoints: (a, b, n) => liftedArc(a, b, n).map((q) => { const o = project(q.lat, q.lng, q.h, cam, size.w, size.h, r); return { x: o.x, y: o.y, vis: o.vis }; }),
+    arcPoints: (a, b, n) => arcOnScreen(a, b, cam, size.w, size.h, r, n),
   };
   // the outline of the region the card is about: its near-side points, in runs
   const outline = (() => {

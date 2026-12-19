@@ -139,9 +139,34 @@ for (const sc of SCHEMES) {
       const steps = [14, 35, 57, 78, 100].map((p) => ev(`color-mix(in oklab, var(--map-globe-heat-hi) ${p}%, var(--map-globe-heat-lo))`, vars)).map(rl);
       for (let i = 1; i < steps.length; i++) expect(dark ? steps[i] > steps[i - 1] : steps[i] < steps[i - 1]).toBe(true);
       const ends = cr(lo, hi); note(sc.name, "ramp ends lo vs hi", ends);
-      // dark: ends 2.5:1 apart is not reachable with every band 3:1 on land that is 3:1 on the ocean (lo needs L 0.45, hi tops out at 1.0: 2.0). The old 1.32 is widened to nearly 2.
-      expect(ends).toBeGreaterThanOrEqual(dark ? 1.9 : 2.5);
+      // light: the ends are 2.5:1 apart in lightness. Dark (round 4, Kirin's lead: the near-white top "looks like snow, not data"): on a navy sea the
+      // land must be about L 0.14, so every band needs about L 0.53 and lightness alone cannot hold the ends far apart without a near-white top.
+      // So in dark the ends are told apart by colour: the low end a pale sand, the high end a saturated amber (chroma up by 0.07 or more, and
+      // 0.1 or more apart in oklab), still a little lighter at the top so the order low to high is the same.
+      if (!dark) { expect(ends).toBeGreaterThanOrEqual(2.5); return; }
+      const [ol, oh] = [toOk(lo), toOk(hi)], chroma = (o: number[]) => Math.hypot(o[1], o[2]);
+      note(sc.name, "ramp low end chroma (x100)", chroma(ol) * 100); note(sc.name, "ramp top end chroma (x100)", chroma(oh) * 100); note(sc.name, "ramp ends oklab distance (x100)", 100 * Math.hypot(oh[0] - ol[0], oh[1] - ol[1], oh[2] - ol[2]));
+      expect(ends).toBeGreaterThan(1);
+      expect(chroma(oh) - chroma(ol)).toBeGreaterThanOrEqual(0.07);
+      expect(Math.hypot(oh[0] - ol[0], oh[1] - ol[1], oh[2] - ol[2])).toBeGreaterThanOrEqual(0.1);
     });
+    if (sc.name === "dark") {
+      // round 4 (Kirin's lead looked at the live dark globe at 1378): a pure black sea is harsh inside the navy card; the top value is a near-white cream
+      const hue = (o: number[]) => ((Math.atan2(o[2], o[1]) * 180) / Math.PI + 360) % 360, chroma = (o: number[]) => Math.hypot(o[1], o[2]);
+      test("dark: the sea is a deep navy from the theme, not black (blue hue, a little lightness)", () => {
+        const o = toOk(ocean); note(sc.name, "sea oklab L (x100)", o[0] * 100); note(sc.name, "sea hue (deg)", hue(o));
+        expect(o[0]).toBeGreaterThanOrEqual(0.15); expect(o[0]).toBeLessThanOrEqual(0.3);
+        expect(chroma(o)).toBeGreaterThanOrEqual(0.03); expect(hue(o)).toBeGreaterThanOrEqual(240); expect(hue(o)).toBeLessThanOrEqual(300);
+      });
+      test("dark: the top value is a saturated amber / orange, not a near-white cream", () => {
+        const o = toOk(tok(vars, "--map-globe-heat-hi")); note(sc.name, "top value chroma (x100)", chroma(o) * 100); note(sc.name, "top value hue (deg)", hue(o));
+        expect(chroma(o)).toBeGreaterThanOrEqual(0.13); expect(hue(o)).toBeGreaterThanOrEqual(45); expect(hue(o)).toBeLessThanOrEqual(90);
+      });
+      test("dark: the low value is a pale sand / gold (a warm hue, little chroma), not grey and not the top colour", () => {
+        const o = toOk(tok(vars, "--map-globe-heat-lo")); note(sc.name, "low value chroma (x100)", chroma(o) * 100); note(sc.name, "low value hue (deg)", hue(o));
+        expect(chroma(o)).toBeGreaterThanOrEqual(0.03); expect(chroma(o)).toBeLessThanOrEqual(0.09); expect(hue(o)).toBeGreaterThanOrEqual(60); expect(hue(o)).toBeLessThanOrEqual(110);
+      });
+    }
     // marks: the pin ring (a colour role) with its casing; the arc line (at the globe's arc opacity) with its casing
     const casing = tok(vars, "--map-globe-casing");
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {

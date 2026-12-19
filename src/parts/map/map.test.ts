@@ -21,7 +21,7 @@ import {MAP_CAPS,allPoints,fillPoints,mapLlm,parseMap,arc,boxOf,cameraAt,fitBox,
 import {CODE_COUNT,GEO_LIMITS,US_STATES,WORLD,binEdges,decodeRegions,fmtNum,inRegion,mixCss,mixOf,rangeOf,regionBox,regionPoint,suggestRegions,type Scale} from "./geo";
 import {US_DATA,US_Q} from "./geo-us";
 import {WORLD_DATA,WORLD_Q} from "./geo-world";
-import {GLOBE_K,clampLat,globeR,liftedArc,project,unproject,wrapLng} from "./globe";
+import {ARC_ROOM,GLOBE_K,arcOnScreen,clampLat,globeR,liftedArc,project,unproject,wrapLng} from "./globe";
 describe("map: parse", () => {
   const body = [
     `place office "Office" 37.7897, -122.3972 [c1] note="Front door"`,
@@ -409,3 +409,51 @@ describe("globe geometry (worked out separately: spheres, not the engine's own n
   });
 });
 
+
+// pass 21d round 4 (Kirin's lead, the live dark globe at 1378): the San Francisco arc ran off the top edge of the globe's stage and was cut.
+// An arc's lift is capped so that no lifted point leaves the stage (with ARC_ROOM px to spare) where the ground under it is inside the stage;
+// where the ground itself leaves the stage (a close zoom), the arc leaves with it, like the globe.
+describe("map: globe arcs stay inside the stage", () => {
+  const P = { sfo: { lat: 37.77, lng: -122.42 }, fra: { lat: 50.11, lng: 8.68 }, sin: { lat: 1.35, lng: 103.82 }, gru: { lat: -23.55, lng: -46.63 } };
+  const ARCS = [[P.sfo, P.fra], [P.fra, P.sin], [P.sin, P.sfo], [P.sfo, P.gru], [P.gru, P.sin]] as const;
+  // stages (w x h): desktop (the Format page card at 1366 to 1440 and wider), and phones 360 to 430 wide in portrait (height min(110cqw, 520)) and landscape
+  const STAGES: [number, number][] = [[700, 520], [640, 520], [930, 520], [328, 361], [358, 394], [398, 438], [740, 520]];
+  // the focus steps zoom to 1.4 to 3.4 (a place 2.4, an arc 1.4 / 1.5, a region up to 3.4); step 1 and the plain view are 1
+  const KS = [0.7, 1, 1.4, 1.5, 2.4, 3.4];
+  const inside = (p: { x: number; y: number }, w: number, h: number, room: number) => p.x >= room - 1e-6 && p.x <= w - room + 1e-6 && p.y >= room - 1e-6 && p.y <= h - room + 1e-6;
+  test("every lifted point whose ground is in the stage stays inside it, at every size, zoom and turn", () => {
+    let bad = 0, seen = 0, first = "";
+    for (const [w, h] of STAGES) for (const k of KS) for (const lat of [-40, -20, 0, 20, 37.77, 50, 70]) for (let lng = -180; lng < 180; lng += 10) {
+      const cam = { lat, lng, k }, R = globeR(w, h, k);
+      for (const [a, b] of ARCS) {
+        const pts = arcOnScreen(a, b, cam, w, h, R, 36), ground = liftedArc(a, b, 36).map((q) => project(q.lat, q.lng, 0, cam, w, h, R));
+        expect(pts.length).toBe(ground.length);
+        pts.forEach((p, i) => { if (!p.vis || !inside(ground[i], w, h, ARC_ROOM)) return; seen++; if (!inside(p, w, h, ARC_ROOM)) { bad++; if (!first) first = `${w}x${h} k=${k} cam ${lat},${lng}: point ${i} at ${p.x.toFixed(1)},${p.y.toFixed(1)}`; } });
+      }
+    }
+    expect(seen).toBeGreaterThan(10000);
+    expect(first).toBe(""); expect(bad).toBe(0);
+  });
+  test("the Format page's San Francisco to Frankfurt arc at 1378 (700 x 520, k 1) stays inside through the whole spin, and still rises", () => {
+    const w = 700, h = 520, R = globeR(w, h, 1); let out = 0, rises = 0, mids = 0;
+    for (const lat of [20, 30, 40, 50]) for (let lng = -180; lng < 180; lng += 5) {
+      const cam = { lat, lng, k: 1 }, pts = arcOnScreen(P.sfo, P.fra, cam, w, h, R, 36);
+      for (const p of pts) if (p.vis && !inside(p, w, h, ARC_ROOM)) out++;
+      const ground = liftedArc(P.sfo, P.fra, 36).map((q) => project(q.lat, q.lng, 0, cam, w, h, R));
+      if (!ground[18].vis) continue; mids++;
+      const lift = Math.hypot(pts[18].x - w / 2, pts[18].y - h / 2) - Math.hypot(ground[18].x - w / 2, ground[18].y - h / 2);
+      if (lift > 3) rises++; // it is an arc, not a line on the ground
+    }
+    expect(out).toBe(0); expect(rises).toBe(mids);
+  });
+  test("where there is room the arc keeps its full lift (the cap only acts at the edge)", () => {
+    const w = 2000, h = 2000, cam = { lat: 20, lng: -40, k: 1 }, R = globeR(w, h, 1) * 0.5;
+    const pts = arcOnScreen(P.sfo, P.fra, cam, w, h, R, 28), full = liftedArc(P.sfo, P.fra, 28).map((q) => project(q.lat, q.lng, q.h, cam, w, h, R));
+    pts.forEach((p, i) => { expect(p.x).toBeCloseTo(full[i].x, 6); expect(p.y).toBeCloseTo(full[i].y, 6); expect(p.vis).toBe(full[i].vis); });
+  });
+  test("the globe draws its arcs with arcOnScreen (one place for the cap)", () => {
+    const src = readFileSync(new URL("./map-globe.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/arcPoints: \(a, b, n\) => arcOnScreen\(a, b, cam, size\.w, size\.h, r, n\)/);
+    expect(ARC_ROOM).toBeGreaterThanOrEqual((2 + 12 + 3) / 2 + 3); // the widest arc's casing (view.tsx: 2 + 12 x sqrt(share), + 3) keeps 3 px clear
+  });
+});
