@@ -72,7 +72,7 @@ describe("check() names a wrong :::columns", () => {
     [":::columns\nOnly one column.\n:::", "columns needs at least 2 columns"],
     [":::columns\nA\n---\nB\n---\nC\n---\nD\n---\nE\n:::", "columns has 5 columns; at most 4"],
     [":::columns\nA\n---\n\n:::", "column 2 of 2 is empty"],
-    [":::columns gap=8\nA\n---\nB\n:::", `columns takes #id and widths= only, not "gap"`],
+    [":::columns colour=red\nA\n---\nB\n:::", `columns takes #id, widths=, gap=, align=, justify=, wrap=, min= and max= only, not "colour"`],
     [":::columns 2\nA\n---\nB\n:::", `not "2"`],
   ];
   for (const [src, msg] of cases) test(msg, () => expect(errors(parse(page(src), { path: "p.dh.md" })).some((m) => m.includes(msg))).toBe(true));
@@ -106,8 +106,8 @@ describe("the renderer", () => {
     const css = buildCss().replace(/\s+/g, " ");
     expect(css).toContain(".dh-doc .columns { container-type: inline-size; }");
     expect(css).toContain(".dh-doc .column { min-width: 0; }");
-    expect(css).toMatch(/@container \(max-width: 559px\) \{ \.dh-doc \.columns\[data-n\] > \.cols \{ grid-template-columns: minmax\(0, 1fr\) !important; \} \}/);
-    expect(css).toMatch(/@container \(max-width: 759px\) \{ \.dh-doc \.columns\[data-n="3"\] > \.cols, \.dh-doc \.columns\[data-n="4"\] > \.cols \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important; \} \}/);
+    expect(css).toMatch(/@container \(max-width: 559px\) \{ \.dh-doc \.columns\[data-n\]:not\(\[data-flow\]\):not\(\[data-wrap="no"\]\) > \.cols \{ grid-template-columns: minmax\(0, 1fr\) !important; \} \}/);
+    expect(css).toMatch(/@container \(max-width: 759px\) \{ \.dh-doc \.columns\[data-n="3"\]:not\(\[data-flow\]\):not\(\[data-wrap="no"\]\) > \.cols, \.dh-doc \.columns\[data-n="4"\]:not\(\[data-flow\]\):not\(\[data-wrap="no"\]\) > \.cols \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important; \} \}/);
   });
   test("a part inside a column is drawn, and highlight() colours its code", async () => {
     const doc = await highlight(parse(page(":::columns\n```ts\nconst a = 1;\n```\n---\n```terminal\n$ echo hi\n```\n:::"), { path: "p.dh.md" }));
@@ -116,5 +116,50 @@ describe("the renderer", () => {
     const h = renderToStaticMarkup(<DhDocument doc={doc} />);
     expect(h).toContain("part-terminal");
     expect(h).toMatch(/<div class="column">[\s\S]*const/);
+  });
+});
+
+describe(":::columns layout words (0.11.0): gap, align, justify, wrap, min, max", () => {
+  const WITH = (attrs: string) => TWO.replace(":::columns", `:::columns ${attrs}`);
+  const html = (attrs: string) => renderToStaticMarkup(React.createElement(DhDocument, { doc: parse(page(WITH(attrs)), { path: "p.dh.md" }) }));
+  test("a page that writes none keeps the block and the markup it had", () => {
+    const doc = parse(page(TWO), { path: "p.dh.md" });
+    expect("layout" in cols(doc)[0]).toBe(false);
+    expect(html("")).not.toContain("data-flow");
+    expect(html("")).not.toContain("data-wrap");
+    expect(html("")).toContain('<div class="cols"><div class="column">');
+  });
+  test("the words are read, kept in the block and drawn as CSS grid words", () => {
+    const doc = parse(page(WITH("gap=small align=center justify=between")), { path: "p.dh.md" });
+    expect(cols(doc)[0].layout).toEqual({ gap: "small", align: "center", justify: "between" });
+    expect(errors(doc)).toEqual([]);
+    const h = html("gap=small align=center justify=between");
+    expect(h).toContain("--cols-gap:12px");
+    expect(h).toContain("--cols-stack-gap:12px");
+    expect(h).toContain("align-items:center");
+    expect(h).toContain("justify-content:space-between");
+    expect(html("gap=24")).toContain("--cols-gap:24px");
+    expect(html("gap=none")).toContain("--cols-gap:0px");
+    expect(html("align=start")).toContain("align-items:flex-start");
+  });
+  test("min= wraps by itself; max= caps a column; wrap=no never stacks", () => {
+    expect(html("min=14rem")).toContain("grid-template-columns:repeat(auto-fit, minmax(min(100%, 14rem), 1fr))");
+    expect(html("min=14rem")).toContain('data-flow="wrap"');
+    expect(html("min=12rem max=20rem justify=center")).toContain("minmax(min(100%, 12rem), 20rem)");
+    expect(html("max=18rem")).toContain("repeat(2, minmax(0, 18rem))");
+    expect(html("wrap=no")).toContain('data-wrap="no"');
+    expect(html("wrap=yes")).not.toContain("data-wrap");
+  });
+  test("a wrong word is named by check() and dropped; clashing words are named", () => {
+    const bad: [string, string][] = [["gap=wide", "gap=\"wide\""], ["gap=100", "gap=\"100\""], ["align=middle", "align=\"middle\""], ["justify=around", "justify=\"around\""], ["wrap=maybe", "wrap=\"maybe\""], ["min=14", "min=\"14\""], ["max=2em", "max=\"2em\""], ["widths=2:1 min=10rem", "use one of them"], ["wrap=no min=10rem", "use one of them"], ["colour=red", "columns takes"]];
+    for (const [a, msg] of bad) {
+      const doc = parse(page(WITH(a)), { path: "p.dh.md" });
+      expect(errors(doc).some((m) => m.includes(msg))).toBe(true);
+    }
+    expect("layout" in cols(parse(page(WITH("gap=wide")), { path: "p.dh.md" }))[0]).toBe(false);
+    expect(cols(parse(page(WITH("widths=2:1 min=10rem gap=small")), { path: "p.dh.md" }))[0].layout).toEqual({ gap: "small" });
+  });
+  test("the LLM view does not change", () => {
+    expect(llmView(parse(page(WITH("gap=small min=10rem")), { path: "p.dh.md" }))).toBe(llmView(parse(page(TWO), { path: "p.dh.md" })));
   });
 });

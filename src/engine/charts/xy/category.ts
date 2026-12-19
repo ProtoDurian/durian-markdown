@@ -3,7 +3,7 @@ import type { Prim, Rect } from "../../types";
 import { keyOf, tickText } from "../axis";
 import { makeFrame, r2, LINE_PX, type Ctx, type Frame } from "./frame";
 import { readMax, readXy, type Ser, type XyModel } from "./model";
-import { annotations, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
+import { annotations, tagsOffData, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
 import type { ChartSpec } from "../../types";
 
 type P = [number, number];
@@ -22,6 +22,35 @@ export function curve(pts: P[], first: boolean, straight = false): string {
     d += `C${r2(p1[0] + dx)} ${r2(c1y)} ${r2(p2[0] - dx)} ${r2(c2y)} ${r2(p2[0])} ${r2(p2[1])}`;
   }
   return d;
+}
+/** B1 (pass 19, router lane): a line whose values leave the axis range the writer set (`y: { min: 10 }` with a value of 7) is cut
+ *  at the plot's edge: it never runs out over the axis words (the greenhouse's "Outside" crossed "08:00" and "Dec 2 00:00"). The
+ *  curve is the same: sampled finely, then clipped. A run that stays inside keeps its exact path. */
+export function clipped(pts: P[], first: boolean, straight: boolean, plot: Rect): string {
+  const inside = (p: P) => p[0] >= plot.x - 0.5 && p[0] <= plot.x + plot.w + 0.5 && p[1] >= plot.y - 0.5 && p[1] <= plot.y + plot.h + 0.5;
+  if (pts.every(inside)) return curve(pts, first, straight);
+  // the curve as a fine polyline (24 points per cubic)
+  const d = curve(pts, true, straight), t = d.match(/[MLC]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [], poly: P[] = [];
+  for (let i = 0, cmd = ""; i < t.length;) {
+    if (/^[MLC]$/.test(t[i])) cmd = t[i++];
+    if (cmd === "C") { const [x1, y1, x2, y2, x3, y3] = t.slice(i, i + 6).map(Number), [x0, y0] = poly[poly.length - 1]; i += 6; for (let s = 1; s <= 24; s++) { const u = s / 24, v = 1 - u; poly.push([v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3, v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3]); } }
+    else { poly.push([Number(t[i]), Number(t[i + 1])]); i += 2; }
+  }
+  // each piece cut to the plot (Liang-Barsky); a piece that leaves and comes back starts a new subpath
+  const x0 = plot.x, x1 = plot.x + plot.w, y0 = plot.y, y1 = plot.y + plot.h;
+  let out = "", last: P | null = null;
+  for (let j = 1; j < poly.length; j++) {
+    const [ax, ay] = poly[j - 1], [bx, by] = poly[j], dx = bx - ax, dy = by - ay; let u0 = 0, u1 = 1, ok = true;
+    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]] as P[]) {
+      if (p === 0) { if (q < 0) { ok = false; break; } continue; }
+      const r = q / p; if (p < 0) { if (r > u1) { ok = false; break; } if (r > u0) u0 = r; } else { if (r < u0) { ok = false; break; } if (r < u1) u1 = r; }
+    }
+    if (!ok || u1 <= u0) { last = null; continue; }
+    const a: P = [ax + u0 * dx, ay + u0 * dy], b: P = [ax + u1 * dx, ay + u1 * dy];
+    if (!last || Math.abs(last[0] - a[0]) > 0.01 || Math.abs(last[1] - a[1]) > 0.01) out += `M${r2(a[0])} ${r2(a[1])}`;
+    out += `L${r2(b[0])} ${r2(b[1])}`; last = b;
+  }
+  return out;
 }
 /** runs of points between gaps */
 export function runs(pts: (P | null)[]): P[][] {
@@ -45,7 +74,8 @@ export function markerPrims(key: string, kind: string, x: number, y: number, rol
 
 /** the pixel points of a line series (null where it has no value) */
 export function linePoints(m: XyModel, f: Frame, s: Ser, top?: number[]): (P | null)[] {
-  if (s.pts) return s.pts.map((p) => (Number.isFinite(p.y) && f.time ? ([f.time(p.x), f.val(s.axis, p.y)] as P) : null));
+  // (x, y) points: on a time axis at their time, on a number x (a trend line over a scatter, B25) at their x
+  if (s.pts) return s.pts.map((p) => (Number.isFinite(p.y) && (f.time || f.xs) ? ([f.time ? f.time(p.x) : f.px(p.x), f.val(s.axis, p.y)] as P) : null));
   return s.y.map((v, i) => { const y = top ? top[i] : v; return Number.isFinite(y) ? ([f.mid(i), f.val(s.axis, y)] as P) : null; });
 }
 
@@ -66,10 +96,11 @@ export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | 
     }
     out.push({ k: "path", key: `a:${k}`, d: d || "M0 0", role: s.role, width: "thin", fill: "soft", cls: "xy-area" });
   }
-  out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => curve(r, true, st)).join("") || "M0 0", role: s.role, dashed, width: "line", cls });
+  out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => clipped(r, true, st, f.plot)).join("") || "M0 0", role: s.role, dashed, width: "line", cls });
   if (withMarkers && s.marker !== "none") {
     const r = s.marker ? 4 : 2.5;
-    pts.forEach((p, i) => { if (p) out.push(...markerPrims(`m:${k}:${s.pts ? i : keyOf(f.n ? String(i) : "")}`, s.marker || "circle", p[0], p[1], s.role, r)); });
+    const shown = (p: P) => p[0] >= f.plot.x - 0.5 && p[0] <= f.plot.x + f.plot.w + 0.5 && p[1] >= f.plot.y - 0.5 && p[1] <= f.plot.y + f.plot.h + 0.5; // a value past the axis range has no marker
+    pts.forEach((p, i) => { if (p && shown(p)) out.push(...markerPrims(`m:${k}:${s.pts ? i : keyOf(f.n ? String(i) : "")}`, s.marker || "circle", p[0], p[1], s.role, r)); });
   }
   return out;
 }
@@ -153,6 +184,7 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
     const base = stacked ? (bot[s.i] ?? []).map((v) => f.val(s.axis, v)) : null;
     prims.push(...linePrims(f, { ...s, marker: s.marker }, pts, base, area, withMarkers));
   }
+  tagsOffData(m, f, ctx, an, [...prims, ...labelPrims]); // B1: a goal's tag keeps off the data drawn
   prims.push(...an.over, ...labelPrims, ...kp.prims);
 
   // ---- marks: one per category, the way a hover lists every series at that place

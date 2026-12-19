@@ -8,23 +8,28 @@
 .flame .chart-title { font-weight: 600; margin-bottom: 8px; }
 
 /* flame */
+/* one row of controls: the crumbs, then the search and the Turn button together. Only a long crumb trail pushes the search and Turn down, and then they go down as one pair. */
 .flame-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.flame-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.flame-crumbs { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.flame-tools { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .flame-crumb { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
 .flame-crumb[aria-current="true"] { background: var(--acc-soft); border-color: var(--acc); color: var(--acc-ink); }
-.flame-search input { min-height: 32px; width: min(240px, 100%); padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 400 var(--fs-s) var(--font-sans); }
+.flame-search { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
+.flame-search input { min-height: 32px; width: min(240px, 100%); min-width: 0; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 400 var(--fs-s) var(--font-sans); }
 .flame-found { margin: 0 0 8px; font-size: var(--fs-xs); color: var(--muted); }
 .flame-box { overflow-x: auto; border-radius: var(--r-s); }
-.fl-frame { cursor: pointer; transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease); outline: none; }
-.fl-rect { transition: width var(--dur) var(--ease), height var(--dur) var(--ease); }
-.flame-turn { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
+.fl-frame { cursor: pointer; outline: none; }
+.is-armed .fl-frame { transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+.is-armed .fl-rect { transition: width var(--dur) var(--ease), height var(--dur) var(--ease); }
+.flame-turn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
 .fl-frame.is-dim { opacity: .38; }
 .fl-frame.is-hit { opacity: 1; }
 .fl-frame:hover .fl-rect { filter: brightness(1.06); stroke: var(--ink); }
 .fl-label { font: 400 12px var(--font-mono); fill: var(--ink); pointer-events: none; }
+.is-armed .fl-label.is-turned { transition: transform var(--dur) var(--ease); }
+.flame-turn-i { flex: none; display: block; }
 
 .flame-crumb { max-width: 100%; overflow-wrap: anywhere; }
-.flame-search { min-width: 0; }
 .flame input:focus-visible, .flame button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .fl-frame:focus-visible .fl-rect { stroke: var(--acc); stroke-width: 2.5px; }
 .flame .chart-table { margin-top: 8px; font-size: 12px; }
@@ -36,7 +41,7 @@
 @media (pointer: coarse) { .flame-turn { min-height: 44px; min-width: 44px; } }
 /* before the page is hydrated a phone-sized box holds the height the down layout will take (the server wrote it); 100cqw is the stage's width */
 @container (max-width: 585px) { .flame[data-reserve] .flame-box { min-height: clamp(0px, calc((100cqw - var(--fl-need)) * 1000), var(--fl-down-h)); } }
-@media (prefers-reduced-motion: reduce) { .fl-frame, .fl-rect { transition: none; } }
-[data-dh-motion="off"] .fl-frame, [data-dh-motion="off"] .fl-rect, .flame[data-dh-static] * { transition: none; animation: none; }
-@media print { .flame-turn, .flame-bar, .flame .part-hint { display: none; } .fl-frame, .fl-rect { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fl-frame, .fl-rect, .fl-label { transition: none; } }
+[data-dh-motion="off"] .fl-frame, [data-dh-motion="off"] .fl-rect, [data-dh-motion="off"] .fl-label, .flame[data-dh-static] * { transition: none; animation: none; }
+@media print { .flame-turn, .flame-bar, .flame .part-hint { display: none; } .fl-frame, .fl-rect, .fl-label { transition: none; } }
 @media (pointer:coarse) { .flame-search input { font-size:16px; } }

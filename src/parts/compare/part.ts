@@ -15,12 +15,12 @@ import { definePart } from "../types";
 import { isSpace, mdTable, type Err } from "../kit/text";
 import type { Budget } from "../../core/budget";
 
-export const COMPARE_KEYS = ["id", "title", "winner", "pick", "view", "llm", "static"];
+export const COMPARE_KEYS = ["id", "title", "winner", "pick", "view", "legend", "llm", "static"];
 export const COMPARE_COLOURS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc"];
 export type Kind = "bool" | "tone" | "score" | "word";
 export interface Cell { text: string; note: string; kind: Kind | "none"; num: number | null; unit: string }
 export interface Row { name: string; line: number; kind: Kind; cells: Cell[]; lower: boolean; scale: [number, number] | null; best: number[] }
-export interface CompareMatrix { options: { name: string; colour: string }[]; rows: Row[]; winner: boolean; pick: number; view: "table" | "single"; wins: number[]; mostWins: number }
+export interface CompareMatrix { options: { name: string; colour: string }[]; rows: Row[]; winner: boolean; pick: number; view: "table" | "single"; /** the fence names a view (view=table or view=single); without it a phone chooses by itself */ viewSet: boolean; /** the key of every symbol under the table (legend=off hides it) */ legend: boolean; wins: number[]; mostWins: number }
 export interface CompareData { title: string; compare: CompareMatrix | null; errors: Err[] }
 export interface Lim { compareOptions: number; compareRows: number; compareValue: number; compareNote: number; compareName: number }
 
@@ -231,6 +231,7 @@ export function parseCompare(body: string, bodyLine: number, line: number, attrs
   if (!rows.length && !errors.length) errors.push({ line: bodyLine, msg: `compare has no criterion line; write one like: Ordering: yes, no, partial` });
   if (attrs.winner && !["on", "off"].includes(attrs.winner)) errors.push({ line, msg: `winner= is on or off` });
   if (attrs.view && !["table", "single"].includes(attrs.view)) errors.push({ line, msg: `view= is table (all options in columns) or single (one option at a time)` });
+  if (attrs.legend && !["on", "off"].includes(attrs.legend)) errors.push({ line, msg: `legend= is on or off` });
   let pick = -1;
   if (attrs.pick) { pick = options.findIndex((o) => o.name.toLowerCase() === attrs.pick.toLowerCase()); if (pick < 0) errors.push({ line, msg: `pick="${attrs.pick.slice(0, 40)}" is not one of the options (${options.map((o) => o.name).join(", ").slice(0, 120)})` }); }
   // the best value of every scored or yes/no (and good/warn/bad) row; a row where every value is alike has no best
@@ -251,7 +252,7 @@ export function parseCompare(body: string, bodyLine: number, line: number, attrs
   }
   const most = wins.length ? Math.max(...wins) : 0;
   const mostWins = most > 0 && wins.filter((w) => w === most).length === 1 ? wins.indexOf(most) : -1;
-  return { title, compare: { options, rows, winner: attrs.winner === "on", pick, view: attrs.view === "single" ? "single" : "table", wins, mostWins }, errors };
+  return { title, compare: { options, rows, winner: attrs.winner === "on", pick, view: attrs.view === "single" ? "single" : "table", viewSet: attrs.view === "single" || attrs.view === "table", legend: attrs.legend !== "off", wins, mostWins }, errors };
 }
 
 /** The LLM view: a Markdown table, options as columns, notes kept; with winner=on the best value of a row is bold. A body

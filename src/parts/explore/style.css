@@ -1,9 +1,9 @@
-:root { --explore-key: color-mix(in oklab, var(--c2) 75%, var(--ink)); --explore-string: color-mix(in oklab, var(--good) 75%, var(--ink)); --explore-number: color-mix(in oklab, var(--c5) 75%, var(--ink)); --explore-bool: color-mix(in oklab, var(--c4) 70%, var(--ink)); --explore-null: var(--faint); --explore-guide: var(--line); --explore-hit: color-mix(in oklab, var(--warn) 30%, var(--surface)); --explore-indent: 18px; }
+:root { --explore-key: color-mix(in oklab, var(--c2) 75%, var(--ink)); --explore-string: color-mix(in oklab, var(--good) 75%, var(--ink)); --explore-number: color-mix(in oklab, var(--c5) 75%, var(--ink)); --explore-bool: color-mix(in oklab, var(--c4) 70%, var(--ink)); --explore-null: var(--faint); --explore-guide: var(--line); --explore-hit: color-mix(in oklab, var(--warn) 30%, var(--surface)); --explore-indent: 14px; }
 @media (prefers-color-scheme: dark) {
  :root:not([data-theme="light"]) { --explore-guide: var(--line); }
 }
 :root[data-theme="dark"] { --explore-guide: var(--line); }
-.dx{ border: 1px solid var(--part-border, var(--line)); border-radius: var(--part-radius, var(--r-m, 12px)); background: var(--part-bg, var(--surface)); padding: var(--part-pad, 14px); display: flex; flex-direction: column; gap: 10px; min-width: 0; font-size: 14px; }
+.dx{ border: 1px solid var(--part-border, var(--line)); border-radius: var(--part-radius, var(--r-m, 12px)); background: var(--part-bg, var(--surface)); padding: var(--part-pad, 14px); display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; position: relative; }
 .dx button{ font: inherit; color: inherit; cursor: pointer; }
 .dx button:focus-visible, .dx input:focus-visible, .dx-table-wrap:focus-visible, .dx summary:focus-visible{
   outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
@@ -18,16 +18,20 @@
 .dx-btn[aria-pressed="true"]{ background: var(--acc-soft); border-color: var(--acc); }
 .dx-chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; overscroll-behavior-x: contain; padding: 2px; }
 .dx-chip { flex: none; white-space: nowrap; min-height: 36px; font: 12px var(--font-mono); padding: 0 10px; }
-.dx-status{ font-size: 12px; color: var(--muted); min-height: 18px; }
-.dx-err{ color: var(--bad); font-weight: 500; }
+.dx-status{ font-size: 12px; color: var(--muted); min-height: 16px; line-height: 16px; }
+.dx-err{ color: var(--err-ink, var(--bad)); font-weight: 500; }
 .dx-search { max-width: 280px; }
 .dx-count-hits { font-size: 12px; color: var(--muted); }
 .dx-body { overflow-x: auto; max-width: 100%; }
 .dx-ul { list-style: none; margin: 0; padding: 0 0 0 var(--explore-indent, 18px); }
-.dx-tree { padding-left: 0; font: 13px/1.5 var(--font-mono); }
-.dx-ul .dx-ul { border-left: 1px solid var(--explore-guide); margin-left: 10px; padding-left: 12px; }
-.dx-row { display: flex; align-items: center; gap: 4px; min-height: 28px; flex-wrap: wrap; }
-.dx-tog { width: 28px; height: 28px; flex: none; border: 0; background: transparent; padding: 0; border-radius: var(--r-s, 6px); }
+.dx-tree { padding-left: 0; font: 13px/1.35 var(--font-mono); }
+.dx-ul .dx-ul { border-left: 1px solid var(--explore-guide); margin-left: 9px; padding-left: 8px; }
+/* tight rows (pass 19, B11): a row is 22 px (26 on touch). The fold and copy buttons are drawn 22 px wide and stretch the height of their row; each is 44 px wide through a hit box that is the row tall, so no two hit boxes overlap */
+.dx-row { display: flex; align-items: center; gap: 3px; min-height: 22px; flex-wrap: wrap; }
+.dx-tog { width: 22px; height: 22px; flex: none; border: 0; background: transparent; padding: 0; border-radius: var(--r-s, 6px); position: relative; }
+.dx-tog, .dx-copy { align-self: stretch; height: auto; }
+.dx-tog::after, .dx-copy::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: max(100%, 44px); transform: translateX(-50%); }
+.dx-row { position: relative; } .dx-row:hover, .dx-row:focus-within { z-index: 1; }
 .dx-tog:hover { background: var(--surface-2); }
 .dx-leaf { cursor: default; }
 .dx-k { color: var(--explore-key); font-weight: 500; }
@@ -36,12 +40,12 @@
 .dx-string { color: var(--explore-string); } .dx-number { color: var(--explore-number); } .dx-bool { color: var(--explore-bool); } .dx-null { color: var(--explore-null); font-style: italic; }
 .dx-v { overflow-wrap: anywhere; }
 .dx .is-hit { background: var(--explore-hit); border-radius: 3px; }
-.dx-copy { margin-left: auto; border: 0; background: transparent; color: var(--faint); padding: 0 6px; min-height: 28px; font: 12px var(--font-mono); border-radius: var(--r-s, 6px); display: inline-flex; gap: 6px; align-items: center; max-width: 100%; }
-.dx-copy:hover, .dx-copy:focus-visible { color: var(--acc); background: var(--surface-2); }
-.dx-copy-t { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
-.dx-row:hover .dx-copy-t, .dx-copy:focus-visible .dx-copy-t { display: inline; }
+.dx-copy { margin-left: auto; border: 0; background: transparent; color: var(--faint); padding: 0; width: 22px; min-height: 22px; border-radius: var(--r-s, 6px); display: inline-flex; align-items: center; justify-content: center; position: relative; }
+.dx-copy:hover, .dx-copy:focus-visible, .dx-copy[aria-expanded="true"] { color: var(--acc-text, var(--acc)); background: var(--surface-2); }
 .dx-more { font-size: 12px; margin: 4px 0; }
-.dx-copied { font-size: 12px; color: var(--good); min-height: 16px; }
+/* "Copied": a small note over the corner of the part, so it takes no room of its own; empty, it is invisible but stays a live region */
+.dx-copied { position: absolute; right: 12px; bottom: 10px; z-index: 5; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: var(--r-pill, 999px); background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow-sm); font-size: 12px; color: var(--good-ink, var(--good)); pointer-events: none; }
+.dx-copied:empty { opacity: 0; padding: 0; border: 0; box-shadow: none; }
 .dx-note{ color: var(--muted); font-size: 13px; margin: 4px 0; }
 .dx-table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: var(--r-s, 8px); }
 .dx-table { border-collapse: collapse; font: 12px/1.4 var(--font-mono); min-width: 100%; }
@@ -49,11 +53,11 @@
 .dx-table td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; }
 .dx-subset { font-size: 12px; color: var(--muted); } .dx-subset summary { cursor: pointer; min-height: 24px; } .dx-subset p { margin: 4px 0; }
 
-@container (max-width:600px) { .dx { padding:10px; } .dx-ul { --explore-indent:12px; } .dx-ul .dx-ul { padding-left:8px; margin-left:6px; } .dx-copy-t { display:none !important; } }
+@container (max-width:600px) { .dx { padding:10px; gap:6px; } .dx-ul { --explore-indent:10px; } .dx-ul .dx-ul { padding-left:6px; margin-left:5px; } }
 .dx-copy-i { flex:none; }
 
-.dx[data-dh-static] .dx-q, .dx[data-dh-static] .dx-chips, .dx[data-dh-static] .dx-tools, .dx[data-dh-static] .dx-copy { display:none; }
-@media print { .dx-q, .dx-chips, .dx-tools, .dx-copy { display:none !important; } }
+.dx[data-dh-static] .dx-q, .dx[data-dh-static] .dx-chips, .dx[data-dh-static] .dx-tools, .dx[data-dh-static] .dx-copy, .dx[data-dh-static] .dx-copyall, .dx[data-dh-static] .dx-copied { display:none; }
+@media print { .dx-q, .dx-chips, .dx-tools, .dx-copy, .dx-copyall, .dx-copied { display:none !important; } }
 .dx-title, .dx-chip { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 
 /* the switch between the rich view and the raw source (a two-button toggle), and the raw view */
@@ -84,6 +88,63 @@
  .dx-sort,.dx-filter select,.dx-columns summary,.dx-filters summary,.dx-column-options label,.dx-input,.dx-btn,.dx-chip,.dx-more { min-height:44px; }
 }
 @media (pointer:coarse) {
+ .dx-row { min-height: 26px; }
  .dx-sort,.dx-filter select,.dx-columns summary,.dx-filters summary,.dx-column-options label,.dx-input,.dx-btn,.dx-chip,.dx-more { min-height:44px; }
  .dx-input,.dx-filter select { font-size:16px; }
+}
+
+/* pass 19 (B11): the page's list rule gives every li 4 px above and below; a tree row is already spaced by its own height */
+.dx-li, .dx-ul > li { margin: 0; }
+.dx-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dx-meta .dx-status { flex: 1 1 auto; min-width: 0; }
+/* "Copy all" is a small text button on the status row; a 44 x 44 px hit box surrounds it */
+.dx-copyall { flex: none; position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-pill, 999px); background: var(--surface-2); font-size: 12px; color: var(--ink-2); }
+.dx-copyall::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }   /* the status line has room: nothing sits above or below it */
+.dx-copyall:hover { background: var(--acc-soft); color: var(--ink); }
+.dx-row.is-cont { cursor: pointer; }   /* a whole folder row folds on a tap: a big target that costs no height */
+
+/* the SQL box (pass 19): folded under the table controls; the input and Run share a row so the keyboard never hides Run */
+.dx-sql summary { cursor:pointer; min-height:36px; display:list-item; align-content:center; }
+.dx-sql code { font: 12px var(--font-mono); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
+.dx-sql-form { display:flex; align-items:center; gap:8px; margin:6px 0; min-width:0; }
+.dx-sql-form .dx-lab { flex:none; }
+.dx-sql-form .dx-input { flex:1 1 0; min-width:0; }
+.dx-sql-form .dx-btn { flex:none; }
+.dx-sql-form .dx-run { background: var(--acc-soft); border-color: var(--acc); font-weight: 600; }
+.dx-sql-form .dx-btn:disabled { opacity:.55; cursor:default; }
+.dx-sql-err { margin:4px 0; font-size:13px; overflow-wrap:anywhere; }
+.dx-link { border:0; background:transparent; padding:0 2px; min-height:24px; color:var(--acc-text, var(--acc)); text-decoration:underline; font:inherit; }
+.dx[data-dh-static] .dx-sql { display:none; }
+@media print { .dx-sql { display:none!important; } }
+@container (max-width:600px) { .dx-sql summary, .dx-link { min-height:44px; } .dx-link { padding:0 6px; } .dx-sql-form .dx-lab { display:none; } }
+@media (pointer:coarse) { .dx-sql summary, .dx-link { min-height:44px; } .dx-link { padding:0 6px; } }
+
+/* pass 19 (S20): on a touch screen a tap anywhere on a value row opens that row's card, where Copy path and Copy value are 44 px
+   buttons (the 22 px icon stays as the mouse's way in). A row that holds more rows folds on a tap, so its copy icon gets a row of its own, 44 px tall. */
+@media (pointer:coarse) {
+ .dx-row:not(.is-cont) .dx-copy { position: static; }
+ .dx-row:not(.is-cont) .dx-copy::after { left: 0; right: 0; width: auto; transform: none; }
+ .dx-row:not(.is-cont) .dx-v a, .dx-row:not(.is-cont) .dx-link { position: relative; z-index: 1; }
+ .dx-row.is-cont { min-height: 44px; }
+ .dx .dh-pop-act { min-height: 44px; }
+}
+
+/* Compact data controls: 32 px targets on mouse and touch; 16 px touch input text avoids iPhone zoom. */
+.dx .dx-input { min-height: 32px; padding: 2px 8px; font-size: 13px; }
+.dx .dx-btn, .dx .dx-chip, .dx .dx-more, .dx .dx-sw { min-height: 32px; padding: 0 9px; font-size: 12px; white-space: nowrap; overflow-wrap: normal; max-width: none; }
+.dx .dx-sort, .dx .dx-filter select, .dx .dx-columns summary, .dx .dx-filters summary, .dx .dx-column-options label, .dx .dx-sql summary { min-height: 32px; }
+.dx .chip { min-height: 20px; padding-inline: 7px; font-size: 11px; }
+.dx-head, .dx-q, .dx-tools { gap: 6px; }
+.dx-column-options { gap: 6px 12px; }
+.dx-query-source { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); font: 12px/1.5 var(--font-mono); max-width: 100%; overflow-x: auto; white-space: pre; }
+@media (pointer:coarse) { .dx .dx-input, .dx .dx-filter select { font-size: 16px; } }
+@media screen and (pointer: coarse) {
+ .dx :is(.dx-btn, .dx-more, .dx-sort), .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary { position: relative; overflow: visible; }
+ .dx :is(.dx-btn, .dx-more, .dx-sort)::after, .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%);
+ }
+ .dx :is(.dx-btn, .dx-more), .dx :is(.dx-columns, .dx-filters, .dx-sql) > summary { margin-block: 6px; }
+ /* A flow root keeps the summary's reserved margin inside closed details too. */
+ .dx :is(.dx-columns, .dx-filters, .dx-sql) { display: flow-root; }
+ .dx-meta { min-height: 44px; }
 }

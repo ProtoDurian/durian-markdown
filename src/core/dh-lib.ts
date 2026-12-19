@@ -329,6 +329,48 @@ export function columnWidthsProblem(raw: string | undefined, n: number): string 
 export function columnWidths(raw: string | undefined, n: number): number[] {
   return raw !== undefined && !columnWidthsProblem(raw, n) ? raw.split(":").map((w) => Number(w.trim())) : Array.from({ length: n }, () => 1);
 }
+/** :::columns layout words (0.11.0), in the terms of CSS grid and flex: gap, align, justify, wrap, min, max. Every one is optional. */
+export const COLUMN_GAPS = ["none", "small", "medium", "large"] as const;
+export const COLUMN_ALIGNS = ["start", "center", "end", "stretch"] as const;
+export const COLUMN_JUSTIFIES = ["start", "center", "end", "between"] as const;
+export const COLUMN_WRAPS = ["yes", "no"] as const;
+export interface ColumnLayout { gap?: string; align?: (typeof COLUMN_ALIGNS)[number]; justify?: (typeof COLUMN_JUSTIFIES)[number]; wrap?: (typeof COLUMN_WRAPS)[number]; min?: string; max?: string }
+const COLUMN_SIZE = /^([1-9]\d{0,2})(px|rem|ch)$/;
+/** What is wrong with one layout word of :::columns, or null. `has` tells which other words the author wrote. */
+function columnWordProblem(key: string, raw: string, attrs: Record<string, string>): string | null {
+  const one = (list: readonly string[]) => (list.includes(raw) ? null : `${key}="${raw}": write one of ${list.join(", ")}`);
+  switch (key) {
+    case "gap": return /^(\d|[1-9]\d)$/.test(raw) || COLUMN_GAPS.includes(raw as any) ? null : `gap="${raw}": write none, small, medium or large, or a whole number of pixels from 0 to 99 (gap=24)`;
+    case "align": return one(COLUMN_ALIGNS);
+    case "justify": return one(COLUMN_JUSTIFIES);
+    case "wrap": return one(COLUMN_WRAPS);
+    case "min": case "max": return COLUMN_SIZE.test(raw) ? null : `${key}="${raw}": write a width as a whole number and px, rem or ch (${key}=14rem)`;
+  }
+  return null;
+}
+/** What is wrong with the layout words of a :::columns (all of them, one message each). */
+export function columnLayoutProblems(attrs: Record<string, string>, hasWidths: boolean): string[] {
+  const out: string[] = [];
+  for (const k of ["gap", "align", "justify", "wrap", "min", "max"]) if (attrs[k] !== undefined) { const m = columnWordProblem(k, attrs[k], attrs); if (m) out.push(m); }
+  if (hasWidths && (attrs.min !== undefined || attrs.max !== undefined)) out.push(`widths= gives each column a share of the row, min= and max= give each a width of its own: use one of them`);
+  if (attrs.wrap === "no" && attrs.min !== undefined) out.push(`wrap=no keeps the columns on one row and min= lets them wrap: use one of them`);
+  return out;
+}
+/** The layout the author wrote, only the words that are right; undefined when there is none (an old page keeps the block it had). */
+export function columnLayout(attrs: Record<string, string>, hasWidths: boolean): ColumnLayout | undefined {
+  if (columnLayoutProblems(attrs, hasWidths).length) {
+    // a wrong combination drops the words that clash; a wrong word is dropped alone
+    const keep: Record<string, string> = {};
+    for (const k of ["gap", "align", "justify", "wrap", "min", "max"]) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) keep[k] = attrs[k];
+    if (hasWidths) { delete keep.min; delete keep.max; }
+    if (keep.wrap === "no") delete keep.min;
+    attrs = keep;
+  }
+  const l: ColumnLayout = {};
+  for (const k of ["gap", "min", "max"] as const) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) l[k] = attrs[k];
+  for (const k of ["align", "justify", "wrap"] as const) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) (l as any)[k] = attrs[k];
+  return Object.keys(l).length ? l : undefined;
+}
 /** A line `---` inside :::columns (outside a code fence) ends one column and starts the next. */
 export const COLUMN_BREAK = /^ {0,3}---\s*$/;
 // columns: a line --- starts the next column; the lines are split before Markdown reads them, so text right above a ---

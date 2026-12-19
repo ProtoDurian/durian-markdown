@@ -55,7 +55,13 @@
 @media (prefers-reduced-motion: reduce) { .gl-track, .lb-track { transition: none; } }
 [data-dh-motion="off"] .gl-track, [data-dh-motion="off"] .lb-track { transition: none; }
 .lb-nav { position: absolute; top: calc(50% - 22px); width: 48px; height: 48px; padding: 0; } .lb-prev { left: 12px; } .lb-next { right: 12px; }
+/* the caption area is as tall as the tallest caption of the gallery at this width: a hidden copy of every caption shares the cell of the shown one (the same height for every picture, so the picture and the arrows do not jump). A very long text scrolls inside it. */
+.lb-capbox { display: grid; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+.lb-capbox > .lb-cap, .lb-capsize { grid-area: 1 / 1; }
+.lb-capsize { display: grid; visibility: hidden; pointer-events: none; }
+.lb-capsize > .lb-cap { grid-area: 1 / 1; }
 .lb-cap { margin: 0; padding: 10px 16px 18px; text-align: center; font-size: 14.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
+.lb-fit { font-size: 14px; font-weight: 600; padding: 0 14px; }
 .lb-cap b { font-weight: 600; } .lb-cap span { opacity: .8; }
 
 @media (max-width: 640px) {
@@ -63,3 +69,6 @@
   .gl-nav { display: none; }
   .lb-nav { width: 44px; height: 44px; }
 }
+/* a plain image in prose that opens in the viewer (react/markdown.tsx) */
+.dh-img-zoom { cursor: zoom-in; }
+.dh-img-zoom:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); border-radius: var(--gallery-radius); }

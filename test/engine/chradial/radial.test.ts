@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CHART } from "../../../src/engine/charts";
+import { coreBuild } from "../../../src/engine/charts/core/build";
 import type { ChartSpec, Prim, Rect } from "../../../src/engine/types";
 import { wholeShares } from "../../../src/engine/charts/radial/common";
 import { DOTS12_CTX, DOTS12V, DOTS6, DOTS_CTX, DOUGHNUT, PIE, POLAR, RADAR, SPANS, UNITS, UNITS_PANEL, ctx } from "./fixtures";
@@ -25,7 +26,9 @@ describe("every radial kind draws", () => {
         const p = draw(s, vals(s), r, phone);
         expect(p.length).toBeGreaterThan(3);
         expect(new Set(keys(p)).size).toBe(p.length);
-        expect(inside(p, r)).toBe(true);
+        // pass 19 (pfix): on a phone a legend with 44 px rows grows the chart (the circle keeps 0.10.0's size): the marks stay inside the grown height
+        const h = coreBuild(s, vals(s), r, ctx(phone))?.h ?? r.h;
+        expect(inside(p, { ...r, h })).toBe(true);
         expect(CHART[s.kind].llm(s, vals(s)).join(" ").length).toBeGreaterThan(10);
       });
 });

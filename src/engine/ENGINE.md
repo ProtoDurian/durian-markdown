@@ -14,7 +14,7 @@ the integrator). This file is the grammar the parser implements and the contract
 ## 2. Format 12
 
 ````
-```animation [3d | 3d only] [look=stage|classic] [size=s|m|l] [pace=slow|fast] [static]
+```animation [3d | 3d only] [look=stage|classic] [size=s|m|l] [pace=slow|fast|<time>] [static]
 title: Name | note
 layout: lanes                      (the stage's layout; default: lanes when there is a `##`, else graph)
 role name c3: words                (a role of this block: its colour here, its words in the colour key; before the first thing)
@@ -73,7 +73,7 @@ ids is words                       (any state fact may be written in the setup: 
 | `note: words`, `foot [(tone)]: words` | `note` / `foot` |
 | `split id into a b ...`, `merge ids into id`, `drop ids [at id]` | events on tokens |
 | `focus <region>\|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]` | camera and depth |
-| `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow\|fast` | as named |
+| `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow\|fast\|<time>` | as named |
 | any word a layout registers in `words.step` | `layout` fact, handed to that layout |
 
 - Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and parts (`returns.Jul..Dec`: a chart's categories).

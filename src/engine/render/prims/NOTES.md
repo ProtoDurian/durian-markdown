@@ -22,7 +22,7 @@ less that (`fit.ts`, `MEDIUM`).
 
 | Shape | Words |
 | --- | --- |
-| box | left from the top (stage look), centred (classic look) |
+| box | stage look: from the left padding; holding lines or values, from the top; only its name, in the middle of its height. Classic look: centred |
 | pill, circle, diamond, cloud | centred in the room inside the shape |
 | cylinder | centred, under the lid |
 | person | centred, under the icon |

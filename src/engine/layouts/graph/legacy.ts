@@ -9,6 +9,7 @@ import { structureMember } from "./draw";
 import type { Id, LayoutCtx, LayoutInput, Model, Placed, Rect } from "../../types";
 import { raise12 } from "./raise"; // render2
 import { work } from "../../../core/work";
+import { headRoute, placed as placedLine, routeLine } from "../../../core/route";
 
 type Source = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; setup?: string };
 // render2: a format 12 graph scene is raised into the graph engine's words once per model (raise.ts), so it gets the
@@ -129,6 +130,24 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
     }
     return out;
   };
+  const headGeoms = new Map<number, Map<string, ReturnType<typeof edgeGeom>>>();
+  const grown = <T extends { id: string; x: number; y: number; w: number; h: number }>(step: number, q: T): T => { const p = placed[step]?.find(b => b.id === q.id); return p ? { ...q, x: p.x, y: p.y - lift(q.id, p), w: p.w, h: p.h } : q; };
+  const geoms = (step: number) => {
+    const hit = headGeoms.get(step); if (hit) return hit;
+    const frame = frames[step], boxes = frame.boxes.map(b => grown(step, b)), byKey = new Map(boxes.map(b => [b.key, b]));
+    const gs = new Map(frame.edges.flatMap(e => { const a = byKey.get(e.from), b = byKey.get(e.to); return a && b ? [[e.key, edgeGeom(e, a, b)] as const] : []; }));
+    const oldByKey = new Map(frame.boxes.map(b => [b.key, b]));
+    const words = boxes.flatMap(box => box.lbl ? [{ ...box.lbl, x: box.lbl.x + box.x - oldByKey.get(box.key)!.x, y: box.lbl.y + box.y - oldByKey.get(box.key)!.y }] : []);
+    // Include the graph's line labels, which have already been placed, as well as its box headings.
+    words.push(...frame.edges.flatMap(e => e.lr ? [e.lr] : []));
+    for (const edge of frame.edges) {
+      if (!edge.rt || edge.implicit) continue;
+      const a = byKey.get(edge.from), b = byKey.get(edge.to); if (!a || !b) continue;
+      const others = frame.edges.flatMap(e => { const g = gs.get(e.key); return e !== edge && g ? [placedLine(routeLine(g), [e.from, e.to])] : []; });
+      gs.set(edge.key, headRoute({ id: edge.key, a, b, back: edge.style === "<->", words, shapes: boxes.filter(o => !o.container && o.key !== a.key && o.key !== b.key) }, edge.rt, others));
+    }
+    headGeoms.set(step, gs); return gs;
+  };
   return {
     w, h, at, decor: () => [],
     draw(step, id, rect, state) {
@@ -150,8 +169,7 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
       if (!edge) return null;
       // render3: a data structure drawn bigger than the graph engine sized it (wider) is left and entered at its drawn border
       // fmt12: as placed (a member moved over by a grown neighbour is left and entered where it is drawn)
-      const grown = <T extends { id: string; x: number; y: number; w: number; h: number }>(q: T): T => { const p = placed[step]?.find((b) => b.id === q.id); return p ? { ...q, x: p.x, y: p.y - lift(q.id, p), w: p.w, h: p.h } : q; };
-      const ga = grown(a), gb = grown(b), geom0 = edgeGeom(edge, ga, gb), dx = from.x - ga.x, dy = from.y - ga.y;
+      const ga = grown(step, a), gb = grown(step, b), geom0 = geoms(step).get(edge.key) ?? edgeGeom(edge, ga, gb), dx = from.x - ga.x, dy = from.y - ga.y;
       // a stored route (rt) keeps the graph engine's ports: an end that lies inside a grown box moves out to its nearest
       // drawn border (its control point with it), so the line meets the border and the fanned ports stay
       const out = (pt: { x: number; y: number }, c: { x: number; y: number }, r: { x: number; y: number; w: number; h: number }) => {
@@ -165,7 +183,12 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
         if (last && gb !== b) [Q, c2] = out(Q, c2, gb);
         return { ...g, P, c1, c2, Q, ...(g.segs ? { segs: g.segs.map((s, i, all) => ends(s, first && i === 0, last && i === all.length - 1)) } : {}) };
       };
-      const geom = ends(geom0, true, true);
+      // lane heads (pass 20): a straight line (its control points on its chord) stays straight when its ends move out to the
+      // drawn borders: moving each control point with its end bent it into an S, and the head sat tilted on the curve (the
+      // sent token's app -> send buffer)
+      const onChord = (g: typeof geom0) => { const L = Math.hypot(g.Q.x - g.P.x, g.Q.y - g.P.y) || 1, dist = (c: { x: number; y: number }) => Math.abs((g.Q.x - g.P.x) * (c.y - g.P.y) - (g.Q.y - g.P.y) * (c.x - g.P.x)) / L; return !g.segs && dist(g.c1) < 0.5 && dist(g.c2) < 0.5; };
+      const moved = ends(geom0, true, true);
+      const geom = onChord(geom0) && !onChord(moved) ? { ...moved, c1: { x: moved.P.x + (moved.Q.x - moved.P.x) / 3, y: moved.P.y + (moved.Q.y - moved.P.y) / 3 }, c2: { x: moved.P.x + (2 * (moved.Q.x - moved.P.x)) / 3, y: moved.P.y + (2 * (moved.Q.y - moved.P.y)) / 3 } } : moved;
       const shift = (g: typeof geom): typeof geom => ({ ...g,
         P: { x: g.P.x + dx, y: g.P.y + dy }, Q: { x: g.Q.x + dx, y: g.Q.y + dy },
         c1: { x: g.c1.x + dx, y: g.c1.y + dy }, c2: { x: g.c2.x + dx, y: g.c2.y + dy },

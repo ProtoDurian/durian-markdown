@@ -1,0 +1,103 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /Helv 4 0 R >> >> /Contents 5 0 R /Annots [10 0 R 11 0 R 12 0 R 14 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<<  /Length 739 >>
+stream
+BT /Helv 22 Tf 60 780 Td 0.08 0.1 0.2 rg (Visitor form) Tj ET
+BT /Helv 11 Tf 60 750 Td 0.3 0.33 0.4 rg 14 TL (Fill the boxes, tick a check box, pick a size.) Tj T* (Select any words to highlight them. Your edits stay in this browser until you press Reset.) Tj ET
+BT /Helv 11 Tf 0.1 0.1 0.15 rg 60 696 Td (Name) Tj 0 -35 Td (Date) Tj 0 -35 Td (Team) Tj 0 -35 Td (Size) Tj ET
+BT /Helv 10 Tf 0.1 0.1 0.15 rg 170 589 Td (Small) Tj 110 0 Td (Medium) Tj 110 0 Td (Large) Tj ET
+BT /Helv 11 Tf 0.1 0.1 0.15 rg 176 554 Td (I agree to the visiting rules.) Tj 0 -30 Td (Send me the news.) Tj ET
+BT /Helv 11 Tf 0.1 0.1 0.15 rg 60 490 Td (Comments) Tj ET
+BT /Helv 9 Tf 0.4 0.4 0.45 rg 60 330 Td (A sample made for the DurianMarkdown format page.) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Fields [10 0 R 11 0 R 12 0 R 13 0 R 17 0 R 18 0 R 19 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 4 0 R >> >> /NeedAppearances true >>
+endobj
+7 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 50 >>
+stream
+0.1 0.2 0.5 RG 2 w 3.5 8.5 m 6.8 4 l 12.5 12.5 l S
+endstream
+endobj
+8 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 1 >>
+stream
+ 
+endstream
+endobj
+9 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 104 >>
+stream
+0.1 0.2 0.5 rg 8 4 m 10.2 4 12 5.8 12 8 c 12 10.2 10.2 12 8 12 c 5.8 12 4 10.2 4 8 c 4 5.8 5.8 4 8 4 c f
+endstream
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /TU (Your name) /Rect [150 690 540 712] /P 3 0 R /DA (/Helv 11 Tf 0 g) /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1]  >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (date) /TU (Today's date) /Rect [150 655 330 677] /P 3 0 R /DA (/Helv 11 Tf 0 g) /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1]  >>
+endobj
+12 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (team) /TU (Your team) /Rect [150 620 330 642] /P 3 0 R /DA (/Helv 11 Tf 0 g) /Opt [(Design) (Engineering) (Support) (Other)] /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1] >>
+endobj
+13 0 obj
+<< /FT /Btn /Ff 49152 /T (size) /V /Off /Kids [14 0 R 15 0 R 16 0 R] >>
+endobj
+14 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 13 0 R /Rect [150 585 166 601] /P 3 0 R /AS /Off /AP << /N << /Small 9 0 R /Off 8 0 R >> >> /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 >>
+endobj
+15 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 13 0 R /Rect [260 585 276 601] /P 3 0 R /AS /Off /AP << /N << /Medium 9 0 R /Off 8 0 R >> >> /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 >>
+endobj
+16 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 13 0 R /Rect [370 585 386 601] /P 3 0 R /AS /Off /AP << /N << /Large 9 0 R /Off 8 0 R >> >> /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 >>
+endobj
+17 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /T (agree) /TU (I agree) /Rect [150 550 166 566] /P 3 0 R /V /Off /AS /Off /AP << /N << /Yes 7 0 R /Off 8 0 R >> >> /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1] >>
+endobj
+18 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /T (news) /TU (Send me the news) /Rect [150 520 166 536] /P 3 0 R /V /Off /AS /Off /AP << /N << /Yes 7 0 R /Off 8 0 R >> >> /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1] >>
+endobj
+19 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (comments) /TU (Comments) /Rect [60 380 540 480] /P 3 0 R /DA (/Helv 11 Tf 0 g) /MK << /BC [0.35 0.4 0.55] /BG [0.96 0.97 1] >> /F 4 /Border [0 0 1] /Ff 4096 >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000131 00000 n 
+0000000332 00000 n 
+0000000429 00000 n 
+0000001220 00000 n 
+0000001377 00000 n 
+0000001525 00000 n 
+0000001623 00000 n 
+0000001826 00000 n 
+0000002037 00000 n 
+0000002251 00000 n 
+0000002520 00000 n 
+0000002608 00000 n 
+0000002813 00000 n 
+0000003019 00000 n 
+0000003224 00000 n 
+0000003470 00000 n 
+0000003724 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+3945
+%%EOF

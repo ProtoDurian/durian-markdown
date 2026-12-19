@@ -1,0 +1,124 @@
+// The funnel's style toggle in a real browser (pass 20, lane fun): the two buttons are one 32 px row that does not wrap at a phone's width,
+// a click (and the keyboard) switches the look, the bars glide from one look to the other, the writer's `style:` is the start, and a second
+// funnel on the page keeps its own look. Chrome only (real input through scripts/cdp).
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { which } from "bun";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildCss } from "../scripts/build-css";
+import { launch, type Page } from "../scripts/cdp";
+import { parse } from "../src/index"; // parsed here (the browser bundle has no Bun YAML); the document travels as data
+const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
+const root = join(import.meta.dir, "..");
+const ROWS = "data:\n  - [Visited the site, 48200]\n  - [Opened a product page, 19600]\n  - [Created an account, 8700]\n  - [Paid, 1350]\n";
+const MD = `# Funnels\n\n\`\`\`chart\nkind: funnel\ntitle: First\n${ROWS}\`\`\`\n\n\`\`\`chart\nkind: funnel\ntitle: Second\nstyle: funnel\n${ROWS}\`\`\`\n`;
+let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
+beforeAll(async () => {
+  if (!enabled) return;
+  dir = mkdtempSync(join(tmpdir(), "dh-funnel-style-"));
+  const entry = join(dir, "fixture.ts");
+  writeFileSync(entry, `import React from ${JSON.stringify(join(root, "node_modules/react"))}; import {createRoot} from ${JSON.stringify(join(root, "node_modules/react-dom/client"))}; import {DhDocument} from ${JSON.stringify(join(root, "src/react/index"))}; createRoot(document.getElementById('app')).render(React.createElement(DhDocument,{doc:${JSON.stringify(parse(MD))}}));`);
+  const result = await Bun.build({ entrypoints: [entry], outdir: dir, target: "browser", naming: "[name].[ext]" });
+  if (!result.success) throw new Error(result.logs.join("\n"));
+  writeFileSync(join(dir, "styles.css"), buildCss() + "\nbody {margin:0;} main {width:min(800px,100% - 32px);margin:auto;}");
+  writeFileSync(join(dir, "index.html"), '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="styles.css"><main id="app"></main><script src="fixture.js" type="module"></script>');
+  writeFileSync(join(dir, "contrast.html"), '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="styles.css"><div class="dh-doc" id="d"><svg id="s" width="100" height="40"></svg></div>');
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) { const path = new URL(req.url).pathname; const name = path === "/" ? "index.html" : path.slice(1); if (!["index.html", "fixture.js", "styles.css", "contrast.html"].includes(name)) return new Response("", { status: 404 }); return new Response(Bun.file(join(dir, name)), { headers: { "Content-Type": name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html" } }); } });
+  page = await launch();
+}, 90000);
+afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
+const q = <T,>(expr: string) => page!.eval<T>(expr);
+const chart = (n: number) => `document.querySelectorAll('.ck')[${n}]`;
+async function load(w: number) {
+  await page!.viewport(w, 900, w < 480);
+  await page!.goto(`http://127.0.0.1:${server!.port}/`);
+  for (let i = 0; i < 80; i++) { if (await q<boolean>(`document.querySelectorAll('.ck svg').length >= 2`)) break; await page!.sleep(50); }
+  await page!.sleep(500);
+}
+const pressed = (n: number) => q<string>(`[...${chart(n)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed')).join(' ')`);
+const bar = (n: number) => q<string>(`${chart(n)}.querySelector('[data-key="stage:1"]').getAttribute('d')`);
+const centred = (d: string) => { const v = d.match(/-?\d+\.?\d*/g)!.map(Number); return { mid: (v[0] + v[2]) / 2, left: v[0] }; };
+describe("the funnel style toggle", () => {
+  for (const w of [390, 1280]) test.skipIf(!enabled)(`at ${w}: one labelled row, two buttons of at least 32 px, no wrap; the writer's style is pressed`, async () => {
+    await load(w);
+    expect(await pressed(0)).toBe("Bars:true Funnel:false");
+    expect(await pressed(1)).toBe("Bars:false Funnel:true");
+    const m = await q<{ h: number[]; tops: number[]; label: string | null; line: boolean; fits: boolean }>(`(() => { const row = ${chart(0)}.querySelector('[data-dh-slot="funnel-style"]'); const bs = [...row.querySelectorAll('button')]; return { h: bs.map(b => b.getBoundingClientRect().height), tops: bs.map(b => Math.round(b.getBoundingClientRect().top)), label: row.getAttribute('aria-label'), line: row.parentElement.className === 'dh-selector-line', fits: row.scrollWidth <= row.clientWidth + 1 }; })()`);
+    expect(m.label).toBe("Funnel style"); expect(m.line).toBe(true);
+    for (const h of m.h) expect(h).toBeGreaterThanOrEqual(32); expect(new Set(m.tops).size).toBe(1); expect(m.fits).toBe(true);
+    if (w === 390) for (const h of m.h) expect(h).toBeLessThanOrEqual(34);
+  }, 60000);
+  test.skipIf(!enabled)("a click switches the look (the bar moves to the centre line), and back; the other chart does not change", async () => {
+    await load(1280);
+    const first0 = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
+    const before = centred(await bar(0)), other = await bar(1);
+    expect(Math.abs(before.mid - centred(first0).mid)).toBeGreaterThan(20); // bars: left-aligned, the middles differ
+    await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].click()`);
+    await page!.sleep(1400);
+    expect(await pressed(0)).toBe("Bars:false Funnel:true");
+    const after = centred(await bar(0)), first = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
+    expect(Math.abs(after.left - before.left)).toBeGreaterThan(5); // it moved
+    expect(Math.abs(after.mid - centred(first).mid)).toBeLessThan(0.5);
+    expect(await bar(1)).toBe(other);
+    await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][0].click()`);
+    await page!.sleep(1400);
+    expect(await pressed(0)).toBe("Bars:true Funnel:false"); expect(centred(await bar(0)).left).toBeCloseTo(before.left, 0);
+  }, 60000);
+  test.skipIf(!enabled)("the bars glide: a bar is between its two places a moment after the click", async () => {
+    await load(1280);
+    const a = centred(await bar(0)).left;
+    await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].click()`);
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) { seen.push(centred(await bar(0)).left); await page!.sleep(25); }
+    const b = seen[seen.length - 1];
+    expect(Math.abs(b - a)).toBeGreaterThan(5);
+    expect(seen.some((x) => Math.min(a, b) + 1 < x && x < Math.max(a, b) - 1)).toBe(true);
+  }, 60000);
+  for (const [from, to, w] of [[0, 1, 1280], [1, 0, 1280], [0, 1, 390], [1, 0, 390]] as const) test.skipIf(!enabled)(`switching ${from ? "Funnel to Bars" : "Bars to Funnel"} at ${w}: in every frame no visible word overlaps a bar, neck or ghost`, async () => {
+    await load(w);
+    const btn = (i: number) => `[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][${i}].click()`;
+    if (from === 1) { await q(btn(1)); await page!.sleep(1600); }
+    await q(`window.__frames = []; (() => { const c = ${chart(0)}; const t0 = performance.now(); const tick = () => { const shapes = [...c.querySelectorAll('path[data-key^="stage:"]')].map((p) => { const r = p.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, +getComputedStyle(p).opacity]; }).filter((r) => r[4] > 0.02);
+      const hits = []; let words = 0; for (const t of c.querySelectorAll('text[data-key^="stage:"]')) { const o = +getComputedStyle(t).opacity; if (o <= 0.05) continue; words++; const r = t.getBoundingClientRect(); for (const sh of shapes) { const ox = Math.min(r.right, sh[2]) - Math.max(r.left, sh[0]), oy = Math.min(r.bottom, sh[3]) - Math.max(r.top, sh[1]); if (ox > 1.5 && oy > 1.5) hits.push(t.getAttribute("data-key") + " " + Math.round(ox) + "x" + Math.round(oy)); } }
+      window.__frames.push({ t: Math.round(performance.now() - t0), words, hits }); if (performance.now() - t0 < 1700) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
+    await q(btn(to)); await page!.sleep(1900);
+    const frames = await q<{ t: number; words: number; hits: string[] }[]>("window.__frames");
+    expect(frames.length).toBeGreaterThan(10);
+    expect(frames.flatMap((f) => f.hits.map((h) => f.t + "ms " + h))).toEqual([]);
+    expect(frames.some((f) => f.words > 0)).toBe(true);
+  }, 60000);
+  test.skipIf(!enabled)("the keyboard: Space on the focused Funnel button switches", async () => {
+    await load(1280);
+    await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].focus()`);
+    await page!.key(" ", "Space", 32);
+    await page!.sleep(1200);
+    expect(await pressed(0)).toBe("Bars:false Funnel:true");
+    expect(await q<string>(`document.activeElement.textContent`)).toBe("Funnel");
+  }, 60000);
+});
+
+// round 2 (victor): the fills and edges that carry the funnel's shape reach 3:1 against the page, every tone, light and dark, bars look and funnel look
+describe("the funnel's colours", () => {
+  const TONES = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc", "good", "warn", "bad", "muted"];
+  for (const scheme of ["light", "dark"]) test.skipIf(!enabled)(`${scheme}: every bar fill (first to last bar), every bar edge, the ghost's dashed edge and the neck's edge are at least 3:1 on the chart surface`, async () => {
+    await page!.dark(scheme === "dark");
+    await page!.goto(`http://127.0.0.1:${server!.port}/contrast.html`);
+    const rows = await q<{ t: string; what: string; fill: number; stroke: number }[]>(`(() => {
+      const d = document.getElementById("d"), s = document.getElementById("s"), cv = document.createElement("canvas"); cv.width = cv.height = 1; const x = cv.getContext("2d", { willReadFrequently: true });
+      const rgb = (c) => { x.fillStyle = "#000"; x.fillRect(0, 0, 1, 1); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const v = x.getImageData(0, 0, 1, 1).data; return [v[0] / 255, v[1] / 255, v[2] / 255]; };
+      const lum = (c) => { const f = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const ratio = (a, b) => { const p = lum(a), r = lum(b); return (Math.max(p, r) + 0.05) / (Math.min(p, r) + 0.05); };
+      const surf = rgb(getComputedStyle(d).getPropertyValue("--surface").trim()), out = [];
+      for (const t of ${JSON.stringify(TONES)}) for (const [what, cls] of [["bar 1", "kd-b100"], ["bar last", "kd-b88"], ["ghost", "kd-lost"], ["neck", "kd-lost kd-neck"]]) {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("class", "kd-fun " + cls + " kd-t-" + t); s.appendChild(p);
+        const cs = getComputedStyle(p); out.push({ t, what, fill: ratio(rgb(cs.fill), surf), stroke: cs.stroke === "none" ? 0 : ratio(rgb(cs.stroke), surf) }); p.remove();
+      }
+      return out; })()`);
+    for (const r of rows) {
+      if (r.what.startsWith("bar")) expect(r.fill, `${scheme} ${r.t} ${r.what} fill`).toBeGreaterThanOrEqual(3);
+      expect(r.stroke, `${scheme} ${r.t} ${r.what} edge`).toBeGreaterThanOrEqual(3);
+    }
+    await page!.dark(false);
+  }, 60000);
+});

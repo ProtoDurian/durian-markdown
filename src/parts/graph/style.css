@@ -32,6 +32,7 @@
 /* toolbar: search, the focus steps, fold all */
 .gr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
 .gr-find { position: relative; flex: 1 1 220px; min-width: 0; }
+@media screen and (pointer: coarse) { .gr-find-icon { z-index: 1; } }
 .gr-find-icon { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .gr-find-input { width: 100%; height: var(--ctl-h, 40px); padding: 0 12px 0 36px; border: 1px solid var(--line); border-radius: var(--ctl-radius, var(--r-pill)); background: var(--ctl-bg, var(--surface-2)); color: var(--ctl-ink, var(--ink)); font: 400 var(--fs-s) var(--font-sans); }
 .gr-find-input::placeholder { color: var(--faint); }
@@ -88,8 +89,11 @@
 .gr-still-item.is-group rect { stroke-width: 2.5; }
 .gr-still-item text { font: 500 13px var(--font-sans); fill: var(--graph-t-ink); }
 .gr-still-item .gr-still-n { font-weight: 600; font-size: 13px; fill: var(--graph-t-ink); }
-.gr-still-edge path { fill: none; stroke: var(--graph-edge); opacity: .75; }
-.gr-still-head { fill: var(--graph-edge); }
+.gr-still-edge path { fill: none; stroke: var(--graph-edge); opacity: .75; stroke-linecap: butt; stroke-linejoin: round; }
+.gr-still-edge path.gr-still-head { fill: var(--graph-edge); stroke: none; opacity: .85; }
+.gr-still-cell rect { fill: var(--graph-edge); }
+.gr-still-cell text { font: 600 13px var(--font-sans); fill: var(--ink); }
+.gr-still-svg[data-still="grid"] .gr-still-item text { font: 500 13px var(--font-sans); fill: var(--graph-t-ink); }
 .gr-still-count { font: 600 13px var(--font-sans); fill: var(--ink-2); text-anchor: middle; paint-order: stroke; stroke: var(--graph-stage-bg); stroke-width: 4px; }
 
 /* the label over the focused node: DOM text, always readable */
@@ -152,3 +156,7 @@
 .gr-still-static { position: static; inset: auto; z-index: auto; display: block; padding: 4px 0 0; background: none; overflow-x: auto; }
 .gr-still-static .gr-still-svg { width: auto; margin: 0 auto; }
 .gr-still-static .gr-still-note { margin: 8px 0 0; }
+
+/* Compact search matches the other data viewers. */
+.gr .gr-find-input { height:32px; padding-right:8px; font-size:13px; }
+@media (pointer:coarse) { .gr .gr-find-input { font-size:16px; } }

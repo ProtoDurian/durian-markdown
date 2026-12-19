@@ -105,4 +105,5 @@ export const ATOMS: readonly string[] = [
   "font-family:var(--lk-mono, var(--mono, ui-monospace, monospace))",
   "font-size:var(--lk-fs-small-b, 11.5px)",
   "stroke:var(--c1)",
+  "--ef:var(--lk-tint-bad, var(--bad-soft))",
 ];

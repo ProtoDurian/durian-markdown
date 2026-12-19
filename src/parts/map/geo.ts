@@ -79,8 +79,8 @@ export function mixOf(v: number, r: Range, s: Scale): Mix {
   return { a: "hi", b: "lo", pct: Math.round(14 + 86 * tt), bin: Math.min(s.bins - 1, Math.floor(t * s.bins)) };
 }
 const binned = (t: number, n: number) => Math.min(n - 1, Math.floor(t * n)) / (n - 1);
-/** the CSS colour of a mix (the legend, the map and the table all use this one string) */
-export const mixCss = (m: Mix): string => `color-mix(in oklab, var(--map-heat-${m.a}) ${m.pct}%, var(--map-heat-${m.b}))`;
+/** the CSS colour of a mix (the legend, the map and the table all use this one string); the globe reads its own ramp (`globe-heat`), the flat map `heat` */
+export const mixCss = (m: Mix, ramp: "heat" | "globe-heat" = "heat"): string => `color-mix(in oklab, var(--map-${ramp}-${m.a}) ${m.pct}%, var(--map-${ramp}-${m.b}))`;
 /** the edges of the bins of a stepped scale (bins + 1 numbers) */
 export function binEdges(r: Range, bins: number): number[] { return Array.from({ length: bins + 1 }, (_, i) => r.lo + ((r.hi - r.lo) * i) / bins); }
 

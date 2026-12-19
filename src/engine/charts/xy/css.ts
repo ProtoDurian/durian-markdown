@@ -17,7 +17,8 @@ export function xyCss(): string {
     `.xy-key-area{fill-opacity:.5}`, // charts2: an area key swatch is as faint as the area (paint.tsx draws an area at 0.5)
     `.xy-gap{opacity:0}`,
     `.xy-heat.xy-empty{fill:none;stroke:var(--grid);stroke-dasharray:2 3}`,
-    `.xy-num.xy-on-hi{fill:var(--heat-lo)}`,
+    `.xy-num.xy-on-hi{fill:var(--heat-num-mid,var(--heat-lo))}`,
+    `.xy-num.xy-on-top{fill:var(--heat-num-top,var(--heat-lo))}`,
     `.xy-num.xy-on-lo{fill:var(--ink)}`,
     // a stage bar chart (stagebars.ts): a bar is the paint's line colour (the renderer puts it in --es), a reference line, the peak, the limit and a move are lines in the stage's inks
     `.xy-sb-bar{fill:var(--es)}`,

@@ -1,10 +1,22 @@
-// speed: how fast a stepped part plays (owner feedback 17). One choice for the whole page: the reader sets it on any
-// player and every player on the page follows (an event), and it is kept for the tab (session storage, when the browser
-// allows it). Play's pause between steps and the motion inside a step are divided by it.
-import { useEffect, useState } from "react";
+// speed: how fast a stepped part plays. One choice per document, remembered for the tab in session storage.
+// Standalone players outside DocumentView retain the page event. Play's pause and motion are divided by the speed.
+import { createContext, createElement, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 
 export const SPEEDS = [0.5, 1, 1.5, 2] as const;
 const KEY = "dh-step-speed", EVENT = "dh-step-speed";
+const SpeedContext = createContext<[number, () => void] | null>(null);
+
+/** Keep the players of one document together without changing a sibling document's clocks. */
+export function SpeedScope({ children }: { children: ReactNode }) {
+  const [speed, setSpeed] = useState(1);
+  useEffect(() => { startTransition(() => setSpeed(savedSpeed())); }, []);
+  const cycle = () => {
+    const value = nextSpeed(speed);
+    try { sessionStorage.setItem(KEY, String(value)); } catch { /* private mode: this document only */ }
+    setSpeed(value);
+  };
+  return createElement(SpeedContext.Provider, { value: [speed, cycle] }, children);
+}
 
 /** the speed a page starts with: the tab's last choice, else 1 */
 export function savedSpeed(): number {
@@ -18,19 +30,21 @@ export const nextSpeed = (s: number) => SPEEDS[(SPEEDS.indexOf(s as (typeof SPEE
 /** how a speed reads on its button: 0.5×, 1×, 1.5×, 2× */
 export const speedText = (s: number) => `${s}×`;
 
-/** The page's step speed and a function that moves it to the next one (every player on the page follows). */
+/** This document's step speed and a function that moves it to the next one; standalone players use the page event. */
 export function useSpeed(): [number, () => void] {
+  const scoped = useContext(SpeedContext);
   const [s, setS] = useState(1); // the server draws 1×; the browser reads the tab's choice after hydrating
   useEffect(() => {
+    if (scoped) return;
     setS(savedSpeed());
     const on = (e: Event) => setS((e as CustomEvent<number>).detail);
     window.addEventListener(EVENT, on);
     return () => window.removeEventListener(EVENT, on);
-  }, []);
+  }, [!!scoped]);
   const cycle = () => {
     const v = nextSpeed(s);
     try { sessionStorage.setItem(KEY, String(v)); } catch { /* private mode: this page only */ }
     window.dispatchEvent(new CustomEvent(EVENT, { detail: v }));
   };
-  return [s, cycle];
+  return scoped ?? [s, cycle];
 }

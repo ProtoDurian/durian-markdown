@@ -44,3 +44,8 @@ export function tableMarkdown(rows: Row[], columns: string[], budget: Budget): s
  const cell=(value: J|undefined)=>{const s=String(value??'');budget.charge(s.length+1,0,s.length);return s.replace(/\|/g,'\\|').replace(/\r?\n/g,'<br>');};
  return ['| '+columns.map(cell).join(' | ')+' |','| '+columns.map(()=> '---').join(' | ')+' |',...rows.map(r=>'| '+columns.map(c=>cell(r[c])).join(' | ')+' |')].join('\n');
 }
+/** A query result as a table: column names made unique (a repeated name gets _2, _3), rows as objects. */
+export function asTable(columns: string[], values: J[][]): { headers: string[]; rows: Row[] } {
+ const seen = new Map<string, number>(), headers = columns.map((c) => { const n = (seen.get(c) ?? 0) + 1; seen.set(c, n); return n === 1 ? c : `${c}_${n}`; });
+ return { headers, rows: values.map((r) => { const o: Row = Object.create(null); headers.forEach((h, i) => { o[h] = r[i] ?? ''; }); return o; }) };
+}

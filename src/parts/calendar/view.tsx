@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The calendar part (the format): day, 3-day (the phone's), week, month and list views; Back, Today, Next, a date picker,
 // a legend that switches calendars, a popover for every event, a swipe on a phone, keys on a desktop. Our own code:
 // dates and zones with Intl, the events already expanded at build time (tools/calendar.ts, under the document budget).
@@ -249,21 +250,21 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
     <div className="cal" data-dh-part="calendar" ref={root} onKeyDown={onKey} tabIndex={-1}>
       {spec.title ? <div className="cal-title-line">{spec.title}</div> : null}
       <div className="cal-bar" data-dh-slot="toolbar">
-        <div className="cal-nav" role="group" aria-label="Move">
+        <SelectorRow className="cal-nav" role="group" aria-label="Move">
           <button type="button" className="cal-btn" onClick={() => { pop.close(); go(-1); }} aria-label="Back">←</button>
           <button type="button" className="cal-btn cal-today" onClick={() => { pop.close(); setCursor(todayIso); }}>Today</button>
           <button type="button" className="cal-btn" onClick={() => { pop.close(); go(1); }} aria-label="Next">→</button>
-        </div>
+        </SelectorRow>
         <label className="cal-pick"><span className="cal-title" aria-live="polite">{title}</span><input type="date" value={cursor} aria-label="Go to date" onChange={(e) => { if (e.target.value) { pop.close(); setCursor(e.target.value); } }} /></label>
-        <div className="cal-views" role="group" aria-label="View">
+        <SelectorRow className="cal-views" role="group" aria-label="View">
           {views.map((v) => <button key={v} type="button" className="cal-btn" aria-pressed={view === v} onClick={() => { pop.close(); setView(v); }}>{VIEW_LABEL[v]}</button>)}
-        </div>
+        </SelectorRow>
       </div>
       {(calendarsShown.length > 0 || readerTz) ? (
         <div className="cal-opts">
-          <div className="cal-legend" role="group" aria-label="Calendars">
+          <SelectorRow className="cal-legend" role="group" aria-label="Calendars">
             {calendarsShown.map((c) => <button key={c.id} type="button" className={`cal-chipbtn pl-${c.colour}`} aria-pressed={!off.includes(c.id)} onClick={() => setOff((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id]))}><i />{c.name}</button>)}
-          </div>
+          </SelectorRow>
           {readerTz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option><option value={readerTz}>{readerTz} (yours)</option></select></label> : null}
         </div>
       ) : null}

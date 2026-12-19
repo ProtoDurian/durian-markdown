@@ -34,12 +34,35 @@
 .kd-ibox { fill: var(--kd-tone); stroke: none; }
 .kd-median-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
 
-/* funnel: one band per stage, lighter towards the end (kd-r<percent of the tone in the band>) */
-.kd-fun { stroke: color-mix(in oklab, var(--kd-tone) 85%, var(--surface)); stroke-width: 1.2; stroke-linejoin: round; }
+/* funnel: one bar per stage, a little lighter towards the end (kd-b<percent of the shape colour in the bar>). The shape colour is the tone, darkened towards its ink where the tone alone is under 3:1 on the page
+   (light good and warn), so every bar fill and bar edge reaches 3:1 in light and dark. The ghost and the neck are soft fills on purpose; their edges (dashed, solid) are the 3:1 line that defines them. */
+.kd-fun { --kd-shape: var(--kd-tone); }
+.kd-fun.kd-t-good { --kd-shape: color-mix(in oklab, var(--good) 58%, var(--good-ink)); }
+.kd-fun.kd-t-warn { --kd-shape: color-mix(in oklab, var(--warn) 52%, var(--warn-ink)); }
+.kd-fun { stroke: var(--kd-shape); stroke-width: 1; stroke-linejoin: round; fill-opacity: 1; }
 .kd-st-name { fill: var(--ink); font-weight: 500; }
 .kd-st-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-st-share { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.kd-st-share { fill: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .kd-drop { fill: var(--bad-ink, var(--bad)); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-rise { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-conv { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.kd-fun.kd-lost { fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); stroke: var(--kd-shape); stroke-dasharray: 3 3; pointer-events: none; }
+.kd-fun.kd-neck { stroke: var(--kd-shape); stroke-width: 1; stroke-dasharray: none; fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); } /* funnel style: the soft neck between two bars; its solid edge defines it (a fill, not a loss to be counted) */
+.kd-fun.kd-b86 { fill: color-mix(in oklab, var(--kd-shape) 86%, var(--surface)); }
+.kd-fun.kd-b87 { fill: color-mix(in oklab, var(--kd-shape) 87%, var(--surface)); }
+.kd-fun.kd-b88 { fill: color-mix(in oklab, var(--kd-shape) 88%, var(--surface)); }
+.kd-fun.kd-b89 { fill: color-mix(in oklab, var(--kd-shape) 89%, var(--surface)); }
+.kd-fun.kd-b90 { fill: color-mix(in oklab, var(--kd-shape) 90%, var(--surface)); }
+.kd-fun.kd-b91 { fill: color-mix(in oklab, var(--kd-shape) 91%, var(--surface)); }
+.kd-fun.kd-b92 { fill: color-mix(in oklab, var(--kd-shape) 92%, var(--surface)); }
+.kd-fun.kd-b93 { fill: color-mix(in oklab, var(--kd-shape) 93%, var(--surface)); }
+.kd-fun.kd-b94 { fill: color-mix(in oklab, var(--kd-shape) 94%, var(--surface)); }
+.kd-fun.kd-b95 { fill: color-mix(in oklab, var(--kd-shape) 95%, var(--surface)); }
+.kd-fun.kd-b96 { fill: color-mix(in oklab, var(--kd-shape) 96%, var(--surface)); }
+.kd-fun.kd-b97 { fill: color-mix(in oklab, var(--kd-shape) 97%, var(--surface)); }
+.kd-fun.kd-b98 { fill: color-mix(in oklab, var(--kd-shape) 98%, var(--surface)); }
+.kd-fun.kd-b99 { fill: color-mix(in oklab, var(--kd-shape) 99%, var(--surface)); }
+.kd-fun.kd-b100 { fill: color-mix(in oklab, var(--kd-shape) 100%, var(--surface)); }
 
 /* waterfall */
 .kd-wfbar { fill: color-mix(in oklab, var(--kd-tone) 86%, var(--surface)); stroke: var(--kd-tone); stroke-width: 1; }
@@ -47,26 +70,3 @@
 /* charts2: the break mark across a base bar when the axis does not start at 0 */
 .kd-wf-break { stroke: var(--surface); stroke-width: 4; fill: none; }
 .kd-wf-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-fun.kd-r24 { fill: color-mix(in oklab, var(--kd-tone) 24%, var(--surface)); }
-.kd-fun.kd-r25 { fill: color-mix(in oklab, var(--kd-tone) 25%, var(--surface)); }
-.kd-fun.kd-r26 { fill: color-mix(in oklab, var(--kd-tone) 26%, var(--surface)); }
-.kd-fun.kd-r27 { fill: color-mix(in oklab, var(--kd-tone) 27%, var(--surface)); }
-.kd-fun.kd-r28 { fill: color-mix(in oklab, var(--kd-tone) 28%, var(--surface)); }
-.kd-fun.kd-r29 { fill: color-mix(in oklab, var(--kd-tone) 29%, var(--surface)); }
-.kd-fun.kd-r30 { fill: color-mix(in oklab, var(--kd-tone) 30%, var(--surface)); }
-.kd-fun.kd-r31 { fill: color-mix(in oklab, var(--kd-tone) 31%, var(--surface)); }
-.kd-fun.kd-r32 { fill: color-mix(in oklab, var(--kd-tone) 32%, var(--surface)); }
-.kd-fun.kd-r33 { fill: color-mix(in oklab, var(--kd-tone) 33%, var(--surface)); }
-.kd-fun.kd-r34 { fill: color-mix(in oklab, var(--kd-tone) 34%, var(--surface)); }
-.kd-fun.kd-r35 { fill: color-mix(in oklab, var(--kd-tone) 35%, var(--surface)); }
-.kd-fun.kd-r36 { fill: color-mix(in oklab, var(--kd-tone) 36%, var(--surface)); }
-.kd-fun.kd-r37 { fill: color-mix(in oklab, var(--kd-tone) 37%, var(--surface)); }
-.kd-fun.kd-r38 { fill: color-mix(in oklab, var(--kd-tone) 38%, var(--surface)); }
-.kd-fun.kd-r39 { fill: color-mix(in oklab, var(--kd-tone) 39%, var(--surface)); }
-.kd-fun.kd-r40 { fill: color-mix(in oklab, var(--kd-tone) 40%, var(--surface)); }
-.kd-fun.kd-r41 { fill: color-mix(in oklab, var(--kd-tone) 41%, var(--surface)); }
-.kd-fun.kd-r42 { fill: color-mix(in oklab, var(--kd-tone) 42%, var(--surface)); }
-.kd-fun.kd-r43 { fill: color-mix(in oklab, var(--kd-tone) 43%, var(--surface)); }
-.kd-fun.kd-r44 { fill: color-mix(in oklab, var(--kd-tone) 44%, var(--surface)); }
-.kd-fun.kd-r45 { fill: color-mix(in oklab, var(--kd-tone) 45%, var(--surface)); }
-.kd-fun.kd-r46 { fill: color-mix(in oklab, var(--kd-tone) 46%, var(--surface)); }

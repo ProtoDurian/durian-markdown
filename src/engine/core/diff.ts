@@ -13,6 +13,7 @@
 // - touched: everything the step changes, lights, makes speak or sends along, in declaration order (the auto camera
 //   frames these).
 // - beats: `then` lines + 1; pace: the step's `pace` line, else the fence's `pace=`, else normal.
+import { paceTime } from "../../core/pace";
 import type { Event, Fact, Id, Model, Motion, StepState, ThingState } from "../types";
 import { baseOf, expand, expandParts } from "./ids";
 import { hasScenes, sceneModel, scenePath } from "./scenes"; // eng-scenes
@@ -115,9 +116,9 @@ export function diff(model: Model, a: StepState, b: StepState): Motion {
   }
   // what a zoom opens and what a lift raises is in `restyle` (open, lifted); a focused region frames its things in the camera
   m.touched = model.order.filter((id) => touched.has(id));
-  let pace: Motion["pace"] = model.fence.pace === "slow" || model.fence.pace === "fast" ? model.fence.pace : "normal";
-  for (const f of facts) if (f.k === "pace") pace = f.pace;
-  m.pace = pace;
+  let pace: Motion["pace"] = model.fence.pace === "slow" || model.fence.pace === "fast" ? model.fence.pace : "normal", ms = paceTime(model.fence.pace) ?? undefined;
+  for (const f of facts) if (f.k === "pace") { pace = f.pace; ms = f.ms; } // a step's own pace (word or time) wins over the fence's
+  m.pace = pace; if (ms != null) m.ms = ms;
   return m;
 }
 
@@ -136,9 +137,9 @@ function sceneDiff(model: Model, a: StepState, b: StepState): Motion {
   const sp = hasScenes(model) ? scenePath(model) : null;
   const left = sp?.leave[b.step] ?? null, entered = sp?.enter[b.step] ?? null;
   m.scene = entered ?? left ?? b.scene ?? a.scene;
-  let pace: Motion["pace"] = model.fence.pace === "slow" || model.fence.pace === "fast" ? model.fence.pace : "normal";
-  for (const f of factsOf(model, b.step)) if (f.k === "pace") pace = f.pace;
-  m.pace = pace;
+  let pace: Motion["pace"] = model.fence.pace === "slow" || model.fence.pace === "fast" ? model.fence.pace : "normal", ms = paceTime(model.fence.pace) ?? undefined;
+  for (const f of factsOf(model, b.step)) if (f.k === "pace") { pace = f.pace; ms = f.ms; }
+  m.pace = pace; if (ms != null) m.ms = ms;
   const via = sp?.via[b.step];
   if (left && via) {
     const back = b.scene ? sceneModel(model, b.scene) : model;

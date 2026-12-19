@@ -21,7 +21,7 @@
   --references-uses-ink: var(--muted);
   --references-card-w: 340px;
 }
-.cite-mark { font: inherit; color: var(--references-mark-ink); background: none; border: 0; padding: 0 1px; cursor: pointer; border-radius: 4px; text-decoration: underline dotted; text-underline-offset: 3px; min-height: 24px; }
+.cite-mark { min-width: 24px; font: inherit; color: var(--references-mark-ink); background: none; border: 0; padding: 0 1px; cursor: pointer; border-radius: 4px; text-decoration: underline dotted; text-underline-offset: 3px; min-height: 24px; }
 .cite-mark:hover, .cite-mark[aria-expanded="true"] { background: var(--references-mark-bg); }
 .cite-mark:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .cite-card { width: min(var(--references-card-w), calc(100vw - 16px)); }

@@ -259,7 +259,7 @@ registerBlock({
     }
     const when = (s: number) => (s ? { from: s, to: s } : {});
     const stepsL = S > 0 ? Array.from({ length: S }, (_, i) => i + 1) : [0];
-    const N = t.units.length, PAD = 10, S1 = Math.max(1, S);
+    const N = t.units.length, PAD = 10, ADD_Y = 46, S1 = Math.max(1, S);
     const binNo = new Map(t.bins.map((b, i) => [b.id, i + (t.ledger?.base ?? 1)]));
     // what each step has done so far
     const inBinsAt = (s: number) => t.units.filter((u) => binAt(u, s || S1) !== undefined).length;
@@ -318,7 +318,10 @@ registerBlock({
       const stays: { u: Unit; from: number; to: number; first: boolean }[] = [];
       for (const u of t.units) u.hist.forEach((h, k) => { if (h.bin === b.id) stays.push({ u, from: h.step, to: u.hist[k + 1] ? u.hist[k + 1].step - 1 : 0, first: k === 0 }); });
       stays.sort((p, q) => p.from - q.from);
-      const hdr = 10 + label.length * 16 + rule.length * 14 + 8, rowsB = Math.max(1, Math.ceil(stays.length / slotsPer));
+      // The addition's baseline is below the count. Keep its descent and the
+      // normal item gap above the first row, including the compact dot grid.
+      const addRoom = t.drops.some(d => d.bin === b.id && d.ids.length > 0) ? ADD_Y + 6 + gap : 0;
+      const hdr = Math.max(10 + label.length * 16 + rule.length * 14 + 8, addRoom), rowsB = Math.max(1, Math.ceil(stays.length / slotsPer));
       // a lit bin's note: one reserved place at the bin's foot, as tall as its longest note
       const notes = t.lit.filter((x) => x.bin === b.id && x.text).map((x) => ({ step: x.step, lines: wrap(x.text, bw - 2 * PAD, "sub", 2) }));
       const noteH = notes.length ? Math.max(...notes.map((x) => x.lines.length)) * 14 + 6 : 0;
@@ -337,7 +340,7 @@ registerBlock({
         for (const s of stepsL.filter((q) => q >= b.from || q === 0)) {
           items.push({ k: "text", x: x + bw - PAD, y: by + 30, s: String(countAt(b.id, s)), f: "big", ink: `role:${b.role}:ink`, anchor: "end", ...when(s) });
           const add = t.drops.filter((d) => d.bin === b.id && d.step === s).reduce((a, d) => a + d.ids.length, 0);
-          if (add) items.push({ k: "text", x: x + bw - PAD, y: by + 46, s: `+${add}`, f: "small-b", ink: "acc:ink", anchor: "end", ...when(s) });
+          if (add) items.push({ k: "text", x: x + bw - PAD, y: by + ADD_Y, s: `+${add}`, f: "small-b", ink: "acc:ink", anchor: "end", ...when(s) });
         }
         L.stays.forEach((st, i) => {
           const sx = x + PAD + (i % slotsPer) * (slotW + gap), sy = by + L.hdr + Math.floor(i / slotsPer) * (slotH + gap), id = `unit:${st.u.id}@${b.id}`;

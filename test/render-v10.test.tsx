@@ -42,7 +42,7 @@ describe("candlesticks draw through the package", () => {
     expect(body("c:Mon").rect.h).toBeGreaterThan(0);
     expect(wick.d).toMatch(/^M/);
     const m = marks.find((x) => x.key === "cat:Mon")!;
-    expect(m.kind).toBe("candle");
+    expect(m.kind).toBe("bar"); // 0.11.0: the core has one category mark kind (lead-approved); the card below is unchanged
     expect(m.text).toBe("Open: 100\nHigh: 108\nLow: 98\nClose: 105");
     expect(marks.filter((x) => x.kind === "key").map((x) => x.title)).toEqual(["Up: close at or above open", "Down: close below open"]);
   });

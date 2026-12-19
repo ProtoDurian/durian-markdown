@@ -8,7 +8,7 @@
 //     year: 2020
 //   ```
 //
-// A block draws the list (sorted for apa and chicago, in order of first cite for ieee) with "cited N times" and links back to each
+// A block draws the list (in order of first cite by default, sorted for apa and chicago) with "cited N times" and links back to each
 // mark. Each mark in the text (inline.ts, the same folder) opens a card with the entry. One block per page.
 import { definePart } from "../types";
 import { capsOf, formatRef, parseRefs, plainRef, refDoc, refLink, type Seg, type Style } from "./format";

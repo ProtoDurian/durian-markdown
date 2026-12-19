@@ -34,51 +34,71 @@ const f1 = (n: number): number => Math.round(n * 100) / 100;
 /** the colour step (0..19) of a value between lo and hi */
 const level = (x: number, lo: number, hi: number): number => Math.min(LEVELS - 1, Math.max(0, Math.round(((x - lo) / (hi - lo || 1)) * (LEVELS - 1))));
 
+/** where everything of a calendar sits in a room (the calendar coordinate system's frame reads this): strips, the grid's left edge,
+ *  and the day shown as "at". Same numbers the one-piece build used, so the drawing is unchanged. */
+export interface CalGeom {
+  v: Cal; rect: Rect; s: ReturnType<typeof stripsOf>; X: number; x0: number; at: number;
+  top(i: number): number; stripOf(col: number): number; colX(col: number): number; cell(i: number): Rect;
+}
+export function calGeom(v: Cal, rect: Rect, ctx: Pick<KCtx, "phone" | "at">): CalGeom {
+  const lastData = v.days.reduce((a, d, i) => (d.value !== null ? i : a), v.days.length - 1);
+  const at = Math.max(0, Math.min(v.days.length - 1, ctx.at ?? lastData));
+  const s = stripsOf(v.cols, rect.w, ctx.phone);
+  // charts2: the grid is centred in the room (a calendar that cannot grow past MAX_STEP leaves the same room on both sides)
+  const ox = Math.max(0, Math.floor((rect.w - LEFT - s.per * s.step + GAP) / 2)), X = rect.x + ox, x0 = X + LEFT, top = (i: number) => rect.y + i * (s.h + SGAP);
+  const stripOf = (col: number) => Math.min(s.n - 1, Math.floor(col / s.per));
+  const colX = (col: number) => f1(x0 + (col - stripOf(col) * s.per) * s.step);
+  const cell = (i: number): Rect => { const d = v.days[i]; return { x: colX(d.col), y: f1(top(stripOf(d.col)) + HEAD + d.row * s.step), w: s.cell, h: s.cell }; };
+  return { v, rect, s, X, x0, at, top, stripOf, colX, cell };
+}
+/** the frame's own words, drawn once: the weekday words at the left of every strip, the month words on top */
+export function calDecor(g: CalGeom, ctx: Pick<KCtx, "measure">): Prim[] {
+  const { v, s, X, top, stripOf, colX, rect } = g, prims: Prim[] = [];
+  const names = v.week === "mon" ? WD : [WD[6], ...WD.slice(0, 6)];
+  for (let k = 0; k < s.n; k++) names.forEach((nm, i) => { if (i % 2 === 0) prims.push({ k: "text", key: k === 0 ? `wd:${i}` : `wd:${k}:${i}`, x: X, y: f1(top(k) + HEAD + i * s.step + s.step / 2 + 4), lines: [nm], font: "sub", anchor: "start", ink: "muted", cls: "kd-wd" }); });
+  // month words: on the first column of the month, never over the one before it (in its strip)
+  let edge = -Infinity, edgeStrip = -1;
+  for (const m of v.months) {
+    const k = stripOf(m.col), x = colX(m.col), w = ctx.measure(m.label, "sub");
+    if (k !== edgeStrip) edge = -Infinity;
+    if (x < edge + 6 && edge !== -Infinity) continue;
+    if (x + w > rect.x + rect.w) continue; // charts2: the room's right edge
+    prims.push({ k: "text", key: `month:${m.ym}`, x, y: f1(top(k) + 15), lines: [m.label], font: "sub", anchor: "start", ink: "muted", cls: "kd-month" });
+    edge = x + w; edgeStrip = k;
+  }
+  return prims;
+}
+/** the days: a cell and a popover place each */
+export function calDays(g: CalGeom): KBuilt {
+  const { v, s, at } = g, t = toneProps(v.tone), f = fmtOf(v), prims: Prim[] = [], marks: KMark[] = [];
+  v.days.forEach((d, i) => {
+    const r = g.cell(i);
+    prims.push({ k: "rect", key: `day:${d.date}`, rect: r, fill: d.value === null ? "none" : "role", role: t.role, tone: t.tone, edge: "line", r: s.cell < 20 ? 4 : s.cell < 32 ? 6 : 8,
+      cls: `kd-day ${t.cls}${d.value === null ? " kd-empty" : ` kd-c${level(d.value, v.lo, v.hi)}`}${i === at ? " kd-at" : ""}` });
+    marks.push({ key: `day:${d.date}`, kind: "day", rect: r, title: dayName(d), meta: d.value === null ? "No data" : `${v.yLabel}: ${f(d.value)}` });
+  });
+  return { prims, marks };
+}
+/** the key under the last strip: low value, a ramp, high value (a colour ramp is a key, not buttons: design 3) */
+export function calKey(g: CalGeom, ctx: Pick<KCtx, "phone" | "measure">): Prim[] {
+  const { v, s, X, x0, top } = g, t = toneProps(v.tone), fc = fmtOf(v, ctx.phone), prims: Prim[] = [];
+  const hi = fc(v.hi), lo = fc(v.lo), hw = ctx.measure(hi, "sub"), lw = ctx.measure(lo, "sub"), keyW = lw + 8 + RAMP_W + 8 + hw;
+  const lastCols = v.cols - (s.n - 1) * s.per, end = Math.max(x0 + Math.max(lastCols, s.n > 1 ? s.per : lastCols) * s.step - GAP, X + keyW), ky = top(s.n - 1) + HEAD + 7 * s.step + 6;
+  const rx = end - hw - 8 - RAMP_W;
+  prims.push({ k: "text", key: "key:hi", x: f1(end), y: f1(ky + 14), lines: [hi], font: "sub", anchor: "end", ink: "muted", cls: "kd-keyt" });
+  for (let i = 0; i < RAMP_N; i++) prims.push({ k: "rect", key: `key:${i}`, rect: { x: f1(rx + (i * RAMP_W) / RAMP_N), y: f1(ky + 3), w: f1(RAMP_W / RAMP_N + (i < RAMP_N - 1 ? 0.5 : 0)), h: 10 }, fill: "role", role: t.role, tone: t.tone, edge: "none", r: 0,
+    cls: `kd-key ${t.cls} kd-c${Math.round((i / (RAMP_N - 1)) * (LEVELS - 1))}` });
+  prims.push({ k: "text", key: "key:lo", x: f1(rx - 8), y: f1(ky + 14), lines: [lo], font: "sub", anchor: "end", ink: "muted", cls: "kd-keyt" });
+  return prims;
+}
+
 export const calendar: KindImpl = {
   kind: "calendar",
   height: (v, w) => { if (v.kind !== "calendar") return 0; const s = stripsOf(v.cols, w, w < 480); return s.n * s.h + (s.n - 1) * SGAP + KEY_H; },
   width: () => null,
   build(v, rect, ctx: KCtx): KBuilt {
     if (v.kind !== "calendar") throw new Error("calendar: not a calendar view");
-    const f = fmtOf(v), fc = fmtOf(v, ctx.phone);
-    const t = toneProps(v.tone);
-    const lastData = v.days.reduce((a, d, i) => (d.value !== null ? i : a), v.days.length - 1);
-    const at = Math.max(0, Math.min(v.days.length - 1, ctx.at ?? lastData));
-    const s = stripsOf(v.cols, rect.w, ctx.phone);
-    // charts2: the grid is centred in the room (a calendar that cannot grow past MAX_STEP leaves the same room on both sides)
-    const ox = Math.max(0, Math.floor((rect.w - LEFT - s.per * s.step + GAP) / 2)), X = rect.x + ox, x0 = X + LEFT, top = (i: number) => rect.y + i * (s.h + SGAP);
-    const stripOf = (col: number) => Math.min(s.n - 1, Math.floor(col / s.per));
-    const colX = (col: number) => f1(x0 + (col - stripOf(col) * s.per) * s.step);
-    const prims: Prim[] = [], marks: KMark[] = [];
-    // weekday words (at the left of every strip)
-    const names = v.week === "mon" ? WD : [WD[6], ...WD.slice(0, 6)];
-    for (let k = 0; k < s.n; k++) names.forEach((nm, i) => { if (i % 2 === 0) prims.push({ k: "text", key: k === 0 ? `wd:${i}` : `wd:${k}:${i}`, x: X, y: f1(top(k) + HEAD + i * s.step + s.step / 2 + 4), lines: [nm], font: "sub", anchor: "start", ink: "muted", cls: "kd-wd" }); });
-    // month words: on the first column of the month, never over the one before it (in its strip)
-    let edge = -Infinity, edgeStrip = -1;
-    for (const m of v.months) {
-      const k = stripOf(m.col), x = colX(m.col), w = ctx.measure(m.label, "sub");
-      if (k !== edgeStrip) edge = -Infinity;
-      if (x < edge + 6 && edge !== -Infinity) continue;
-      if (x + w > rect.x + rect.w) continue; // charts2: the room's right edge
-      prims.push({ k: "text", key: `month:${m.ym}`, x, y: f1(top(k) + 15), lines: [m.label], font: "sub", anchor: "start", ink: "muted", cls: "kd-month" });
-      edge = x + w; edgeStrip = k;
-    }
-    // the days
-    v.days.forEach((d, i) => {
-      const k = stripOf(d.col);
-      const r: Rect = { x: colX(d.col), y: f1(top(k) + HEAD + d.row * s.step), w: s.cell, h: s.cell };
-      prims.push({ k: "rect", key: `day:${d.date}`, rect: r, fill: d.value === null ? "none" : "role", role: t.role, tone: t.tone, edge: "line", r: s.cell < 20 ? 4 : s.cell < 32 ? 6 : 8,
-        cls: `kd-day ${t.cls}${d.value === null ? " kd-empty" : ` kd-c${level(d.value, v.lo, v.hi)}`}${i === at ? " kd-at" : ""}` });
-      marks.push({ key: `day:${d.date}`, kind: "day", rect: r, title: dayName(d), meta: d.value === null ? "No data" : `${v.yLabel}: ${f(d.value)}` });
-    });
-    // the key under the last strip: low value, a ramp, high value
-    const hi = fc(v.hi), lo = fc(v.lo), hw = ctx.measure(hi, "sub"), lw = ctx.measure(lo, "sub"), keyW = lw + 8 + RAMP_W + 8 + hw;
-    const lastCols = v.cols - (s.n - 1) * s.per, end = Math.max(x0 + Math.max(lastCols, s.n > 1 ? s.per : lastCols) * s.step - GAP, X + keyW), ky = top(s.n - 1) + HEAD + 7 * s.step + 6;
-    const rx = end - hw - 8 - RAMP_W;
-    prims.push({ k: "text", key: "key:hi", x: f1(end), y: f1(ky + 14), lines: [hi], font: "sub", anchor: "end", ink: "muted", cls: "kd-keyt" });
-    for (let i = 0; i < RAMP_N; i++) prims.push({ k: "rect", key: `key:${i}`, rect: { x: f1(rx + (i * RAMP_W) / RAMP_N), y: f1(ky + 3), w: f1(RAMP_W / RAMP_N + (i < RAMP_N - 1 ? 0.5 : 0)), h: 10 }, fill: "role", role: t.role, tone: t.tone, edge: "none", r: 0,
-      cls: `kd-key ${t.cls} kd-c${Math.round((i / (RAMP_N - 1)) * (LEVELS - 1))}` });
-    prims.push({ k: "text", key: "key:lo", x: f1(rx - 8), y: f1(ky + 14), lines: [lo], font: "sub", anchor: "end", ink: "muted", cls: "kd-keyt" });
-    return { prims, marks };
+    const g = calGeom(v, rect, ctx), days = calDays(g);
+    return { prims: [...calDecor(g, ctx), ...days.prims, ...calKey(g, ctx)], marks: days.marks };
   },
 };

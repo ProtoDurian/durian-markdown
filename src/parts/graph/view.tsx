@@ -1,3 +1,5 @@
+import { SelectorRow } from "../kit/selector";
+import { TapField } from "../kit/tap";
 // The graph part's view (format version 11): an explorable network graph. Rendered at build time as a still picture of the
 // groups and their counts (also what a reader with no script sees, and what `static` draws); cytoscape loads only when the
 // part scrolls near and then draws the whole graph on a canvas, styled from our tokens (style.css).
@@ -21,6 +23,7 @@ import type { GNode, GraphSpec, Still } from "./shape";
 import { nodeWidth as nodeW } from "./shape";
 import { ancestors, anchorId, compactOf, hullOf, modelOf, nearHull, parentOf, repOf, stageHeights, startsFolded, viewOf, type Hull, type Pt } from "./model";
 import { forceLayout } from "./force";
+import { drawStill, numW, STILL_H } from "./still";
 
 // the words of the part (English; the renderer's shared words come from `ui`)
 export const GRAPH_UI = {
@@ -33,6 +36,7 @@ export const GRAPH_UI = {
   hintMouse: "Drag to move · Ctrl + scroll to zoom · click a node or a group to focus it", hintTouch: "Drag to move · pinch to zoom · tap a node or a group to focus it",
   overview: "Tap a node, or Tab to one and press Enter, to see what it links to.", nodeList: "Nodes of the graph, in reading order",
   cannot: "This graph cannot be drawn:", stillNote: "The groups, with how many nodes each holds; a line counts the edges between two groups.",
+  stillNoteGrid: "The groups, with how many nodes each holds; each row has edges to the columns, and the number is how many.",
   links: (n: number) => `${n} link${n === 1 ? "" : "s"}`,
 };
 type GUi = typeof GRAPH_UI;
@@ -92,32 +96,45 @@ export function graphStyle(el: HTMLElement, manyEdges: boolean): { style: any[];
 }
 
 // ------------------------------------------------------------------ the still picture (server, no script, and while loading)
-export function StillGraph({ still, title, ui, uid }: { still: Still; title: string; ui: GUi; uid: string }) {
-  const byId = new Map(still.items.map((it) => [it.id, it]));
-  const H = 30;
-  return (
-    <svg className="gr-still-svg" viewBox={`0 0 ${still.w} ${still.h}`} width={still.w} height={still.h} style={{ minWidth: `${Math.ceil(still.w * (MIN_PX / 13))}px` }} role="img" aria-label={`${title || "Graph"}: ${still.items.map((it) => `${it.label}${it.group ? ` (${it.count} ${ui.nodes})` : ""}`).join(", ")}`}>
-      <defs><marker id={`gr-arrow-${uid}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" className="gr-still-head" /></marker></defs>
-      {still.edges.map((e, i) => {
-        const a = byId.get(e.a)!, b = byId.get(e.b)!;
-        const down = b.y > a.y + 4, up = b.y < a.y - 4;
-        const y1 = a.y + (down ? H / 2 : up ? -H / 2 : 0), y2 = b.y + (down ? -H / 2 - 2 : up ? H / 2 + 2 : 0);
-        const x1 = a.x, x2 = b.x + (!down && !up ? (b.x > a.x ? -b.w / 2 - 2 : b.w / 2 + 2) : 0);
-        const my = (y1 + y2) / 2;
-        return (
-          <g key={i} className="gr-still-edge">
-            <path d={down || up ? `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}` : `M${x1} ${y1} L${x2} ${y2}`} markerEnd={`url(#gr-arrow-${uid})`} strokeWidth={Math.min(5, 1.4 + Math.log2(e.count))} />
-            {e.count > 1 ? <text x={(x1 + x2) / 2} y={my - 4} className="gr-still-count">{e.count}</text> : null}
+/** the sentence under the still picture: lines, or the grid of who has edges to whom */
+const noteOf = (spec: GraphSpec, t: GUi) => (spec.still && drawStill(spec.still).mode === "matrix" ? t.stillNoteGrid : t.stillNote);
+export function StillGraph({ still, title, ui }: { still: Still; title: string; ui: GUi; uid?: string }) {
+  const draw = drawStill(still);
+  const H = STILL_H;
+  const label = `${title || "Graph"}: ${still.items.map((it) => `${it.label}${it.group ? ` (${it.count} ${ui.nodes})` : ""}`).join(", ")}`;
+  const pill = (it: Still["items"][number]) => (
+    <g key={it.id} className={`gr-still-item tone-${it.tone ?? "none"}${it.group ? " is-group" : ""}`} transform={`translate(${it.x - it.w / 2} ${it.y - H / 2})`}>
+      <rect width={it.w} height={H} rx={H / 2} />
+      <text x={it.group ? 14 : it.w / 2} y={H / 2 + 4.5} textAnchor={it.group ? "start" : "middle"}>{it.label}</text>
+      {it.group ? <text x={it.w - 12} y={H / 2 + 4.5} textAnchor="end" className="gr-still-n">{it.count}</text> : null}
+    </g>
+  );
+  if (draw.mode === "matrix") {
+    // pass 20: the groups' edges as a grid, when the lines could not be drawn clear of their own numbers
+    const { cell, labelW, head } = draw;
+    return (
+      <svg className="gr-still-svg" data-still="grid" viewBox={`0 0 ${draw.w} ${draw.h}`} width={draw.w} height={draw.h} style={{ minWidth: `${Math.ceil(draw.w * (MIN_PX / 13))}px` }} role="img" aria-label={label}>
+        {draw.rowItems.map((it, k) => <g key={`r${it.id}`} className={`gr-still-item tone-${it.tone ?? "none"}`}><text x={labelW - numW(it) - 8} y={head + 8 + k * cell + cell / 2 + 4} textAnchor="end">{it.label}</text><text x={labelW} y={head + 8 + k * cell + cell / 2 + 4} textAnchor="end" className="gr-still-n">{it.count}</text></g>)}
+        {draw.colItems.map((it, k) => <g key={`c${it.id}`} className={`gr-still-item tone-${it.tone ?? "none"}`} transform={`translate(${labelW + 8 + k * cell + cell / 2 + 4} ${head}) rotate(-90)`}><text x={0} y={0} textAnchor="start" className="gr-still-n">{it.count}</text><text x={numW(it) + 8} y={0} textAnchor="start">{it.label}</text></g>)}
+        {draw.cells.map((c) => (
+          <g key={`${c.row}-${c.col}`} className="gr-still-cell">
+            <rect x={c.x} y={c.y} width={cell - 4} height={cell - 4} rx={6} fillOpacity={0.14 + (0.5 * c.count) / draw.max} />
+            <text x={c.x + (cell - 4) / 2} y={c.y + (cell - 4) / 2 + 4.5} textAnchor="middle">{c.count}</text>
           </g>
-        );
-      })}
-      {still.items.map((it) => (
-        <g key={it.id} className={`gr-still-item tone-${it.tone ?? "none"}${it.group ? " is-group" : ""}`} transform={`translate(${it.x - it.w / 2} ${it.y - H / 2})`}>
-          <rect width={it.w} height={H} rx={H / 2} />
-          <text x={it.group ? 14 : it.w / 2} y={H / 2 + 4.5} textAnchor={it.group ? "start" : "middle"}>{it.label}</text>
-          {it.group ? <text x={it.w - 12} y={H / 2 + 4.5} textAnchor="end" className="gr-still-n">{it.count}</text> : null}
+        ))}
+      </svg>
+    );
+  }
+  return (
+    <svg className="gr-still-svg" viewBox={`0 0 ${draw.w} ${draw.h}`} width={draw.w} height={draw.h} style={{ minWidth: `${Math.ceil(draw.w * (MIN_PX / 13))}px` }} role="img" aria-label={label}>
+      {draw.edges.map((e, i) => (
+        <g key={i} className="gr-still-edge">
+          <path d={e.d} strokeWidth={Math.min(4, 1.6 + 0.6 * Math.log2(e.count))} />
+          <path d={e.head} className="gr-still-head" />
+          {e.chip ? <text x={e.chip.x + e.chip.w / 2} y={e.chip.y + e.chip.h / 2 + 4.5} className="gr-still-count">{e.count}</text> : null}
         </g>
       ))}
+      {draw.items.map(pill)}
     </svg>
   );
 }
@@ -145,7 +162,7 @@ function StaticGraph({ spec, t }: { spec: GraphSpec; t: GUi }) {
       {spec.title ? <div className="gr-title" data-dh-slot="title">{spec.title}</div> : null}
       <div className="gr-still gr-still-static" data-dh-slot="still">
         {spec.still ? <StillGraph still={spec.still} title={spec.title} ui={t} uid={uid} /> : null}
-        <p className="gr-still-note">{t.stillNote} {spec.nodes.length} {t.nodes} · {spec.edges.length} {t.edges}</p>
+        <p className="gr-still-note">{noteOf(spec, t)} {spec.nodes.length} {t.nodes} · {spec.edges.length} {t.edges}</p>
       </div>
     </div>
   );
@@ -560,18 +577,18 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
       <div className="gr-bar" data-dh-slot="toolbar">
         <div className="gr-find" role="search">
           <svg className="gr-find-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M10.4 10.4 14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          <input type="search" className="gr-find-input" placeholder={t.find} aria-label={t.findLabel} value={query} disabled={!ready} onChange={(e) => search(e.target.value)} onKeyDown={onSearchKey} role="combobox" aria-expanded={hits.length > 0} aria-controls={`${uid}-hits`} aria-autocomplete="list" aria-activedescendant={hits.length ? `${uid}-hit-${hitAt}` : undefined} />
+          <TapField><input type="search" className="gr-find-input" placeholder={t.find} aria-label={t.findLabel} value={query} disabled={!ready} onChange={(e) => search(e.target.value)} onKeyDown={onSearchKey} role="combobox" aria-expanded={hits.length > 0} aria-controls={`${uid}-hits`} aria-autocomplete="list" aria-activedescendant={hits.length ? `${uid}-hit-${hitAt}` : undefined} /></TapField>
           {hits.length ? (
             <ul className="gr-hits" role="listbox" id={`${uid}-hits`} data-dh-slot="search-results">
               {hits.map((h, k) => <li key={h.id} id={`${uid}-hit-${k}`} role="option" aria-selected={k === hitAt}><button type="button" tabIndex={-1} className={k === hitAt ? "is-on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h.id)}><span className={`gr-dot tone-${toneOf(h.id)}`} /><span className="gr-hit-l">{h.label}</span>{h.label !== h.id ? <code>{h.id}</code> : null}{h.where ? <span className="gr-hit-w">{h.where}</span> : null}</button></li>)}
             </ul>
           ) : searchMsg ? <div className="gr-hits gr-hits-none" role="status">{searchMsg}</div> : null}
         </div>
-        <div className="gr-seg" role="group" aria-label={t.focus}>
+        <SelectorRow className="gr-seg" role="group" aria-label={t.focus}>
           <span className="gr-seg-l" aria-hidden="true">{t.focus}</span>
           <button type="button" aria-pressed={steps === 1} onClick={() => setSteps(1)} disabled={!ready}>{t.step1}</button>
           <button type="button" aria-pressed={steps === 2} onClick={() => setSteps(2)} disabled={!ready}>{t.step2}</button>
-        </div>
+        </SelectorRow>
         {topGroups.length ? <button type="button" className="gr-btn" onClick={foldAll} disabled={!ready}>{anyOpen ? t.foldAll : t.openAll}</button> : null}
       </div>
       <div className="gr-body">

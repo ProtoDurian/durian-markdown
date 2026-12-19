@@ -31,6 +31,27 @@ export interface XyModel {
   words: Record<string, string>;
   /** the names of every series the story ever shows (`key.reserve`, JSON): the key keeps room for them all, so a step that adds a series does not move the plot */
   keyReserve: string[];
+  /** B25 (P1): the kinds' look (histogram, box plot, violin, waterfall) of the one cartesian frame (../core/cartesian.ts kindsFrame).
+   *  Absent: the xy look. A preset's `model()` sets it; readXy never does. */
+  look?: KindsLook;
+}
+/** How a chart in the kinds' look draws its frame (classes kd-*). The y domain is the layers' extent, now and over the story. */
+export interface KindsLook {
+  /** the y format: a duration axis steps on round units of time and drops "ms" from its ticks on a phone (named in its title) */
+  fmt: { format: string; currency?: string };
+  /** "number": the y ticks are plain numbers whatever `fmt` is (a histogram's counts) */
+  tick?: "number";
+  /** the y axis keeps 0 in (a histogram, a waterfall that is not cut); never forced by a story */
+  zero?: boolean;
+  /** whole-number ticks only (counts) */
+  whole?: boolean;
+  /** px above the plot besides the legend and the y title (the chips of p50, p95 marks) */
+  topExtra?: number;
+  /** lines of words under the plot (1 or 2; see ../kinds/axisframe.ts nameLines) */
+  lines: number;
+  /** the x axis: names under n equal bands (box plot, violin, waterfall; `keys` default: uniqKeys(names)), or a number axis from lo to hi
+   *  edge to edge with round words (a histogram's bins; `bare`: millisecond words without "ms"). Absent: no x words. */
+  x?: { names: string[]; keys?: string[] } | { lo: number; hi: number; fmt: { format: string; currency?: string }; bare?: boolean };
 }
 
 const num = (s: string | undefined): number | undefined => { if (s === undefined || s === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
@@ -40,9 +61,28 @@ const axisOf = (o: Record<string, string>, id: string): AxisInfo => ({
 });
 export const DEFAULT_WORDS: Record<string, string> = { open: "Open", high: "High", low: "Low", close: "Close", up: "Up: close at or above open", down: "Down: close below open", size: "Size", empty: "no value" };
 
+/** the kind each series is read as in a `layers:` chart (opts.layers, JSON `[{ kind, series: [i] }]`): a layer of the
+ *  cartesian presets; a series of any other layer (box plot, histogram ...) is read as the chart's kind */
+function layerKinds(json: string | undefined): Map<number, SerKind> {
+  const out = new Map<number, SerKind>();
+  if (!json) return out;
+  const KIND: Record<string, SerKind> = { bar: "bar", line: "line", area: "area", candlestick: "candles", scatter: "scatter", bubble: "bubble" };
+  try {
+    const a = JSON.parse(json);
+    if (Array.isArray(a)) for (const l of a) { const k = KIND[String(l?.kind)]; if (k && Array.isArray(l.series)) for (const i of l.series) if (Number.isInteger(i) && !out.has(i)) out.set(i, k); }
+  } catch { /* the core refuses a bad list (../core/read.ts) */ }
+  return out;
+}
+
 /** the colour role of series k when it names none: c1..c8 (a ninth starts again) */
 export const defaultRole = (k: number): string => `c${(k % 8) + 1}`;
 
+/** the annotations of `opts.ann` (the fence reader's JSON); a bad list draws none (the parse lane reports it) */
+export function readAnnOpts(o: Record<string, string>): Ann[] {
+  const anns: Ann[] = [];
+  if (o.ann) { try { const a = JSON.parse(o.ann); if (Array.isArray(a)) for (const n of a) if (n && typeof n === "object") anns.push({ kind: n.kind, label: String(n.label ?? ""), text: String(n.text ?? ""), tone: String(n.tone ?? "accent"), when: String(n.when ?? ""), from: n.from, to: n.to, y: n.y, y2: n.y2, axis: n.axis === "y2" ? "y2" : "y", fill: n.fill, goal: !!n.goal }); } catch { /* a bad list draws none */ } }
+  return anns;
+}
 export function readXy(spec: ChartSpec, values: number[][]): XyModel {
   const o = spec.opts ?? {};
   const kind = spec.kind;
@@ -54,24 +94,29 @@ export function readXy(spec: ChartSpec, values: number[][]): XyModel {
   for (const k of Object.keys(DEFAULT_WORDS)) if (o[`word.${k}`]) words[k] = o[`word.${k}`];
   const category = kind === "bar" || kind === "line" || kind === "area" || kind === "candlestick";
   const x = spec.x.map(String);
+  // B25 overlays (design 2b): a `layers:` chart reads each series by its layer's kind (a volume bar under candles is one number per day,
+  // not four); on a number x (layer 0 scatter or bubble) a line or area layer is (x, y) points (a trend line)
+  const layerOf = layerKinds(o.layers);
+  const numberBase = kind === "scatter" || kind === "bubble";
   const sers: Ser[] = [];
   spec.series.forEach((s, i) => {
     const v = values[i] ?? s.values ?? [];
     const pfx = `s${i}.`;
     const own = (o[pfx + "kind"] as SerKind | "line" | undefined);
-    const serKind: SerKind = kind === "candlestick" ? (own === "line" ? "line" : "candles") : kind === "scatter" || kind === "bubble" ? kind : (own ?? (kind as SerKind));
+    const lk = layerOf.get(i);
+    const serKind: SerKind = lk ? lk : kind === "candlestick" ? (own === "line" || own === "bar" || own === "area" ? own : "candles") : kind === "scatter" || kind === "bubble" ? kind : (own ?? (kind as SerKind));
     const base: Ser = {
       i, name: s.name, role: s.role ?? o[pfx + "tone"] ?? defaultRole(i), kind: serKind, axis: o[pfx + "axis"] === "y2" ? "y2" : "y",
       line: o[pfx + "line"] === "dashed" || o[pfx + "line"] === "dotted" ? (o[pfx + "line"] as "dashed" | "dotted") : "solid",
       marker: o[pfx + "marker"] ?? "", hidden: hiddenSet.has(i), y: [], lo: null, pts: null, candles: null,
     };
-    if (serKind === "scatter" || serKind === "bubble") {
+    if ((serKind === "scatter" || serKind === "bubble") && (numberBase || !lk)) {
       const w = serKind === "bubble" ? 3 : 2, pts: Pt[] = [];
       for (let j = 0; j + w <= v.length; j += w) pts.push({ x: v[j], y: v[j + 1], ...(w === 3 ? { r: v[j + 2] } : {}) });
       base.pts = pts;
     } else if (serKind === "candles") {
       base.candles = x.map((_, j) => { const c = v.slice(4 * j, 4 * j + 4); return c.length === 4 && c.every(Number.isFinite) ? c : null; });
-    } else if (o[pfx + "points"] === "1") {
+    } else if (o[pfx + "points"] === "1" || (lk && numberBase)) {
       const pts: Pt[] = [];
       for (let j = 0; j + 2 <= v.length; j += 2) pts.push({ x: v[j], y: v[j + 1] });
       base.pts = pts;
@@ -80,14 +125,15 @@ export function readXy(spec: ChartSpec, values: number[][]): XyModel {
     } else base.y = x.map((_, j) => (Number.isFinite(v[j]) ? v[j] : NaN));
     sers.push(base);
   });
+  // a candlestick chart's lines on top take the palette from c1 (the candles are good and bad, not a palette colour)
+  if (kind === "candlestick") sers.filter((s) => s.kind === "line").forEach((s, k) => { if (!spec.series[s.i]?.role && !o[`s${s.i}.tone`]) s.role = defaultRole(k); });
   // a time axis: the categories are times; a series of (time, value) points carries its own
   let xt: number[] | null = null;
   if (ax.x.time && category) {
     const t = x.map((s) => parseTime(s, tz));
     if (t.every((v) => v !== null)) xt = t as number[];
   }
-  const anns: Ann[] = [];
-  if (o.ann) { try { const a = JSON.parse(o.ann); if (Array.isArray(a)) for (const n of a) if (n && typeof n === "object") anns.push({ kind: n.kind, label: String(n.label ?? ""), text: String(n.text ?? ""), tone: String(n.tone ?? "accent"), when: String(n.when ?? ""), from: n.from, to: n.to, y: n.y, y2: n.y2, axis: n.axis === "y2" ? "y2" : "y", fill: n.fill, goal: !!n.goal }); } catch { /* a bad list draws none; the parse lane reports it */ } }
+  const anns: Ann[] = readAnnOpts(o);
   // a unit (a stage bar chart's `| ×`) is kept on the value ticks and in the numbers
   if (spec.unit && ax.y.format === "number") ax.y.format = `unit:${spec.unit}`;
   // reference lines (`line average: 1`, one per line): solid goal lines named by their words

@@ -12,6 +12,7 @@
 // The router's work is counted (core/work.ts): each test of a line against a rectangle or another line, each step of
 // the search through the free space, charged as it is done.
 import { work, workTotal, firstTime } from "./work";
+import { headCandidates } from "./straight-head";
 
 export interface RPt { x: number; y: number }
 // kind: the thing's shape (a pill's round ends and a cylinder's caps leave less of a side for lines)
@@ -246,7 +247,7 @@ export interface RBox extends RRect { key: number; kind: string }
 // scene and a margin)
 // conts: the containers' outlines (a line crosses them, but does not run along them)
 // away (format version 10): the containers that hold neither end; a line runs through one only when it must
-export interface Req { id: string; a: RBox; b: RBox; words: RRect[]; shapes: RRect[]; ga?: RRect; gb?: RRect; area?: RRect; conts?: RRect[]; away?: RRect[]; clear?: number }
+export interface Req { id: string; a: RBox; b: RBox; words: RRect[]; shapes: RRect[]; ga?: RRect; gb?: RRect; area?: RRect; conts?: RRect[]; away?: RRect[]; clear?: number; back?: boolean }
 // clean: it crosses no word, no thing and no other line, meets no line at one point and never turns back
 export interface Choice { rt: Route | null; score: number; pts: RPt[]; clean: boolean; hard: number }
 // lines that keep their old way: a circle's lines run along the line between the centres (a tree's edges)
@@ -503,7 +504,7 @@ function shortLeg(a: RBox, b: RBox, rt: Route, need: number): number {
   const p = routePts(a, b, rt), n = p.length, leg = (i: number) => Math.hypot(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y);
   return n < 3 ? (leg(0) < need * 2 ? 1 : 0) : (leg(0) < need ? 1 : 0) + (leg(n - 2) < need ? 1 : 0);
 }
-export function bestRoute(req: Req, base0: Route | null, others: Placed[], off = 0): Choice | null {
+function bestRouteNow(req: Req, base0: Route | null, others: Placed[], off = 0): Choice | null {
   let best: Choice | null = null;
   // with no base given: the facing sides, the ends where a straight line wants them
   const f = base0 ? null : routable(req.a, req.b) ? facing(req.a, req.b) : null;
@@ -526,6 +527,55 @@ export function bestRoute(req: Req, base0: Route | null, others: Placed[], off =
   // no simple way is clean: search the free space for one (a path with more corners)
   if (!best?.clean) { const w = wayRoute(req, base, others, off); if (w && (!best || w.score < best.score)) best = w; }
   return best;
+}
+
+// Keep the chosen ports. Move the final cross-leg only when the drawn curve introduces
+// no new hit on a shape, word or line (the same geometry checks used while choosing the route).
+function straightHeadEnd(req: Req, choice: Choice | null, others: Placed[], off = 0): Choice | null {
+  if (!choice?.rt || choice.rt.line) return choice;
+  const original = routeGeom(req.a, req.b, choice.rt, off), tail = (original.segs ?? [original]).at(-1)!;
+  const oldRun = Math.hypot(tail.Q.x - tail.P.x, tail.Q.y - tail.P.y);
+  const first = (original.segs ?? [original])[0], startNeed = req.back ? Math.min(20, Math.hypot(first.Q.x - first.P.x, first.Q.y - first.P.y)) : 0;
+  if (oldRun >= 20 - 0.01) return choice;
+  const rt = choice.rt, before = placed(choice.pts, [req.a.key, req.b.key]);
+  const rects = [...req.words, ...req.shapes, req.a, req.b];
+  const hits = rects.map(r => rectThrough(choice.pts, r, 0.3));
+  const meets = others.map(o => meet(before, o, req.clear ? MARKED_APART : 14));
+  // ci-fix: a straighter end is never worth a line that swings or turns back on itself (a phone's tight gaps: the service
+  // mesh's send e2->pxb, the eight colours' s1->c1, the sent items' app->buf)
+  // nor one that wanders further outside the box its two ends span (a swing: over 10 px, or more than it already did)
+  const swing = (pts: RPt[]) => { const P = pts[0], Q = pts[pts.length - 1]; let o = 0; for (const p of pts) o = Math.max(o, Math.min(P.x, Q.x) - p.x, p.x - Math.max(P.x, Q.x), Math.min(P.y, Q.y) - p.y, p.y - Math.max(P.y, Q.y)); return o; };
+  const oldBack = turnsBack(choice.pts), oldWig = wiggles(choice.pts), oldSwing = swing(choice.pts);
+  for (const way of headCandidates(routePts(req.a, req.b, rt), RADIUS)) {
+    const next: Route = { ...rt, way: way.slice(1, -1), ca: { x: req.a.x + req.a.w / 2, y: req.a.y + req.a.h / 2 }, cb: { x: req.b.x + req.b.w / 2, y: req.b.y + req.b.h / 2 } };
+    const g = routeGeom(req.a, req.b, next, off), last = (g.segs ?? [g]).at(-1)!;
+    const start = (g.segs ?? [g])[0];
+    if (Math.hypot(start.Q.x - start.P.x, start.Q.y - start.P.y) < startNeed - 0.05) continue;
+    if (Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y) < oldRun + 0.05) continue;
+    const pts = routeLine(g);
+    if (rects.some((r, i) => !hits[i] && rectThrough(pts, r, 0.3))) continue;
+    if (turnsBack(pts) > oldBack || wiggles(pts) > oldWig || swing(pts) > Math.max(oldSwing, 10) + 0.5) continue;
+    const p = placed(pts, before.ends);
+    if (others.some((o, i) => { const m = meet(p, o, req.clear ? MARKED_APART : 14), b = meets[i]; return m.cross > b.cross || m.touch > b.touch || m.bunch > b.bunch; })) continue;
+    return { ...choice, rt: next, pts };
+  }
+  return choice;
+}
+function straightHead(req: Req, choice: Choice | null, others: Placed[], off = 0): Choice | null {
+  const c = straightHeadEnd(req, choice, others, off);
+  if (!req.back || !c?.rt) return c;
+  const rt = flipRoute(c.rt), reversed = straightHeadEnd({ ...req, a: req.b, b: req.a, ga: req.gb, gb: req.ga }, { ...c, rt, pts: [...c.pts].reverse() }, others, -off);
+  return reversed?.rt && reversed.rt !== rt ? { ...c, rt: flipRoute(reversed.rt), pts: [...reversed.pts].reverse() } : c;
+}
+export function bestRoute(req: Req, base: Route | null, others: Placed[], off = 0): Choice | null {
+  return straightHead(req, bestRouteNow(req, base, others, off), others, off);
+}
+// The legacy graph can grow a data structure after choosing its route. Check the final, drawn boxes too:
+// a line that was straight between the original boxes can become a Z between their grown borders.
+export function headRoute(req: Req, rt: Route, others: Placed[]): Cubic {
+  const g = routeGeom(req.a, req.b, rt), pts = routeLine(g);
+  const result = straightHead(req, { rt, pts, score: 0, clean: true, hard: 0 }, others);
+  return result?.rt === rt || !result?.rt ? g : routeGeom(req.a, req.b, result.rt);
 }
 
 // ---------------------------------------------------------------- a path through the free space (A*)
@@ -665,7 +715,7 @@ const rkey = (r: RRect) => `${r.x.toFixed(1)},${r.y.toFixed(1)},${r.w.toFixed(1)
 export function routeAll(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
   // the key: a few units for each rectangle and point written into it
   work(reqs.reduce((n, q) => n + 4 * (8 + q.words.length + q.shapes.length + (q.conts?.length ?? 0)), 0) + fixed.reduce((n, f) => n + 2 * f.pts.length, 0));
-  const key = reqs.map((q) => [q.a.key, q.a.kind, rkey(q.a), q.b.key, q.b.kind, rkey(q.b), q.words.map(rkey).join(" "), q.shapes.map(rkey).join(" "), (q.conts ?? []).map(rkey).join(" "), q.ga ? rkey(q.ga) : "", q.gb ? rkey(q.gb) : "", q.area ? rkey(q.area) : "", q.clear ?? ""].join("/")).join("|") + "#" + fixed.map((f) => f.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")).join("|");
+  const key = reqs.map((q) => [q.a.key, q.a.kind, rkey(q.a), q.b.key, q.b.kind, rkey(q.b), q.words.map(rkey).join(" "), q.shapes.map(rkey).join(" "), (q.conts ?? []).map(rkey).join(" "), q.ga ? rkey(q.ga) : "", q.gb ? rkey(q.gb) : "", q.area ? rkey(q.area) : "", q.clear ?? "", q.back ?? ""].join("/")).join("|") + "#" + fixed.map((f) => f.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")).join("|");
   const hit = CACHE.get(key);
   if (hit) { if (firstTime(key)) work(hit.cost); return hit.res; }
   const t0 = workTotal();
@@ -697,7 +747,7 @@ function routeAllNow(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
       if (!base[i]) return;
       // a second time round, a line stays as it is if it is still clean among all the others
       if (pass && cleanNow(i)) return;
-      out[i] = bestRoute(r, base[i], lines(i));
+      out[i] = bestRouteNow(r, base[i], lines(i));
     });
   }
   // spread the ends again over the sides the lines took (an end planned on a side and not used leaves its room);
@@ -720,5 +770,6 @@ function routeAllNow(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
     }
     if (best && (old.hard > 0 || old.soft >= 0)) out[i] = best;
   });
+  reqs.forEach((r, i) => { out[i] = straightHead(r, out[i], lines(i)); });
   return out;
 }

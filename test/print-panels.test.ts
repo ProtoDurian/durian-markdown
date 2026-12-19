@@ -69,7 +69,7 @@ describe.skipIf(!withBrowser)("print: every tab panel and every accordion row, o
     expect(s.bar).toBe(true);
     expect(s.titles.every((t) => t === "none" || t === "normal")).toBe(true);
     expect(s.rows).toEqual([false, false]);
-  }, 60000);
+  });
   test("printing: every panel under its own title, no tab bar, every row open; afterprint: as the reader left it", async () => {
     const p = await load("index.html", "print");
     await p.eval(`document.querySelectorAll(".acc-item")[1].open = true`); // the reader opened the second row
@@ -82,7 +82,7 @@ describe.skipIf(!withBrowser)("print: every tab panel and every accordion row, o
     await p.eval(`dispatchEvent(new Event("afterprint"))`);
     const a = await p.eval<{ open: boolean[] }>(`({ open: [...document.querySelectorAll(".acc-item")].map((d) => d.open) })`);
     expect(a.open).toEqual([false, true]);
-  }, 60000);
+  });
   test("scripts off: the same, by CSS alone", async () => {
     const s = await (await load("nojs.html", "print")).eval<Seen>(SEE);
     expect(s.panels).toEqual([true, true, true]);
@@ -90,5 +90,5 @@ describe.skipIf(!withBrowser)("print: every tab panel and every accordion row, o
     expect(s.bar).toBe(false);
     expect(s.rows).toEqual([true, true]);
     expect(s.open).toBe(0); // nothing was changed: CSS opened them for the sheet only
-  }, 60000);
+  });
 });

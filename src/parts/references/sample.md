@@ -1,6 +1,6 @@
 A mark in the text opens its entry: marks make a study easier to read [@smith2020, p. 12], and two together are one group [@smith2020; @lee2019]. Hover, focus or tap a mark for the entry.
 
-```references style=apa title="References"
+```references title="References"
 - id: smith2020
   author: Smith, Jane; Lee, Kim
   title: A study of marks

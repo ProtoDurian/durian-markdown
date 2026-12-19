@@ -86,7 +86,7 @@ export function parseRefs(body: string, attrs: Record<string, string>, base: num
   const problems: RefsProblem[] = [];
   const err = (line: number, msg: string) => problems.push({ line, msg, level: "error" });
   const warn = (line: number, msg: string) => problems.push({ line, msg, level: "warn" });
-  let style: Style = "apa";
+  let style: Style = "ieee";   // 0.11.0: short numbered marks [1] are the default; apa and chicago are chosen with style=
   if (attrs.style !== undefined) { if (!(STYLES as readonly string[]).includes(attrs.style)) err(base, `unknown style "${attrs.style.slice(0, 20)}" (styles: ${STYLES.join(", ")})`); else style = attrs.style as Style; }
   for (const k of Object.keys(attrs)) if (!["id", "style", "title", "llm", "static"].includes(k)) err(base, `unknown key "${k.slice(0, 20)}" (keys: style, title)`);
   budget.charge(body.length / 8 + 10, 0, body.length / 4);

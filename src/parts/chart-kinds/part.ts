@@ -13,9 +13,11 @@ import { BudgetError } from "../../core/budget";
 import { chargeYaml, yamlParse } from "../../host/yaml";
 import { isSpace, type Err } from "../kit/text";
 import type { Budget } from "../../core/budget";
+import type { LegendWord } from "../../core/chart-layers";
+import type { ChartAnn } from "../../core/chart-ann";
 import { KINDS, capsOf, compute, llmText, type View } from "./compute";
 
-export interface ChartStep { title: string; view: View }
+export interface ChartStep { title: string; view: View; /** the legend's words at this step (B25) */ legend?: LegendWord; /** its annotations (core/chart-ann.ts; `spec.opts.ann` is their JSON) */ anns?: ChartAnn[] }
 export interface ChartKindsData {
   kind: string;
   title: string;
@@ -23,6 +25,8 @@ export interface ChartKindsData {
   steps: ChartStep[];
   /** true when the chart was written with `steps:` (two or more) */
   stepped: boolean;
+  /** `annotations-on: false` starts the Annotations switch off */
+  annOn?: boolean;
   errors: Err[];
   warnings: Err[];
 }
@@ -66,7 +70,7 @@ export function parseChartKinds(body: string, bodyLine: number, line: number, li
   const errors = r.errors.map(at), warnings = r.warnings.map(at);
   const title = typeof dd.title === "string" ? dd.title : "";
   if (errors.length || r.steps.some((s) => !s.view)) return { kind, title, steps: [], stepped: false, errors: errors.length ? errors : [{ line, msg: "the chart cannot be drawn" }], warnings };
-  return { kind, title, steps: r.steps.map((s) => ({ title: s.stepTitle ?? "", view: s.view! })), stepped: r.steps.length > 1, errors, warnings };
+  return { kind, title, steps: r.steps.map((s) => ({ title: s.stepTitle ?? "", view: s.view!, ...(s.legend ? { legend: s.legend } : {}), ...(s.anns?.length ? { anns: s.anns } : {}) })), stepped: r.steps.length > 1, ...(r.steps[0]?.annOn !== undefined ? { annOn: r.steps[0].annOn } : {}), errors, warnings };
 }
 
 export default definePart<ChartKindsData>({
@@ -78,7 +82,7 @@ export default definePart<ChartKindsData>({
   parse: (input, ctx) => parseChartKinds(input.body, input.bodyLine, input.line, ctx.limits, ctx.budget),
   llm: (d, input) => {
     if (d.errors.length) return `Chart (${d.kind || kindWord(input.body)}) could not be drawn: ${d.errors[0].msg}\n\n${input.body}`;
-    return llmText(d.kind, d.title, d.steps.map((s) => ({ errors: [], warnings: [], view: s.view, stepTitle: s.title })));
+    return llmText(d.kind, d.title, d.steps.map((s) => ({ errors: [], warnings: [], view: s.view, stepTitle: s.title, legend: s.legend, anns: s.anns })));
   },
   check: (d) => [...d.errors.map((e) => ({ line: e.line, message: e.msg })), ...d.warnings.map((w) => ({ line: w.line, level: "warn" as const, message: w.msg }))],
 });

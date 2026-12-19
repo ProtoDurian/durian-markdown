@@ -21,6 +21,7 @@
 // (site/src/anim3d.ts) stacks them as planes it can pull apart. One scene, two renderers.
 // Version 9 adds the story words (tools/story.ts): a token splits into pieces and merges back, waits in a container,
 // is dropped; several things move together; a closed thing shows its inside when the story zooms into it.
+import { paceOk, PACE_SAYS } from "./pace";
 import { MAX_PIECES, piecesOf, moveToken, splitToken, mergeTokens, applyStory, stepChecks, hiddenBy, openSet, llmLines, type Ctx } from "./story";
 import { recordFields, recordLayout, fieldFont, fieldText, fieldLlm, parseField, RECORD_AS, type Field } from "./record";
 import { endsOf, glyphRect, glyphOf, markAt, END_CLEAR, type Ends } from "./line-ends";
@@ -167,7 +168,7 @@ export function parseScene(head: string, steps: { title: string; raw: string; li
   if (info.layout && ![...LAYOUTS, "auto"].includes(info.layout)) errors.push({ line: base - 1, msg: `layout=${info.layout} is not a layout (${LAYOUTS.join(", ")})` });
   if (info.dir && !["right", "down"].includes(info.dir)) errors.push({ line: base - 1, msg: `dir=${info.dir}: dir is right or down` });
   if (info.size && !(SIZE_NAMES as readonly string[]).includes(info.size)) errors.push({ line: base - 1, msg: `size=${info.size}: a size is s, m or l (small, medium, large)` });
-  if (info.pace && !(PACES as readonly string[]).includes(info.pace)) errors.push({ line: base - 1, msg: `pace=${info.pace}: pace is slow, normal or fast` });
+  if (info.pace && !paceOk(info.pace)) errors.push({ line: base - 1, msg: `pace=${info.pace}: ${PACE_SAYS}` });
   // format version 10: ```animation 3d only (no flat form); labels=all keeps every label in 3D while a step plays
   if (info.only) { if (info.only === "3d" && (info.view ?? "3d") === "3d") { scene.attrs.only3d = true; scene.attrs.view = "3d"; } else errors.push({ line: base - 1, msg: `only goes after 3d: \`\`\`animation 3d only (a scene without it can always be opened flat or in 3D)` }); }
   if (info.labels) { if ((LABELS as readonly string[]).includes(info.labels)) scene.attrs.labels = info.labels; else errors.push({ line: base - 1, msg: `labels=${info.labels}: labels is part (the default: in 3D, while a step plays, only who takes part shows a label) or all` }); }
@@ -202,7 +203,7 @@ export function parseScene(head: string, steps: { title: string; raw: string; li
       }
       const pm = x.match(/^pace\b\s*(.*)$/);
       if (pm) {
-        if (!(PACES as readonly string[]).includes(pm[1])) errors.push({ line: ln, msg: `pace is slow, normal or fast: pace slow` });
+        if (!paceOk(pm[1])) errors.push({ line: ln, msg: `${PACE_SAYS}: pace slow` });
         else pace = pm[1];
         return;
       }
@@ -1313,7 +1314,7 @@ function routeEdges(edges: Edge[], byKey: Map<number, Box>, all: Box[], shapes: 
     const mine = all.filter((x) => own(x) || inner(x));
     const others = all.filter((x) => x.kind === "record" && x.key !== a.key && x.key !== b.key && x.id !== a.ent.parent && x.id !== b.ent.parent);
     const held = new Set([...chain(a), ...chain(b)].map((c) => c.key));
-    reqs.push({ id: ed.key, a, b, words, shapes: [...shapes.filter((r) => !same(r, a) && !same(r, b) && !mine.some((x) => same(r, x)) && !others.some((x) => same(r, x) && r.h === x.h)), ...others], ga: outer(a, b), gb: outer(b, a), area, conts: conts.filter((c) => c.key !== a.key && c.key !== b.key), away: conts.filter((c) => !held.has(c.key) && c.kind !== "layer"), ...(ed.ends?.a || ed.ends?.b || ed.ends?.ta || ed.ends?.tb ? { clear: END_CLEAR } : {}) });
+    reqs.push({ id: ed.key, a, b, back: ed.style === "<->", words, shapes: [...shapes.filter((r) => !same(r, a) && !same(r, b) && !mine.some((x) => same(r, x)) && !others.some((x) => same(r, x) && r.h === x.h)), ...others], ga: outer(a, b), gb: outer(b, a), area, conts: conts.filter((c) => c.key !== a.key && c.key !== b.key), away: conts.filter((c) => !held.has(c.key) && c.kind !== "layer"), ...(ed.ends?.a || ed.ends?.b || ed.ends?.ta || ed.ends?.tb ? { clear: END_CLEAR } : {}) });
     idx.push(ed);
   }
   // a circle's lines and a list's arrows keep their curve, with the least bow that clears what is in their way
@@ -1359,6 +1360,9 @@ const area = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - 
 // lines: the connectors and arrows drawn on the stage; a small thing on one is as bad as one on a label
 // format version 10: what a step puts on top keeps this far off every line (a line is 2 wide, an arrowhead 5 each side)
 export const LINE_CLEAR = 4;
+// pass 22: a connector's words keep this far off every line (pass 21's rule), and a spot closer costs ON_LINE: more than any
+// spot out past the boxes a candidate reaches (26 px beside a line, half a word's width: under 120 px, 8 a px)
+export const LABEL_LINE_CLEAR = 2, ON_LINE = 1000;
 // near (format version 10): what straying costs (a tag far from its dot, or in a box its dot is not in), so a near
 // spot with a small fault beats a clean one 60 units off
 function pick<T extends { r: Rect }>(cands: T[], labels: Rect[], shapes: Rect[], soft: Rect[] = [], lines: Pt[][] = [], near?: (r: Rect) => number, extra?: (r: Rect) => number): T {
@@ -1425,7 +1429,9 @@ function around(a: Rect, w: number, h: number, sides: ("up" | "down" | "left" | 
 // keep: the size each thing has at its largest in the story (by kind and id): a thing keeps one size for the whole story
 // attrs.room: the widest connector or arrow label of the story, so a graph leaves room for it between its layers
 // heads: where each container's heading sits along its top (0 left, 1 right), chosen for the story so no line crosses it
-export function layoutState(s: State, attrs: { layout: string; dir: string; loose?: boolean; fit?: number; entered?: boolean; apart?: boolean; size?: string; fill?: string; room?: number; narrow?: boolean; view?: string; only3d?: boolean; phone?: boolean }, story: [string, string][] = [], keep: Map<string, [number, number]> = new Map(), heads: Map<string, number> | null = null): Frame {
+/** pass 21: the room under a row a line passes below (see skips in layoutState) */
+const ROW_PASS = 30; // a 20 px straight end each side, a 10 px corner and a few px clear of the outline
+export function layoutState(s: State, attrs: { passes?: [string, string][]; layout: string; dir: string; loose?: boolean; fit?: number; entered?: boolean; apart?: boolean; size?: string; fill?: string; room?: number; narrow?: boolean; view?: string; only3d?: boolean; phone?: boolean }, story: [string, string][] = [], keep: Map<string, [number, number]> = new Map(), heads: Map<string, number> | null = null): Frame {
   // a story link to a thing that is not here now goes to its kept slot, so a graph places the slot where the thing goes
   const slotOf = new Map<string, string>();
   for (const e of Object.values(s.ents)) if (e.ghost && !s.ents[e.ghost] && !slotOf.has(e.ghost)) slotOf.set(e.ghost, e.id);
@@ -1492,7 +1498,11 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
     const idx = e.kind === "array" ? 16 : 0;
     const lead = e.kind === "bucket" ? 34 : 0;
     head.set(id, hh);
-    const [w, h] = kept(e, Math.max(iw + 2 * pad + lead, hh ? (headW(e.label, z) + 2 * z.pad + 6) * (attrs.entered && e.kind === "group" ? 2 : 1) : 0, e.kind === "bucket" ? 120 : 40), Math.max(Math.max(ih, e.kind === "bucket" ? 32 : 0) + 2 * pad + hh + idx, 40));
+    // pass 21 (mesh): a row of things with a send between two that are not neighbours (kube-proxy's conntrack -> veth, past
+    // "rules") keeps room under the things for the line to pass below its middle ones; with only its padding there the
+    // line ran straight through the thing between
+    const under = lay0 === "row" && e.kind === "group" && skips(kids) ? ROW_PASS : 0;
+    const [w, h] = kept(e, Math.max(iw + 2 * pad + lead, hh ? (headW(e.label, z) + 2 * z.pad + 6) * (attrs.entered && e.kind === "group" ? 2 : 1) : 0, e.kind === "bucket" ? 120 : 40), Math.max(Math.max(ih, e.kind === "bucket" ? 32 : 0) + 2 * pad + hh + idx + under, 40));
     // what it holds sits in the padded inner box: a row from the left (so a thing that moves between floors keeps its
     // shaft), any other layout centred
     const ox = pad + lead + (e.kind === "queue" && lay0 === "row" ? Math.max(0, w - 2 * pad - lead - iw) : rowLike(e) ? 0 : Math.max(0, (w - 2 * pad - lead - iw) / 2));
@@ -1518,6 +1528,9 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
   };
   // two of these things are joined by a line (between them, or between anything inside them)
   const joined = (kids: string[]) => { if (kids.length < 2) return false; work(kids.length * 4 + links.length * 4); const names = new Map(kids.flatMap((k) => [[k, k], [s.ents[k]?.ghost ?? k, k]] as [string, string][])); const own = (id: string) => { for (let x: string | null = id, n = 0; x && n < 64; x = s.ents[x]?.parent ?? null, n++) if (names.has(x)) return names.get(x)!; return null; }; return links.some(([a, b]) => { const p = own(a), q = own(b); return !!p && !!q && p !== q; }); };
+  /** a step's send between two of these things (or what they hold) that are not side by side (a lasting line is routed with
+   *  the layout's own room: the graph router takes it round; a send is routed late, in the room that is left) */
+  const skips = (kids: string[]) => { if (kids.length < 3) return false; work(kids.length * 4 + (attrs.passes?.length ?? 0) * 4); const at = new Map(kids.map((k, i) => [k, i] as [string, number])); const own = (id: string) => { for (let x: string | null = id, n = 0; x && n < 64; x = s.ents[x]?.parent ?? null, n++) if (at.has(x)) return at.get(x)!; return -1; }; return (attrs.passes ?? []).some(([a, b]) => { const p = own(a), q = own(b); return p >= 0 && q >= 0 && Math.abs(p - q) >= 2; }); };
   const gapOf = (kind: string, z: SizeTok) => (kind === "array" ? 4 : kind === "list" ? LINK_GAP : kind === "bucket" ? LINK_GAP : kind === "stack" ? 4 : kind === "queue" ? 6 : kind === "table" ? 0 : z.gap);
   const place = (owner: string | null, kids: string[], layout: string, dir: string, cols: number, gap: number, z: SizeTok): [number, number] => {
     const sz = kids.map((k) => measure(k));
@@ -1705,19 +1718,26 @@ export function layoutState(s: State, attrs: { layout: string; dir: string; loos
     const g = edgeGeom(ed, a, b);
     ed.lines = wrapEven(ed.label, CHIP.font, chipOf(attrs.phone).edgeW, 2);
     ed.lw = Math.max(24, linesW(ed.lines, CHIP.font) + 14); ed.lh = ed.lines.length * CHIP.lh + 4;
-    const cands: { r: Rect; t: number; o: number }[] = [];
-    for (const t of [0.5, 0.38, 0.62, 0.28, 0.72]) for (const o of [0, ed.lh / 2 + 8, -(ed.lh / 2 + 8)]) { const p = bezOff(g, t, o); cands.push({ r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o }); }
+    // pass 20 (lane route): a word is never on a line, not even its own: it sits beside the line, clear of it by its own extent (a
+    // wide word beside a vertical line is out by half its width, not by its height), on the middle if that is free, else further along
+    const own = edgeLine.get(ed.key) ?? [];
     const rest = [...edgeLine].filter(([k]) => k !== ed.key).map(([, v]) => v);
-    let best = pick(cands, labels, shapes, [], rest);
-    // format version 11: two lines side by side: a word still on the other's word or line moves out by its own extent
-    if (labels.some((l) => hit(best.r, l, 2)) || rest.some((ln) => lineThrough(ln, best.r, 0))) {
-      const more = [...cands];
-      for (const t of [0.5, 0.38, 0.62, 0.28, 0.72]) for (const side of [1, -1]) {
-        const u = bezTan(g, t), o = side * (Math.abs(u.y) * ed.lw / 2 + Math.abs(u.x) * ed.lh / 2 + 5), p = bezOff(g, t, o);
-        more.push({ r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o });
-      }
-      best = pick(more, labels, shapes, [], rest);
-    }
+    const beside = (t: number, side: number, gap: number) => {
+      const u = bezTan(g, t), o = side * (Math.abs(u.y) * ed.lw / 2 + Math.abs(u.x) * ed.lh / 2 + gap), p = bezOff(g, t, o);
+      return { r: { x: p.x - ed.lw / 2, y: p.y - ed.lh / 2, w: ed.lw, h: ed.lh }, t, o };
+    };
+    // beside, and inside what the boxes already take up (a word out past the scene's edge is cut by a narrow stage's camera)
+    const room = union([...bandBoxes, ...boxes.values()]), out = (r: Rect) => Math.max(0, room.x - r.x) + Math.max(0, room.y - r.y) + Math.max(0, r.x + r.w - room.x - room.w) + Math.max(0, r.y + r.h - room.y - room.h);
+    // pass 22 (lane diagfix): a word keeps 2 px clear of every line (the pass 21 rule), and a spot on a line costs more than one
+    // out past the boxes (cart -> paying and paying -> cart, two lines 16 px apart, put "check out" on the other line: the clear
+    // spot stuck out 12 px, and 8 a px outweighed the 90 a crossing cost). Out of the boxes is still the scene: the camera keeps
+    // an arrow's label in view (format version 11)
+    const onLine = (r: Rect) => all.some((ln) => lineThrough(ln, r, -LABEL_LINE_CLEAR));
+    const all = [own, ...rest], free = (r: Rect) => !out(r) && !labels.some((l) => hit(r, l, 2)) && !shapes.some((sh) => hit(r, sh, 1)) && !onLine(r);
+    const at = (gap: number, ts: number[]) => ts.flatMap((t) => [1, -1].map((side) => beside(t, side, gap)));
+    const cost = (r: Rect) => out(r) * 8 + (onLine(r) ? ON_LINE : 0);
+    let best = pick(at(5, [0.5, 0.38, 0.62, 0.28, 0.72]), labels, shapes, [], all, undefined, cost);
+    if (!free(best.r)) best = pick([...at(5, [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82]), ...at(14, [0.5, 0.38, 0.62, 0.28, 0.72]), ...at(26, [0.5, 0.38, 0.62])], labels, shapes, [], all, undefined, cost);
     ed.lt = best.t; ed.lo = best.o; ed.lr = best.r;
     labels.push(best.r);
   }
@@ -1929,11 +1949,14 @@ export function decorate(f: Frame, fx: Fx | undefined, touchedIds: string[] = []
       const mid = Math.floor((geo.length - 1) / 2), gm = geo[mid];
       const cands: { r: Rect; t: number; ox: number; oy: number }[] = [];
       // format version 10: more spots along the arrow (from 0.2 to 0.8), so its label stays by it
-      for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56, 0.24, 0.76, 0.2, 0.8]) for (const o of [h / 2 + 6, -(h / 2 + 6), 0, h + 10, -(h + 10)]) { const p = bezOff(gm, t, o), q = bezAt(gm, t); cands.push({ r: { x: p.x - w / 2, y: p.y - h / 2, w, h }, t, ox: p.x - q.x, oy: p.y - q.y }); }
+      // pass 20 (lane route): never on its own arrow either: beside it, out by the word's extent across the line (half its width beside a vertical one)
+      for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56, 0.24, 0.76, 0.2, 0.8]) { const u = bezTan(gm, t), e = Math.abs(u.y) * w / 2 + Math.abs(u.x) * h / 2; for (const o of [e + 5, -(e + 5), e + 14, -(e + 14)]) { const p = bezOff(gm, t, o), q = bezAt(gm, t); cands.push({ r: { x: p.x - w / 2, y: p.y - h / 2, w, h }, t, ox: p.x - q.x, oy: p.y - q.y }); } }
       // then rings around the middle of the arrow, further and further out
       const q = bezAt(gm, 0.5);
       for (const rr of [w / 2 + 14, w / 2 + 34, w / 2 + 60, w / 2 + 90]) for (let k = 0; k < 12; k++) { const ox = Math.cos((k * Math.PI) / 6) * rr, oy = Math.sin((k * Math.PI) / 6) * rr * 0.6; cands.push({ r: { x: q.x + ox - w / 2, y: q.y + oy - h / 2, w, h }, t: 0.5, ox, oy }); }
-      const best = pick(cands, labels, shapes, soft, others, nearTo(sampleGeom(gm, 24), []));
+      // inside what the boxes take up (a word out past the scene's edge is cut by a narrow stage's camera)
+      const room = union(f.boxes.filter((x) => !x.hidden)), out = (r: Rect) => Math.max(0, room.x - r.x) + Math.max(0, room.y - r.y) + Math.max(0, r.x + r.w - room.x - room.w) + Math.max(0, r.y + r.h - room.y - room.h);
+      const best = pick(cands, labels, shapes, soft, [...own, ...others], nearTo(sampleGeom(gm, 24), []), (r) => out(r) * 8);
       g.seg = mid; g.t = best.t; g.ox = best.ox; g.oy = best.oy;
       g.alabel = mark({ kind: "alabel", at: path[mid + 1], text: snd.label, lines, r: best.r, side: "on" });
     }
@@ -2455,6 +2478,8 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
   const r = play(scene);
   errors.push(...r.errors);
   const story: [string, string][] = [];
+  // pass 21 (mesh): the steps' sends too, for the room a row keeps under it for a line past its middle (layoutState skips)
+  const passes: [string, string][] = scene.steps.flatMap((x) => x.ops).flatMap((o) => (o.op === "send" ? o.path.slice(1).map((b, i) => [o.path[i], b] as [string, string]) : []));
   for (const st of r.states) { work(1 + st.conns.length * (1 + story.length)); for (const c of st.conns) if (!story.some(([a, b]) => a === c.from && b === c.to)) story.push([c.from, c.to]); }
   // one size per thing for the whole story: lay out every step, keep each thing's largest size, lay out again until
   // nothing grows (a lift that fills with people, or moves to another floor, keeps its size; so does its floor)
@@ -2469,7 +2494,7 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
   let slotted = keepSlots(seq);
   const grow = () => {
     for (let pass = 0; pass < 6; pass++) {
-      frames = slotted.map((st) => layoutState(st, { ...scene.attrs, room }, story, keep));
+      frames = slotted.map((st) => layoutState(st, { ...scene.attrs, room, passes }, story, keep));
       let grew = false;
       const next = new Map(keep);
       for (const f of frames) for (const b of f.boxes) {
@@ -2518,7 +2543,7 @@ export function compileParsed(scene: Scene, errors: SceneError[]): Compiled {
     }
     if (best) heads.set(id, best);
   }
-  frames = deco(mainOf(slotted.map((st) => layoutState(st, { ...scene.attrs, room }, story, keep, heads))));
+  frames = deco(mainOf(slotted.map((st) => layoutState(st, { ...scene.attrs, room, passes }, story, keep, heads))));
   // one stage size for every step, so the buttons never move: the shape of everything the story ever shows
   const all = union([...frames, ...beatFrames.flat()].map((f) => f.bounds));
   // a scene with layers, or one that opens in 3D, gets a taller stage (at most 1.5 wide per unit of height): in 3D its layers stack upward

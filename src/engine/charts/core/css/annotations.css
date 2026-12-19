@@ -1,0 +1,29 @@
+/* B25 chart framework: annotations classes. Owner: P7. Only this lane edits this file; gen.ts copies it into src/ui/chartprims.css.
+   An annotation with a tone takes that tone's colour (the painter sets it); one with none takes the --chart-ann-* tokens (./theme.css). */
+.ca-pt{stroke-width:2}
+.ca-pt.ca-un{stroke:var(--chart-ann-pin)}
+.ca-chip.ca-un rect{stroke:var(--chart-ann-line)}
+.ca-leader{fill:none;stroke-linecap:round}
+.ca-leader.ca-un{stroke:var(--chart-ann-line)}
+.ca-dot.ca-un{fill:var(--chart-ann-line)}
+.ca-label{fill:var(--chart-ann-ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.ca-pin{stroke:var(--surface);stroke-width:1.5}
+.ca-pin.ca-un{fill:var(--chart-ann-pin)}
+.ca-pin-n{fill:var(--surface);font-weight:700;pointer-events:none}
+.ca-outline{stroke-width:1.5;stroke-dasharray:5 3}
+.ca-outline.ca-un{stroke:var(--chart-ann-line)}
+.ca-ring{fill:none}
+.ca-ring-band{fill-opacity:.35}
+.chart-ann-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
+.chart-ann-ctl .cc-toggle{min-height:44px}
+.chart-anns ol{margin:6px 0 0;padding-left:1.4em}
+.chart-anns .ca-num{display:inline-block;min-width:1.4em;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:.8em;margin-right:.4em}
+/* pass 20 ANNOT: a tag's pointer to its value (xy/shared.ts pointTags), its dot on the value, the outline of the cell a pin marks */
+.ca-pointer{fill:none;stroke-linecap:round}
+.ca-pointer.ca-un{stroke:var(--chart-ann-line)}
+.ca-pointer.ca-un.ca-to-pin{stroke:var(--chart-ann-pin)}
+.ca-pointer-dot.ca-un.ca-to-pin{fill:var(--chart-ann-pin)}
+.ca-pointer-dot{stroke:var(--surface);stroke-width:1}
+.ca-pointer-dot.ca-un{fill:var(--chart-ann-line)}
+.ca-pointer-cell{stroke-width:2}
+.ca-pointer-cell.ca-un{stroke:var(--chart-ann-pin)}

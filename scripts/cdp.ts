@@ -139,7 +139,9 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
   const callMs = Number(process.env.DH_CDP_CALL_MS ?? 120000);
   try {
     let wsUrl = "";
-    for (let i = 0; i < 100 && !wsUrl; i++) {
+    // a cold first start on a fresh CI runner (font cache, shader setup) can take well over 10 s; wait up to 30 s
+    const startMs = Number(process.env.DH_CDP_START_MS ?? 30000);
+    for (let i = 0; i < startMs / 100 && !wsUrl; i++) {
       await sleep(100);
       try {
         const list = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[];

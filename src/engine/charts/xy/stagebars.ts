@@ -203,7 +203,13 @@ export function drawStageBars(spec: ChartSpec, values: number[][], rect: Rect, c
     // the words sit above the peak's line, and above a limit line in force that runs just over it (else they touch it)
     const near = lim && Y(lim.v) <= Y(v) && Y(v) - Y(lim.v) < LINE_H.sub ? [Y(lim.v)] : [];
     const base = Math.min(Y(v), ...near), ls = wrapRows(at.peak, x1 - x0 - 8, "sub", 2, m);
-    ls.forEach((t, q) => text(`peak:words:${q}`, x0 + 4, base - 5 - (ls.length - 1 - q) * LINE_H.sub, t, "sub", "tone", "start", "bad"));
+    // pass 19: the words never sit on another horizontal line (a grid line, a reference line, the limit): they rise to just over
+    // the nearest line above them when that keeps them inside the stage's top margin; else they stay where they were
+    const lineYs = [...setup.ticks, ...setup.lines.map((l) => l.v), ...(lim ? [lim.v] : [])].map(Y).filter((y) => Math.abs(y - Y(v)) > 1);
+    const hit = (b: number) => lineYs.some((y) => y > b - (ls.length - 1) * LINE_H.sub - 11 && y < b + 4);
+    let last = base - 5;
+    for (const b of [last, ...lineYs.filter((y) => y < last + 4).sort((p, q) => q - p).map((y) => y - 6)]) if (!hit(b) && b - (ls.length - 1) * LINE_H.sub - 11 >= top - 22) { last = b; break; }
+    ls.forEach((t, q) => text(`peak:words:${q}`, x0 + 4, last - (ls.length - 1 - q) * LINE_H.sub, t, "sub", "tone", "start", "bad"));
   }
   if (lim) {
     prims.push({ k: "path", key: "limit:line", d: `M${X(x0)} ${Yp(Y(lim.v))}L${X(x1)} ${Yp(Y(lim.v))}`, role: null, width: "line", dashed: true, cls: "xy-sb-limit" });

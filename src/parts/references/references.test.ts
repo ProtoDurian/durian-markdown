@@ -70,6 +70,20 @@ describe("references: parse and numbering", () => {
     expect(block(d).entries.map((e) => [e.id, e.num])).toEqual([["smith2020", 1], ["lee2019", 2]]);
     expect(marks(d)[0].data.style).toBe("ieee");
   });
+  test("the default style is numbered: a block with no style= gives [1] marks in order of first cite; apa and chicago stay as options", () => {
+    const text = "first [@smith2020] then [@lee2019] then [@smith2020]";
+    const noStyle = `# Page\n\n${text}\n\n\`\`\`references\n${LIST}\n\`\`\`\n`;
+    const d = doc(noStyle);
+    expect(marks(d)[0].data.style).toBe("ieee");
+    expect(marks(d).map((x) => x.data.cites.map((c) => c.label))).toEqual([["1"], ["2"], ["1"]]);
+    expect(block(d).style).toBe("ieee");
+    expect(block(d).entries.map((e) => e.id)).toEqual(["smith2020", "lee2019"]);
+    const html = renderToStaticMarkup(React.createElement(ReferencesInline, { text: marks(d)[0].text, data: marks(d)[0].data, ui: {} as any, static: undefined }));
+    expect(html).toMatch(/<button[^>]*>\[1\]<\/button>/);
+    expect(html).not.toContain("Smith");
+    expect(check(d)).toEqual([]);
+    for (const style of ["apa", "chicago"] as const) expect(marks(doc(page(text, style)))[0].data.style).toBe(style);   // an old document that names its style is unchanged
+  });
   test("chicago labels", () => {
     const d = doc(page("[@smith2020, pp. 3-5]", "chicago"));
     expect(marks(d)[0].data.cites[0].label).toBe("Smith and Lee 2020, 3-5");
@@ -243,7 +257,8 @@ describe("references: the views", () => {
     const m = marks(d)[1];
     const html = renderToStaticMarkup(React.createElement(ReferencesInline, { text: m.text, data: m.data, ui: {} as any, static: undefined }));
     expect(html).toContain('id="dh-cite-smith2020-2"');
-    expect(html).toContain("], [");
+    expect(html).toContain("[1]</button>");
+    expect(html).not.toContain("], [");
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).not.toContain("dh-pop");
     const apa = marks(doc(page("[@smith2020; @lee2019]")))[0];

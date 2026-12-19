@@ -65,7 +65,9 @@ describe("parts: every folder keeps the rules", () => {
       const forced = css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
       const media = css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/);
       expect(forced && media && forced[1].trim() === media[1].trim()).toBe(true);
-      for (const m of css.matchAll(/(--[\w-]+)\s*:/g)) expect(m[1].startsWith(`--${n}-`)).toBe(true);
+      // pdf.js reads --scale-round-x/y on its text and form layers (without them the text layer is 0 px wide, B18)
+      const own = n === "pdf" ? ["--scale-round-x", "--scale-round-y"] : [];
+      for (const m of css.matchAll(/(--[\w-]+)\s*:/g)) expect(m[1].startsWith(`--${n}-`) || own.includes(m[1])).toBe(true);
       expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);   // colours are the theme's tokens
     });
     test(`${n}: the npm packages it imports are dependencies at an exact version`, () => {

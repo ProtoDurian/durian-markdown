@@ -44,7 +44,7 @@
   --faint: #56627C;         /* meta text, only at weight >= 400 (>= 4.5:1) */
 
   /* --- accents ------------------------------------------------------------- */
-  --acc: #555FFF;           /* primary accent: links, focus, "the answer" */
+  --acc: #5964EA;           /* primary accent: links, focus, "the answer" */
   --acc-ink: #2E36C5;       /* accent as text (>= 7:1 on surface) */
   /* a column's unlit dot looks the same in both themes: the role's colour where it is 3:1 on the stage and the page,
      else the role's ink (this palette's c2, c3, c5, c6, c8); a lit column's dots are stronger: darker in light (the
@@ -54,35 +54,43 @@
   --acc-2: #7F87FF;
   --acc-soft: #DEE0FF;
   --acc-softer: #EEEFFF;
-  --hot: #F91974;           /* second accent: the problem, "not this" */
+  --hot: #DA3870;           /* second accent: the problem, "not this" */
   --hot-ink: #980344;
   --hot-soft: #FDD9E8;
 
   /* --- status (fixed meaning; always paired with an icon + word) ---------- */
-  --good: #1CAA53;   --good-ink: #075829;  --good-soft: #DCF1E3;
-  --warn: #FF760D;   --warn-ink: #7F3705;  --warn-soft: #FFE3CE;
-  --bad: #F91974;    --bad-ink: #980344;   --bad-soft: #FDD9E8;
+  --good: #1A9951;   --good-ink: #075829;  --good-soft: #DCF1E3;
+  --warn: #D26707;   --warn-ink: #7F3705;  --warn-soft: #FFE3CE;
+  --bad: #DA3870;    --bad-ink: #980344;   --bad-soft: #FDD9E8;
   /* family colours (format version 6): an animation names its families, and each gets one of these, in order;
      the base colour for lines, arrows and dots, -soft for fills, -ink for words */
-  --c1: #4D42FB; --c1-soft: #BAD3FE; --c1-ink: #2955A6;
-  --c2: #324F44; --c2-soft: #91E9D4; --c2-ink: #006A5A;
-  --c3: #7E7361; --c3-soft: #FCDC77; --c3-ink: #755E00;
-  --c4: #6919A3; --c4-soft: #DCACFC; --c4-ink: #5B348C;
-  --c5: #821E00; --c5-soft: #FFCEBC; --c5-ink: #A03F13;
-  --c6: #016C9F; --c6-soft: #DCF5FF; --c6-ink: #007694;
-  --c7: #A61972; --c7-soft: #FFA4BC; --c7-ink: #852456;
-  --c8: #007716; --c8-soft: #85D28B; --c8-ink: #12561F;
+  --c1: #5964EA; --c1-soft: #D4D7FE; --c1-ink: #4850C5;
+  --c2: #06888C; --c2-soft: #9EECDF; --c2-ink: #006B6F;
+  --c3: #9A7500; --c3-soft: #FDE8B4; --c3-ink: #836200;
+  --c4: #A441BD; --c4-soft: #FCC9F3; --c4-ink: #8D36A3;
+  --c5: #AA2300; --c5-soft: #FED1BD; --c5-ink: #A42F15;
+  --c6: #0D578B; --c6-soft: #D1EFFF; --c6-ink: #1B5786;
+  --c7: #D94070; --c7-soft: #FFE3EE; --c7-ink: #B42E59;
+  --c8: #056336; --c8-soft: #D0F6C9; --c8-ink: #196239;
   /* a meter's fill and track (format version 8): a colour of its own, never a family's, so a progress bar stands
      apart from the border of the box it sits in; a tone (warn, good, hot) still recolours the fill */
-  --meter: #0A0000; --meter-track: #D5DAE6;
-  --info: #555FFF;   --info-ink: #3039C8;  --info-soft: #EEEFFF;
+  --meter: #2E3C5D; --meter-track: #D5DAE6;
+  /* what a light page sets for things painted over a dark panel or a ramp, so each keeps 4.5:1 (test/stage/light-renderer-pairs.test.ts): an error line on the terminal panel; a heatmap number on its bin; treemap and sunburst strength and the treemap's edge */
+  --acc-text: var(--acc-ink); --good-text: var(--good-ink); /* words in the accent and good tones: their inks (4.5:1 on every surface); dark keeps the mark colours */
+  --term-good: #7BE3A4; /* the plus of an added line, drawn on the dark terminal panel (both themes): the dark good ink */
+  --err-ink: var(--bad-ink); /* small error words: the ink of the bad tone (the mark colour is 3.6 to 4.4:1 on the light surfaces); dark keeps the mark colour */
+  --term-hot: #FF6B8E; --heat-num-mid: var(--ink); --heat-num-top: #FFFFFF;
+  --kd-k: 1; --kd-kh: 1.5; --kd-kr: 1.4; --kd-edge: 100%; --kd-value-ink: var(--ink);
+  /* a sunburst ring's separator: neighbours of one family share a fill, so the line between them is dark enough to be 3:1 against it (rings 2 to 5; ring 1 is told apart by white, 4.2:1) */
+  --kd-sep2: color-mix(in oklab, var(--ink) 88%, var(--surface)); --kd-sep3: color-mix(in oklab, var(--ink) 72%, var(--surface)); --kd-sep4: color-mix(in oklab, var(--ink) 62%, var(--surface)); --kd-sep5: color-mix(in oklab, var(--ink) 52%, var(--surface));
+  --info: #5964EA;   --info-ink: #3039C8;  --info-soft: #EEEFFF;
   --untested: #56627C; --untested-ink: #3A4560; --untested-soft: #E3E7F0;
 
   /* --- text techniques ----------------------------------------------------- */
   --mark-bg: #FFF0A8;       /* highlight marker */
   --mark-ink: #00081C;
   --strike-ink: #4E5873;    /* the "old" text in strike-then-replace (weight 400) */
-  --new-bg: #555FFF;        /* the "new" chip in strike-then-replace */
+  --new-bg: #5964EA;        /* the "new" chip in strike-then-replace */
   --new-ink: #FFFFFF;
   --on-acc: #FFFFFF;        /* text on a solid accent / status fill */
   --comment-mark: rgba(249, 25, 116, .20);  /* reader's comment highlight */
@@ -107,11 +115,11 @@
   --ch-22: #0A0E1B; /* tab strip */   --ch-23: #232B44; /* borders */
   --ch-24: #56627C; /* line numbers */ --ch-25: #232B44; --ch-26: #171D30;
 
-  /* --- chart palette (validated with dataviz validate_palette.js) ---------
-     light on #FFFFFF: ALL CHECKS PASS (worst adjacent CVD dE 8.4).
-     Fixed order, never cycled. Max 5 series; fold the rest into "Other". */
-  --series-1: #555FFF; --series-2: #F91974; --series-3: #0E9FB8;
-  --series-4: #F2690B; --series-5: #1CAA53;
+  /* --- chart palette: the first five family borders, so a chart and an animation agree --------------------------
+     light: every mark 3:1 on the page, the surface and the stage; every pair 15 apart, 8 apart for protanopia and
+     deuteranopia (test/stage/light-contrast.test.ts). Fixed order, never cycled. Max 5 series; fold the rest into "Other". */
+  --series-1: #5964EA; --series-2: #D94070; --series-3: #06888C;
+  --series-4: #9A7500; --series-5: #056336;
   --grid: #E3E7F0;     --axis: #B6BFD3;
 
   /* --- type ---------------------------------------------------------------- */
@@ -164,8 +172,8 @@
      and 4.5:1 but is not held to the pair limits against the 8 hues). A column's dots fall back to the soft fill and the border. */
   --c0-fill: var(--surface); --c0: #596172; --c0-soft: var(--c0-fill); --c0-plane: var(--c0-soft); --c0-ink: var(--muted);
   /* the measured role palette (0.7.0-rc.3): a family's plane (its containers' fill, the same as its cards'), and in dark the stage's own 3:1 edges */
-  --c1-plane: #BAD3FE; --c2-plane: #91E9D4; --c3-plane: #FCDC77; --c4-plane: #DCACFC; --c5-plane: #FFCEBC; --c6-plane: #DCF5FF;
-  --c7-plane: #FFA4BC; --c8-plane: #85D28B;
+  --c1-plane: #D4D7FE; --c2-plane: #9EECDF; --c3-plane: #FDE8B4; --c4-plane: #FCC9F3; --c5-plane: #FED1BD; --c6-plane: #D1EFFF;
+  --c7-plane: #FFE3EE; --c8-plane: #D0F6C9;
 }
 
 /* ---------------- dark: same family, stepped for a navy page -------------- */
@@ -190,6 +198,7 @@
     --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
     --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
     --meter: #8E8E94; --meter-track: #36415F;
+    --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
     --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;
     --untested: #98A3BC; --untested-ink: #C5CDDD; --untested-soft: #1D2439;
     --mark-bg: #5B4A00; --mark-ink: #FFF6CC;
@@ -234,6 +243,7 @@
   --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
   --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
   --meter: #8E8E94; --meter-track: #36415F;
+  --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
   --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;
   --untested: #98A3BC; --untested-ink: #C5CDDD; --untested-soft: #1D2439;
   --mark-bg: #5B4A00; --mark-ink: #FFF6CC;
@@ -261,7 +271,7 @@
 /* charts: the heat ramps (heatmap cells and key) and the tokens of annotations, the scale switch, the key of styled series and the
    calculator layout. The dark heat values sit in the two dark blocks above; the rest read base tokens, so light and dark follow. */
 :root {
-  --heat-lo: #EEF0FA; --heat-hi: #555FFF; --heat-mid: #F7F8FC; --heat-neg: #0E9F9A;
+  --heat-lo: #EEF0FA; --heat-hi: #5964EA; --heat-mid: #F7F8FC; --heat-neg: #06888C;
   --chart-ann-line-w: 1.5px; --chart-ann-marker: 10px;
   --pc-seg-h: 36px; --pc-seg-on: var(--acc); --pc-seg-on-ink: var(--on-acc);
   --pc-key-h: 32px;

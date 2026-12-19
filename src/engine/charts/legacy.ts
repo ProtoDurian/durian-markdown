@@ -5,6 +5,7 @@ import type { ChartKind, ChartSpec } from "../types";
 import { evalChart11 } from "../../core/chart11";
 import type { Val } from "../../core/expr";
 import { fromLegacy, XY_KINDS, type Legacy } from "./xy/legacy";
+import { flattenLayers, legendOpts } from "../../core/chart-layers";
 
 export const RADIAL_KINDS: string[] = ["pie", "doughnut", "polar", "radar"];
 export type { Legacy };
@@ -12,7 +13,8 @@ const nan = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 const roleOf = (tone: string | undefined): string | null => (!tone ? null : /^[1-8]$/.test(tone) ? `c${tone}` : tone === "acc" ? "accent" : tone);
 
 /** the chart as written, at the reader's control values and the chart's own step */
-export function chartFrom(d: any, controls?: Record<string, Val>, step = 0): Legacy | null {
+export function chartFrom(d0: any, controls?: Record<string, Val>, step = 0): Legacy | null {
+  const d = flattenLayers(d0);
   if (XY_KINDS.includes(d?.kind)) {
     const lg = fromLegacy(d, controls, step);
     // a chart whose steps add series: the key keeps room for every series of the story, so the plot does not move from step to step
@@ -32,6 +34,8 @@ export function chartFrom(d: any, controls?: Record<string, Val>, step = 0): Leg
   const f = data.ext.formats.y;
   if (f) { o.format = f.format; if (f.currency) o.currency = f.currency; }
   if (kind === "radar" || kind === "polar") for (const k of ["min", "max"]) if (d.y && typeof d.y === "object" && typeof d.y[k] === "number") o[k] = String(d.y[k]);
+  Object.assign(o, legendOpts(data.ext.legend, data.ext.annOn));
+  if (data.ext.anns.length) o.ann = JSON.stringify(data.ext.anns);   // round charts draw their annotations too (P4)
   const values = data.series.map((s) => (s.data as unknown[]).map(nan));
   const series = data.series.map((s, i) => ({ name: s.name, role: roleOf(s.tone), values: values[i] }));
   const spec: ChartSpec = { kind, title: typeof d.title === "string" ? d.title : "", unit: null, x: data.x.map(String), series, flags: [], opts: o };

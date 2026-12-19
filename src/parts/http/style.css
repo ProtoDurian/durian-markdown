@@ -10,14 +10,17 @@
 }
 :root[data-theme="dark"] { --http-body-bg: var(--term); --http-status-2xx: var(--good); }
 
-.http { display: grid; gap: 10px; min-width: 0; }
+.http { display: grid; gap: 8px; min-width: 0; }
 .http-title { font: 600 var(--fs-s) var(--font-display); color: var(--ink); }
 .http-msg { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; border-left: 4px solid var(--line-2); min-width: 0; }
 .http-req { border-left-color: var(--c1); } .http-res { border-left-color: var(--line-2); }
-.http-line { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
+/* the request line: the method, the address, the version, the note, then the Copy button at the right. What does not fit
+   wraps to the next row, so on a desktop-sized part the button and the note share a second row and on a phone the button
+   goes up beside the method and the address (and the note) take a row each (see the container rule under 520 px) */
+.http-line { display: flex; align-items: center; gap: 4px 10px; padding: 8px 12px; flex-wrap: wrap; }
 .http-method { font: 700 12.5px var(--font-mono); letter-spacing: .04em; padding: 4px 11px; border-radius: var(--r-pill); color: var(--on-acc); background: var(--c1); }
 .http-method.tone-c2 { background: var(--http-method-get); } .http-method.tone-c1 { background: var(--http-method-post); } .http-method.tone-c3 { background: var(--http-method-put); } .http-method.tone-c4 { background: var(--http-method-patch); } .http-method.tone-c7 { background: var(--http-method-delete); } .http-method.tone-c6 { background: var(--c6); }
-.http-url { font: 500 14px var(--font-mono); color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.http-url { font: 500 13px/1.45 var(--font-mono); color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 .http-host { color: var(--muted); font-weight: 400; }
 .http-path { color: var(--ink); }
 .http-q { color: var(--muted); } .http-q b { color: var(--acc-ink); font-weight: 500; } .http-q em { font-style: normal; color: var(--c8-ink); } .http-q i { font-style: normal; color: var(--faint); }
@@ -28,32 +31,39 @@
 .http-status { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-sans); padding: 4px 14px 4px 5px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); }
 .http-status b { font: 700 13px var(--font-mono); padding: 2px 10px; border-radius: var(--r-pill); color: var(--on-acc); }
 .http-status.tone-good b { background: var(--http-status-2xx); } .http-status.tone-acc b { background: var(--http-status-3xx); } .http-status.tone-warn b { background: var(--http-status-4xx); } .http-status.tone-bad b { background: var(--http-status-5xx); } .http-status.tone-muted b { background: var(--muted); }
-.http-heads { border-top: 1px solid var(--line); background: var(--surface-2); padding: 8px 14px; }
+.http-heads { border-top: 1px solid var(--line); background: var(--surface-2); padding: 6px 12px; }
 .http-heads dl { margin: 0; display: grid; gap: 2px; }
 .http-heads dl > div { display: grid; grid-template-columns: minmax(8em, max-content) 1fr; gap: 12px; font: 400 13px/1.5 var(--font-mono); }
 .http-heads dt { color: var(--acc-ink); font-weight: 500; overflow-wrap: anywhere; } .http-heads dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
-.http-body { border-top: 1px solid var(--line); background: var(--http-body-bg); color: var(--http-body-ink); padding: 12px 14px; overflow-x: auto; font: 400 13px/1.6 var(--font-mono); max-height: var(--http-body-max); overflow-y: auto; }
+.http-body { border-top: 1px solid var(--line); background: var(--http-body-bg); color: var(--http-body-ink); padding: 8px 12px; overflow-x: auto; font: 400 13px/1.5 var(--font-mono); max-height: var(--http-body-max); overflow-y: auto; }
 .http-body:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .http-body pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-.http-arrow { display: flex; justify-content: center; color: var(--faint); margin: -2px 0; }
 .http-src { margin: 0; padding: 12px 14px; background: var(--http-body-bg); color: var(--http-body-ink); border-radius: var(--r-m); overflow-x: auto; font: 400 13px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .http-plain .cw-error { border-radius: var(--r-m); margin-bottom: 8px; }
-.j-node, .j-kids { display: block; } .j-kids { padding-left: 1.4em; border-left: 1px dashed var(--term-line); margin-left: .45em; }
-.j-row { display: flex; flex-wrap: wrap; align-items: baseline; white-space: pre-wrap; min-height: 1.6em; overflow-wrap: anywhere; }
+.j-node, .j-kids { display: block; } .j-kids { padding-left: 1.2em; border-left: 1px dashed var(--term-line); margin-left: .3em; }
+.j-row { display: flex; flex-wrap: wrap; align-items: baseline; white-space: pre-wrap; overflow-wrap: anywhere; }
 .j-fold { all: unset; cursor: pointer; width: 28px; height: 28px; margin: -3px 0 -3px -7px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex: none; align-self: center; }
 .j-fold:hover { background: var(--acc-softer); } .j-fold:focus-visible { outline: 2px solid var(--acc-2); outline-offset: 1px; }
 .j-fold .chev { color: var(--term-faint); }
 .j-row > .j-key:first-child, .j-row > .j-p:first-child { margin-left: 21px; }
 [data-dh-static] .j-row > .j-key:first-child, [data-dh-static] .j-row > .j-p:first-child { margin-left: 0; }
 .j-key { color: var(--ch-3); } .j-str { color: var(--ch-8); } .j-num { color: var(--ch-2); } .j-bool, .j-null { color: var(--ch-5); } .j-p { color: var(--term-faint); } .j-sum { color: var(--term-faint); font-style: italic; }
+/* a phone-sized part: the Copy button goes up beside the method and the version, then the address, then the note. A header
+   keeps its value beside its name (the name column as wide as its widest name, at most NAME_COL characters, set by the
+   view); a longer name has the value under it. Under 280 px there is no room for two columns. */
 @container (max-width: 520px) {
+  .http-url { order: 3; flex-basis: 100%; }
+  .http-hint { order: 4; flex-basis: 100%; }
+  .http-heads dl > div { grid-template-columns: var(--http-name-w, 8em) minmax(0, 1fr); gap: 2px 8px; }
+  .http-heads dl > div.is-long { grid-template-columns: 1fr; gap: 0; margin-bottom: 4px; }
+}
+@container (max-width: 280px) {
   .http-heads dl > div { grid-template-columns: 1fr; gap: 0; margin-bottom: 4px; }
-  .http-acts { margin-left: 0; flex-basis: 100%; }
 }
 
 /* sections that open and close, and the values a reader can edit */
-.http-hint { margin: -4px 0 0; padding: 0 14px 10px; font: 400 12px var(--font-sans); color: var(--muted); }
-.http-sec-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 14px; border-top: 1px solid var(--line); cursor: pointer; font: 600 12.5px var(--font-sans); color: var(--ink-2); }
+.http-hint { flex: 1 1 auto; min-width: 0; margin: 0; font: 400 12px var(--font-sans); color: var(--muted); }
+.http-sec-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--line); cursor: pointer; font: 600 12.5px var(--font-sans); color: var(--ink-2); }
 .http-sec-h:hover { background: var(--surface-2); } .http-sec-h:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .http-sec-h .chev { color: var(--ink-2); flex: none; }
 .http-sec-n { font: 400 12px var(--font-mono); color: var(--muted); }
@@ -65,7 +75,9 @@
 .http-edit.is-grow { display: block; width: 100%; box-sizing: border-box; min-height: 26px; }
 .http-reset { all: unset; cursor: pointer; color: var(--acc-ink); font: 500 12.5px var(--font-sans); min-height: 36px; padding: 0 6px; display: inline-flex; align-items: center; }
 .http-reset:hover { text-decoration: underline; } .http-reset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
-.http-curl { margin: 0; padding: 12px 14px; background: var(--http-body-bg); color: var(--http-body-ink); font: 400 13px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: var(--http-body-max); overflow: auto; }
+.http-curl { margin: 0; padding: 8px 12px; background: var(--http-body-bg); color: var(--http-body-ink); font: 400 13px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: var(--http-body-max); overflow: auto; }
 .http-curl:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .http[data-dh-static] .http-edit { border-bottom: 0; }
+/* touch: every button a finger lands on is a 44 px target: the section buttons, Copy, Reset */
+@media (pointer: coarse) { .http-sec-h, .http-copy, .http-reset { min-height: 44px; } }
 @media print { .http-sec-b[hidden] { display: block !important; } .http-sec-h { pointer-events: none; } .http-sec-h .chev, .http-acts, .http-hint { display: none !important; } }

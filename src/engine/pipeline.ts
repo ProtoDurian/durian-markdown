@@ -12,7 +12,7 @@ import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
 import { TITLE_RANK, withTitleFloor } from "./render/prims/fit"; // render2
-import { route, routeTaken } from "./render/route";
+import { route, routeTaken, finishHeads } from "./render/route";
 import { focusRect } from "./render/camera";
 import { CHART } from "./charts";
 import type { ThingState, Thing } from "./types";
@@ -181,7 +181,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     // stays for its arrowhead and for the dot of what it carries
     const ownEnds = new Set<string>();
     for (const { rel, a, b, owner, own, closed } of shown) {
-      const d = own ?? route(rel, a, b, obstacles);
+      const d = own ?? route(rel, a, b, obstacles, true);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
       const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
@@ -190,6 +190,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
       const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));
       prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: rel.style === "dashed", arrow: rel.style === "line" ? null : rel.style === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
     }
+    finishHeads(prims, shown.flatMap(({ rel, a, b, own }) => own ? [] : [{ key: `rel:${rel.id}`, a, b }]), phone);
     // eng-lanes2: prims a layout marks `eng-top` (types.ts Prim) are drawn after the lines, in their own order
     const top = (p: Prim) => /(^|\s)eng-top(\s|$)/.test(p.cls ?? "");
     if (prims.some(top)) return [...prims.filter((p) => !top(p)), ...prims.filter(top)];
@@ -205,6 +206,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
   };
   const whole: Rect = { x: 0, y: 0, w: root.w, h: root.h };
   const caption = (step: number) => [...placed.values()].flatMap((p) => p.caption?.(step) ?? []);
+  const key = (step: number) => [...placed.values()].flatMap((p) => p.key?.(step) ?? []);
   const focus = (step: number) => { const r = rects(step); return focusRect((motions[step]?.touched ?? []).map((id) => r[id]).filter(Boolean), whole, phone); };
   // eng-scenes: a nested scene has its own plan (its own size, over the whole story); at a step inside it, frame, rects,
   // focus and caption are that scene's (in its own coordinates: the renderer frames it into the stage, which keeps the
@@ -226,6 +228,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     frame: (k) => { const step = near(k); return at(step)?.frame(step) ?? frame(step); },
     rects: (k) => { const step = near(k); return at(step)?.rects(step) ?? rects(step); },
     caption: (k) => { const step = near(k); return at(step)?.caption(step) ?? caption(step); },
+    key: (k) => { const step = near(k); return at(step)?.key?.(step) ?? key(step); },
     words: root.words,
     focus: (k) => { const step = near(k); return at(step)?.focus(step) ?? focus(step); },
     ...(Object.keys(model.scenes).length ? { scene } : {}),

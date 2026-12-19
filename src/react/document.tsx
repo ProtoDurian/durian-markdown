@@ -18,6 +18,7 @@ import { ReferencePart } from "./reference";
 import { pageStatic } from "../parts/kit/static";
 import { useTableMore } from "./table-more";
 import { usePauseAway } from "./pause-away"; // hydrate
+import { SpeedScope } from "../ui/speed";
 
 
 export interface DocumentProps {
@@ -100,8 +101,10 @@ export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
 }
 
 export function DocumentView(p: DocumentProps): React.ReactElement {
+  const documentScope = useRef({});
   const mediaTotal = useRef({ used: 0 });   // the loader bytes this document holds
   const settings = useMemo<DhSettings>(() => ({
+    documentScope: documentScope.current,
     ui: { ...UI.en, ...(p.ui ?? {}) } as Ui,
     urlPolicy: p.urlPolicy,
     history: p.history,
@@ -130,11 +133,11 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
   useTableMore(root, settings.ui.hintTable ?? "↔ Swipe the table to see all of it");
   usePauseAway(root); // hydrate: a figure off the screen keeps its CSS animations still
   return (
-    <DhContext.Provider value={settings}>
+    <DhContext.Provider value={settings}><SpeedScope>
       <div ref={root} className={cx("dh-doc", p.className)} data-dh-variant={p.variant} data-theme={p.theme} data-dh-motion={p.motion === "off" ? "off" : undefined}>
         <Blocks blocks={doc.blocks} />
       </div>
-    </DhContext.Provider>
+    </SpeedScope></DhContext.Provider>
   );
 }
 export default DocumentView;

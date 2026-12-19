@@ -5,6 +5,7 @@ import type { PartViewProps } from "../types";
 import React, { useState } from "react";
 import type { Block, Frame, Trace } from "./trace";
 import type { StackData } from "./part";
+import { SourceTokens } from "../../ui/source";
 
 export type D = StackData;
 const KIND_LABEL: Record<string, string> = { error: "", cause: "Caused by", suppressed: "Suppressed", thread: "" };
@@ -39,7 +40,7 @@ function FrameRow({ f, d, pin }: { f: Frame; d: D; pin: string | undefined }) {
       {open ? (
         <div className="st-detail" role="group" aria-label="Frame detail">
           <div className="st-raw">{f.raw.trim()}</div>
-          {f.code ? <div className="st-code">{f.code}</div> : null}
+          {f.code ? <div className="st-code"><SourceTokens text={f.code} lang={d.trace?.lang ?? 'text'} /></div> : null}
           {linked ? <div className="st-link">Code: <span className="coderef" tabIndex={0} title={`${d.repo}/${rel}${pin ? ` · pinned ${pin}` : ""}`}>{d.repo}/{rel}{f.line != null ? `#L${f.line}` : ""}</span>{pin ? <span className="st-pin"> at pin {pin.slice(0, 7)}</span> : null}</div> : null}
         </div>
       ) : null}

@@ -116,3 +116,12 @@ g[data-arc]:focus-visible .ck-arc { stroke: var(--ink); stroke-width: 3; }
 [data-dh-motion="off"] .ck-bar, [data-dh-motion="off"] .ck-bx, [data-dh-motion="off"] .ck-viol, [data-dh-motion="off"] .ck-stage, [data-dh-motion="off"] .ck-wf, [data-dh-motion="off"] .ck-tile, [data-dh-motion="off"] .ck-arc { animation: none !important; }
 .ck[data-dh-static] * { transition: none !important; animation: none !important; }
 @container (max-width: 480px) { .ck-legend { margin-left: 0; } }
+
+/* funnel: the reader's style toggle (one row, never wraps; the kit's selector row sets the 32 px buttons) */
+.ck-style { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--fs-s); color: var(--muted); }
+.ck-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
+.ck-seg-b { min-width: 64px; /* the height (32 px, and the touch tap area) comes from the kit's selector row */ padding: 0 14px; border: 0; background: transparent; color: var(--ink); font: 500 var(--fs-s) var(--font-sans); cursor: pointer; }
+.ck-seg-b + .ck-seg-b { border-left: 1px solid var(--line-2); }
+.ck-seg-b[aria-pressed="true"] { background: var(--pc-seg-on, var(--acc)); color: var(--pc-seg-on-ink, var(--on-acc)); }
+.ck-seg-b:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+@media print { .ck-style { display: none; } }

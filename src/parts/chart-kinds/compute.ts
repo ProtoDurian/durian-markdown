@@ -1,6 +1,10 @@
 // The chart kinds, read: one chart's YAML value to the numbers every reader uses (doccheck, the LLM view and the browser
 // all draw from this one result). Pure. Every loop over author data charges the budget it is given before the work.
 // A wrong chart still returns: its errors say the line's key and the fix, and no view is made.
+import { hiddenProblems, readLegend, type LegendWord } from "../../core/chart-layers";
+import type { ChartAnn } from "../../core/chart-ann";
+import { kindAnns } from "./ann";
+import { annLines } from "../../core/chart11";
 import type { Budget } from "../../core/budget";
 import { COLOUR_WORDS } from "../kit/text";
 import { FORMATS, fmtValue, unitOf } from "./fmt";
@@ -16,23 +20,26 @@ const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "obj
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
 
+/** the funnel's two looks: `style: bars` (the default) and `style: funnel` */
+export const FUNNEL_STYLES = ["bars", "funnel"] as const;
+export type FunnelStyle = (typeof FUNNEL_STYLES)[number];
 export const TONES = ["1", "2", "3", "4", "5", "6", "7", "8", "accent", ...COLOUR_WORDS];
 /** a tone as the family word the CSS tokens use: 3 and c3 are c3, accent is acc */
 export const toneWord = (t: unknown, dflt = "acc"): string => { const s = String(t ?? dflt); return s.length === 1 && s >= "1" && s <= "8" ? `c${s}` : s === "accent" ? "acc" : s; };
 const FAMILY = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"];
 
-const COMMON = ["kind", "title", "steps", "tone"];
+const COMMON = ["kind", "title", "steps", "tone", "legend", "annotations-on", "annotations"];
 const KEYS: Record<string, string[]> = {
   histogram: [...COMMON, "x", "y", "data", "series", "bins", "bin", "from", "to", "marks"],
   boxplot: [...COMMON, "x", "y", "data", "marks"],
   violin: [...COMMON, "x", "y", "data", "marks", "bandwidth"],
-  funnel: [...COMMON, "y", "data"],
+  funnel: [...COMMON, "y", "data", "style"],
   waterfall: [...COMMON, "x", "y", "data"],
   treemap: [...COMMON, "y", "data", "depth"],
   sunburst: [...COMMON, "y", "data", "depth"],
   calendar: [...COMMON, "y", "data", "from", "to", "week"],
 };
-const STEP_KEYS = ["title", "data", "series", "marks", "bins", "bin", "from", "to", "tone", "depth", "bandwidth"];
+const STEP_KEYS = ["title", "data", "series", "marks", "bins", "bin", "from", "to", "tone", "depth", "bandwidth", "hidden", "annotations"];
 const AXIS_KEYS = ["label", "format", "currency", "values"];
 
 export interface Fmt { format: string; currency?: string }
@@ -41,15 +48,27 @@ export interface Day { date: string; day: number; value: number | null; col: num
 export type View =
   | { kind: "histogram"; title: string; xLabel: string; yLabel: string; fmt: Fmt; edges: number[]; series: { name: string; tone: string; counts: number[]; n: number }[]; marks: Mark[]; skipped: number }
   | { kind: "boxplot" | "violin"; title: string; xLabel: string; yLabel: string; fmt: Fmt; tone: string; stats: Stat[]; kde?: { at: number[]; dens: number[] }[]; densMax?: number; marks: Mark[] }
-  | { kind: "funnel"; title: string; yLabel: string; fmt: Fmt; tone: string; stages: { name: string; value: number; ofFirst: number; ofPrev: number | null }[] }
+  | { kind: "funnel"; title: string; yLabel: string; fmt: Fmt; tone: string; /** the writer's start: bars (left-aligned bars with the loss as a ghost) or funnel (centred bars as one silhouette); the reader can switch */ style: FunnelStyle; /** the chart has notes on its stages (in any step): the drawing keeps room beside the bars for a pin */ noted?: boolean; stages: { name: string; value: number; ofFirst: number; ofPrev: number | null }[] }
   | { kind: "waterfall"; title: string; xLabel: string; yLabel: string; fmt: Fmt; rows: { name: string; change: number; total: number; from: number; to: number; type: "start" | "up" | "down" | "total" }[] }
   | { kind: "treemap" | "sunburst"; title: string; yLabel: string; fmt: Fmt; tone: string; nodes: TNode[]; depth: number }
   | { kind: "calendar"; title: string; yLabel: string; fmt: Fmt; tone: string; days: Day[]; cols: number; week: "mon" | "sun"; lo: number; hi: number; months: { label: string; col: number; ym: string }[]; from: string; to: string };
 /** an error or a warning: the top-level key of the chart it is about (the line it names), and what to do */
 export interface Issue { key: string; msg: string }
-export interface Computed { errors: Issue[]; warnings: Issue[]; view?: View; stepTitle?: string }
+/** legend: the writer's `legend:` words (and a step's `hidden:`); annOn: `annotations-on` (B25, core/chart-layers.ts) */
+export interface Computed { errors: Issue[]; warnings: Issue[]; view?: View; stepTitle?: string; legend?: LegendWord; annOn?: boolean; /** the annotations read for this step (ann.ts) */ anns?: ChartAnn[] }
 interface Ctx extends Computed { b: Budget; caps: Caps }
 const err = (c: Ctx, key: string, msg: string) => { c.errors.push({ key, msg }); };
+/** S19: the names of `legend.hidden` against the legend's own items: a histogram's series, a funnel's stages, a tree's top groups, a waterfall's Rise / Fall / Total.
+ *  A box plot, violin and calendar have no legend: nothing to hide. A name that is no item hides nothing, so it is an error (it names the nearest item). */
+function hiddenWhere(v: View, hidden: string[], where: string): string[] {
+  switch (v.kind) {
+    case "histogram": return hiddenProblems(hidden, v.series.map((s) => s.name), where);
+    case "funnel": return hiddenProblems(hidden, v.stages.map((s) => s.name), where);
+    case "treemap": case "sunburst": return hiddenProblems(hidden, v.nodes.filter((n) => n.depth === 1).map((n) => n.name), where);
+    case "waterfall": return hiddenProblems(hidden, ["Rise", "Fall", "Total"], where, ["up", "increase", "down", "decrease"]);
+    default: return [`${where} does not apply to a ${v.kind} (it has no legend: nothing to hide); remove it`];
+  }
+}
 
 // ---------------------------------------------------------------- reading
 function readFmt(axis: any, name: string, c: Ctx): Fmt {
@@ -215,6 +234,8 @@ function funnel(d: any, c: Ctx): View | undefined {
   const cap = c.caps;
   const fmt = readFmt(d.y, "y", c);
   const tone = readTone(d, c, "acc");
+  let style: FunnelStyle = "bars";
+  if (d.style !== undefined) { if (FUNNEL_STYLES.includes(d.style)) style = d.style; else err(c, "style", `style must be ${FUNNEL_STYLES.join(" or ")} (got ${JSON.stringify(d.style).slice(0, 30)}); bars is the default, funnel draws centred bars as one funnel`); }
   if (!Array.isArray(d.data) || d.data.length < 2) { err(c, "data", `a funnel needs data: a list of at least 2 stages, each [name, count] or { name, value }`); return; }
   if (d.data.length > cap.stages) { err(c, "data", `at most ${cap.stages} stages (this funnel has ${d.data.length}); merge some`); return; }
   c.b.charge(d.data.length, d.data.length);
@@ -230,7 +251,7 @@ function funnel(d: any, c: Ctx): View | undefined {
   }
   if (raw[0].value <= 0) { err(c, "data", `the first stage "${raw[0].name}" must be above 0: the other stages are shown as shares of it`); return; }
   raw.forEach((s, i) => { if (i && s.value > raw[i - 1].value) c.warnings.push({ key: "data", msg: `stage "${s.name}" (${s.value}) is larger than "${raw[i - 1].name}" (${raw[i - 1].value}); a funnel's stages usually fall` }); });
-  return { kind: "funnel", title: String(d.title ?? ""), yLabel: axisLabel(d.y, "Count"), fmt, tone, stages: raw.map((s, i) => ({ ...s, ofFirst: s.value / raw[0].value, ofPrev: i ? (raw[i - 1].value ? s.value / raw[i - 1].value : null) : null })) };
+  return { kind: "funnel", title: String(d.title ?? ""), yLabel: axisLabel(d.y, "Count"), fmt, tone, style, stages: raw.map((s, i) => ({ ...s, ofFirst: s.value / raw[0].value, ofPrev: i ? (raw[i - 1].value ? s.value / raw[i - 1].value : null) : null })) };
 }
 
 // ---------------------------------------------------------------- waterfall
@@ -429,10 +450,14 @@ export function compute(d: any, b: Budget, caps: Caps): { errors: Issue[]; warni
     const ctx: Ctx = { b, caps, errors: [], warnings: [], stepTitle: typeof raw[k]?.title === "string" ? raw[k].title : undefined };
     const spec = specAt(d, k, ctx);
     if (!ctx.errors.length) {
-      if (k > 0) for (const key of Object.keys(spec)) if (!KEYS[d.kind].includes(key)) err(ctx, "steps", `a ${d.kind} has no ${key} to change in a step`);
+      { const le: string[] = []; if (spec.legend !== undefined || spec.hidden !== undefined) ctx.legend = readLegend(spec.legend, spec.hidden, le); for (const m of le) err(ctx, "legend", m); }
+      if (spec["annotations-on"] !== undefined) { if (typeof spec["annotations-on"] !== "boolean") err(ctx, "annotations-on", `annotations-on must be true or false`); else ctx.annOn = spec["annotations-on"]; }
+      if (k > 0) for (const key of Object.keys(spec)) if (key !== "hidden" && !KEYS[d.kind].includes(key)) err(ctx, "steps", `a ${d.kind} has no ${key} to change in a step`);
       if (!ctx.errors.length) ctx.view = BUILD[d.kind](spec, ctx);
+      if (ctx.view && ctx.legend?.hidden.length) { const w = hiddenWhere(ctx.view, ctx.legend.hidden, k > 0 && raw[k]?.hidden !== undefined ? "hidden" : "legend.hidden"); for (const m of w) err(ctx, "legend", m); }
+      if (ctx.view && spec.annotations !== undefined) { const r = kindAnns(spec, ctx.view); for (const m of r.errors) err(ctx, "annotations", m); for (const m of r.warnings) ctx.warnings.push({ key: "annotations", msg: m }); ctx.anns = r.anns; }
     }
-    steps.push({ errors: ctx.errors, warnings: ctx.warnings, view: ctx.view, stepTitle: ctx.stepTitle });
+    steps.push({ errors: ctx.errors, warnings: ctx.warnings, view: ctx.view, stepTitle: ctx.stepTitle, legend: ctx.legend, annOn: ctx.annOn, anns: ctx.anns });
     for (const e of ctx.errors) {
       const msg = n > 1 ? `step ${k + 1}: ${e.msg}` : e.msg;
       if (!errors.some((x) => x.msg === msg) && !(k > 0 && steps[0].errors.some((x) => x.msg === e.msg))) errors.push({ key: k > 0 ? "steps" : e.key, msg });
@@ -440,6 +465,8 @@ export function compute(d: any, b: Budget, caps: Caps): { errors: Issue[]; warni
     if (k === 0) warnings.push(...ctx.warnings);
     if (ctx.errors.length) break;
   }
+  // a funnel with notes in any step keeps the same room in every step (the bars do not change width from step to step)
+  if (steps.some((st) => st.anns?.length)) for (const st of steps) if (st.view?.kind === "funnel") st.view = { ...st.view, noted: true };
   return { errors, warnings, steps };
 }
 
@@ -484,7 +511,10 @@ export function llmText(kind: string, title: string, steps: Computed[]): string 
   const out: string[] = [`Chart (${kind})${title ? `: ${title}` : ""}`, ""];
   steps.forEach((s, k) => {
     if (steps.length > 1) out.push(`Step ${k + 1}: ${s.stepTitle ?? ""}`.trimEnd(), "");
+    if (k === 0 && s.legend?.hidden.length) out.push(`The legend starts with these hidden (they are in the table): ${s.legend.hidden.join(", ")}.`, "");
+    else if (k > 0 && JSON.stringify(s.legend?.hidden ?? []) !== JSON.stringify(steps[k - 1].legend?.hidden ?? [])) out.push(s.legend?.hidden.length ? `Hidden in the legend: ${s.legend.hidden.join(", ")}.` : "Nothing is hidden in the legend.", "");
     out.push(viewText(s.view!));
+    if (s.anns?.length && (k === 0 || JSON.stringify(s.anns) !== JSON.stringify(steps[k - 1].anns))) out.push("", "Annotations:", ...annLines(s.anns));
     if (k < steps.length - 1) out.push("");
   });
   return out.join("\n");

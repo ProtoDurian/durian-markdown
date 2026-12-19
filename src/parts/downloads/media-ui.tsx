@@ -9,8 +9,8 @@ import { useDh } from "../../react/context";
 export const STR = {
   play: "Play", pause: "Pause", back: "Back", forward: "Forward", seconds: "seconds", mute: "Mute", unmute: "Unmute", volume: "Volume", speed: "Speed", captions: "Captions", captionsOff: "Off", pip: "Picture in picture",
   fullscreen: "Full screen", exitFullscreen: "Exit full screen", download: "Download", transcript: "Transcript", search: "Search the transcript", noMatch: "No line has that word", chapters: "Chapters", markers: "Markers",
-  seek: "Seek", of: "of", loadFail: "This file could not be loaded", ready: "Ready: press play", loading: "Loading", close: "Close", next: "Next", prev: "Previous", zoomIn: "Zoom in", zoomOut: "Zoom out", fitWidth: "Fit width", fitPage: "Fit page", zoomReset: "Reset zoom",
-  page: "Page", pages: "pages", outline: "Outline", findInPdf: "Find in the document", copy: "Copy", copied: "Copied", pause2: "Pause animation", replay: "Replay", frame: "Frame", stillFrame: "Still frame (reduced motion)",
+  seek: "Seek", of: "of", loadFail: "This file could not be loaded", ready: "Ready: press play", loading: "Loading", close: "Close", next: "Next", prev: "Previous", zoomIn: "Zoom in", zoomOut: "Zoom out", fitWidth: "Fit width", fitPage: "Fit page", zoomReset: "Fit to screen", fit: "Fit",
+  page: "Page", pages: "pages", outline: "Outline", findInPdf: "Find in the document", copy: "Copy", copied: "Copied", pause2: "Pause animation", replay: "Replay", replayHint: "Play it again from the start", frame: "Frame", stillFrame: "Still frame (reduced motion)",
   image: "Image", images: "images", gallery: "Gallery", checksum: "Checksum", verify: "Check it with", tooBig: "too large", lines: "lines", of2: "of", clipHint: "Plays while in view", expand: "Show", collapse: "Hide", addressRefused: "This address is not allowed here",
 };
 
@@ -38,6 +38,7 @@ const PATHS: Record<string, React.ReactNode> = {
   list: <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />,
   copy: <><rect x="8" y="8" width="11" height="12" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />,
+  restart: <><path d="M5.5 5v14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M10 6.2v11.6a.9.9 0 0 0 1.4.75l8.2-5.8a.9.9 0 0 0 0-1.5l-8.2-5.8A.9.9 0 0 0 10 6.2z" fill="currentColor" /></>,
   replay: <path d="M5 11a7 7 0 1 1 2 5M5 5v6h6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />,
   flag: <path d="M7 3.5v17M7 4.5h10l-2.2 3.4L17 11.3H7" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />,
   fitw: <path d="M4 12h16M4 8v8M20 8v8M8 9.5L4 12l4 2.5M16 9.5l4 2.5-4 2.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,

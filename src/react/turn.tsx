@@ -4,7 +4,10 @@
 //   1. the parts on screen (and just below it), one per task, so the page paints between them;
 //   2. the part the reader scrolls to jumps the queue;
 //   3. then the rest, in page order, still one per task;
-//   4. a part the reader touches, clicks, focuses or types in works at once (React replays the event once it is live).
+//   4. a part the reader touches, clicks, focuses or types in works at once (React replays the event once it is live);
+//   5. pass 21d: while the reader is working the page (a wheel, a finger on the glass, a drag, a key, a scroll), the parts
+//      off screen wait until 400 ms after the last of it: hydrating one is a long task (an animation lays out its scene),
+//      and it made a map's zoom or pinch stutter while the rest of the page was still waking up. On-screen parts still go.
 // How: each heavy part sits in a Suspense boundary that waits for its turn while the page hydrates. The server HTML of a
 // waiting part stays as it is (React keeps it), so nothing flashes. Only hydrateDocument() turns this on; a page
 // rendered on the server, rendered in the browser only, or hydrated by the host's own hydrateRoot is not delayed.
@@ -24,6 +27,9 @@ export class HydrationOrder {
   private io: IntersectionObserver | null = null;
   private pumpTimer: ReturnType<typeof setTimeout> | null = null;
   private off: (() => void)[] = [];
+  /** the reader was working the page until this time (performance.now()); parts off screen wait until it has passed */
+  private activeUntil = 0;
+  static QUIET_MS = 400;
 
   /** the entry for one part (made when its Suspense boundary first renders) */
   entry(key: string): Entry {
@@ -69,6 +75,11 @@ export class HydrationOrder {
     if (this.busy || this.finished) return;
     const e = this.next();
     if (!e) { if (this.entries.size) this.finished = true; return; }
+    const now = performance.now();
+    if (now < this.activeUntil && !this.near(e)) {
+      if (this.pumpTimer == null) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, this.activeUntil - now + 16);
+      return;
+    }
     this.busy = true;
     this.current = e;
     this.release(e);
@@ -109,6 +120,12 @@ export class HydrationOrder {
       root.addEventListener(type, now, { capture: true, passive: true });
       this.off.push(() => root.removeEventListener(type, now, { capture: true } as EventListenerOptions));
     }
+    // the reader is working the page: a mouse moving with no button down is not (it would hold the queue for anyone reading with a hand on the mouse)
+    const active = (ev: Event) => { if (ev.type === "pointermove" && !(ev as PointerEvent).buttons) return; this.activeUntil = performance.now() + HydrationOrder.QUIET_MS; };
+    for (const type of ["wheel", "touchstart", "touchmove", "pointerdown", "pointermove", "keydown", "scroll"]) {
+      root.addEventListener(type, active, { capture: true, passive: true });
+      this.off.push(() => root.removeEventListener(type, active, { capture: true } as EventListenerOptions));
+    }
   }
   /** stop watching; every part waiting is let go at once */
   stop() {
@@ -124,18 +141,19 @@ export class HydrationOrder {
 export const TurnContext = createContext<HydrationOrder | null>(null);
 
 // the part itself: throws a promise until its turn comes (only while the page hydrates)
-function Wait({ id, order, children }: { id: string; order: HydrationOrder | null; children: React.ReactNode }) {
+function Wait({ id, order, mark, children }: { id: string; order: HydrationOrder | null; mark: React.RefObject<HTMLSpanElement>; children: React.ReactNode }) {
   if (order) {
     const e = order.entry(id);
     if (!e.released) throw e.promise;
   }
-  useEffect(() => { order?.drawn(id); }, [order, id]);
+  useEffect(() => { order?.drawn(id); mark.current?.removeAttribute("data-wait"); }, [order, id, mark]);
   return <>{children}</>;
 }
 
 /**
  * Puts a part into the hydration queue (hydrateDocument). Everywhere else it draws the part at once. The marker is a
- * block with no height at the top of the part, so the queue can tell where on the page the part is.
+ * block with no height at the top of the part, so the queue can tell where on the page the part is. Its data-wait
+ * also keeps table decoration off dehydrated server HTML when a host hydrates without the queue.
  */
 export function Turn({ children }: { children: React.ReactNode }) {
   const order = useContext(TurnContext), dh = useContext(DhContext);
@@ -148,8 +166,8 @@ export function Turn({ children }: { children: React.ReactNode }) {
   }, [order, id]);
   return (
     <>
-      <span className="dh-turn" ref={ref} aria-hidden="true" />
-      <Suspense fallback={null}><Wait id={id} order={order}>{children}</Wait></Suspense>
+      <span className="dh-turn" ref={ref} aria-hidden="true" data-wait="" />
+      <Suspense fallback={null}><Wait id={id} order={order} mark={ref}>{children}</Wait></Suspense>
     </>
   );
 }

@@ -1,8 +1,9 @@
+import { SelectorRow } from "../kit/selector";
 // The gantt part's view (format version 11): our own SVG and date code. Bars in the section's colour, progress as a
 // darker fill, done bars faint with a tick, milestones as diamonds, `after` as thin right-angle arrows, a `today` line,
 // steps (progress, done, move), the one popover on every bar, and Day, Week and Month buttons. On a phone the task
 // names sit above their bars and the time scale scrolls sideways inside the part's own box. Static draws one step whole.
-import React, { useId, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, stepKeys, useSteps, usePopover } from "../kit/view";
 import { familyOf, textW } from "../kit/text";
@@ -10,6 +11,7 @@ import type { PartViewProps } from "../types";
 import { scheduleGantt, spanText, type GanttSpec, type Sched } from "./part";
 import { GANTT, layoutGantt, xOf, type Scale } from "./layout";
 import { DAY, tickLabel } from "./time";
+import { BAR_HALF, cutLine, planGantt } from "./route";
 
 /** the part's own words (the renderer's shared words come from `ui`) */
 const W = {
@@ -29,7 +31,6 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
   const [scale, setScale] = useState<Scale | null>(null);
   const nSteps = spec.steps.length, st = useSteps(nSteps, stp, spec.steps), step = st.i;
   const pop = usePopover(host, ui.close);
-  const arrow = `gtarrow${useId().split(":").join("")}`;
   // the stage's width less the part's own border and padding (12 px each side on a phone, 16 px otherwise)
   const room = Math.max(240, (stage.width || FIRST_WIDTH) - (stage.width && stage.width < 600 ? 26 : 34));
   const failed = spec.errors.length > 0 || !spec.tasks.length;
@@ -59,13 +60,17 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
     return { title: s.label, meta: s.milestone ? `${W.milestone} · ${x.start}` : `${x.start} → ${x.end}${x.whole ? ` · ${dayLen(s)} ${dayLen(s) === 1 ? "day" : "days"}` : ""}`, text: lines.filter(Boolean).join(" · ") };
   };
   const todayAt = spec.today !== undefined && spec.today >= L.min && spec.today <= L.max ? X(spec.today) : null;
+  // the arrows (a side entry where the bar starts clear of what it waits for, else a drop onto the bar), and where a phone's names go so no
+  // line crosses one (pass 20: no word on a line)
+  const plan = planGantt(L, sched, todayAt, (label) => textW(label, 12), (s, wd) => (!phone && wd > 90 && Math.round(s.progress) > 0 && !s.done ? Math.ceil(textW(`${Math.round(s.progress)}%`, 12) * 1.08) : 0));
+  const grid = (x: number, cls: string) => cutLine(x, GANTT.head - 6, L.totalH, plan.gaps).map(([y1, y2], q) => <line key={q} x1={x} x2={x} y1={y1} y2={y2} className={cls} />);
   return (
     <div className={cx("gantt dh-pop-host", phone && "is-phone")} ref={host} data-dh-static={st.sx.on || undefined} data-dh-motion={stage.motion === "off" ? "off" : undefined} tabIndex={nSteps > 1 ? 0 : undefined} onKeyDown={stepKeys(st, nSteps)}>
       {spec.title && <div className="gantt-title">{spec.title}</div>}
       {!st.sx.on && (
-        <div className="gantt-bar" data-dh-slot="scale-buttons" role="group" aria-label={W.scale}>
+        <SelectorRow className="gantt-bar" data-dh-slot="scale-buttons" role="group" aria-label={W.scale}>
           {SCALE_LIST.map((s) => <button key={s} type="button" className="btn btn-s" aria-pressed={L.scale === s} onClick={() => setScale(s)}>{W[s]}</button>)}
-        </div>
+        </SelectorRow>
       )}
       <div className="gantt-body" style={{ minHeight: (st.sx.on ? L.totalH : bodyHeight) + 1 }}>
         {!phone && (
@@ -75,13 +80,12 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
         )}
         <div className="gantt-scroll">
           <svg width={L.svgW} height={L.totalH} viewBox={`0 0 ${L.svgW} ${L.totalH}`} role="group" aria-label={spec.title || "Gantt"}>
-            <defs><marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L7,4 L0,7 Z" className="gt-arrowhead" /></marker></defs>
             <g data-dh-slot="scale" className="gt-scale">
               {L.weekends.map((t) => <rect key={t} x={X(t)} y={GANTT.head} width={L.ppd} height={L.totalH - GANTT.head} className="gt-weekend" />)}
               {L.scale === "month" ? <>
-                {L.weeks.map((w) => <g key={`w${w.t}`}><line x1={X(w.t)} x2={X(w.t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid gt-minor" />{w.label && <text x={X(w.t) + 4} y={GANTT.head - 12} className="gt-tick gt-minor-t">{w.label}</text>}</g>)}
-                {L.months.map((m, k) => <g key={m.t}>{k > 0 && <line x1={X(m.t)} x2={X(m.t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid" />}{m.label && <text x={X(m.t) + 4} y={GANTT.head - 12} className="gt-tick">{m.label}</text>}</g>)}
-              </> : L.ticks.t.map((t, k) => <g key={t}><line x1={X(t)} x2={X(t)} y1={GANTT.head - 6} y2={L.totalH} className="gt-grid" /><text x={X(t) + 4} y={GANTT.head - 12} className="gt-tick">{tickLabel(t, L.labelUnit, tz, k === 0)}</text></g>)}
+                {L.weeks.map((w) => <g key={`w${w.t}`}>{grid(X(w.t), "gt-grid gt-minor")}{w.label && <text x={X(w.t) + 4} y={GANTT.head - 12} className="gt-tick gt-minor-t">{w.label}</text>}</g>)}
+                {L.months.map((m, k) => <g key={m.t}>{k > 0 && grid(X(m.t), "gt-grid")}{m.label && <text x={X(m.t) + 4} y={GANTT.head - 12} className="gt-tick">{m.label}</text>}</g>)}
+              </> : L.ticks.t.map((t, k) => <g key={t}>{grid(X(t), "gt-grid")}<text x={X(t) + 4} y={GANTT.head - 12} className="gt-tick">{tickLabel(t, L.labelUnit, tz, k === 0)}</text></g>)}
             </g>
             {L.rows.map((r, k) => r.kind === "section" && (
               <g key={`s${k}`} data-dh-slot="section"><rect x={0} y={r.y} width={L.svgW} height={GANTT.section} className="gt-sec-bg" />{phone && <text x={8} y={r.y + GANTT.section / 2} dominantBaseline="central" className="gt-sec-text">{r.name}</text>}</g>
@@ -90,12 +94,7 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
               <g data-dh-slot="today" className="gt-today"><line x1={todayAt} x2={todayAt} y1={GANTT.head - 4} y2={L.totalH} /><text x={todayAt + 4} y={GANTT.head + 12} className="gt-today-label">{W.today}</text></g>
             )}
             <g data-dh-slot="dependency" className="gt-deps">
-              {sched.flatMap((s) => s.after.map((a) => {
-                const p = byId.get(a);
-                if (!p) return null;
-                const x1 = X(p.end), x2 = X(s.start), y1 = rowOf.get(p.id)!, y2 = rowOf.get(s.id)!, mx = Math.max(x1 + 6, Math.min(x2 - 6, x1 + 10));
-                return <path key={`${a}>${s.id}`} d={`M${x1},${y1}H${mx}V${y2}H${x2 - 1}`} className="gt-dep" markerEnd={`url(#${arrow})`} />;
-              }))}
+              {plan.deps.map((d) => <g key={d.key}><path d={d.line.d} className="gt-dep" /><path d={d.line.head} className="gt-arrowhead" /></g>)}
             </g>
             {L.rows.map((r) => {
               if (r.kind !== "task") return null;
@@ -104,14 +103,12 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
               return (
                 <g key={s.id} className={cx("gt-task", s.done && "is-done", s.critical && "is-critical", s.milestone && "is-milestone")} data-dh-slot="task" style={{ transform: `translate(${x}px, 0)` }}
                   role="button" tabIndex={0} aria-label={`${d.title}: ${d.meta}${d.text ? `. ${d.text}` : ""}`} {...pop.bind(`t${s.id}`, d)}>
-                  {phone && (x + Math.max(4 - x, 0) + textW(s.label, 12) + 4 > L.svgW
-                    ? <text x={L.svgW - 4 - x} y={r.y + 14} textAnchor="end" className="gt-name">{s.label}</text> // a name near the right edge ends at the edge, whole (it was cut there)
-                    : <text x={Math.max(4 - x, 0)} y={r.y + 14} className="gt-name">{s.label}</text>)}
+                  {phone && (() => { const slot = plan.names.get(s.id); return slot ? <text x={slot.x - x} y={r.y + 12} textAnchor={slot.anchor} className="gt-name">{s.label}</text> : null; })()}
                   {s.milestone ? (
                     <path data-dh-slot="milestone" d={`M0,${cy - 10}L10,${cy}L0,${cy + 10}L-10,${cy}Z`} fill={colBase(c)} className="gt-diamond" />
                   ) : (
                     <>
-                      <rect data-dh-slot="bar" x={0} y={cy - GANTT.bar / 2} width={wd} height={GANTT.bar} rx={5} fill={colBase(c)} className="gt-barrect" style={{ width: wd }} />
+                      <rect data-dh-slot="bar" x={0} y={cy - BAR_HALF} width={wd} height={GANTT.bar} rx={5} fill={colBase(c)} className="gt-barrect" style={{ width: wd }} />
                       {s.progress > 0 && <rect data-dh-slot="progress" x={0} y={cy - GANTT.bar / 2} width={(wd * Math.min(100, s.progress)) / 100} height={GANTT.bar} rx={5} className="gt-prog" style={{ width: (wd * Math.min(100, s.progress)) / 100 }} fill={colInk(c)} />}
                       {s.done && <path d={`M${Math.max(6, wd - 18)},${cy}l4,4l8,-8`} className="gt-tick-done" fill="none" />}
                     </>

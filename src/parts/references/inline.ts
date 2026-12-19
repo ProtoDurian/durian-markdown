@@ -1,6 +1,6 @@
 // Citation marks in the text (format version 11): `[@key]`, `[@key, p. 12]`, `[@a; @b]`. An inline part (parts/inline.ts): it reads the
 // plain text of a paragraph, a list item, a quote, a callout or a table cell, never code, a link or a heading. The marks are
-// drawn from the page's ```references block (part.ts, the same folder): `(Smith & Lee, 2020)` in apa and chicago, `[1]` in ieee.
+// drawn from the page's ```references block (part.ts, the same folder): `[1]` by default (numbered in order of first cite), `(Smith & Lee, 2020)` in apa and chicago.
 // A mark opens a card with the entry; a mark whose key is not in the list stays as written, with a problem that names the nearest key.
 import { defineInline } from "../inline";
 import { capsOf, citeGroups, citeLabel, formatRef, parseRefs, plainRef, refDoc, refLink, type Ref, type RefDoc, type Seg, type Style } from "./format";
@@ -36,7 +36,7 @@ export default defineInline<CiteState, CiteMark>({
       if (doc.cites > caps.cites) issues.push({ line: b.line, message: `more than ${caps.cites} cites on the page; the rest are left as written` });
       return { style: r.style, doc, byId, idPrefix: page.idPrefix, seen: {}, total: 0, cap: caps.cites, cards: new Map(), issues };
     }
-    return { style: "apa", doc, byId, idPrefix: page.idPrefix, seen: {}, total: 0, cap: caps.cites, cards: new Map(), issues };
+    return { style: "ieee", doc, byId, idPrefix: page.idPrefix, seen: {}, total: 0, cap: caps.cites, cards: new Map(), issues };
   },
   scan(text, st, budget) {
     const hits: { from: number; to: number; data: CiteMark; problem?: string; level?: "error" | "warn" }[] = [];

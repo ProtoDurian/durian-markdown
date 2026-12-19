@@ -119,3 +119,41 @@ describe("flame: orient= and phone=", () => {
   expect(parse(fence(F, "orient=down phone=across")).llm).toContain("Laid out down on desktop, across on phones.");
  });
 });
+
+test("a frame's word is clear of the frame's edges: 5 px in, and the 12 px mono letters (7.2 wide) end 5 px before the far edge (pass 20)", async () => {
+ const React = await import("react");
+ const { renderToStaticMarkup } = await import("react-dom/server");
+ const { Flame } = await import("./view"); const { UI } = await import("../../ui/ui");
+ // frames of every width from 30 px to 80 px on a 240 px axis: a word of 3 to 9 letters
+ const words = ["parse", "read", "scan", "emit", "write", "decode"];
+ const body = ["0 360 root", ...Array.from({ length: 12 }, (_, k) => `  ${k * 30} ${k * 30 + 24 + (k % 4) * 2} ${words[k % 6]}${k}`)].join("\n");
+ let seen = 0;
+ for (const width of [240, 320, 390, 412, 600, 760]) {
+  const stage = { width, theme: "light" as const, motion: "off" as const, report: () => {} };
+  const html = renderToStaticMarkup(React.createElement(Flame, { spec: fl(body), error: null, ui: UI.en, stage }));
+  for (const m of html.matchAll(/<rect width="([\d.]+)"[^>]*><\/rect><text[^>]*data-dh-slot="frame-label"[^>]*>([^<]*)<\/text>/g)) {
+   const w = Number(m[1]), text = m[2].replace(/&[a-z]+;/g, "x");
+   seen++;
+   expect(5 + text.length * 7.2 + 5, `"${text}" in a frame ${w} wide at ${width}`).toBeLessThanOrEqual(w + 0.001);
+  }
+ }
+ expect(seen).toBeGreaterThan(15);
+});
+
+test("a column's rotated word moves with its frame's width by the same transition, so it never sits at the edge while the frame grows (pass 20)", async () => {
+ const React = await import("react");
+ const { renderToStaticMarkup } = await import("react-dom/server");
+ const { Flame } = await import("./view"); const { UI } = await import("../../ui/ui");
+ const stage = { width: 360, theme: "light" as const, motion: "off" as const, report: () => {} };
+ const html = renderToStaticMarkup(React.createElement(Flame, { spec: fl(C, { orient: "down" }), error: null, ui: UI.en, stage }));
+ const turned = [...html.matchAll(/<text[^>]*class="fl-label is-turned"[^>]*>/g)].map((m) => m[0]);
+ expect(turned.length).toBeGreaterThan(0);
+ // the word's place is a CSS transform (it can ease with the frame's width), not an attribute (it cannot)
+ for (const t of turned) { expect(t).toContain('style="transform:translate('); expect(t).not.toContain(' transform="'); }
+ const css = readFileSync(join(import.meta.dir, "style.css"), "utf8");
+ expect(css).toMatch(/\.fl-label\.is-turned\s*\{[^}]*transition:\s*transform/);
+ // nothing eases until the first layout has settled (the wide layout the page writes, then the phone's column one): the frames used to slide
+ expect(html).not.toContain("is-armed");
+ for (const sel of [".fl-frame", ".fl-rect", ".fl-label.is-turned"]) expect(css, sel).toMatch(new RegExp("\\.is-armed " + sel.replace(/\./g, "\\.") + "\\s*\\{[^}]*transition:"));
+ expect(css).not.toMatch(/(^|\n)\.fl-(frame|rect)\s*\{[^}]*transition:/);
+});

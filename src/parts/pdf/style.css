@@ -6,6 +6,15 @@
   --pdf-radius: var(--r-l);
   --pdf-page-bg: white;
   --pdf-gap: var(--s-3);
+  /* the form fields and notes sit on the PDF's own white paper (colour-scheme light), so they keep paper colours in dark mode too */
+  --pdf-paper: white;
+  --pdf-ink: black;
+  --pdf-focus: rgb(10 88 255);
+  --pdf-tick: rgb(10 42 128);
+  --pdf-note-ink: rgb(20 20 90);
+  --pdf-note-focus: rgb(255 251 224);
+  --pdf-danger: rgb(179 38 30);
+  --pdf-acc: rgb(51 88 212);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --pdf-page-bg: white; }
@@ -15,6 +24,8 @@
 .pv { container-type: inline-size; border: 1px solid var(--part-border, var(--line)); border-radius: var(--pdf-radius); background: var(--pdf-bg); overflow: hidden; box-shadow: var(--part-shadow, var(--shadow-sm)); position: relative; }
 .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .pv-bar .m-ctl { background: transparent; } .pv-bar .m-ctl:hover:not(:disabled) { background: var(--surface-3); } .pv-bar .m-ctl[aria-pressed="true"], .pv-bar .m-ctl[aria-expanded="true"] { background: var(--acc-soft); }
+.pv-fit { gap: 4px; }
+.pv-fit[data-dh-selector] > .m-ctl, .pv-tools[data-dh-selector] .pv-dot { height: 32px; }
 .pv-pn { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pv-pn input { width: 52px; height: 32px; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; -moz-appearance: textfield; appearance: textfield; }
 .pv-pn input::-webkit-outer-spin-button, .pv-pn input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -27,14 +38,17 @@
 .pv-outline button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px; border: 0; border-radius: var(--r-s); background: none; text-align: left; font-size: 13.5px; cursor: pointer; line-height: 1.3; }
 .pv-outline button:hover { background: var(--surface-2); } .pv-outline button[aria-current="true"] { background: var(--acc-soft); color: var(--acc-ink); font-weight: 600; }
 .pv-outline i { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pv-pages { flex: 1; min-width: 0; overflow: auto; padding: var(--pdf-gap); background: var(--surface-3); display: flex; flex-direction: column; align-items: safe center; gap: var(--pdf-gap); touch-action: pan-y; overscroll-behavior: contain; }
-.pv[data-wide="1"] .pv-pages { touch-action: auto; }
+/* The pages scroll in .pv-pages; .pv-sheet holds them. A pinch or Ctrl+wheel scales the sheet with a CSS transform while it goes on.
+   touch-action never allows the browser's own pinch (the viewer zooms the pages itself); a page wider than the box pans both ways. */
+.pv-pages { flex: 1; min-width: 0; overflow: auto; background: var(--surface-3); display: flex; flex-direction: column; touch-action: pan-y; overscroll-behavior: contain; }
+.pv[data-wide="1"] .pv-pages { touch-action: pan-x pan-y; }
+.pv-sheet { flex: 1 0 auto; display: flex; flex-direction: column; align-items: safe center; gap: var(--pdf-gap); padding: var(--pdf-gap); box-sizing: border-box; width: max-content; min-width: 100%; }
 .pv-load { margin: auto; font-size: 14px; color: var(--muted); }
 .pv-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pv-error .m-ctl { min-height: 44px; }
 .pv-page { position: relative; flex: none; background: var(--pdf-page-bg); box-shadow: 0 2px 14px rgba(0,8,28,.22); color-scheme: only light; }
-.pv-page canvas { display: block; }
-.textLayer { position: absolute; left: 0; top: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; letter-spacing: normal; word-spacing: normal; transform-origin: 0 0; forced-color-adjust: none; z-index: 0; }
+.pv-page canvas { display: block; width: 100%; height: 100%; }   /* a picture that is not yet redrawn after a zoom is stretched to the new size */
+.textLayer { --scale-round-x: 1px; --scale-round-y: 1px; position: absolute; left: 0; top: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; letter-spacing: normal; word-spacing: normal; transform-origin: 0 0; forced-color-adjust: none; z-index: 0; }
 .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0 0; }
 /* pdf.js sets --total-scale-factor on the layer and --font-height, --scale-x and --rotate on each word (the minimum font size is 1, so it drops out) */
 .textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; font-size: calc(var(--total-scale-factor, 1) * var(--font-height, 0)); transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)); }
@@ -47,3 +61,42 @@
   .pv-outline { position: absolute; z-index: 5; left: 0; top: 0; bottom: 0; width: min(82%, 300px); box-shadow: var(--shadow-lg); }
   .pv-bar { gap: 2px; padding: 4px; } .pv-bar .m-ctl { padding: 0 6px; }
 }
+
+/* ---- 0.11.0: marks, notes, the form layer, the edit row. The form rules follow pdf.js's own pdf_viewer.css (Apache-2.0), without its data: images. */
+.pv-marks { position: absolute; inset: 0; pointer-events: none; }
+.pv-marks i { position: absolute; opacity: .45; mix-blend-mode: multiply; border-radius: 2px; }
+.annotationLayer { --scale-round-x: 1px; --scale-round-y: 1px; position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; transform-origin: 0 0; color-scheme: only light; }
+.annotationLayer section { position: absolute; text-align: initial; pointer-events: auto; box-sizing: border-box; transform-origin: 0 0; }
+.annotationLayer :is(.textWidgetAnnotation :is(input, textarea), .choiceWidgetAnnotation select, .buttonWidgetAnnotation:is(.checkBox, .radioButton) input) { background: rgba(0, 54, 255, .13); border: 2px solid transparent; box-sizing: border-box; font: calc(9px * var(--total-scale-factor)) sans-serif; height: 100%; margin: 0; vertical-align: top; width: 100%; color: var(--pdf-ink); }
+.annotationLayer .textWidgetAnnotation textarea { resize: none; }
+.annotationLayer :is(.textWidgetAnnotation :is(input, textarea), .choiceWidgetAnnotation select, .buttonWidgetAnnotation:is(.checkBox, .radioButton) input):hover { border-color: var(--pdf-ink); border-radius: 2px; }
+.annotationLayer :is(.textWidgetAnnotation :is(input, textarea), .choiceWidgetAnnotation select):focus { background: var(--pdf-paper); border-color: var(--pdf-focus); border-radius: 2px; outline: 1px solid var(--pdf-paper); }
+.annotationLayer :is(.textWidgetAnnotation :is(input, textarea), .choiceWidgetAnnotation select, .buttonWidgetAnnotation:is(.checkBox, .radioButton) input)[disabled] { background: none; cursor: not-allowed; }
+.annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input { appearance: none; -webkit-appearance: none; cursor: pointer; }
+.annotationLayer .buttonWidgetAnnotation.radioButton input { border-radius: 50%; }
+.annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input:focus-visible { border-color: var(--pdf-focus); outline: 1px solid var(--pdf-paper); background-color: var(--pdf-paper); }
+.annotationLayer .buttonWidgetAnnotation.checkBox input:checked { background: rgba(0, 54, 255, .13) linear-gradient(to bottom right, transparent 43%, var(--pdf-tick) 43% 57%, transparent 57%) no-repeat 50% 50% / 80% 80%; }
+.annotationLayer .buttonWidgetAnnotation.radioButton input:checked { background: radial-gradient(circle, var(--pdf-tick) 0 35%, rgba(0, 54, 255, .13) 38%); }
+.annotationLayer [data-canvas-name] { display: none; }
+.pv-note { position: absolute; z-index: 4; box-sizing: border-box; padding: 1px 3px; margin: 0; resize: none; overflow: hidden; font-family: Helvetica, Arial, sans-serif; color: var(--pdf-note-ink); background: rgba(255, 244, 150, .55); border: 1px dashed rgba(20, 20, 90, .45); border-radius: 3px; }
+.pv-note:focus { background: var(--pdf-note-focus); outline: 2px solid var(--pdf-focus); outline-offset: 0; }
+.pv[data-tool="note"] .pv-page { cursor: crosshair; }
+.pv-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.pv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pv-tool { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.pv-tool:hover:not(:disabled) { background: var(--surface-3); }
+.pv-tool:disabled { opacity: .45; cursor: default; }
+.pv-tool[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc, currentColor); }
+.pv-tool.pv-primary { background: var(--acc, var(--pdf-acc)); color: var(--acc-on, var(--pdf-paper)); border-color: transparent; }
+.pv-tool.pv-danger { background: var(--pdf-danger); color: var(--pdf-paper); border-color: transparent; }
+.pv-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.pv-colours { display: inline-flex; gap: 0; }
+.pv-dot { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: inline-grid; place-items: center; border-radius: 50%; }
+.pv-dot i { display: block; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); box-sizing: border-box; }
+.pv-dot[aria-checked="true"] i { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.pv-hint { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--muted); }
+.pv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.pv-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--acc, var(--pdf-acc)); color: var(--acc-on, var(--pdf-paper)); font-size: 11px; }
+.pv-pop { position: absolute; z-index: 8; min-height: 44px; transform: translate(-50%, -110%); background: var(--surface); box-shadow: var(--shadow-lg); border: 1px solid var(--line-2); white-space: nowrap; }
+@media (pointer: coarse) { .pv-bar .m-ctl { min-height: 44px; min-width: 44px; } }
+@media print { .pv-edit, .pv-pop, .pv-bar { display: none; } .pv-note { background: none; border: 0; } }

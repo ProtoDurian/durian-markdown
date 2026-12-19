@@ -126,7 +126,9 @@ text, the LLM view and the headings go out empty (a page of 195 sections sent 68
 **Hydration order, and class `js`.** `hydrateDocument()` hydrates a page's heavy parts (animation, chart, terminal, code
 walk, editor, file tree, tier list, alignment grid) in the order the reader needs them: the parts on screen (and
 just below) first, one per task so the page paints between them; the one the reader scrolls to jumps the queue; then the
-rest in page order; a part the reader touches, clicks, focuses or types in works at once. A server-rendered part keeps its
+rest in page order; a part the reader touches, clicks, focuses or types in works at once. While the reader is working the
+page (a wheel, a finger on the glass, a drag, a key, a scroll inside it), the parts off screen wait until 400 ms after the
+last of it, so a map's zoom or pinch never shares a frame with another part waking up. A server-rendered part keeps its
 HTML until its turn, so nothing flashes. It also puts the class `js` on `<html>` (the phone's first-paint rule in
 `styles.css` needs it: under 560 px an animation shows an empty stage until it has measured itself, instead of the
 server's wide drawing with words of about 6 px; without scripts the server's drawing stays). **A host with its own shell

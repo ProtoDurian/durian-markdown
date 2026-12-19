@@ -5,7 +5,7 @@ import { LogQLError, parseLogQL, runLogQL, type Entry, type LogQuery } from "./l
 
 import { LIMITS } from "./limits";
 import { DEFAULT_CAPS, type QueryCaps } from "./query";
-export const LOG_KEYS = ["id", "title", "labels", "filter", "llm", "fold", "time", "static", "wrap"];
+export const LOG_KEYS = ["id", "title", "labels", "filter", "llm", "fold", "time", "zone", "static", "wrap"];
 export const HL_COLOURS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc", "good", "warn", "bad", "muted"];
 export const LEVELS = ["debug", "info", "warn", "error"];
 const LEVEL_WORDS: Record<string, string> = { trace: "debug", debug: "debug", dbg: "debug", info: "info", notice: "info", warn: "warn", warning: "warn", error: "error", err: "error", fatal: "error", panic: "error", crit: "error", critical: "error" };
@@ -159,6 +159,7 @@ export function logLlm(spec: LogSpec, attrs: Record<string, string>, raws: strin
   const info = ["log", ...(attrs.labels ? [`labels="${attrs.labels}"`] : []), ...(attrs.filter ? [`filter=${/\s/.test(attrs.filter) ? `"${attrs.filter.replace(/"/g, '\\"')}"` : attrs.filter}`] : [])].join(" ");
   const parts: string[] = [];
   if(attrs.wrap!==undefined)parts.push(`Line wrap: ${attrs.wrap} (reader can change it).`);
+  if(attrs.time!==undefined||attrs.zone!==undefined)parts.push(`Times are shown ${attrs.time==="time"?"as time only":attrs.time==="datetime"?"as date and time":attrs.time==="relative"?"counted from the first line":"as written"}${attrs.zone&&attrs.time!=="relative"&&attrs.time!=="as-written"&&attrs.time!==undefined?` in ${attrs.zone==="local"?"the reader's zone":attrs.zone}`:""} (reader can change it). The lines below are as written.`);
   if (head.length) parts.push(`Highlights: ${head.join("; ")}.`);
   parts.push("```" + info + "\n" + out.join("\n") + "\n```");
   if (left) parts.push(`(${left} other line${left === 1 ? "" : "s"} left out; the full log is on the page)`);

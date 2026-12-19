@@ -101,7 +101,7 @@ export default function LottieView({ data: spec, static: stp }: PartViewProps<Lo
       {!err && !sx.on ? (
         <div className="m-row lt-row">
           <button type="button" className="m-play m-play-s" data-dh-slot="play" onClick={toggle} disabled={!ready} aria-label={playing ? STR.pause2 : STR.play} title={playing ? STR.pause2 : STR.play}><Icon n={playing ? "pause" : "play"} size={20} /></button>
-          <button type="button" className="m-ctl" onClick={replay} disabled={!ready} aria-label={STR.replay} title={STR.replay}><Icon n="replay" /></button>
+          <button type="button" className="m-ctl has-text lt-replay" onClick={replay} disabled={!ready} title={STR.replayHint}><Icon n="restart" size={18} /><span>{STR.replay}</span></button>
           <input ref={slider} className="lt-range" type="range" min={0} max={100} step={1} defaultValue={0} disabled={!ready} aria-label={STR.frame}
             onInput={(e) => { const a = anim.current; if (!a) return; a.pause(); userPaused.current = true; setPlaying(false); a.goToAndStop(+(e.target as HTMLInputElement).value, true); }} />
           <span ref={label} className="lt-frame" aria-hidden="true" />

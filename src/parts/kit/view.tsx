@@ -91,7 +91,10 @@ export function useRowMore(ref: React.RefObject<HTMLElement | null>, dep?: unkno
     el.addEventListener("scroll", mark, { passive: true });
     const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(mark) : null;
     ro?.observe(el); Array.from(el.children).forEach((c) => ro?.observe(c));
+    // A browser may defer offscreen layout/resize delivery. Refresh at the moment this row enters view too.
+    const io = typeof win.IntersectionObserver === "function" ? new win.IntersectionObserver(mark) : null;
+    io?.observe(el);
     win.addEventListener("resize", mark); mark();
-    return () => { el.removeEventListener("scroll", mark); ro?.disconnect(); win.removeEventListener("resize", mark); };
+    return () => { el.removeEventListener("scroll", mark); ro?.disconnect(); io?.disconnect(); win.removeEventListener("resize", mark); };
   }, [ref, dep]);
 }

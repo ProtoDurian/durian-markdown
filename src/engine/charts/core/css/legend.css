@@ -1,0 +1,12 @@
+/* B25 chart framework: legend classes. Owner: P6. Only this lane edits this file; gen.ts copies it into src/ui/chartprims.css. */
+/* the legend's buttons: a 44 px tall tap area (design 3) however small the item is drawn. The box is the drawn row; the pseudo element is part of
+   the button, so a tap in it counts. How far it reaches is set per item (--tap-up, --tap-down: marks.tsx), less where another item is. */
+.chart-marks-group { position: static; }
+.chart-mark-key::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--tap-up, 0px)); bottom: calc(-1 * var(--tap-down, 0px)); }
+/* pass 19: the legend wins over the data marks it overlaps (the strip under a one-row key), so its tap area is the full 44 px; a data mark keeps the rest of its column */
+.chart-mark-key { z-index: 4; }
+/* a hidden item: its words are struck lightly (the drawing dims it: .xy-off), the button shows no tint */
+.chart-mark-key[aria-pressed="false"] { background: transparent; }
+/* "Show all": the accent colour, so it reads as an action and not an item */
+.chart-svg .lg-all { fill: var(--acc); font-weight: 600; }
+@media (forced-colors: active) { .chart-svg .lg-all { fill: LinkText; } }

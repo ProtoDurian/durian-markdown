@@ -115,7 +115,16 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
     setPipOk(!!(document as any).pictureInPictureEnabled && !!v.requestPictureInPicture);
     return () => { for (const [n, f] of evs) v.removeEventListener(n, f); };
   }, [spec.src, spec.start]);
-  useEffect(() => { const v = vid.current; if (v) { v.playbackRate = rate; v.muted = muted; v.volume = vol; } }, [rate, muted, vol]);
+  // a speed picked before Play: v.load() (when the file arrives) puts the rate back to the element's default, so the default is set too
+  // and the rate is set again when the new load starts and when the data arrives (the same fix as the audio part's, pass 19 S20)
+  const rateRef = useRef(rate); rateRef.current = rate;
+  useEffect(() => {
+    const v = vid.current; if (!v) return;
+    const apply = () => { if (v.defaultPlaybackRate !== rateRef.current) v.defaultPlaybackRate = rateRef.current; if (v.playbackRate !== rateRef.current) v.playbackRate = rateRef.current; };
+    apply(); const ev = ["loadstart", "loadedmetadata", "play", "playing"]; ev.forEach((n) => v.addEventListener(n, apply));
+    return () => ev.forEach((n) => v.removeEventListener(n, apply));
+  }, [spec.src, sourceUrls.length]);
+  useEffect(() => { const v = vid.current; if (v) { v.defaultPlaybackRate = rate; v.playbackRate = rate; v.muted = muted; v.volume = vol; } }, [rate, muted, vol]);
   useEffect(() => {
     const f = () => { if (document.fullscreenElement === root.current) { setFull(true); } else if (!pageFull) { setFull(false); closeExpanded(); } };
     const begin = () => { nativeFull.current = true; openExpanded(); setFull(true); };
@@ -300,7 +309,7 @@ export default function VideoView({ data: spec }: PartViewProps<VideoSpec>) {
             {skip ? <button type="button" className="m-ctl vm-skip" onClick={() => seek(tref.current - skip)} aria-label={`${STR.back} ${skip} ${STR.seconds}`}><Icon n="back" /><span className="m-ctl-n">{skip}</span></button> : null}
             <span className="m-vol vm-vol" data-dh-slot="volume">
               <button type="button" className="m-ctl" onClick={() => setMuted((m) => !m)} aria-label={muted ? STR.unmute : STR.mute} aria-pressed={muted}><Icon n={muted || vol === 0 ? "mute" : "vol"} /></button>
-              <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
+              <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} style={{ "--p": muted ? 0 : vol } as React.CSSProperties} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
             </span>
             <span className="vm-time" data-dh-slot="time">{fmtTime(t)} / {fmtTime(D)}</span>
             <span className="m-grow" />

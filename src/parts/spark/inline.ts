@@ -4,7 +4,11 @@ import { defineInline } from "../inline";
 import type { Budget } from "../../core/budget";
 
 export const SPARK_COLOURS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc", "good", "warn", "bad", "muted"] as const;
-export interface Spark { values: number[]; style: "line" | "bar"; colour: string }
+/** the points a sparkline can mark (design 4): the last, the lowest and the highest value */
+export const SPARK_POINTS = ["last", "min", "max"] as const;
+export type SparkPoint = (typeof SPARK_POINTS)[number];
+/** `points`, `ref` and `band` are present only when the writer used them, so a plain sparkline's data is what 0.10.0 gave */
+export interface Spark { values: number[]; style: "line" | "bar"; colour: string; points?: SparkPoint[]; ref?: number; band?: [number, number] }
 export interface SparkState { cap: number }
 const OPEN = ":spark[";
 /** the longest number written out (digits, sign, point, exponent) */
@@ -53,13 +57,23 @@ export function parseSpark(inner: string, cap: number, budget?: Budget): { spark
     if (t.length > MAX_NUMBER || !isNumberText(t)) return { error: `:spark[${short(inner)}]: "${short(t)}" is not a number; write numbers joined by commas, then an optional style (line, bar) and colour (${SPARK_COLOURS.join(", ")})` };
     values.push(Number(t));
   }
-  let style: "line" | "bar" = "line", colour = "acc";
+  let style: "line" | "bar" = "line", colour = "acc", ref: number | undefined, band: [number, number] | undefined;
+  const points: SparkPoint[] = [];
   for (const w of words.slice(1)) {
     if (w === "line" || w === "bar") style = w;
     else if ((SPARK_COLOURS as readonly string[]).includes(w)) colour = w;
-    else return { error: `:spark[${short(inner)}]: "${short(w)}" is not a style or colour; use line or bar, and one of ${SPARK_COLOURS.join(", ")}` };
+    else if ((SPARK_POINTS as readonly string[]).includes(w)) { if (!points.includes(w as SparkPoint)) points.push(w as SparkPoint); }
+    else if (w.startsWith("ref=")) {
+      const t = w.slice(4);
+      if (t.length > MAX_NUMBER || !isNumberText(t)) return { error: `:spark[${short(inner)}]: "${short(w)}" needs a number, like ref=5` };
+      ref = Number(t);
+    } else if (w.startsWith("band=")) {
+      const t = w.slice(5), d = t.indexOf(".."), a = d < 0 ? "" : t.slice(0, d), b = d < 0 ? "" : t.slice(d + 2);
+      if (!a || !b || a.length > MAX_NUMBER || b.length > MAX_NUMBER || !isNumberText(a) || !isNumberText(b)) return { error: `:spark[${short(inner)}]: "${short(w)}" needs two numbers, like band=3..6` };
+      band = [Math.min(Number(a), Number(b)), Math.max(Number(a), Number(b))];
+    } else return { error: `:spark[${short(inner)}]: "${short(w)}" is not a style or colour; use line or bar, one of ${SPARK_COLOURS.join(", ")}, and optionally ${SPARK_POINTS.join(", ")}, ref=5 (a dashed line) or band=3..6 (a strip)` };
   }
-  return { spark: { values, style, colour } };
+  return { spark: { values, style, colour, ...(points.length ? { points } : {}), ...(ref !== undefined ? { ref } : {}), ...(band ? { band } : {}) } };
 }
 
 export default defineInline<SparkState, Spark>({
@@ -81,5 +95,5 @@ export default defineInline<SparkState, Spark>({
     }
     return hits;
   },
-  llm: (data, text) => (data.values.length ? `(${data.values.join(", ")})` : text),
+  llm: (data, text) => (data.values.length ? `(${data.values.join(", ")}${data.ref !== undefined ? `; reference ${data.ref}` : ""}${data.band ? `; band ${data.band[0]} to ${data.band[1]}` : ""})` : text),
 });

@@ -104,7 +104,7 @@ export type Fact =
   | { k: "layers"; apart: boolean; src: Src }
   | { k: "camera"; ids: Id[] | "all"; close?: boolean; far?: boolean; turn?: string; tilt?: string; src: Src } // legacy, kept
   | { k: "then"; src: Src }
-  | { k: "pace"; pace: "slow" | "normal" | "fast"; src: Src }
+  | { k: "pace"; pace: "slow" | "normal" | "fast"; /** a written time (`pace 1.5s`): the step's length in ms; `pace` is then "normal" */ ms?: number; src: Src }
   | { k: "layout"; word: string; arg: string; body: string[]; src: Src }; // a layout-owned step word (sheet `sum`, wrap `unwrap`, timeline `at`/`span`, track `at phase` ...), handed to that layout
 
 export interface Step { title: string; caption: string; facts: Fact[]; src: Src }
@@ -182,6 +182,8 @@ export interface Motion {
   touched: Id[];                // every thing the step touches: the auto camera frames these (DESIGN 2.1)
   beats: number;                // `then` lines + 1
   pace: "slow" | "normal" | "fast";
+  /** a time the writer gave (`pace 1.5s` on the step, `pace=1.5s` on the fence): the step's motion length in ms */
+  ms?: number;
 }
 
 // ------------------------------------------------------------------ layout plug-ins (one file per family in layouts/)
@@ -230,6 +232,8 @@ export interface Placed {
   routes?(step: number, rel: Relation, from: Rect, to: Rect): string | null;
   /** optional: words this layout adds to the step's caption (a time marker's `[caption]` words), in order */
   caption?(step: number): string[];
+  /** optional: a numbered key under the picture (words that had no free spot by their line, drawn there as a small number) */
+  key?(step: number): { n: number; s: string }[];
   /** optional: how its members' boxes are drawn when not the plain card (a data cell, a time bar ...) */
   draw?(step: number, id: Id, rect: Rect, state: ThingState): Prim[] | null;
 }
@@ -278,6 +282,7 @@ export interface Plan {
   focus(step: number): Rect;    // what the auto camera frames (the touched things + margin)
   rects(step: number): Record<Id, Rect>;
   caption(step: number): string[];  // words the layouts add to the step's caption (after the author's)
+  key?(step: number): { n: number; s: string }[]; // the numbered key under the picture (a line's words shown as a number on it)
   words?: "own";                // the stage's layout draws its says, notes and feet itself (its lines carry cls eng-words-own)
 }
 
