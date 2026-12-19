@@ -42,3 +42,20 @@ export function liftedArc(a: { lat: number; lng: number }, b: { lat: number; lng
   }
   return out;
 }
+
+/** The globe's light, in three.js units: a lit colour is its own colour x (ambient + sun x max(0, n . l)) / pi, n the surface normal and l the
+ *  direction to the sun (fixed to the screen, so the light does not turn with the globe). One place, so the picture and the contrast
+ *  tests (which work out the colours the globe really shows) use the same numbers. */
+export const GLOBE_LIGHT = { ambient: 3.05, sun: 0.09, dir: [-0.5, 0.7, 1] as readonly [number, number, number] };
+/** the share of its own colour a point of the near side keeps under the light; (x, y) in globe radii from the centre of the disc, y up */
+export function globeShade(x: number, y: number, light = GLOBE_LIGHT): number {
+  const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), n = Math.hypot(...light.dir);
+  const d = Math.max(0, (x * light.dir[0] + y * light.dir[1] + z * light.dir[2]) / n);
+  return (light.ambient + light.sun * d) / Math.PI;
+}
+/** the darkest and the brightest share over the whole disc (the limb included) */
+export function globeShadeRange(light = GLOBE_LIGHT): { min: number; max: number } {
+  let min = Infinity, max = -Infinity;
+  for (let i = -50; i <= 50; i++) for (let j = -50; j <= 50; j++) { const x = i / 50, y = j / 50; if (x * x + y * y > 1) continue; const s = globeShade(x, y, light); if (s < min) min = s; if (s > max) max = s; }
+  return { min, max };
+}

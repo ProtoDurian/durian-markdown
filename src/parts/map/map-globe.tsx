@@ -6,7 +6,7 @@
 // three.js loads only when a globe is on a page (a dynamic import). With no WebGL the part falls back to the flat map.
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { inRegion, type RegionPoly } from "./geo";
-import { GLOBE_K, clampLat, globeR, liftedArc, project, unproject, wrapLng, type GCam, type Proj } from "./globe";
+import { GLOBE_K, GLOBE_LIGHT, clampLat, globeR, liftedArc, project, unproject, wrapLng, type GCam, type Proj } from "./globe";
 import type { MapSpec, MFill } from "./model";
 import { reducedMotion } from "../../ui/parts";
 import type { GeoData } from "./map-geo";
@@ -42,13 +42,13 @@ function paint(canvas: HTMLCanvasElement, host: HTMLElement, geo: GeoData, fills
   const rs = resolver(host);
   const X = (lng: number) => ((lng + 180) / 360) * TEX_W, Y = (lat: number) => ((90 - lat) / 180) * TEX_H;
   const trace = (poly: RegionPoly) => { ctx.beginPath(); for (const p of poly) for (const ring of p) { ring.forEach(([lng, lat], i) => (i ? ctx.lineTo(X(lng), Y(lat)) : ctx.moveTo(X(lng), Y(lat)))); ctx.closePath(); } };
-  ctx.fillStyle = rs.col("var(--map-ocean)"); ctx.fillRect(0, 0, TEX_W, TEX_H);
-  ctx.strokeStyle = rs.col("var(--map-graticule)"); ctx.lineWidth = 1;
+  ctx.fillStyle = rs.col("var(--map-globe-ocean)"); ctx.fillRect(0, 0, TEX_W, TEX_H);
+  ctx.strokeStyle = rs.col("var(--map-globe-graticule)"); ctx.lineWidth = 1;
   ctx.beginPath(); for (let lng = -180; lng <= 180; lng += 30) { ctx.moveTo(X(lng), 0); ctx.lineTo(X(lng), TEX_H); } for (let lat = -60; lat <= 60; lat += 30) { ctx.moveTo(0, Y(lat)); ctx.lineTo(TEX_W, Y(lat)); } ctx.stroke();
   const filled = new Set(fills.map((f) => f.code));
-  const land = rs.col("var(--map-land)"), edge = rs.col("var(--map-border)");
+  const land = rs.col("var(--map-globe-land)"), edge = rs.col("var(--map-globe-border)"), outline = rs.col("var(--map-globe-casing)"); // a filled region is outlined in the casing colour, so its coast is seen on the ocean
   ctx.lineJoin = "round"; ctx.lineWidth = 1.2;
-  const draw = (code: string, poly: RegionPoly, fill: string | null) => { trace(poly); ctx.fillStyle = fill ?? land; ctx.fill("evenodd"); ctx.strokeStyle = edge; ctx.stroke(); };
+  const draw = (code: string, poly: RegionPoly, fill: string | null) => { trace(poly); ctx.fillStyle = fill ?? land; ctx.fill("evenodd"); ctx.strokeStyle = fill ? outline : edge; ctx.lineWidth = fill ? 3 : 1.2; ctx.stroke(); ctx.lineWidth = 1.2; };
   if (geo.world) for (const [code, poly] of geo.world) if (!filled.has(code) && !(states && code === "US")) draw(code, poly, null);
   if (states && geo.us) for (const [code, poly] of geo.us) if (!filled.has(code)) draw(code, poly, null);
   for (const f of fills) { const poly = f.code.startsWith("US-") ? geo.us?.get(f.code) : geo.world?.get(f.code); if (poly) draw(f.code, poly, rs.col(colours.get(f.code) ?? "var(--map-heat-hi)")); }
@@ -101,7 +101,7 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
         renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
         const scene = new THREE.Scene();
         const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20); camera.position.set(0, 0, 6);
-        scene.add(new THREE.AmbientLight(0xffffff, 1.55)); const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(-0.5, 0.7, 1); scene.add(sun);
+        scene.add(new THREE.AmbientLight(0xffffff, GLOBE_LIGHT.ambient)); const sun = new THREE.DirectionalLight(0xffffff, GLOBE_LIGHT.sun); sun.position.set(...GLOBE_LIGHT.dir); scene.add(sun);
         // our own sphere: longitude and latitude map straight to the texture, so the picture and the DOM overlay agree
         const nu = 96, nv = 48, pos: number[] = [], uv: number[] = [], idx: number[] = [];
         for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const lat = 90 - (180 * j) / nv, lng = -180 + (360 * i) / nu; pos.push(Math.cos(rad(lat)) * Math.sin(rad(lng)), Math.sin(rad(lat)), Math.cos(rad(lat)) * Math.cos(rad(lng))); uv.push(i / nu, 1 - j / nv); }
@@ -256,6 +256,7 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
       <canvas className="map-gl" ref={canvas} aria-hidden="true" />
       {!ready ? <div className="map-gl-wait" role="status">Loading the globe…</div> : null}
       <svg className="map-svg map-gsvg" viewBox={`0 0 ${size.w} ${size.h}`} width="100%" height="100%" aria-hidden="true">
+        <circle className="map-limb" cx={size.w / 2} cy={size.h / 2} r={r} />
         {outline ? <path className="map-outline" d={outline} /> : null}
       </svg>
       {p.children(api)}

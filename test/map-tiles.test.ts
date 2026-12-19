@@ -15,7 +15,10 @@ class Element {
   onerror: (() => void) | null = null;
   width = 512;
   height = 512;
-  ownerDocument = { createElement: () => new Element(this.network) };
+  tag = "";
+  draws: unknown[][] = [];
+  getContext() { return this.tag === "canvas" ? { drawImage: (...a: unknown[]) => { this.draws.push(a); }, setTransform() {} } : null; }
+  ownerDocument = { createElement: (tag: string) => { const e = new Element(this.network); e.tag = tag; return e; } };
   append(e: Element) { this.children.push(e); e.parent = this; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.parent = null; }
   removeAttribute(name: string) { if (name === "src") this.source = ""; }
@@ -101,6 +104,49 @@ test("a timed-out tile stays blank beside good tiles; late original responses do
   for (const img of [...el.network]) img.finish();
   expect(layer.children.filter(img=>img.style.visibility==="hidden").length).toBe(1);
   expect(el.network.size).toBe(0);
+  base.destroy();
+});
+
+test("a zoom to a new level keeps the loaded tiles as one picture under the new ones until they have loaded", async () => {
+  const el = root(), base = await open(el);
+  await Bun.sleep(120);
+  const layer = el.children[0], old = [...layer.children];
+  old.forEach(t => t.finish());
+  base.setView({ ...camera, zoom: 3 });
+  const under = el.children.find(c => c.tag === "canvas");
+  expect(under).toBeDefined();
+  expect(under!.draws.length).toBe(4);
+  expect(under!.style.transform).toBe("translate(-256px, -256px) scale(2)");
+  expect(layer.children.length).toBeLessThanOrEqual(64);
+  await Bun.sleep(120);
+  const fresh = layer.children.filter(t => !old.includes(t));
+  expect(fresh.length).toBe(4);
+  fresh.slice(1).forEach(t => t.finish());
+  expect(el.children.includes(under!)).toBe(true);
+  fresh[0].finish();
+  expect(el.children.includes(under!)).toBe(false);
+  base.destroy();
+  expect(el.children).toEqual([]);
+});
+
+test("a pan within one level keeps no picture under the tiles", async () => {
+  const el = root(), base = await open(el);
+  await Bun.sleep(120); [...el.network].forEach(t => t.finish());
+  base.setView({ ...camera, cx: .7 });
+  expect(el.children.some(c => c.tag === "canvas")).toBe(false);
+  base.destroy();
+});
+
+test("the level just left stays cached: zooming back asks the server for nothing", async () => {
+  const el = root(), base = await open(el);
+  await Bun.sleep(120); [...el.network].forEach(t => t.finish());
+  const first = [...el.children[0].children];
+  base.setView({ ...camera, zoom: 3 }); await Bun.sleep(120); [...el.network].forEach(t => t.finish());
+  base.setView(camera); await Bun.sleep(120);
+  expect(el.network.size).toBe(0);
+  expect(el.children[0].children.length).toBe(4);
+  expect(el.children[0].children.every(t => first.includes(t) && t.src)).toBe(true);
+  expect(el.children.some(c => c.tag === "canvas")).toBe(false);
   base.destroy();
 });
 
