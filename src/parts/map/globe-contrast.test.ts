@@ -2,11 +2,12 @@
 // What is measured: the colours the globe really shows. They are worked out from the page's own tokens (theme.css and the map's style.css,
 // light and dark, resolved the way the browser resolves var() and color-mix()) and from the globe's own light (globe.ts: GLOBE_LIGHT), which
 // scales every colour by a share between globeShadeRange().min and .max across the sphere. So a pair is checked at the dimmest, the middle and the
-// brightest share. Rules: land against ocean at least 3:1; every data colour (the --map-heat-* ramp the flat map uses too) against the land at
+// brightest share. Rules: land against ocean at least 3:1; every data colour (the globe's own --map-globe-heat-* ramp) against the land at
 // least 3:1; a pin or an arc is a mark with an outline (its casing) and must be seen against the land and the ocean: the mark against its casing at
 // least 3:1, and the mark or the casing against the ground at least 3:1; the limb line of the sphere against the stage behind it at least 3:1;
 // every word at least 4.5:1 against what is behind it.
-// The globe paints with the same --map-heat-* colours as the flat map (checked in the source), and the flat map is not made worse (checked here).
+// The globe paints and shows its legend with its own --map-globe-heat-* ramp (checked in the source); the flat map keeps exactly its 0.11.0 base
+// ramp --map-heat-* (checked here, token by token against commit 64b7059).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as G from "./globe";
@@ -93,10 +94,10 @@ const worst = (a: RGBA, b: RGBA) => Math.min(...SHARES.map((f) => cr(lit(a, f), 
 const table: string[] = [];
 const note = (scheme: string, what: string, v: number) => table.push(`${scheme} | ${what} | ${v.toFixed(2)}`);
 
-// the colours a value can have: the same strings the flat map and the globe use (geo.ts mixCss): a/b/pct
-const heatSteps = (vars: Map<string, string>) => {
+// the colours a value can have: the same strings the map and the globe use (geo.ts mixCss): a/b/pct; the globe reads its own ramp (--map-globe-heat-*), the flat map --map-heat-*
+const heatSteps = (vars: Map<string, string>, ramp: "heat" | "globe-heat" = "globe-heat") => {
   const out: { name: string; c: RGBA }[] = [];
-  const css = (a: string, pct: number, b: string) => ev(`color-mix(in oklab, var(--map-heat-${a}) ${pct}%, var(--map-heat-${b}))`, vars);
+  const css = (a: string, pct: number, b: string) => ev(`color-mix(in oklab, var(--map-${ramp}-${a}) ${pct}%, var(--map-${ramp}-${b}))`, vars);
   for (const p of [14, 35, 57, 78, 100]) out.push({ name: `heat ${p}%`, c: css("hi", p, "lo") });
   for (const p of [10, 55, 100]) { out.push({ name: `diverging up ${p}%`, c: css("hi", p, "mid") }); out.push({ name: `diverging down ${p}%`, c: css("neg", p, "mid") }); }
   return out;
@@ -134,8 +135,8 @@ for (const sc of SCHEMES) {
       });
     }
     test("the value ramp runs the same way as the scheme (dark: lighter is more; light: darker is more) and its ends are clearly apart", () => {
-      const lo = tok(vars, "--map-heat-lo"), hi = tok(vars, "--map-heat-hi"); const dark = sc.name === "dark";
-      const steps = [14, 35, 57, 78, 100].map((p) => ev(`color-mix(in oklab, var(--map-heat-hi) ${p}%, var(--map-heat-lo))`, vars)).map(rl);
+      const lo = tok(vars, "--map-globe-heat-lo"), hi = tok(vars, "--map-globe-heat-hi"); const dark = sc.name === "dark";
+      const steps = [14, 35, 57, 78, 100].map((p) => ev(`color-mix(in oklab, var(--map-globe-heat-hi) ${p}%, var(--map-globe-heat-lo))`, vars)).map(rl);
       for (let i = 1; i < steps.length; i++) expect(dark ? steps[i] > steps[i - 1] : steps[i] < steps[i - 1]).toBe(true);
       const ends = cr(lo, hi); note(sc.name, "ramp ends lo vs hi", ends);
       // dark: ends 2.5:1 apart is not reachable with every band 3:1 on land that is 3:1 on the ocean (lo needs L 0.45, hi tops out at 1.0: 2.0). The old 1.32 is widened to nearly 2.
@@ -168,16 +169,20 @@ for (const sc of SCHEMES) {
   });
 }
 
-describe("the globe uses the flat map's palette", () => {
+describe("the globe uses its own ramp and the rest of the map's palette", () => {
   const globeSrc = here("./map-globe.tsx"), view = here("./view.tsx");
-  test("the texture is painted from tokens and the map's own colour strings, no colour of its own", () => {
+  test("the texture is painted from tokens and the map's own colour strings, no colour of its own; its value colours are the globe ramp", () => {
     expect(globeSrc).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(globeSrc).not.toMatch(/rgba?\(/);
-    expect(globeSrc).toMatch(/colours\.get\(f\.code\) \?\? "var\(--map-heat-hi\)"/);
+    expect(globeSrc).toMatch(/colours\.get\(f\.code\) \?\? "var\(--map-globe-heat-hi\)"/);
+    expect(globeSrc).not.toContain("--map-heat-");
     for (const t of ["--map-globe-ocean", "--map-globe-land", "--map-globe-border", "--map-globe-graticule"]) expect(globeSrc).toContain(t);
   });
-  test("one colour map feeds the flat regions and the globe, and one arc and pin drawing serves both", () => {
-    expect(view.match(/colours=\{colours\}/g)?.length).toBe(2);
+  test("the flat regions are coloured from the flat ramp and the globe from the globe ramp (one colour map each), and one arc and pin drawing serves both", () => {
+    expect(view.match(/colours=\{colours\}/g)?.length).toBe(1);
+    expect(view.match(/colours=\{globeColours\}/g)?.length).toBe(1);
+    expect(view).toMatch(/globeColours = useMemo\(\(\) => fillColours\(spec\.fills, range, spec, true\)/);
+    expect(view).toMatch(/<ScaleLegend [^>]*globe=\{mode === "globe"\}/);
     expect(view.match(/<ArcDraw/g)?.length).toBeGreaterThanOrEqual(2);
   });
   test("the marks carry their outline: pin ring, arc casing, solid arc line and the limb line are set in the style sheet and the globe", () => {
@@ -187,33 +192,65 @@ describe("the globe uses the flat map's palette", () => {
     expect(STYLE).toMatch(/\.map-limb \{[^}]*stroke: var\(--map-globe-limb\)/);
     expect(globeSrc).toContain('className="map-limb"');
   });
+  test("the legend of a globe shows the globe's colours (legend = map), the flat legend the flat colours", async () => {
+    const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"), { ScaleLegend, fillColours } = await import("./map-geo");
+    const spec: any = { fills: [{ code: "US", value: 1 }, { code: "FR", value: 9 }], scale: { kind: "steps", unit: "", diverge: null, min: null, max: null, bins: 5, none: "No data" } };
+    const range = { lo: 1, hi: 9, mid: null };
+    const html = (globe: boolean) => renderToStaticMarkup(React.createElement(ScaleLegend, { spec, range, lowIsNone: false, globe }));
+    expect(html(true)).toContain("--map-globe-heat-hi"); expect(html(true)).not.toMatch(/var\(--map-heat-/);
+    expect(html(false)).toContain("var(--map-heat-hi)"); expect(html(false)).not.toContain("--map-globe-heat");
+    expect(html(undefined as any)).toContain("var(--map-heat-hi)");
+    const cs = (globe: boolean) => [...fillColours(spec.fills, range, spec, globe).values()].join(" ");
+    expect(cs(true)).toContain("--map-globe-heat-"); expect(cs(false)).not.toContain("--map-globe-heat"); expect(cs(false)).toContain("var(--map-heat-");
+  });
   test("the legend's no-data swatch on a globe is the globe's own land colour, and the globe outlines its filled regions", () => {
     expect(STYLE).toMatch(/\.map\[data-based="globe"\] \.map-none-sw \{[^}]*background: var\(--map-globe-land\)/);
     expect(globeSrc).toMatch(/--map-globe-casing/);
+  });
+  test("a pin's label on the globe is solid with a 2 px halo of the same colour, so the limb line never runs under a label, and no raw hex colours are used", () => {
+    expect(STYLE).toMatch(/\.map-globe-wrap \.map-pin-label \{ background: var\(--surface\); box-shadow: 0 0 0 2px var\(--surface\); \}/);
+    expect(STYLE.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    const pins = view.slice(view.indexOf("map-pins"), view.indexOf("onGlobeRegion")); expect(pins).toContain("map-pin-label");
   });
   test("the globe's light comes from one place (GLOBE_LIGHT)", () => {
     expect(globeSrc).toContain("GLOBE_LIGHT.ambient"); expect(globeSrc).toContain("GLOBE_LIGHT.sun"); expect(globeSrc).toContain("GLOBE_LIGHT.dir");
   });
 });
 
-// the flat map reads the same --map-heat-* ramp: it must not get worse. Before pass 21d the ramp was:
-const BEFORE: Record<"light" | "dark", Record<string, string>> = {
+// the flat map keeps its 0.11.0 base ramp, token by token (commit 64b7059, before pass 21d): the flat maps sit on the light map tiles even in dark mode,
+// so the globe's own dark ramp (made for slate land) would be light on light there.
+const BASE: Record<"light" | "dark", Record<string, string>> = {
   light: { "--map-heat-lo": "color-mix(in oklab,color-mix(in oklab,var(--c3) 70%,var(--surface)) 70%,var(--muted))", "--map-heat-mid": "var(--c3-soft)", "--map-heat-hi": "color-mix(in oklab,var(--c5) 70%,var(--ink))", "--map-heat-neg": "var(--c6)" },
   dark: { "--map-heat-lo": "color-mix(in oklab,var(--c5) 62%,var(--surface))", "--map-heat-mid": "var(--c3-soft)", "--map-heat-hi": "var(--c3)", "--map-heat-neg": "var(--c6)" },
 };
-describe("the flat map is not made worse", () => {
-  for (const sc of SCHEMES) {
-    test(`${sc.name}: every value colour keeps (or gains) its contrast against the flat map's land`, () => {
-      const now = sc.vars(), was = new Map(now); for (const [k, x] of Object.entries(BEFORE[sc.name.startsWith("dark") ? "dark" : "light"])) was.set(k, x);
-      const flatLands = ["var(--surface)", "color-mix(in oklab, var(--ink) 7%, var(--surface))"]; // the package's --map-land, and the docs site's own
-      const after = heatSteps(now), before = heatSteps(was);
-      for (const land of flatLands) for (let i = 0; i < after.length; i++) {
-        const L = ev(land, now); const a = cr(after[i].c, L), b = cr(before[i].c, L);
-        note(sc.name, `flat ${after[i].name} vs ${land.slice(0, 12)} (before ${b.toFixed(2)})`, a);
-        expect(a).toBeGreaterThanOrEqual(b - 0.01);
-      }
-    });
-  }
+describe("the flat ramp is unchanged from the 0.11.0 base", () => {
+  const rootDecl = decls(ruleBody(STYLE, ":root")), darkDecl = decls(ruleBody(STYLE, ':root[data-theme="dark"]')), mediaDecl = decls(STYLE.match(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/)![1]);
+  for (const k of Object.keys(BASE.light)) test(`${k}: light is the base string; dark is the base string in the data-theme block and in the media block`, () => {
+    expect(rootDecl.get(k)).toBe(BASE.light[k]);
+    expect(darkDecl.get(k) ?? rootDecl.get(k)).toBe(BASE.dark[k] === BASE.light[k] ? BASE.light[k] : BASE.dark[k]);
+    expect(mediaDecl.get(k) ?? rootDecl.get(k)).toBe(BASE.dark[k] === BASE.light[k] ? BASE.light[k] : BASE.dark[k]);
+  });
+  for (const sc of SCHEMES) test(`${sc.name}: every flat value colour resolves to the base colour`, () => {
+    const now = sc.vars(), was = new Map(now); for (const [k, x] of Object.entries(BASE[sc.name.startsWith("dark") ? "dark" : "light"])) was.set(k, x);
+    const a = heatSteps(now, "heat"), b = heatSteps(was, "heat");
+    for (let i = 0; i < a.length; i++) expect(a[i].c.map((x) => Math.round(x * 100) / 100)).toEqual(b[i].c.map((x) => Math.round(x * 100) / 100));
+  });
+});
+
+// the globe's ramp keeps the flat ramp's order (low to high) in each scheme, and in dark it is lighter, so it holds 3:1 on its slate land
+describe("the globe ramp keeps the flat ramp's order, lighter in dark", () => {
+  for (const sc of SCHEMES) test(`${sc.name}`, () => {
+    const v = sc.vars(), dark = sc.name === "dark";
+    const flat = ["lo", "hi"].map((k) => rl(tok(v, `--map-heat-${k}`))), globe = ["lo", "hi"].map((k) => rl(tok(v, `--map-globe-heat-${k}`)));
+    // the order low to high runs the same way: dark rises (lighter is more), light falls (darker is more)
+    expect(Math.sign(globe[1] - globe[0])).toBe(Math.sign(flat[1] - flat[0]));
+    expect(Math.sign(globe[1] - globe[0])).toBe(dark ? 1 : -1);
+    // the diverging sides keep their roles: the low side and the high side of the midpoint stay on opposite hues (neg is not hi)
+    expect(cr(tok(v, "--map-globe-heat-neg"), tok(v, "--map-globe-heat-hi"))).toBeGreaterThan(1.05);
+    if (dark) for (const k of ["lo", "mid", "hi", "neg"]) expect(rl(tok(v, `--map-globe-heat-${k}`))).toBeGreaterThanOrEqual(rl(tok(v, `--map-heat-${k}`)) - 0.002);
+    // the globe ramp holds 3:1 on its own land (the 3:1 contrast tests above) in every scheme; the flat ramp need not
+    for (const k of ["lo", "hi"]) expect(worst(tok(v, `--map-globe-heat-${k}`), tok(v, "--map-globe-land"))).toBeGreaterThanOrEqual(3);
+  });
 });
 
 if (process.env.GLOBE_TABLE) test("table", () => { console.log(`share of light ${SHADE.min.toFixed(3)} .. ${SHADE.max.toFixed(3)}\n` + table.join("\n")); });

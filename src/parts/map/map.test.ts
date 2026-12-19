@@ -275,6 +275,13 @@ describe("the colour scale", () => {
     expect(mixOf(20, r, sc()).pct).toBe(57);
     expect(mixCss(mixOf(30, r, sc()))).toBe("color-mix(in oklab, var(--map-heat-hi) 100%, var(--map-heat-lo))");
   });
+  test("the globe's colour strings read the globe ramp; the flat ones keep --map-heat-*", () => {
+    const r = rangeOf([10, 20, 30], sc());
+    expect(mixCss(mixOf(30, r, sc()), "globe-heat")).toBe("color-mix(in oklab, var(--map-globe-heat-hi) 100%, var(--map-globe-heat-lo))");
+    const d = rangeOf([-10, 10], sc({ diverge: 0 }));
+    expect(mixCss(mixOf(-10, d, sc({ diverge: 0 })), "globe-heat")).toContain("var(--map-globe-heat-neg)");
+    expect(mixCss(mixOf(-10, d, sc({ diverge: 0 })))).toContain("var(--map-heat-neg)");
+  });
   test("min and max pin the range and values outside are clamped", () => {
     const r = rangeOf([5], sc({ min: 0, max: 10 }));
     expect(r).toEqual({ lo: 0, hi: 10, mid: null });

@@ -137,16 +137,50 @@ test("a pan within one level keeps no picture under the tiles", async () => {
   base.destroy();
 });
 
-test("the level just left stays cached: zooming back asks the server for nothing", async () => {
+test("the level just left stays cached: zooming back asks the server for none of the view's tiles", async () => {
   const el = root(), base = await open(el);
   await Bun.sleep(120); [...el.network].forEach(t => t.finish());
   const first = [...el.children[0].children];
   base.setView({ ...camera, zoom: 3 }); await Bun.sleep(120); [...el.network].forEach(t => t.finish());
   base.setView(camera); await Bun.sleep(120);
-  expect(el.network.size).toBe(0);
+  expect([...el.network].filter(t => t.src.startsWith("/tiles/2/")).length).toBe(0); // the backdrop (level 0) may load, the view does not
   expect(el.children[0].children.length).toBe(4);
   expect(el.children[0].children.every(t => first.includes(t) && t.src)).toBe(true);
   expect(el.children.some(c => c.tag === "canvas")).toBe(false);
+  base.destroy();
+});
+
+test("pass 21d: the backdrop two levels up (view and one ring) loads only after the view's own tiles, and never while the camera moves", async () => {
+  const el = root(), base = await tileProvider({ tiles: template, attribution: "Example tiles" }).openBasemap!(el as any, { cx: .5, cy: .5, zoom: 4 }, {});
+  await Bun.sleep(120);
+  const main = [...el.network];
+  expect(main.length).toBe(4);
+  expect(main.every(t => t.src.startsWith("/tiles/4/"))).toBe(true);
+  main.forEach(t => t.finish());
+  await Bun.sleep(120);
+  const back = [...el.network];
+  expect(back.length).toBe(8); // 16 backdrop tiles (the view spans 2 by 2 at level 2, plus one ring), eight at a time
+  expect(back.every(t => t.src.startsWith("/tiles/2/"))).toBe(true);
+  back.forEach(t => t.finish()); await Bun.sleep(80); [...el.network].forEach(t => t.finish());
+  const layer = el.children.find(c => c !== el.children[0] && c.children.length && c.children.every(i => i.src.startsWith("/tiles/2/")));
+  expect(layer?.children.length).toBe(16);
+  // a gesture: the camera moves every 30 ms; nothing is asked of the server until it rests
+  for (let i = 1; i <= 5; i++) { base.setView({ cx: .5, cy: .5, zoom: 4 - i / 10 }); await Bun.sleep(30); expect(el.network.size).toBe(0); }
+  base.destroy();
+  expect(el.children).toEqual([]);
+});
+
+test("pass 21d: after a zoom out of two levels, the backdrop's tiles are the view (no request for them)", async () => {
+  const el = root(), base = await tileProvider({ tiles: template, attribution: "Example tiles" }).openBasemap!(el as any, { cx: .5, cy: .5, zoom: 4 }, {});
+  await Bun.sleep(120); [...el.network].forEach(t => t.finish());
+  await Bun.sleep(120); [...el.network].forEach(t => t.finish()); await Bun.sleep(80); [...el.network].forEach(t => t.finish());
+  const asked: string[] = [];
+  const watch = setInterval(() => { for (const t of el.network) if (!asked.includes(t.src)) asked.push(t.src); }, 5);
+  base.setView({ cx: .5, cy: .5, zoom: 2 });
+  await Bun.sleep(150);
+  clearInterval(watch);
+  expect(asked.filter(u => u.startsWith("/tiles/2/"))).toEqual([]);
+  expect(el.children[0].children.length).toBe(4);
   base.destroy();
 });
 

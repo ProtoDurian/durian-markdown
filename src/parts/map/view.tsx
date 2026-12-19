@@ -114,6 +114,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
   const visibleFills = useMemo(() => spec.fills.filter((f) => f.from <= step), [spec, step]);
   const range = useMemo(() => rangeOf(spec.fills.map((f) => f.value), spec.scale), [spec]);
   const colours = useMemo(() => fillColours(spec.fills, range, spec), [spec, range]);
+  const globeColours = useMemo(() => fillColours(spec.fills, range, spec, true), [spec, range]); // the globe has its own ramp (--map-globe-heat-*): it sits on slate land, the flat map on light tiles
   const hideCodes = useMemo(() => new Set(visibleFills.map((f) => f.code)), [visibleFills]);
   const states = visibleFills.some((f) => f.code.startsWith("US-"));
   const arcsNow = spec.arcs.filter((a) => a.shownAt <= step);
@@ -413,7 +414,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
       {mode === "globe" ? (
         <div className="map-globe-wrap" ref={popHost}>
           <React.Suspense fallback={<div className="map-stage is-globe is-loading" role="status">Loading the globe…</div>}>
-            <GlobeStage motionOff={motionOff} ref={globeRef} spec={spec} geo={geo} fills={visibleFills} colours={colours} label={`Globe${spec.title ? `: ${spec.title}` : ""}. Arrow keys turn it, plus and minus zoom.`} focus={gfocus} spinning={spinning} active={spec.fills.some((f) => f.code === openId) ? openId : null}
+            <GlobeStage motionOff={motionOff} ref={globeRef} spec={spec} geo={geo} fills={visibleFills} colours={globeColours} label={`Globe${spec.title ? `: ${spec.title}` : ""}. Arrow keys turn it, plus and minus zoom.`} focus={gfocus} spinning={spinning} active={spec.fills.some((f) => f.code === openId) ? openId : null}
               onRegion={onGlobeRegion} onFail={() => { setNote("This browser cannot draw the globe, so this is the flat map."); setMode("flat"); }} onUser={() => {}} onSpinEnd={() => setSpinning(false)}>
               {(api) => (
                 <>
@@ -489,7 +490,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
       )}
       {!sx.on && <p className="map-hint">{mode === "globe" ? "A mouse drags to turn · two fingers turn and pinch · Ctrl + scroll zooms · arrows and + − on the keyboard" : "A mouse drags · two fingers move and pinch · Ctrl + scroll zooms · arrows and + − on the keyboard"}</p>}
       {note ? <p className="map-note" role="status">{note}</p> : null}
-      {hasRegions ? <ScaleLegend spec={spec} range={range} lowIsNone={lowIsNone} /> : null}
+      {hasRegions ? <ScaleLegend spec={spec} range={range} lowIsNone={lowIsNone} globe={mode === "globe"} /> : null}
       {n ? (
         <>
           {sx.on ? <StaticSteps titles={spec.steps.map((x) => x.title)} i={step} print={sx.print} /> : <><p className="map-cap" aria-live="polite"><StepTitle titles={spec.steps.map(x => x.title)} index={step} /></p>

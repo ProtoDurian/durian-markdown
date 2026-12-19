@@ -51,7 +51,7 @@ function paint(canvas: HTMLCanvasElement, host: HTMLElement, geo: GeoData, fills
   const draw = (code: string, poly: RegionPoly, fill: string | null) => { trace(poly); ctx.fillStyle = fill ?? land; ctx.fill("evenodd"); ctx.strokeStyle = fill ? outline : edge; ctx.lineWidth = fill ? 3 : 1.2; ctx.stroke(); ctx.lineWidth = 1.2; };
   if (geo.world) for (const [code, poly] of geo.world) if (!filled.has(code) && !(states && code === "US")) draw(code, poly, null);
   if (states && geo.us) for (const [code, poly] of geo.us) if (!filled.has(code)) draw(code, poly, null);
-  for (const f of fills) { const poly = f.code.startsWith("US-") ? geo.us?.get(f.code) : geo.world?.get(f.code); if (poly) draw(f.code, poly, rs.col(colours.get(f.code) ?? "var(--map-heat-hi)")); }
+  for (const f of fills) { const poly = f.code.startsWith("US-") ? geo.us?.get(f.code) : geo.world?.get(f.code); if (poly) draw(f.code, poly, rs.col(colours.get(f.code) ?? "var(--map-globe-heat-hi)")); }
   rs.done();
 }
 
