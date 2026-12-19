@@ -141,18 +141,19 @@ export class HydrationOrder {
 export const TurnContext = createContext<HydrationOrder | null>(null);
 
 // the part itself: throws a promise until its turn comes (only while the page hydrates)
-function Wait({ id, order, children }: { id: string; order: HydrationOrder | null; children: React.ReactNode }) {
+function Wait({ id, order, mark, children }: { id: string; order: HydrationOrder | null; mark: React.RefObject<HTMLSpanElement>; children: React.ReactNode }) {
   if (order) {
     const e = order.entry(id);
     if (!e.released) throw e.promise;
   }
-  useEffect(() => { order?.drawn(id); }, [order, id]);
+  useEffect(() => { order?.drawn(id); mark.current?.removeAttribute("data-wait"); }, [order, id, mark]);
   return <>{children}</>;
 }
 
 /**
  * Puts a part into the hydration queue (hydrateDocument). Everywhere else it draws the part at once. The marker is a
- * block with no height at the top of the part, so the queue can tell where on the page the part is.
+ * block with no height at the top of the part, so the queue can tell where on the page the part is. Its data-wait
+ * also keeps table decoration off dehydrated server HTML when a host hydrates without the queue.
  */
 export function Turn({ children }: { children: React.ReactNode }) {
   const order = useContext(TurnContext), dh = useContext(DhContext);
@@ -165,8 +166,8 @@ export function Turn({ children }: { children: React.ReactNode }) {
   }, [order, id]);
   return (
     <>
-      <span className="dh-turn" ref={ref} aria-hidden="true" />
-      <Suspense fallback={null}><Wait id={id} order={order}>{children}</Wait></Suspense>
+      <span className="dh-turn" ref={ref} aria-hidden="true" data-wait="" />
+      <Suspense fallback={null}><Wait id={id} order={order} mark={ref}>{children}</Wait></Suspense>
     </>
   );
 }

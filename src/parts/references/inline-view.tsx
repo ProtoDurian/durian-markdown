@@ -4,6 +4,7 @@
 // The card is drawn into the document's own root (so its stylesheet reaches it), by a portal, only after a reader opened it.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { openDocumentPopover, forgetDocumentPopover, inOtherDocument } from "../../react/document-popover";
 import type { InlineViewProps } from "../inline";
 import type { CiteMark, CiteUse } from "./inline";
 import { useDh } from "../../react/context";
@@ -12,8 +13,6 @@ import { applyUrlPolicy } from "../../safety";
 /** the part's own words */
 const W = { open: "Open source", copy: "Copy", copied: "Copied", failed: "Copy failed", entry: "Reference" };
 const SHEET_W = 640, HOVER_MS = 150, LEAVE_MS = 250;
-// one card at a time on a page: a mark that opens tells the one that was open to close
-let closeOpen: (() => void) | null = null;
 
 function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const { urlPolicy } = useDh(), link = (h: string) => applyUrlPolicy(h, "link", urlPolicy);   // a reference's link goes through the host's urlPolicy like every other link
@@ -32,16 +31,17 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
     const below = r.bottom + 8 + h <= window.innerHeight || r.top - 8 - h < 0;
     setPos({ left, top: below ? r.bottom + 8 : r.top - 8 - h });
   }, []);
-  const show = useCallback(() => { clearTimeout(leave.current); if (closeOpen && closeOpen !== close) closeOpen(); closeOpen = close; setOpen(true); }, [close]);
+  const show = useCallback(() => { clearTimeout(leave.current); openDocumentPopover(mark.current, close); setOpen(true); }, [close]);
   useEffect(() => { if (open) place(); }, [open, place]);
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); mark.current?.focus(); } };
-    const down = (e: PointerEvent) => { const t = e.target as Node; if (card.current?.contains(t) || mark.current?.contains(t)) return; close(); };
+    const owner = mark.current;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !inOtherDocument(mark.current, e.target)) { close(); mark.current?.focus(); } };
+    const down = (e: PointerEvent) => { const t = e.target as Node; if (inOtherDocument(mark.current, e.target)) return; if (card.current?.contains(t) || mark.current?.contains(t)) return; close(); };
     const move = () => place();
     document.addEventListener("keydown", key); document.addEventListener("pointerdown", down, true);
     window.addEventListener("resize", move); window.addEventListener("scroll", move, true);
-    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down, true); window.removeEventListener("resize", move); window.removeEventListener("scroll", move, true); if (closeOpen === close) closeOpen = null; };
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down, true); window.removeEventListener("resize", move); window.removeEventListener("scroll", move, true); forgetDocumentPopover(owner, close); };
   }, [open, close, place]);
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(leave.current); }, []);
   const host = typeof document !== "undefined" && open ? (mark.current?.closest(".dh-doc") ?? document.body) : null;

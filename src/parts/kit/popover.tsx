@@ -2,6 +2,7 @@
 // text, at most two actions. It opens on hover (after a short wait), on focus, and on tap or Enter; Esc or a tap outside
 // closes it. In a narrow part it is a sheet at the bottom of the part. Tokens --pop-*; slot data-dh-slot="popover".
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { inOtherDocument } from "../../react/document-popover";
 
 export type PopData = { title: string; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[] };
 type Open = { id: string; data: PopData; x: number; y: number; w: number; h: number } | null;
@@ -29,8 +30,8 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const hide = useCallback(() => { clear(); setOpen(null); }, []);
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { hide(); } };
-    const down = (e: PointerEvent) => { const t = e.target as Node; if (card.current?.contains(t)) return; if ((t as Element).closest?.("[data-pop-id]")) return; hide(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !inOtherDocument(host.current, e.target)) { hide(); } };
+    const down = (e: PointerEvent) => { const t = e.target as Node; if (inOtherDocument(host.current, e.target) || card.current?.contains(t)) return; if ((t as Element).closest?.("[data-pop-id]")) return; hide(); };
     document.addEventListener("keydown", key); document.addEventListener("pointerdown", down, true);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down, true); };
   }, [open?.id, hide]);

@@ -82,3 +82,11 @@ export function createUnitsStore(storage: () => StoreStorage | null): UnitsStore
 export const browserStorage = (): StoreStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 /** the one store of this page */
 export const pageStore: UnitsStore = createUnitsStore(browserStorage);
+const documentStores = new WeakMap<object, UnitsStore>();
+/** One live store per document; standalone views retain the page store. Stored preferences remain shared on reload. */
+export function documentUnitsStore(scope?: object): UnitsStore {
+  if (!scope) return pageStore;
+  let store = documentStores.get(scope);
+  if (!store) { store = createUnitsStore(browserStorage); documentStores.set(scope, store); }
+  return store;
+}

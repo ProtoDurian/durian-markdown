@@ -1,7 +1,7 @@
 import { SelectorRow } from "../parts/kit/selector";
 // This package is the source of this file: edit it here. It began as a copy synced from a private prototype (scripts/sync.ts, now frozen).
 // The interactive parts. Each is rendered to HTML at build time and hydrated in the browser with the same props.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Pre, type HighlightedCode } from "codehike/code";
 import { HANDLERS_BASE, annotate, lineNumbers, mark, focus, type Ann } from "./ch";
 import { STILL_BASE, stillRows, rowsCode, stillAnns, stillLines, walkRuns, type Packed } from "./codewalk";
@@ -145,6 +145,7 @@ export function FileIcon({ name, folder, open }: { name: string; folder?: boolea
   return <span className="fi fi-file" data-ext={extOf(name)} aria-hidden="true">{extOf(name).slice(0, 2) || "·"}</span>;
 }
 export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[]; steps: EdStep[]; ui: Ui; rows: number; static?: StaticProp }) {
+  const treeId = useId();
   const first = Math.max(0, files.findIndex((f) => f.open));
   const [cur, setCur] = useState(first);   // the file in the pane
   const [kLive, setK] = useState(0);       // 0: the files as they are; k: after edit k
@@ -198,12 +199,12 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
   return (
     <div className="ide" data-dh-static={sx.on || undefined} onKeyDown={(e) => steps.length > 0 && onArrows(e, (d) => goStep(k + d))}>
       <div className="ide-body" style={{ ["--rows" as any]: rows }}>
-        <nav className={cx("ide-side", !drawer && "is-shut")} id="ide-tree" aria-label={ui.files}>
+        <nav className={cx("ide-side", !drawer && "is-shut")} id={treeId} aria-label={ui.files}>
           <div className="ide-side-head">{ui.explorer}</div>
           <ul role="tree">{renderNode(tree, 0)}</ul>
         </nav>
         <div className="ide-main">
-          <div className="ide-crumbs">{files.length > 1 && <button type="button" className="ide-drawer" aria-expanded={drawer} aria-controls="ide-tree" onClick={() => setDrawer(!drawer)}>{ui.files}<span className={cx("chev", drawer && "is-open")} aria-hidden="true" /></button>}<FileIcon name={f.path} />{f.path.includes("/") ? <span className="ide-dir">{f.path.split("/").slice(0, -1).join(" › ")} ›</span> : null}<span className="ide-file">{f.path.split("/").pop()}</span>{f.commit ? <span className="ide-pin"><span className="ide-pin-w">· {ui.pinned}</span> <span className="ide-sha">{f.commit.slice(0, 7)}</span></span> : null}</div>
+          <div className="ide-crumbs">{files.length > 1 && <button type="button" className="ide-drawer" aria-expanded={drawer} aria-controls={treeId} onClick={() => setDrawer(!drawer)}>{ui.files}<span className={cx("chev", drawer && "is-open")} aria-hidden="true" /></button>}<FileIcon name={f.path} />{f.path.includes("/") ? <span className="ide-dir">{f.path.split("/").slice(0, -1).join(" › ")} ›</span> : null}<span className="ide-file">{f.path.split("/").pop()}</span>{f.commit ? <span className="ide-pin"><span className="ide-pin-w">· {ui.pinned}</span> <span className="ide-sha">{f.commit.slice(0, 7)}</span></span> : null}</div>
           <div className="ide-code" tabIndex={0}>{shown ? <Pre code={shown} handlers={[...HANDLERS_BASE, lineNumbers(1)]} className="ch-pre" /> : <div className="cw-error">{f.error ?? "no code"}</div>}</div>
         </div>
       </div>

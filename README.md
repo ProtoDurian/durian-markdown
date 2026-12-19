@@ -115,6 +115,28 @@ budget (SECURITY.md).
   slots={{ Code: MyCode, InlineCode: MyInlineCode, Link: MyLink, Table: MyTable }} />
 ```
 
+## Diff two documents (0.12.0)
+
+DurianMarkdown can compare two Markdown documents. It is a format capability, not a component, and it has two entry points.
+
+```ts
+import { diffDocuments, blockForLine, linesForBlock, rowForBlock } from "durian-markdown/diff";
+import { renderDiff, renderDiffHtml, hydrate, hydrateReact, lineForSelection } from "durian-markdown/diff/view";
+import "durian-markdown/styles.css";
+
+const model = diffDocuments(oldText, newText);   // a DiffModel: plain data, no DOM, safe as JSON
+renderDiff(model, { mode: "split" });            // a React element
+const html = await renderDiffHtml(model);        // or static HTML ...
+hydrate(document.querySelector("#diff")!);       // ... wired with no React (folds, Raw / Rendered, White space)
+```
+
+- **`durian-markdown/diff`** is the engine. Both documents are parsed (their own id prefixes, `dh-o-` and `dh-n-`), split into top-level blocks, and paired. A row is `same`, `changed` (the changed words marked inside the block), `moved`, `stacked` (a changed part, such as a diagram or an animation: old above new, never merged), `added` or `removed`. Every row and block carries its source lines, so `blockForLine(model, side, line)`, `linesForBlock(model, id)` and `rowForBlock(model, blockId)` map between a place on the screen and a line of the file.
+- **`durian-markdown/diff/view`** draws a model: split or unified (split is one column under 768 px of its own width), Rendered or Raw (the line diff, drawn by the `diff` part's own view), a White space toggle for changes that are only white space, folds for unchanged blocks, and a still step-1 drawing of every part so nothing starts by itself. `lineForSelection(range)` turns a text selection into `{ side, line, block }` for a line comment.
+- **Hosts.** One React tree (`renderDiff`), or static HTML plus `hydrate` / `hydrateReact`. All of the view's CSS is under `.dh-doc.dh-diff` and reads the theme tokens; the host needs `styles.css`, the `dh-doc` class on the root, container queries, and one `idPrefix` and `identifierPrefix` per diff on a page.
+- **Not in 0.12.0:** a block that moved and changed (shown removed plus added), a column-level table diff, a diff inside a part, and the renumbering cascade of footnotes and citations (shown as changed blocks).
+
+The format version stays 13: a diff adds no source syntax. The `diff` fence (a pasted `git diff`) is a separate, smaller part; it shares its line and word diff code with the document diff. SPEC.md ("Diffing two documents") has the model; the docs site has a live demo (`/diff/`) and the embedding guide (`/diff/embed/`).
+
 ## Trusted Types
 
 `durian-markdown/react/strict` is every part for a page under `require-trusted-types-for 'script'`: no module it

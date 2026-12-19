@@ -90,6 +90,8 @@ export function buildCss(): string {
   const parts = order.filter((f) => all.includes(f)).map((f) => `/* ---- ${f} (scoped) ---- */\n${transform(readFileSync(join(UI, f), "utf8"), f === "base.css")}`);
   // the parts in their own folders (src/parts/<name>/style.css), the kit first: listed by scripts/parts.ts
   for (const f of PART_CSS) parts.push(`/* ---- parts/${f} (scoped) ---- */\n${transform(readFileSync(join(PKG, "src/parts", f), "utf8"), false)}`);
+  // the diff view (src/diff/style.css, package 0.12.0): every rule already starts with .dh-doc.dh-diff
+  parts.push(`/* ---- diff/style.css (scoped) ---- */\n${transform(readFileSync(join(PKG, "src/diff/style.css"), "utf8"), false)}`);
   parts.push(`/* ---- engine/render/engine.css and its imports (scoped) ---- */\n${transform(inlineImports(ENGINE_CSS), false)}`);
   // 0.8.1: the declarations the stage's shapes repeat, one class each (src/engine/render/atoms.ts), after the engine's own sheet
   parts.push(`/* ---- engine/render/atoms.ts (scoped) ---- */\n${transform(atomsCss(), false)}`);

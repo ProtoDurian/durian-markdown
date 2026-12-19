@@ -4,6 +4,25 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.12.0
+
+Format version stays 13: the diff adds no source syntax.
+
+### Added
+
+- **Diff two documents.** A format capability with two entry points. `durian-markdown/diff` is a pure engine: `diffDocuments(oldText, newText, opts?)` returns a `DiffModel` (plain data, no DOM, safe as JSON) with both documents parsed (id prefixes `dh-o-` and `dh-n-`), their top-level blocks paired, and a list of rows: `same`, `changed` (words marked inside the block, per line for code, per cell for a table), `moved`, `stacked` (a changed part, old above new), `added`, `removed`. Rows that differ only in white space carry `ws: true`. Every row and block has its source lines (`sourceLines: { old: [a, b] | null, new: [c, d] | null }`), and `blockForLine(model, side, line)`, `linesForBlock(model, id)` and `rowForBlock(model, blockId)` map between a line, a block and a row. The raw line diff is `model.raw`. Caps (`limits: "trusted" | "untrusted"`) set `model.capped` instead of hanging.
+- **`durian-markdown/diff/view`** draws a model: `renderDiff(model, opts)` (one React root), `renderDiffHtml(model, opts)` (static HTML) with `hydrate(el)` (folds, Raw / Rendered, White space, no React) and `hydrateReact(el, model, opts)` (live parts, Split / Unified), and `lineForSelection(range)` (a text selection to `{ side, line, block }`, for a line comment). Split is one grid row per pair, so heights match with no script, and falls back to one column under 768 px of the view's own width. Raw is the `diff` part's own view with a line anchor on every row. Parts inside are drawn still at step 1 (`partStatic: false` for live). The sheet is part of `styles.css`, scoped under `.dh-doc.dh-diff`.
+- Docs: a live demo and an embedding guide on the docs site (`/diff/`, `/diff/embed/`), with the host's needs, every part that makes a network request, and the API changes from durian-hypermedia 0.6.2. README and SPEC.md have a Diff section.
+
+### Changed
+
+- The `diff` part and the document diff share one line and word diff, `src/core/textdiff.ts`, so they agree on what a changed line and a changed word are. The part's output is byte for byte what it was.
+- Two documents on one page no longer share state. The editor drawer has its own id per editor; the speed buttons, weather units and open glossary / citation cards are scoped to their document; a table in a dehydrated part waits for hydration; `hydrateDocument` takes an `identifierPrefix` for separate React roots. A page with one document draws as before.
+
+### Not in this version
+
+- A block that moved and changed (shown as removed plus added), a column-level table diff, a diff inside a part (shown old above new), and the renumbering cascade of footnotes and citations (shown as changed blocks).
+
 ## 0.11.0
 
 ### Added

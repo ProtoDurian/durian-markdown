@@ -6,7 +6,7 @@
 // and hydrates the parts in the order the reader needs them (react/turn.tsx): on screen first, one per task, the one
 // scrolled to next, then page order; a part the reader touches at once.
 import React from "react";
-import { hydrateRoot, createRoot, type Root } from "react-dom/client";
+import { hydrateRoot, createRoot, type Root, type HydrationOptions } from "react-dom/client";
 import type { Document } from "../types";
 import type { DocumentProps } from "./document";
 import { DhDocument } from "./index";
@@ -18,10 +18,13 @@ export { HydrationOrder, TurnContext };
 
 const markJs = () => { try { document.documentElement.classList.add("js"); } catch { /* no document */ } };
 
-export function hydrateDocument(el: Element, doc: Document, props: Omit<DocumentProps, "doc"> = {}): Root {
+/** Separate React roots need distinct identifierPrefix values, matching renderToString's option on the server.
+ * ParseOptions.idPrefix scopes authored anchors; this option separately scopes React's useId-generated controls. */
+export type DocumentHydrationOptions = Pick<HydrationOptions, "identifierPrefix" | "onRecoverableError">;
+export function hydrateDocument(el: Element, doc: Document, props: Omit<DocumentProps, "doc"> = {}, options: DocumentHydrationOptions = {}): Root {
   markJs();
   const order = new HydrationOrder();
-  const root = hydrateRoot(el, <TurnContext.Provider value={order}><DhDocument doc={doc} {...props} /></TurnContext.Provider>, { onRecoverableError: () => {} });
+  const root = hydrateRoot(el, <TurnContext.Provider value={order}><DhDocument doc={doc} {...props} /></TurnContext.Provider>, { ...options, onRecoverableError: options.onRecoverableError ?? (() => {}) });
   order.watch(el);
   const offPrint = printUnseen(order);
   const unmount = root.unmount.bind(root);

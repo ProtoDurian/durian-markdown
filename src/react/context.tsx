@@ -72,6 +72,8 @@ export type PartComponent<B extends Block = any> = React.ComponentType<{ block: 
 export type Components = Partial<Record<BlockType, PartComponent>>;
 
 export interface DhSettings {
+  /** Stable identity for stores shared by the parts of this document, never by sibling documents. */
+  documentScope?: object;
   ui: Ui;
   urlPolicy?: UrlPolicy;
   /** False when the host router owns history; expanded media then adds no Back entry. */

@@ -1360,6 +1360,9 @@ const area = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - 
 // lines: the connectors and arrows drawn on the stage; a small thing on one is as bad as one on a label
 // format version 10: what a step puts on top keeps this far off every line (a line is 2 wide, an arrowhead 5 each side)
 export const LINE_CLEAR = 4;
+// pass 22: a connector's words keep this far off every line (pass 21's rule), and a spot closer costs ON_LINE: more than any
+// spot out past the boxes a candidate reaches (26 px beside a line, half a word's width: under 120 px, 8 a px)
+export const LABEL_LINE_CLEAR = 2, ON_LINE = 1000;
 // near (format version 10): what straying costs (a tag far from its dot, or in a box its dot is not in), so a near
 // spot with a small fault beats a clean one 60 units off
 function pick<T extends { r: Rect }>(cands: T[], labels: Rect[], shapes: Rect[], soft: Rect[] = [], lines: Pt[][] = [], near?: (r: Rect) => number, extra?: (r: Rect) => number): T {
@@ -1725,10 +1728,16 @@ export function layoutState(s: State, attrs: { passes?: [string, string][]; layo
     };
     // beside, and inside what the boxes already take up (a word out past the scene's edge is cut by a narrow stage's camera)
     const room = union([...bandBoxes, ...boxes.values()]), out = (r: Rect) => Math.max(0, room.x - r.x) + Math.max(0, room.y - r.y) + Math.max(0, r.x + r.w - room.x - room.w) + Math.max(0, r.y + r.h - room.y - room.h);
-    const all = [own, ...rest], free = (r: Rect) => !out(r) && !labels.some((l) => hit(r, l, 2)) && !shapes.some((sh) => hit(r, sh, 1)) && !all.some((ln) => lineThrough(ln, r, 0));
+    // pass 22 (lane diagfix): a word keeps 2 px clear of every line (the pass 21 rule), and a spot on a line costs more than one
+    // out past the boxes (cart -> paying and paying -> cart, two lines 16 px apart, put "check out" on the other line: the clear
+    // spot stuck out 12 px, and 8 a px outweighed the 90 a crossing cost). Out of the boxes is still the scene: the camera keeps
+    // an arrow's label in view (format version 11)
+    const onLine = (r: Rect) => all.some((ln) => lineThrough(ln, r, -LABEL_LINE_CLEAR));
+    const all = [own, ...rest], free = (r: Rect) => !out(r) && !labels.some((l) => hit(r, l, 2)) && !shapes.some((sh) => hit(r, sh, 1)) && !onLine(r);
     const at = (gap: number, ts: number[]) => ts.flatMap((t) => [1, -1].map((side) => beside(t, side, gap)));
-    let best = pick(at(5, [0.5, 0.38, 0.62, 0.28, 0.72]), labels, shapes, [], all, undefined, (r) => out(r) * 8);
-    if (!free(best.r)) best = pick([...at(5, [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82]), ...at(14, [0.5, 0.38, 0.62, 0.28, 0.72]), ...at(26, [0.5, 0.38, 0.62])], labels, shapes, [], all, undefined, (r) => out(r) * 8);
+    const cost = (r: Rect) => out(r) * 8 + (onLine(r) ? ON_LINE : 0);
+    let best = pick(at(5, [0.5, 0.38, 0.62, 0.28, 0.72]), labels, shapes, [], all, undefined, cost);
+    if (!free(best.r)) best = pick([...at(5, [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82]), ...at(14, [0.5, 0.38, 0.62, 0.28, 0.72]), ...at(26, [0.5, 0.38, 0.62])], labels, shapes, [], all, undefined, cost);
     ed.lt = best.t; ed.lo = best.o; ed.lr = best.r;
     labels.push(best.r);
   }
