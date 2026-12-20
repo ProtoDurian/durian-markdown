@@ -131,3 +131,20 @@ describe('the legend stays still when an item hides',()=>{
   }
  },180000);
 });
+
+// combined check of 21e (WebKit iPhone emulation): after a tap WebKit sends compatibility mouse events (pointerType "mouse", no mouse
+// present) to whatever lies under the finger's path; the hover timer took one on the inner ring as a hover and swapped the card, so the
+// second tap on the slice opened it again instead of closing it. A mouse "hover" just after a touch is not a hover.
+describe('a touch is not followed by a hover',()=>{
+ test.skipIf(!enabled)('phone 390: a mouse move right after a tap does not change the card; the second tap closes it',async()=>{
+  await load(390,true);
+  const ss=await slices(1), outer=ss.find(s=>s.key.startsWith('slice:0:'))!, inner=ss.find(s=>s.key.startsWith('slice:1:'))!;
+  await tap(outer.mid.x,outer.mid.y);
+  expect((await openCard()).key).toBe(outer.key);
+  await page!.mouse('mouseMoved',inner.mid.x,inner.mid.y,'none',0); // what WebKit sends after the touch
+  await page!.sleep(450);
+  expect(`after the compatibility mouse move: ${(await openCard()).key}`).toBe(`after the compatibility mouse move: ${outer.key}`);
+  await page!.sleep(600); await tap(outer.mid.x,outer.mid.y);
+  expect(`after a second tap: ${(await openCard()).key}`).toBe('after a second tap: null');
+ },120000);
+});

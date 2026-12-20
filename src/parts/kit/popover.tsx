@@ -16,6 +16,10 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const openId = useRef<string | null>(null);
   const openedAt = useRef(0);
   const pressAt = useRef(0); // when a pointer last pressed a thing that opens the card
+  // when a finger or pen last pressed: WebKit then sends compatibility mouse events (pointerType "mouse", no mouse there) to what lies under
+  // the finger's path, and a "hover" from one swapped the card to a neighbour (p21e, a doughnut's inner ring); a mouse hover within 1 s is not one
+  const touchAt = useRef(0);
+  const hovering = (e: React.PointerEvent) => e.pointerType === "mouse" && Date.now() - touchAt.current > 1000;
   openId.current = open?.id ?? null;
   const clear = () => { clearTimeout(timer.current); };
   const show = useCallback((id: string, data: PopData, anchor: Element) => {
@@ -41,11 +45,11 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const bind = (id: string, data: PopData, at?: {x:number;y:number}) => ({
     "data-pop-id": id,
     "aria-expanded": open?.id === id,
-    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType !== "mouse") return; clear(); const el = e.currentTarget; timer.current = window.setTimeout(() => at ? showAt(id,data,at) : show(id, data, el), 150); },
-    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType !== "mouse") return; clear(); timer.current = window.setTimeout(() => { if (openId.current === id) hide(); }, 160); },
+    onPointerEnter: (e: React.PointerEvent) => { if (!hovering(e)) return; clear(); const el = e.currentTarget; timer.current = window.setTimeout(() => at ? showAt(id,data,at) : show(id, data, el), 150); },
+    onPointerLeave: (e: React.PointerEvent) => { if (!hovering(e)) return; clear(); timer.current = window.setTimeout(() => { if (openId.current === id) hide(); }, 160); },
     onFocus: (e: React.FocusEvent) => at ? showAt(id,data,at) : show(id, data, e.currentTarget),
     onBlur: (e: React.FocusEvent) => { const to = e.relatedTarget as Node | null; if (to && card.current?.contains(to)) return; if (openId.current === id) hide(); },
-    onPointerDown: () => { pressAt.current = Date.now(); },
+    onPointerDown: (e: React.PointerEvent) => { pressAt.current = Date.now(); if (e.pointerType !== "mouse") touchAt.current = pressAt.current; },
     // A click that ends the tap whose focus just opened the card keeps it open, however long the press took (a browser
     // may focus at the press and click at the release, 800 ms later in WebKit). Otherwise a click on the open card's own
     // thing closes it; a keyboard click (detail 0) keeps the 500 ms rule.
@@ -62,7 +66,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const node = open ? (
     <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}${phone && open.data.keepClear && open.y > open.h / 2 ? " dh-pop-sheet-top" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
       data-side={phone ? undefined : open.y > 130 ? "above" : "below"} style={phone ? undefined : placed(open)}
-      onPointerEnter={() => clear()} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); timer.current = window.setTimeout(hide, 160); } }}>
+      onPointerEnter={() => clear()} onPointerLeave={(e) => { if (hovering(e)) { clear(); timer.current = window.setTimeout(hide, 160); } }}>
       <div className="dh-pop-title">{open.data.title}</div>
       {open.data.meta && <div className="dh-pop-meta">{open.data.meta}</div>}
       {open.data.text && <div className="dh-pop-text">{open.data.text}</div>}
