@@ -52,7 +52,7 @@ export default function LottieView({ data: spec, static: stp }: PartViewProps<Lo
     anim.current = a; total.current = a.totalFrames || Math.max(1, (data.op ?? 0) - (data.ip ?? 0));
     a.setSpeed(speed);
     if (slider.current) { slider.current.max = String(Math.max(1, Math.round(total.current) - 1)); }
-    a.addEventListener("enterFrame", (e: any) => { const f = Math.round(e.currentTime); if (slider.current && document.activeElement !== slider.current) slider.current.value = String(f); if (label.current) label.current.textContent = `${STR.frame} ${f + 1} / ${Math.round(total.current)}`; });
+    a.addEventListener("enterFrame", (e: any) => { const f = Math.round(e.currentTime); if (slider.current && document.activeElement !== slider.current) { slider.current.value = String(f); slider.current.style.setProperty("--pct", `${(f / Math.max(1, +slider.current.max)) * 100}%`); } if (label.current) label.current.textContent = `${STR.frame} ${f + 1} / ${Math.round(total.current)}`; });
     a.addEventListener("complete", () => setPlaying(false));
     const stillFrame = Math.max(0, Math.floor(total.current * 0.9));
     if (resume !== null) a.goToAndStop(resume, true); else if (!want.current) a.goToAndStop(stillFrame, true);
@@ -103,7 +103,7 @@ export default function LottieView({ data: spec, static: stp }: PartViewProps<Lo
           <button type="button" className="m-play m-play-s" data-dh-slot="play" onClick={toggle} disabled={!ready} aria-label={playing ? STR.pause2 : STR.play} title={playing ? STR.pause2 : STR.play}><Icon n={playing ? "pause" : "play"} size={20} /></button>
           <button type="button" className="m-ctl has-text lt-replay" onClick={replay} disabled={!ready} title={STR.replayHint}><Icon n="restart" size={18} /><span>{STR.replay}</span></button>
           <input ref={slider} className="lt-range" type="range" min={0} max={100} step={1} defaultValue={0} disabled={!ready} aria-label={STR.frame}
-            onInput={(e) => { const a = anim.current; if (!a) return; a.pause(); userPaused.current = true; setPlaying(false); a.goToAndStop(+(e.target as HTMLInputElement).value, true); }} />
+            onInput={(e) => { const el = e.target as HTMLInputElement; el.style.setProperty("--pct", `${(+el.value / Math.max(1, +el.max)) * 100}%`); const a = anim.current; if (!a) return; a.pause(); userPaused.current = true; setPlaying(false); a.goToAndStop(+(e.target as HTMLInputElement).value, true); }} />
           <span ref={label} className="lt-frame" aria-hidden="true" />
           <Menu label={STR.speed} value={`${speed}×`} slot="speed" wide icon="speed" items={SPEEDS.map((s) => ({ key: String(s), label: `${s}×` }))} onPick={(k) => setSpeed(+k)} />
         </div>

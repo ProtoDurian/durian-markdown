@@ -105,6 +105,15 @@ the same states (`test/engine/parse/migrate-compile.test.ts`). Where DESIGN sect
 `title layout show hide at in is text tone dim clear light say note foot split merge drop focus zoom lift put enter
 leave layers then pace all plain off from into`.
 
+### 2.4 Drawn connector geometry
+
+When a graph data container grows to hold its items, its relations are routed against the actual plan rectangles,
+using facing sides and straight runs or rounded orthogonal elbows. Ports from the old open queue walls are not
+reused on a full container frame. The shared graph router snaps small port drift onto the span both facing sides
+share; without such a span it keeps a proper orthogonal jog. State, class and ER use that shared graph geometry too.
+A send's travelling dot disappears when it reaches an arrowhead, in static and reduced-motion output as well.
+Headless sends may retain a dot when it is clear of words. Camera framing and event timing are unchanged.
+
 ## 3. Lane contracts (one owner per folder; nobody edits another lane's files)
 
 | Folder / file | Lane | Must export |

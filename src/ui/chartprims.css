@@ -95,6 +95,12 @@
 .xy-sb-limit{stroke:var(--acc);stroke-width:2}
 .xy-sb-move{stroke:var(--acc);stroke-width:2.5;color:var(--acc)!important}
 .xy-sb-clear{stroke:var(--surface);stroke-width:6;stroke-dasharray:none}
+.xy-line{stroke-width:1.75px;stroke-linecap:round;stroke-linejoin:round}
+.xy-line.xy-dashed{stroke-width:1.5px;stroke-dasharray:5 4}
+.xy-line.xy-dotted{stroke-width:2px}
+.xy-ann{stroke-width:1.25px;stroke-dasharray:4 4;stroke-linecap:round}
+path.xy-key{stroke-width:2px;stroke-linecap:round}
+circle.xy-marker{stroke-width:1.25px}
 .xy-h0{fill:color-mix(in oklab,var(--heat-lo) 100%,var(--heat-hi) 0%)}
 .xy-hp0{fill:color-mix(in oklab,var(--heat-mid) 100%,var(--heat-hi) 0%)}
 .xy-hn0{fill:color-mix(in oklab,var(--heat-mid) 100%,var(--heat-neg) 0%)}
@@ -186,6 +192,12 @@
 .chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) { .chart-mark-help { display: none; } } /* a mouse needs no bigger shape: the big arc under it keeps its hover and click (review S1) */
 .chart-mark-up { border-radius: 50%; }
+/* p21g TIPS: a line or area chart's hover shows a thin guide line at the hovered x (Vercel, Featurebase) in place of the tinted column; the card lists every series at that x */
+.chart-mark-guide::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--guide-x, 50%); width: 1px; margin-left: -.5px; background: var(--muted); opacity: 0; pointer-events: none; }
+@media (hover: hover) { .chart-mark-guide:hover { background: transparent; } .chart-mark-guide:hover::after { opacity: .7; } }
+.chart-mark-guide[aria-expanded="true"] { background: transparent; }
+.chart-mark-guide[aria-expanded="true"]::after, .chart-mark-guide:focus-visible::after { opacity: .7; }
+@media print { .chart-mark-guide::after { display: none; } }
 /* ---- kinds/axis-kinds.css ---- */
 /* Histogram, boxplot, violin, funnel, waterfall as engine primitives. Page tokens only (var(--...)), light and dark follow them.
    The renderer paints roles and tones; these classes add what a role cannot say: the soft fills of a box, a violin and a funnel
@@ -240,6 +252,10 @@
 .kd-conv { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
 .kd-fun.kd-lost { fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); stroke: var(--kd-shape); stroke-dasharray: 3 3; pointer-events: none; }
 .kd-fun.kd-neck { stroke: var(--kd-shape); stroke-width: 1; stroke-dasharray: none; fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); } /* funnel style: the soft neck between two bars; its solid edge defines it (a fill, not a loss to be counted) */
+.kd-fun.kd-ghost { fill: color-mix(in oklab, var(--kd-shape) 7%, transparent); stroke-width: 1.5; stroke-dasharray: 4 3; } /* Bars look (p21g): the loss from the stage before as an outline bar the length of that stage; its dashed edge is the 3:1 line (the same shape colour as the bar) */
+.kd-fun.kd-ghost.kd-ghost-off { stroke: none; fill: none; } /* a stage that did not shrink: its ghost is its own length, drawn as nothing */
+.kd-st-drop { fill: var(--bad-ink, var(--bad)); font-size: var(--fs-s); font-weight: 500; font-variant-numeric: tabular-nums; } /* the drop-off percent in the number column; a rise (+25%) is plain */
+.kd-st-drop.kd-st-rise { fill: var(--ink-2); }
 .kd-fun.kd-b86 { fill: color-mix(in oklab, var(--kd-shape) 86%, var(--surface)); }
 .kd-fun.kd-b87 { fill: color-mix(in oklab, var(--kd-shape) 87%, var(--surface)); }
 .kd-fun.kd-b88 { fill: color-mix(in oklab, var(--kd-shape) 88%, var(--surface)); }

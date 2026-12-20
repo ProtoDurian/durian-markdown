@@ -167,7 +167,7 @@ describe.skipIf(!enabled)('explorer copy buttons',()=>{
    expect(await q<number>(`document.querySelectorAll('.dh-pop').length`)).toBe(1);
    const r=await q<any>(`(()=>{const e=document.querySelector('.dh-pop'),c=getComputedStyle(e),a=getComputedStyle(e,'::after');return {radius:c.borderTopLeftRadius,shadow:c.boxShadow,bg:c.backgroundColor,w:e.getBoundingClientRect().width,anim:c.animationName,arrow:a.content,arrowBg:a.backgroundColor,sheet:e.classList.contains('dh-pop-sheet'),title:e.querySelector('.dh-pop-title').textContent}})()`);
    expect(r.sheet).toBe(false);expect(r.title).toBe('.order.sku');
-   expect(r.radius).toBe('10px');expect(r.shadow).not.toBe('none');expect(r.anim).toBe('dh-tip-in');expect(r.w).toBeLessThanOrEqual(340);
+   expect(r.radius).toBe('8px');expect(r.shadow).not.toBe('none');expect(r.anim).toBe('dh-tip-in');expect(r.w).toBeLessThanOrEqual(340);
    expect(r.arrow).toBe('""');expect(r.arrowBg).toBe(r.bg);
    const m=r.bg.match(/\d+/g).map(Number);expect(dark?m[0]+m[1]+m[2]<300:m[0]+m[1]+m[2]>600).toBe(true);
   }finally{await page!.dark(false);await page!.viewport(390,844,true);await page!.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});}

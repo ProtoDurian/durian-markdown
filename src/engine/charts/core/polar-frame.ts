@@ -33,7 +33,7 @@ export function roundMarks(spec: { kind: string; x: string[]; series: { name: st
       const s = +m[1], i = +m[2], v = values[s]?.[i], row = (values[s] ?? []).filter((x, j) => Number.isFinite(x) && x > 0 && !hidden.has(j)), total = row.reduce((a, b) => a + b, 0);
       if (!(v > 0)) continue;
       const shown = hidden.size && spec.kind !== "polar" ? " of the shown" : "";
-      out.push({ key: p.key, kind: "slice", rect: bbox(p.d), title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: `${num(v, fmt)}${spec.kind !== "polar" && total > 0 ? ` · ${Math.round((v / total) * 100)}%${shown}` : ""}` });
+      out.push({ key: p.key, kind: "slice", rect: bbox(p.d), title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: `${num(v, fmt)}${spec.kind !== "polar" && total > 0 ? ` · ${Math.round((v / total) * 100)}%${shown}` : ""}` , rows: [{ label: names(i), value: num(v, fmt) + (spec.kind !== "polar" && total > 0 ? ` · ${Math.round((v / total) * 100)}%${shown}` : ""), role: p.role ?? undefined }], lead: true });
     } else if (q && p.k === "dot") {
       const s = +q[1], i = +q[2];
       out.push({ key: p.key, kind: "point", rect: { x: p.x - 10, y: p.y - 10, w: 20, h: 20 }, title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: num(values[s]?.[i], fmt) });

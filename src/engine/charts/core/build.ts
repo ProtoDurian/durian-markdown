@@ -7,7 +7,7 @@ import type { Prim } from "../../types";
 import { KEY_GAP, LINE_PX, type Ctx } from "../xy/frame";
 import { keyOf } from "../axis";
 import { readMax, readXy, type XyModel } from "../xy/model";
-import { catTitle, cleanPointers, dataObstacles, liftChips, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
+import { catTitle, rowsOfLines, cleanPointers, dataObstacles, liftChips, footMarksOff, placeTags, pointTags, primBox } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
 import type { Frame } from "../xy/frame";
 import { cartesianFrame, type CartesianIn } from "./cartesian";
@@ -165,11 +165,12 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];
+  const guided = !f.horizontal && m.sers.some((s) => !s.hidden && !s.pts && (s.kind === "line" || s.kind === "area")); // p21g: a thin guide line at the hovered x on a line or area chart
   if (outs.some((o) => o.cat)) {
     for (let i = 0; i < m.x.length; i++) {
       const lines = outs.flatMap((o) => o.cat?.[i] ?? []).map((t, n) => [t, n] as const).sort((a, b) => a[0].s - b[0].s || a[1] - b[1]).map(([t]) => t.v);
       const mid = f.mid(i), sz = f.size;
-      cats.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"),
+      cats.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(lines, m.sers), ...(guided ? { guide: mid } : {}),
         rect: f.horizontal ? { x: f.plot.x, y: mid - sz / 2, w: f.plot.w, h: sz } : (() => { const x0 = Math.max(f.plot.x, mid - sz / 2), x1 = Math.min(f.plot.x + f.plot.w, mid + sz / 2); return { x: x0, y: f.plot.y, w: Math.max(1, x1 - x0), h: f.plot.h }; })() });
     }
   }

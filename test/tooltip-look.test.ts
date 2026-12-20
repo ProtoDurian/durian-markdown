@@ -53,7 +53,7 @@ describe.skipIf(!withBrowser)("the card in a browser", () => {
     await p.goto(`file://${join(dir, "index.html")}`); await p.sleep(400);
     const r = await p.eval<any>(`(() => { const out = {}; for (const id of ["above", "below"]) { const e = document.getElementById(id), c = getComputedStyle(e), a = getComputedStyle(e, "::after");
       out[id] = { radius: c.borderTopLeftRadius, shadow: c.boxShadow, bg: c.backgroundColor, w: e.getBoundingClientRect().width, anim: c.animationName, arrowContent: a.content, arrowTop: a.top, arrowBottom: a.bottom, arrowBg: a.backgroundColor }; } return out; })()`);
-    for (const id of ["above", "below"]) { expect(r[id].radius).toBe("10px"); expect(r[id].shadow).not.toBe("none"); expect(r[id].anim).toBe("dh-tip-in"); expect(r[id].w).toBeLessThanOrEqual(340); expect(r[id].arrowContent).toBe('""'); expect(r[id].arrowBg).toBe(r[id].bg); }
+    for (const id of ["above", "below"]) { expect(r[id].radius).toBe("8px"); expect(r[id].shadow).not.toBe("none"); expect(r[id].anim).toBe("dh-tip-in"); expect(r[id].w).toBeLessThanOrEqual(300); expect(r[id].arrowContent).toBe('""'); expect(r[id].arrowBg).toBe(r[id].bg); }
     expect(parseFloat(r.above.arrowBottom)).toBeLessThan(0); expect(parseFloat(r.below.arrowTop)).toBeLessThan(0);
     // dark: the card is lifted off the page (surface-2), not the page's own colour
     const m = r.above.bg.match(/\d+/g).map(Number); expect(dark ? m[0] + m[1] + m[2] < 300 : m[0] + m[1] + m[2] > 600).toBe(true);

@@ -52,7 +52,7 @@ describe("light: the colours of a chart are told apart", () => {
     expect(bad).toEqual([]);
   });
   test("the check reads real tokens (a few known values)", () => {
-    expect(hex(tok("--surface"))).toBe("#FFFFFF"); expect(hex(tok("--c1"))).toBe("#5964EA");
+    expect(hex(tok("--surface"))).toBe("#FFFFFF"); expect(hex(tok("--c1"))).toBe("#0A73F6");
     expect(Object.keys(TOK).length).toBeGreaterThan(150);
   });
 });

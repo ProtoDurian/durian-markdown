@@ -81,16 +81,16 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>
       {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
+        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...(m.rows ? { rows: m.rows } : {}), ...(m.lead ? { lead: true } : {}), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
         const ann = m.kind === "ann" && m.note !== undefined, words = [m.title, m.meta, m.text].filter(Boolean).join(". ");
         const bound0 = key || ann ? {} : pop.bind(m.key, data), bound = m.card && !key && !ann ? anchored(bound0, () => anchors.current[i], home(m)) : bound0;
         const pad = pads?.[i];
         return (
           <React.Fragment key={m.key}>
             {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: m.under ? 0 : 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
-            <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${all ? " chart-mark-all" : ""}${m.hit ? " chart-mark-shaped" : ""}`} data-hit={m.key}
+            <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${all ? " chart-mark-all" : ""}${m.hit ? " chart-mark-shaped" : ""}${m.guide !== undefined ? " chart-mark-guide" : ""}`} data-hit={m.key}
               data-note-id={ann ? m.key : undefined} data-note-mark={ann ? "" : undefined} data-note-words={ann ? words : undefined}
-              style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...(pad ? ({ "--tap-up": `${pad.up}px`, "--tap-down": `${pad.down}px` } as React.CSSProperties) : null), ...clip(m.hit) }} tabIndex={!m.skip && i === (walk.includes(at) ? at : first) ? 0 : -1}
+              style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...(pad ? ({ "--tap-up": `${pad.up}px`, "--tap-down": `${pad.down}px` } as React.CSSProperties) : null), ...(m.guide !== undefined ? ({ "--guide-x": `${m.guide - m.rect.x}px` } as React.CSSProperties) : null), ...clip(m.hit) }} tabIndex={!m.skip && i === (walk.includes(at) ? at : first) ? 0 : -1}
               aria-label={key ? m.title : words} aria-pressed={key && !all && (m.series ?? 0) < FIXED_FROM ? !hidden?.includes(m.series ?? -1) : undefined}
               {...(bound as object)}
               onFocus={(e) => { setCur(i); (bound as any).onFocus?.(e); }}

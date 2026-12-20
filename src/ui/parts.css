@@ -9,7 +9,7 @@
 /* ---- shared controls: Back | (Play) | slider + count | Next. Always one row under the stage, so stepping never moves them ---- */
 .ctl { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
 .ctl-mid { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ctl-range { flex: 1; min-width: 40px; accent-color: var(--acc); height: 22px; cursor: pointer; }
+.ctl-range { flex: 1; min-width: 40px; } /* the look: controls.css */
 .ctl-count { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; min-width: 3.6em; text-align: right; }
 .ctl-one { justify-content: flex-end; }
 .btn { font: 500 var(--fs-xs) var(--font-sans); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
@@ -29,7 +29,6 @@
 @media (prefers-reduced-motion: reduce) { .ctl-tick { display: none; } }
 .btn-speed { min-width: 3.4em; padding-left: 10px; padding-right: 10px; font-variant-numeric: tabular-nums; }
 .btn-s { padding: 5px 12px; }
-.btn-quiet { border-style: dashed; color: var(--muted); }
 .btn-choice { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc-soft); }
 .cw-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--acc); color: var(--on-acc); font: 600 12px var(--font-mono); margin-right: 8px; flex: none; }
 .stack { display: grid; }
@@ -169,9 +168,6 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .chart-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .cc { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
 .cc-label { font-weight: 500; color: var(--ink); }
-.cc-slider { flex: 1 1 240px; } .cc-slider input { flex: 1; accent-color: var(--acc); min-width: 80px; }
-.cc-val { font: 600 13px var(--font-mono); color: var(--acc-ink); min-width: 2.4em; text-align: right; }
-.cc select { font: 500 13px var(--font-sans); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; background: var(--surface); color: var(--ink); }
 
 /* ---- inline: keys and mouse ---- */
 .dh-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; vertical-align: baseline; }
@@ -218,10 +214,12 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .ch-row:has(.ch-focus) .ch-ln { color: var(--term-ink); font-weight: 600; }
 
 /* mouse: one icon and the action */
-.dh-mouse { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
-.dh-mouse-act { font-weight: 600; color: var(--acc-ink); }
-/* the icon is about 2.6em tall; the pressed button is filled with the accent */
-.dh-mouse-icon { flex: none; width: auto; height: 2.6em; margin: -.3em 0; vertical-align: middle; overflow: visible; }
+.dh-mouse { white-space: nowrap; display: inline-flex; align-items: center; gap: 0; vertical-align: middle; }
+.dh-mouse-act { font-weight: 600; color: var(--acc-ink); margin-right: .3em; }
+/* the icon is about 2.1em tall (was 2.6em); the pressed button is filled with the accent */
+.dh-mouse-icon { flex: none; width: auto; height: 2.2em; margin: 0 .6em 0 0; vertical-align: middle; overflow: visible; }
+/* pass 21g: a list of mouse actions has room: each row gets its own space, so the icons never touch */
+li:has(.dh-mouse) { padding-block: .2em; }
 .dh-mouse-icon .mb { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
 .dh-mouse-icon .ml { stroke: var(--ink-2); stroke-width: 1.2; }
 .dh-mouse-icon .mo { fill: var(--surface); }
@@ -229,7 +227,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .dh-mouse-icon .mw { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.1; }
 .dh-mouse-icon .mw.mp { fill: var(--acc); stroke: var(--acc); }
 .dh-mouse-icon .mbadge { fill: var(--hot); }
-.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 10px var(--font-sans); }
+.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 11px var(--font-sans); }
 .dh-mouse-icon .ma { stroke: var(--acc); fill: var(--acc); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dh-mouse-icon path.ma[fill="none"] { fill: none; }
 

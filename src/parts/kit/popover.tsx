@@ -1,11 +1,15 @@
 // The one hover card of every folder part (from the chart family's, DESIGN 2.3): a title line, an optional meta line, the
 // text, at most two actions. It opens on hover (after a short wait), on focus, and on tap or Enter; Esc or a tap outside
 // closes it. In a narrow part it is a sheet at the bottom of the part. Tokens --pop-*; slot data-dh-slot="popover".
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect as useLayoutEffectDom, useRef, useState } from "react";
 import { inOtherDocument } from "../../react/document-popover";
 
-export type PopData = { title: string; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
+/** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
+export type PopRow = { label: string; value: string; role?: string };
+const dotColour = (r?: string): string | undefined => (r ? (/^c[1-8]$/.test(r) || r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
+export type PopData = { title: string; /** rows replace the text: a series at this place, a slice (`lead`: the first row carries the title, so no title line) */ rows?: PopRow[]; lead?: boolean; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
   /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
+const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffectDom; // (no warning while a page renders on the server)
 type Open = { id: string; data: PopData; x: number; y: number; w: number; h: number } | null;
 
 /** when a finger or pen last pressed anywhere on the page (one listener for every card): a tap on a note pin, which opens its own tooltip
@@ -20,6 +24,7 @@ const watchTouches = (): void => {
 /** `host` is the part's own box (position: relative); the card sits inside it */
 export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel = "Close") {
   const [open, setOpen] = useState<Open>(null);
+  const [cw, setCw] = useState(0); // the card's own width (it is as wide as its words, up to --tip-max-w): the spot is worked out from it before the first paint
   const timer = useRef<number>(0);
   const card = useRef<HTMLDivElement>(null);
   const openId = useRef<string | null>(null);
@@ -51,6 +56,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down, true); };
   }, [open?.id, hide]);
   useEffect(() => () => clear(), []);
+  useLayoutEffect(() => { const w = card.current?.offsetWidth ?? 0; if (open && w && w !== cw) setCw(w); });
   /** props for the thing that opens the card */
   const bind = (id: string, data: PopData, at?: {x:number;y:number}) => ({
     "data-pop-id": id,
@@ -75,11 +81,11 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
   const node = open ? (
     <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}${phone && open.data.keepClear && open.y > open.h / 2 ? " dh-pop-sheet-top" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
-      data-side={phone ? undefined : open.y > 130 ? "above" : "below"} style={phone ? undefined : placed(open)}
+      data-side={phone ? undefined : open.y > 130 ? "above" : "below"} style={phone ? undefined : placed(open, cw)}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (hovering(e)) { clear(); timer.current = window.setTimeout(hide, 160); } }}>
-      <div className="dh-pop-title">{open.data.title}</div>
+      <div className={`dh-pop-title${open.data.lead ? " dh-pop-title-sr" : ""}`}>{open.data.title}</div>
       {open.data.meta && <div className="dh-pop-meta">{open.data.meta}</div>}
-      {open.data.text && <div className="dh-pop-text">{open.data.text}</div>}
+      {open.data.rows?.length ? <PopRows rows={open.data.rows} lead={open.data.lead} /> : open.data.text && <div className="dh-pop-text">{open.data.text}</div>}
       {(open.data.actions?.length || phone) ? (
         <div className="dh-pop-actions">
           {open.data.actions?.slice(0, 2).map((a, k) => a.href ? <a key={k} className="dh-pop-act" href={a.href}>{a.label}</a> : <button key={k} type="button" className="dh-pop-act" onClick={() => { if (a.run) { a.run(); return; } try { navigator.clipboard?.writeText(a.copy ?? a.label); } catch {} }}>{a.label}</button>)}
@@ -90,12 +96,22 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   ) : null;
   return { bind, node, hide, showAt, openId: open?.id ?? null };
 }
-const CARD_W = 300;
-function placed(o: NonNullable<Open>): React.CSSProperties {
-  const w = Math.min(CARD_W, o.w - 16);
+/** the rows of a card: dot, name, value (one grid, so the values line up on the right) */
+export function PopRows({ rows, lead }: { rows: PopRow[]; lead?: boolean }) {
+  return (
+    <div className="dh-pop-rows" data-dh-slot="popover-rows">
+      {rows.map((r, k) => { const c = dotColour(r.role); return (
+        <div key={k} className="dh-pop-row"><i className="dh-pop-dot" aria-hidden="true" style={c ? { background: c } : undefined} data-none={c ? undefined : ""} /><span className="dh-pop-lbl" aria-hidden={lead || undefined}>{r.label}</span><b className="dh-pop-val">{r.value}</b></div>
+      ); })}
+    </div>
+  );
+}
+const CARD_W = 280;
+function placed(o: NonNullable<Open>, cw: number): React.CSSProperties {
+  const w = Math.min(cw || CARD_W, o.w - 16);
   const left = Math.max(8, Math.min(o.w - w - 8, o.x - w / 2));
   // above the anchor when there is room, else below it
   const above = o.y > 130;
   const arrow = { "--tip-arrow-x": `${Math.max(16, Math.min(w - 16, o.x - left))}px` } as React.CSSProperties; // the arrow stays on the card and points at the anchor
-  return above ? { left, width: w, bottom: o.h - o.y + 10, ...arrow } : { left, width: w, top: o.y + 34, ...arrow };
+  return above ? { left, bottom: o.h - o.y + 10, ...arrow } : { left, top: o.y + 34, ...arrow };
 }

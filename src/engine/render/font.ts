@@ -18,13 +18,13 @@ export const poppinsAt = (s: string, f: Font, phone: boolean): number => atSizes
 /** Funnel text keeps the page's readable sizes, including wrapped counts. Other primitives retain their own type scale. */
 export function funnelTextMetrics(cls = ""): { size: number; pitch: number } | undefined {
   if (/(^|\s)kd-st-val(\s|$)/.test(cls)) return { size: 17, pitch: 26 };
-  if (/(^|\s)kd-st-(name|share)(\s|$)/.test(cls)) return { size: 15, pitch: 22 };
+  if (/(^|\s)kd-st-(name|share|drop)(\s|$)/.test(cls)) return { size: 15, pitch: 22 };
 }
 let widestDigit: string | undefined;
 /** Tabular counts/shares reserve the widest digit; a run of ones must not be measured as proportionally narrow. */
 export function funnelMeasure(s: string, cls: string): number {
   const f = funnelTextMetrics(cls)!;
-  if (/(^|\s)kd-st-(val|share)(\s|$)/.test(cls)) {
+  if (/(^|\s)kd-st-(val|share|drop)(\s|$)/.test(cls)) {
     widestDigit ??= [..."0123456789"].sort((a, b) => measureAt(b, "title", false) - measureAt(a, "title", false))[0];
     s = s.replace(/\d/g, widestDigit);
   }

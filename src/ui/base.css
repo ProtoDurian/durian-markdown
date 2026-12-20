@@ -233,7 +233,7 @@ figure.part { margin-inline: 0; }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart .bar { cursor: pointer; }
 .chart .bar:hover, .chart .bar:focus { filter: brightness(1.1); }
-.chart-tip { position: absolute; transform: translate(-50%, -100%); background: var(--tip-bg, var(--ink)); color: var(--tip-ink, var(--surface)); border: 1px solid var(--tip-border, transparent); box-shadow: var(--tip-shadow, none); font: 500 12px var(--font-sans); padding: var(--tip-pad-s, 5px 9px); border-radius: var(--tip-radius-s, 6px); pointer-events: none; white-space: nowrap; }
+.chart-tip { position: absolute; transform: translate(-50%, -100%); background: var(--tip-bg, var(--ink)); color: var(--tip-ink, var(--surface)); border: 1px solid var(--tip-border, transparent); box-shadow: var(--tip-shadow, none); font: 500 var(--tip-fs, 12px)/var(--tip-lh, 1.4) var(--font-sans); padding: var(--tip-pad-s, 5px 9px); border-radius: var(--tip-radius-s, 6px); pointer-events: none; white-space: nowrap; }
 .legend { display: flex; gap: 14px; font-size: var(--fs-xs); margin-bottom: 6px; }
 .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .legend .sw.s1 { background: var(--series-1); } .legend .sw.s2 { background: var(--series-2); }

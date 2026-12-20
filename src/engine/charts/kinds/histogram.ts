@@ -66,6 +66,7 @@ export function histDraw(v: H, g: HistDrawGeo, ctx: KCtx, hidden: (si: number) =
     title: `${fullOf(f, e[i])} to ${fullOf(f, e[i + 1])}`,
     meta: v.series.length === 1 ? `${v.series[0].counts[i]} of ${v.series[0].n} values · ${pct(v.series[0].counts[i] / v.series[0].n)}` : undefined,
     text: v.series.length > 1 ? shown.map((si) => { const s = v.series[si]; return `${s.name}: ${s.counts[i]} (${pct(s.counts[i] / s.n)})`; }).join("\n") : undefined,
+    rows: v.series.length > 1 ? shown.map((si) => { const s = v.series[si]; return { label: s.name, value: `${s.counts[i]} (${pct(s.counts[i] / s.n)})`, role: paint(s.tone).role ?? undefined }; }) : undefined,
   })) : [];
   return { prims, marks: [...marks, ...mk.marks, { key: "pick", kind: "pick", skip: true, rect: { x: plot.x, y: plot.y, w: plot.w, h: plot.h }, title: "" }] };
 }

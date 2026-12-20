@@ -17,6 +17,10 @@ const en = {
   key: "Key", hide: "Show or hide", on: "On", off: "Off",
 };
 export type PW = typeof en;
+/** where a slider's thumb is, as a CSS percentage: the filled part of its track (controls.css reads --pct) */
+export const rangePct = (v: unknown, min: unknown, max: unknown): string => { const a = Number(min), b = Number(max), x = Number(v); return `${b > a ? Math.max(0, Math.min(100, ((x - a) / (b - a)) * 100)) : 0}%`; };
+/** the small circular-arrow icon of a quiet Reset button */
+export const ResetIco = () => <svg className="btn-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.2 2.6v2.6h2.6" /></svg>;
 export const PW = (ui: Ui): PW => ({ ...en, ...((ui as any).w11 ?? {}) });
 
 /** Linear and Log, two buttons: the reader switches the scale; the chart starts as the author wrote it */
@@ -116,7 +120,7 @@ export function Calculator({ calc, controls, vals, set, reset, vars, isStatic, w
     <div className="pc-calc" data-dh-slot="calculator" data-inputs={calc.inputLook} data-formulas={calc.formulaLook}>
       {!isStatic && presets.length > 0 && <SelectorRow className="pc-presets" role="group" aria-label={w.presets} data-dh-slot="presets">{presets.map((c) => <button key={c.name} type="button" className="btn btn-s" onClick={() => { for (const [k, v] of Object.entries(c.set ?? {})) set(k, v as Val); }}>{c.label ?? c.name}</button>)}</SelectorRow>}
       <section className="pc-in" aria-label={w.inputs}>
-        <div className="pc-head"><h4 className="pc-h">{w.inputs}</h4>{!isStatic && <div className="pc-actions"><button type="button" className="btn btn-s btn-quiet" onClick={reset}>{w.reset}</button></div>}</div>
+        <div className="pc-head"><h4 className="pc-h">{w.inputs}</h4>{!isStatic && <div className="pc-actions"><button type="button" className="btn btn-s btn-quiet" onClick={reset}><ResetIco />{w.reset}</button></div>}</div>
         {isStatic ? (
           <dl className="pc-in-static">
             {controls.filter((c) => c.kind !== "button").map((c) => {
@@ -135,7 +139,7 @@ export function Calculator({ calc, controls, vals, set, reset, vars, isStatic, w
                   <div key={c.name} className="pc-field pc-f-slider">
                     <label className="pc-lab" htmlFor={id}>{c.label ?? c.name}{inLabel && <> <b className="pc-lab-v">{String(vals[c.name])}{u ? ` ${u}` : ""}</b></>}</label>
                     <div className="pc-ctl">
-                      <input id={id} className="pc-range" type="range" min={c.min} max={c.max} step={c.step ?? 1} value={vals[c.name] as number} onChange={(e) => set(c.name, +e.currentTarget.value)} />
+                      <input id={id} className="pc-range" type="range" min={c.min} max={c.max} step={c.step ?? 1} value={vals[c.name] as number} style={{ ["--pct" as any]: rangePct(vals[c.name], c.min, c.max) }} onChange={(e) => set(c.name, +e.currentTarget.value)} />
                       {!inLabel && <span className="pc-box"><NumberField value={vals[c.name] as number} min={c.min as number} max={c.max as number} step={c.step ?? 1} label={`${c.label ?? c.name}${u ? ` (${u})` : ""}`} onSet={(n) => set(c.name, n)} />{u && <span className="pc-unit">{u}</span>}</span>}
                     </div>
                   </div>

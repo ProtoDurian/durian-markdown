@@ -64,14 +64,16 @@
   --bad: #DA3870;    --bad-ink: #980344;   --bad-soft: #FDD9E8;
   /* family colours (format version 6): an animation names its families, and each gets one of these, in order;
      the base colour for lines, arrows and dots, -soft for fills, -ink for words */
-  --c1: #5964EA; --c1-soft: #D4D7FE; --c1-ink: #4850C5;
-  --c2: #06888C; --c2-soft: #9EECDF; --c2-ink: #006B6F;
-  --c3: #9A7500; --c3-soft: #FDE8B4; --c3-ink: #836200;
-  --c4: #A441BD; --c4-soft: #FCC9F3; --c4-ink: #8D36A3;
-  --c5: #AA2300; --c5-soft: #FED1BD; --c5-ink: #A42F15;
-  --c6: #0D578B; --c6-soft: #D1EFFF; --c6-ink: #1B5786;
-  --c7: #D94070; --c7-soft: #FFE3EE; --c7-ink: #B42E59;
-  --c8: #056336; --c8-soft: #D0F6C9; --c8-ink: #196239;
+  --c1: #0A73F6; --c1-soft: #D4EBFF; --c1-ink: #1E64C8;
+  --c2: #1E858D; --c2-soft: #B2FFFF; --c2-ink: #007279;
+  --c3: #AB6A04; --c3-soft: #FFE1B3; --c3-ink: #945500;
+  --c4: #CB1FCB; --c4-soft: #F6CBF4; --c4-ink: #943593;
+  --c5: #AF0E00; --c5-soft: #FFCBC1; --c5-ink: #AC281A;
+  --c6: #005084; --c6-soft: #A5E4FA; --c6-ink: #185F94;
+  --c7: #E3286E; --c7-soft: #FFE0E9; --c7-ink: #B6335D;
+  --c8: #11602F; --c8-soft: #C4F6CE; --c8-ink: #2A7442;
+  /* the words on a full-strength slice (a pie's or doughnut's percentage): 4.5:1 on the family's colour. White on the deep families, the page ink on the lighter ones (pass 21g: the livelier light colours are too light for white at 4.5:1). Dark keeps the page colour on its pale slices. */
+  --c1-on: var(--ink); --c2-on: var(--ink); --c3-on: var(--ink); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--ink); --c8-on: var(--surface);
   /* a meter's fill and track (format version 8): a colour of its own, never a family's, so a progress bar stands
      apart from the border of the box it sits in; a tone (warn, good, hot) still recolours the fill */
   --meter: #2E3C5D; --meter-track: #D5DAE6;
@@ -118,8 +120,8 @@
   /* --- chart palette: the first five family borders, so a chart and an animation agree --------------------------
      light: every mark 3:1 on the page, the surface and the stage; every pair 15 apart, 8 apart for protanopia and
      deuteranopia (test/stage/light-contrast.test.ts). Fixed order, never cycled. Max 5 series; fold the rest into "Other". */
-  --series-1: #5964EA; --series-2: #D94070; --series-3: #06888C;
-  --series-4: #9A7500; --series-5: #056336;
+  --series-1: #0A73F6; --series-2: #E3286E; --series-3: #1E858D;
+  --series-4: #AB6A04; --series-5: #11602F;
   --grid: #E3E7F0;     --axis: #B6BFD3;
 
   /* --- type ---------------------------------------------------------------- */
@@ -172,8 +174,8 @@
      and 4.5:1 but is not held to the pair limits against the 8 hues). A column's dots fall back to the soft fill and the border. */
   --c0-fill: var(--surface); --c0: #596172; --c0-soft: var(--c0-fill); --c0-plane: var(--c0-soft); --c0-ink: var(--muted);
   /* the measured role palette (0.7.0-rc.3): a family's plane (its containers' fill, the same as its cards'), and in dark the stage's own 3:1 edges */
-  --c1-plane: #D4D7FE; --c2-plane: #9EECDF; --c3-plane: #FDE8B4; --c4-plane: #FCC9F3; --c5-plane: #FED1BD; --c6-plane: #D1EFFF;
-  --c7-plane: #FFE3EE; --c8-plane: #D0F6C9;
+  --c1-plane: #D4EBFF; --c2-plane: #B2FFFF; --c3-plane: #FFE1B3; --c4-plane: #F6CBF4; --c5-plane: #FFCBC1; --c6-plane: #A5E4FA;
+  --c7-plane: #FFE0E9; --c8-plane: #C4F6CE;
 }
 
 /* ---------------- dark: same family, stepped for a navy page -------------- */
@@ -197,6 +199,7 @@
     --c6: #25A6BE; --c6-soft: #012930; --c6-ink: #20DBFB;
     --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
     --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
+    --c1-on: var(--surface); --c2-on: var(--surface); --c3-on: var(--surface); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--surface); --c8-on: var(--surface);
     --meter: #8E8E94; --meter-track: #36415F;
     --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
     --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;
@@ -242,6 +245,7 @@
   --c6: #25A6BE; --c6-soft: #012930; --c6-ink: #20DBFB;
   --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
   --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
+  --c1-on: var(--surface); --c2-on: var(--surface); --c3-on: var(--surface); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--surface); --c8-on: var(--surface);
   --meter: #8E8E94; --meter-track: #36415F;
   --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
   --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;

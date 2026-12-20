@@ -43,13 +43,20 @@ describe("the reference's number layout", () => {
       for (const [i] of rows.entries()) {
         const n = text(prims, `stage:${i}:name`), v = text(prims, `stage:${i}:val`), s = text(prims, `stage:${i}:share`);
         expect(n.anchor).toBe("end"); expect(n.x).toBe(text(prims, "stage:0:name").x); expect(n.x).toBeLessThan(bands[i][0]);
-        expect(bands[i][0]).toBe(bands[0][0]); // one left edge
+        expect((bands[i][0] + bands[i][2]) / 2).toBeCloseTo((bands[0][0] + bands[0][2]) / 2, 1); // p21g (Kirin): every band is centred on one vertical axis
+        const lead = nums(path(prims, `stage:${i}:lead`)); // the horizontal guide from the band's right edge to its number is kept
+        expect(lead[0]).toBeGreaterThanOrEqual(bands[i][2]); expect(lead[0]).toBeLessThan(bands[i][2] + 3); expect(lead[2]).toBeLessThan(v.x); expect(lead[1]).toBeCloseTo((bands[i][1] + bands[i][4]) / 2, 1);
         // the same right-hand column as Bars: count (start) over percent (start), at the Bars view's x
         expect(v.anchor).toBe("start"); expect(s.anchor).toBe("start"); expect(s.x).toBe(v.x); expect(s.y).toBeGreaterThan(v.y);
         expect(v.x).toBe(text(bars, `stage:${i}:val`).x);
         expect(v.x).toBeGreaterThan(bands[0][2]);
         expect(s.y + 6).toBeLessThanOrEqual(h);
-        if (i) { const lost = nums((prims.find((p) => p.key === `stage:${i}:lost`) as any).d); expect(lost[2]).toBeCloseTo(bands[i - 1][2], 1); expect(lost[0]).toBeCloseTo(bands[0][0], 1); }
+        if (i) { // the drop-off shape is symmetric: its top is the band above, its bottom is this band, on both sides
+          const lost = nums((prims.find((p) => p.key === `stage:${i}:lost`) as any).d);
+          expect(lost[0]).toBeCloseTo(bands[i - 1][0], 1); expect(lost[2]).toBeCloseTo(bands[i - 1][2], 1);
+          expect(lost[5]).toBeCloseTo(bands[i][0], 1); expect(lost[3]).toBeCloseTo(bands[i][2], 1);
+          expect((lost[0] + lost[2]) / 2).toBeCloseTo((lost[5] + lost[3]) / 2, 1);
+        }
       }
       // even spacing: every band the same height and the same gap between bands
       const gaps = bands.slice(1).map((b, i) => b[1] - bands[i][4]);

@@ -8,7 +8,7 @@ import { fmtTime } from "../../../core/chart-time";
 import { funnelWordBox } from "../../render/font";
 
 /** A mark the page can put one popover on: a bar, a point, a candle, a cell, an annotation, a key item. */
-export interface Mark { key: string; kind: "bar" | "point" | "candle" | "cell" | "ann" | "key"; rect: Rect; title: string; meta?: string; text?: string; series?: number }
+export interface Mark { key: string; kind: "bar" | "point" | "candle" | "cell" | "ann" | "key"; rect: Rect; title: string; meta?: string; text?: string; series?: number; rows?: { label: string; value: string; role?: string }[]; guide?: number }
 export interface Built { prims: Prim[]; marks: Mark[] }
 
 export const GLYPH_W = 22;
@@ -648,3 +648,18 @@ export { keyOf };
 
 /** the class a mark gets when the step lights some categories: the lit ones `xy-lit`, the rest `xy-dim` */
 export const litCls = (ctx: { lit?: string[] }, cat: string): string => (ctx.lit?.length ? (ctx.lit.includes(cat) ? " xy-lit" : " xy-dim") : "");
+
+/** the lines "Name: value" of a category's card as rows (p21g TIPS): a colour dot by the series' role, the name left, the value right.
+ *  A line that is not "name: value" (or no lines) leaves the card's text as it was (undefined). */
+export function rowsOfLines(lines: string[], sers: { name: string; role: string }[]): { label: string; value: string; role?: string }[] | undefined {
+  if (!lines.length) return undefined;
+  const byName = [...sers].sort((a, b) => b.name.length - a.name.length), out: { label: string; value: string; role?: string }[] = [];
+  for (const l of lines) {
+    const s = byName.find((q) => l.startsWith(`${q.name}: `));
+    if (s) { out.push({ label: s.name, value: l.slice(s.name.length + 2), role: s.role }); continue; }
+    const k = l.indexOf(": ");
+    if (k < 1 || k > 40) return undefined;
+    out.push({ label: l.slice(0, k), value: l.slice(k + 2) });
+  }
+  return out;
+}

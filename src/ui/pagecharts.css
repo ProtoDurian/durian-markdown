@@ -1,10 +1,6 @@
 /* the scale switch, the key of styled series and the calculator layout. Tokens only (theme.css); light and dark follow the theme. */
 
 .pc-scale { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: var(--fs-s); color: var(--muted); }
-.pc-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
-.pc-seg-b { min-height: var(--pc-seg-h); min-width: 64px; padding: 0 14px; border: 0; background: transparent; color: var(--ink); font: 500 var(--fs-s) var(--font-sans); cursor: pointer; }
-.pc-seg-b + .pc-seg-b { border-left: 1px solid var(--line-2); }
-.pc-seg-b[aria-pressed="true"] { background: var(--pc-seg-on); color: var(--pc-seg-on-ink); }
 .pc-seg-b:focus-visible, .pc-key-b:focus-visible, .pc-range:focus-visible, .pc-num:focus-visible, .pc-select:focus-visible, .pc-check input:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
 
 /* the key of styled series */
@@ -24,15 +20,15 @@ button.pc-key-b[aria-pressed="false"] { opacity: .45; text-decoration: line-thro
 .pc-field { display: grid; gap: 6px; }
 .pc-lab { font: 500 var(--fs-s) var(--font-sans); color: var(--ink); }
 .pc-ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.pc-range { flex: 1 1 140px; min-width: 120px; min-height: 28px; accent-color: var(--acc); }
+.pc-range { flex: 1 1 140px; min-width: 120px; min-height: 28px; } /* the look: controls.css */
 .pc-box { display: inline-flex; align-items: center; gap: 6px; }
-.pc-num { width: 8ch; min-width: 72px; min-height: var(--pc-input-h); padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--pc-input-bg); color: var(--ink); font: 500 var(--fs-s) var(--font-mono); text-align: right; }
-.pc-select { min-height: var(--pc-input-h); padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--pc-input-bg); color: var(--ink); font: 500 var(--fs-s) var(--font-sans); }
+.pc-num { width: 8ch; min-width: 72px; min-height: var(--pc-input-h); padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--pc-input-bg); color: var(--ink); font: 500 var(--fs-s) var(--font-mono); text-align: right; }
+.pc-select { background-color: var(--pc-input-bg); } /* the look and the chevron: controls.css */
 .pc-unit { font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
 /* pass 20 ANNOT: a number box's unit takes one width in every row, so the boxes of a form line up (GB, USD per GB, million) */
 .pc-box .pc-unit { min-width: 6.5em; }
 .pc-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--pc-input-h); font: 500 var(--fs-s) var(--font-sans); cursor: pointer; }
-.pc-check input { width: 20px; height: 20px; accent-color: var(--acc); }
+.pc-check input { accent-color: var(--acc); } /* the box: controls.css */
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pc-in-static { margin: 0; display: grid; gap: 8px; }
 .pc-in-row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }

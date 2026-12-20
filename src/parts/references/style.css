@@ -24,8 +24,8 @@
 .cite-mark { min-width: 24px; font: inherit; color: var(--references-mark-ink); background: none; border: 0; padding: 0 1px; cursor: pointer; border-radius: 4px; text-decoration: underline dotted; text-underline-offset: 3px; min-height: 24px; }
 .cite-mark:hover, .cite-mark[aria-expanded="true"] { background: var(--references-mark-bg); }
 .cite-mark:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-.cite-card { width: min(var(--references-card-w), calc(100vw - 16px)); }
-.cite-entry { margin: 4px 0 8px; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.cite-card:not(.dh-pop-sheet) { width: max-content; max-width: min(var(--references-card-w), calc(100vw - 16px)); }
+.cite-entry { margin: 4px 0 8px; font-size: var(--tip-fs); overflow-wrap: anywhere; }
 .refs-title { font: 600 var(--fs-m) var(--font-display); margin: 0 0 var(--s-3); display: flex; align-items: center; gap: 10px; }
 .refs-count { font: 500 var(--fs-xs) var(--font-sans); color: var(--muted); background: var(--surface-3); border-radius: var(--r-pill); padding: 1px 9px; }
 .refs-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); }

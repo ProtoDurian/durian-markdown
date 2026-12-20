@@ -41,9 +41,10 @@ describe("the funnel's bars", () => {
     const ends: number[] = [];
     for (const i of [0, 1, 2]) {
       const bar = nums(path(prims, `stage:${i}`).d), leader = nums(path(prims, `stage:${i}:lead`).d);
-      expect(leader[0]).toBeGreaterThanOrEqual(bar[2]); expect(leader[1]).toBe((bar[1] + bar[4]) / 2); ends.push(leader[2]);
+      expect(leader[0]).toBeGreaterThanOrEqual(bar[2]); expect(leader[1]).toBe((bar[1] + bar[4]) / 2);
+      if (leader[2] > leader[0]) { expect(leader[2] - leader[0]).toBeGreaterThanOrEqual(12); ends.push(leader[2]); } // p21g: a leader shorter than 12 px is not drawn (it reads as a minus sign)
     }
-    expect(new Set(ends).size).toBe(1);
+    expect(ends.length).toBeGreaterThan(0); expect(new Set(ends).size).toBe(1);
   });
 });
 
@@ -78,7 +79,11 @@ describe("the funnel's words", () => {
   test("conversion and loss remain in the stage cards without a second number row between bars", () => {
     for (const w of [390, 1280]) {
       const { prims, marks } = draw(four(), w), t = words(prims);
-      expect(t.filter((p) => /:(drop|conv)$/.test(p.key))).toEqual([]);
+      expect(t.filter((p) => /:conv$/.test(p.key))).toEqual([]);
+      // p21g: the drop-off percent has its place in the number column of its own row, never in a row between the bars: one for each stage after the first
+      const drops = t.filter((p) => /:drop$/.test(p.key));
+      expect(drops.map((p) => p.key)).toEqual(["stage:1:drop", "stage:2:drop", "stage:3:drop"]);
+      for (const p of drops) { const i = +p.key.split(":")[1], b = nums(path(prims, `stage:${i}`).d); expect(p.y).toBeGreaterThan(b[1]); expect(p.y).toBeLessThan(b[4] + 40); }
       expect(marks[1].text).toContain("of the stage before"); expect(marks[1].text).toContain("dropped out");
     }
   });
@@ -119,7 +124,7 @@ describe("a stage that grows", () => {
       const { prims } = draw(VIEW([["A", 100], ["B", 125], ["C", 80]]), w);
       const a = nums(path(prims, "stage:0").d), b = nums(path(prims, "stage:1").d), c = nums(path(prims, "stage:2").d);
       expect(b[2] - b[0]).toBeGreaterThan(a[2] - a[0]); expect(a[2] - a[0]).toBeCloseTo((b[2] - b[0]) * (100 / 125), 0); expect(c[2] - c[0]).toBeCloseTo((b[2] - b[0]) * (80 / 125), 0);
-      expect(path(prims, "stage:1:lost")).toBeUndefined();
+      expect(path(prims, "stage:1:lost").cls).toContain("kd-ghost-off"); // a rise has no visible ghost (the key stays, drawn as nothing)
       const { marks } = draw(VIEW([["A", 100], ["B", 125], ["C", 80]]), w);
       expect(marks[1].text).toBe("125% of the stage before; 25% more.");
       expect(marks[2].text).toBe("64% of the stage before; 36% dropped out.");

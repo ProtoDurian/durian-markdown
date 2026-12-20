@@ -80,7 +80,7 @@
 .dx-column-options input { width:20px; height:20px; accent-color:var(--acc); }
 .dx-filter { display:flex; align-items:center; gap:8px; margin:6px 0; min-width:0; }
 .dx-filter label { flex:0 1 26%; overflow-wrap:anywhere; }
-.dx-filter select { min-height:40px; background:var(--surface); color:var(--ink); border:1px solid var(--line-2); border-radius:6px; }
+.dx-filter select { min-height:40px; } /* the look and the chevron: ui/controls.css */
 .dx-sort { min-height:40px; padding:0; background:transparent; border:0; white-space:nowrap; }
 .dx[data-dh-static] .dx-columns,.dx[data-dh-static] .dx-filters { display:none; }
 @media print { .dx-columns,.dx-filters { display:none!important; } }

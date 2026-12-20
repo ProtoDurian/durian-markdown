@@ -477,6 +477,8 @@ const mdTable = (cols: string[], rows: string[][]) => {
 };
 /** a share as a percent with at most one decimal and no trailing zero (0.18 is 18%, not 18.0% from a float's 18.000000000000004) */
 export const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+/** a funnel stage's change from the stage before, in plain ASCII for the LLM view: "-74%" (a drop), "+25%" (a rise), "0%" (the same) */
+const dropWords = (ofPrev: number): string => { const d = pct(Math.abs(ofPrev - 1)); return d === "0%" ? "0%" : `${ofPrev < 1 ? "-" : "+"}${d}`; };
 function viewText(v: View): string {
   const f = (x: number) => fmtValue(x, v.fmt.format, v.fmt.currency);
   const unit = unitOf(v.fmt) ? ` (${unitOf(v.fmt)})` : "";
@@ -490,7 +492,7 @@ function viewText(v: View): string {
       const rows = v.stats.map((s) => [s.name, f(s.min), f(s.q1), f(s.median), f(s.q3), f(s.max), s.outliers.length ? s.outliers.slice(0, 12).map(f).join(", ") + (s.outliers.length > 12 ? `, ... (${s.outliers.length})` : "") : "none"]);
       return mdTable([v.xLabel || "category", `min${unit}`, "p25", "median", "p75", "max", "outliers"], rows) + (v.marks.length ? `\n\nMarks: ${v.marks.map((m) => `${m.label} = ${f(m.value)}`).join(", ")} (over all values)` : "") + `\n\nValues per category: ${v.stats.map((s) => `${s.name} ${s.n}`).join(", ")}.`;
     }
-    case "funnel": return mdTable(["stage", `count${unit}`, "of the first", "of the one before"], v.stages.map((s) => [s.name, f(s.value), pct(s.ofFirst), s.ofPrev === null ? "" : pct(s.ofPrev)]));
+    case "funnel": return mdTable(["stage", `count${unit}`, "of the first", "of the one before", "drop-off from the one before"], v.stages.map((s) => [s.name, f(s.value), pct(s.ofFirst), s.ofPrev === null ? "" : pct(s.ofPrev), s.ofPrev === null ? "" : dropWords(s.ofPrev)]));
     case "waterfall": return mdTable(["step", `change${unit}`, "running total"], v.rows.map((r) => [r.name, r.type === "total" ? "total" : r.type === "start" ? `start ${f(r.change)}` : `${r.change >= 0 ? "+" : ""}${f(r.change)}`, f(r.total)]));
     case "treemap": case "sunburst": {
       const lines: string[] = [];

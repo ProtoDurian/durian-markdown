@@ -165,6 +165,14 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
       const frame = frames[step]; if (!frame) return null;
       const a = frame.boxes.find((b) => b.id === rel.from), b = frame.boxes.find((b) => b.id === rel.to);
       if (!a || !b) return null;
+      // Data layouts draw full frames and reserve room for every arriving item. Their grown outlines no longer
+      // match the old graph's open queue walls or its ports. Route those relations against the actual plan rects:
+      // keeping the old ports made stacked send/receive buffers hook around their sides and bent the app arrow.
+      const changed = (box: typeof a) => {
+        const g = grown(step, box);
+        return Math.abs(g.x - box.x) > 0.5 || Math.abs(g.y - box.y) > 0.5 || Math.abs(g.w - box.w) > 0.5 || Math.abs(g.h - box.h) > 0.5;
+      };
+      if (changed(a) || changed(b)) return null;
       const edge = frame.edges.find((e) => e.from === a.key && e.to === b.key);
       if (!edge) return null;
       // render3: a data structure drawn bigger than the graph engine sized it (wider) is left and entered at its drawn border

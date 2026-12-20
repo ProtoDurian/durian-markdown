@@ -62,11 +62,11 @@ describe("the option: style: bars | funnel", () => {
 });
 
 describe("the funnel look: bands beside linked percent badges", () => {
-  for (const w of WIDTHS) test(`at ${w}: bands are 44 px tall with one origin, counts determine widths, and a tiny stage stays visible`, () => {
+  for (const w of WIDTHS) test(`at ${w}: bands are 44 px tall, centred on one axis, counts determine widths, and a tiny stage stays visible`, () => {
     const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96], ["D", 9]], "funnel"), w);
     const bars = [0, 1, 2, 3].map((i) => nums(path(prims, `stage:${i}`).d));
-    for (const b of bars) { expect(b[4] - b[1]).toBeCloseTo(44, 2); expect(b[0]).toBe(bars[0][0]); expect(b[2]).toBeLessThanOrEqual(Math.min(w, 720)); }
-    expect(bars[3][2] - bars[3][0]).toBeGreaterThanOrEqual(12);
+    for (const b of bars) { expect(b[4] - b[1]).toBeCloseTo(44, 2); expect((b[0] + b[2]) / 2).toBeCloseTo((bars[0][0] + bars[0][2]) / 2, 1) /* p21g: centred on one axis */; expect(b[2]).toBeLessThanOrEqual(Math.min(w, 720)); }
+    expect(bars[3][2] - bars[3][0]).toBeGreaterThanOrEqual(12 - 1e-6);
     expect(bars[1][2] - bars[1][0]).toBeCloseTo((bars[0][2] - bars[0][0]) * (310 / 1200), 0);
     for (let i = 1; i < bars.length; i++) expect(bars[i][1]).toBeGreaterThan(bars[i - 1][4]);
   });
@@ -255,16 +255,22 @@ describe("a note's pointer is short, in both looks, at phone and desktop widths"
     setPhoneFont(w < 480);
     const H = kindHeight(spec, w), b = buildChart(spec, v.values, { x: 0, y: 0, w, h: H }, { phone: w < 480, look: "stage", measure } as any);
     setPhoneFont(false);
-    const i = ["Visited the site", "Opened a product page", "Created an account", "Started a trial", "Paid"].indexOf(on), bar = nums(path(b.prims, `stage:${i}`).d), ghost = path(b.prims, `stage:${i}:lost`);
+    const i = ["Visited the site", "Opened a product page", "Created an account", "Started a trial", "Paid"].indexOf(on), bar = nums(path(b.prims, `stage:${i}`).d), ghost0 = path(b.prims, `stage:${i}:lost`), ghost = ghost0 && !/kd-ghost-off/.test(ghost0.cls ?? "") ? ghost0 : undefined; // a stage that did not shrink has no visible ghost
     const edge = bar[2], pin = b.prims.find((q) => q.key === "ann:0:m") as any, ptr = b.prims.find((q) => q.key === "ann:0:p") as any;
     expect(pin).toBeDefined(); expect(ptr).toBeDefined();
     expect(pin.x - pin.r).toBeGreaterThanOrEqual(edge); // beside the bar, never on it
-    expect(pin.y).toBeGreaterThanOrEqual(bar[1] - 4); expect(pin.y).toBeLessThanOrEqual(bar[4] + 4); // on its row
-    const [x0, y0, x1, y1] = nums(ptr.d); const len = Math.hypot(x1 - x0, y1 - y0); expect(len).toBeGreaterThan(6); expect(len).toBeLessThan(style === "bars" ? w : 45); if (style === "funnel" || !ghost) expect(len).toBeLessThan(45);
-    expect(x1).toBeCloseTo(bar[2], 0); expect(y1).toBeGreaterThanOrEqual(bar[1] - 0.5); expect(y1).toBeLessThanOrEqual(bar[4] + 0.5); // the pointer ends at the BAR (its value), never at a ghost's far end
-    if (ghost && style === "bars") { // a pin in a ghost keeps clear of its dashed edge; one past it is past it
-      const g = nums(ghost.d), gx = g[2];
-      expect(Math.abs(pin.x - gx)).toBeGreaterThan(pin.r + 1.5); expect(pin.y - pin.r).toBeGreaterThan(g[1] + 1); expect(pin.y + pin.r).toBeLessThan(g[4] - 1);
+    if (style === "funnel") { expect(pin.y).toBeGreaterThanOrEqual(bar[1] - 4); expect(pin.y).toBeLessThanOrEqual(bar[4] + 4); } // on its row
+    else { expect(pin.y + pin.r).toBeLessThanOrEqual(bar[1] - 0.5); expect(pin.y - pin.r).toBeGreaterThanOrEqual(0); } // p21g: just above its bar's end, inside the picture (clear of the ghost and the number leader)
+    const [x0, y0, x1, y1] = nums(ptr.d); const len = Math.hypot(x1 - x0, y1 - y0); expect(len).toBeLessThan(45); // the pointer is short in both looks
+    if (style === "funnel") { expect(len).toBeGreaterThan(6); expect(x1).toBeCloseTo(bar[2], 0); expect(y1).toBeGreaterThanOrEqual(bar[1] - 0.5); expect(y1).toBeLessThanOrEqual(bar[4] + 0.5); } // the pointer ends at the BAR (its value)
+    else { // p21g, Bars look: the pin sits right above its bar's end, so close that it needs no pointer (a pointer of no length), or a short one that ends at the bar
+      if (len < 0.5) expect(Math.hypot(pin.x - Math.max(bar[0], Math.min(pin.x, bar[2])), pin.y - bar[1])).toBeLessThanOrEqual(pin.r + 10);
+      else { expect(x1).toBeCloseTo(bar[2], 0); expect(y1).toBeGreaterThanOrEqual(bar[1] - 0.5); expect(y1).toBeLessThanOrEqual(bar[4] + 0.5); }
+    }
+    if (ghost && style === "bars") { // p21g: the pin and its pointer are above the ghost's dashed top edge, never on it
+      const g = nums(ghost.d);
+      expect(pin.y + pin.r).toBeLessThanOrEqual(g[1] - 0.5);
+      for (let k = 0; k <= 12; k++) { const py = y0 + ((y1 - y0) * k) / 12, px = x0 + ((x1 - x0) * k) / 12; if (px > bar[2] + 1.5 && px < g[2]) expect(py).toBeLessThan(g[1] - 1); } // along the ghost the line stays clear above its edge
     }
     expect(pin.x + pin.r).toBeLessThanOrEqual(w + 0.5);
     // the pointer crosses no word and no other stage's bar, neck or ghost (it ends on its own bar or ghost)

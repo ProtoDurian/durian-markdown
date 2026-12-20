@@ -51,18 +51,22 @@ describe("the funnel style toggle", () => {
     for (const h of m.h) expect(h).toBeGreaterThanOrEqual(32); expect(new Set(m.tops).size).toBe(1); expect(m.fits).toBe(true);
     if (w === 390) for (const h of m.h) expect(h).toBeLessThanOrEqual(34);
   }, 60000);
-  // p21e (Kirin: no circles, keep the drop-off): both looks share the left edge; Funnel has taller bands and a drop-off shape between them
-  test.skipIf(!enabled)("a click switches the look (taller bands with the drop-off between them, no circles), and back; the other chart does not change", async () => {
+  // p21e (Kirin: no circles, keep the drop-off) and p21g (a true funnel): Bars share one left edge; Funnel has taller bands centred on one axis and a drop-off shape between them
+  test.skipIf(!enabled)("a click switches the look (taller bands centred on one axis with the drop-off between them, no circles), and back; the other chart does not change", async () => {
     await load(1280);
     const first0 = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
     const before = centred(await bar(0)), other = await bar(1);
     expect(Math.abs(before.left - centred(first0).left)).toBeLessThan(0.5); // one left edge
+    expect(await q<number>(`${chart(0)}.querySelectorAll('[data-key$=":lost"].kd-ghost').length`)).toBe(3); // Bars: an outline bar for each drop-off, none for the first stage
+    expect(await q<number>(`${chart(0)}.querySelectorAll('[data-key$=":drop"]').length`)).toBe(3); // and the percent of each
     await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].click()`);
     await page!.sleep(1400);
     expect(await pressed(0)).toBe("Bars:false Funnel:true");
     const after = centred(await bar(0)), first = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
     expect(after.h - before.h).toBeGreaterThan(10); // the bands are taller
-    expect(Math.abs(after.left - centred(first).left)).toBeLessThan(0.5); expect(Math.abs(after.left - before.left)).toBeLessThan(0.5);
+    expect(Math.abs(after.mid - centred(first).mid)).toBeLessThan(0.5); expect(after.left).toBeGreaterThan(before.left + 1); // centred on one axis: the narrower band starts to the right of the widest one's left edge
+    expect(Math.abs(centred(first).mid - centred(first0).mid)).toBeLessThan(0.5); // the axis is the middle of the widest bar, which does not move
+    expect(await q<number>(`${chart(0)}.querySelectorAll('[data-key$=":drop"]').length`)).toBe(0); // the Funnel look has the shape between its bands instead
     expect(await q<number>(`${chart(0)}.querySelectorAll('circle.kd-st-badge').length`)).toBe(0);
     expect(await q<number>(`${chart(0)}.querySelectorAll('[data-key$=":lost"]').length`)).toBe(3);
     expect(await bar(1)).toBe(other);
@@ -136,8 +140,8 @@ describe("the funnel style toggle", () => {
       for(const style of ["Bars","Funnel"]) {
         await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
         const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
-        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(proof.barOrigin).toBe(true);expect(proof.minNumbers).toBeGreaterThanOrEqual(15);
-        expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
+        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);expect(proof.minNumbers).toBeGreaterThanOrEqual(15);
+        expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getTotalLength()===0||p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
         expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
         if(index===4) {
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`);await page!.sleep(1100);
@@ -164,12 +168,17 @@ describe("the funnel's colours", () => {
       const lum = (c) => { const f = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
       const ratio = (a, b) => { const p = lum(a), r = lum(b); return (Math.max(p, r) + 0.05) / (Math.min(p, r) + 0.05); };
       const surf = rgb(getComputedStyle(d).getPropertyValue("--surface").trim()), out = [];
-      for (const t of ${JSON.stringify(TONES)}) for (const [what, cls] of [["bar 1", "kd-b100"], ["bar last", "kd-b88"], ["ghost", "kd-lost"], ["neck", "kd-lost kd-neck"], ["badge", "kd-st-badge"], ["leader", "kd-st-lead"], ["link", "kd-st-link"]]) {
+      for (const t of ${JSON.stringify(TONES)}) for (const [what, cls] of [["bar 1", "kd-b100"], ["bar last", "kd-b88"], ["ghost", "kd-lost kd-ghost"], ["neck", "kd-lost kd-neck"], ["badge", "kd-st-badge"], ["leader", "kd-st-lead"], ["link", "kd-st-link"]]) {
         const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("class", "kd-fun " + cls + " kd-t-" + t); s.appendChild(p);
         const cs = getComputedStyle(p); out.push({ t, what, fill: ratio(rgb(cs.fill), surf), stroke: cs.stroke === "none" ? 0 : ratio(rgb(cs.stroke), surf) }); p.remove();
       }
+      for (const cls of ["kd-st-drop", "kd-st-drop kd-st-rise"]) { // the drop-off percent is small text: 4.5:1
+        const tx = document.createElementNS("http://www.w3.org/2000/svg", "text"); tx.setAttribute("class", cls); s.appendChild(tx);
+        out.push({ t: "text", what: cls, fill: ratio(rgb(getComputedStyle(tx).fill), surf), stroke: 99 }); tx.remove();
+      }
       return out; })()`);
     for (const r of rows) {
+      if (r.t === "text") { expect(r.fill, `${scheme} ${r.what} text`).toBeGreaterThanOrEqual(4.5); continue; }
       if (r.what.startsWith("bar")) expect(r.fill, `${scheme} ${r.t} ${r.what} fill`).toBeGreaterThanOrEqual(3);
       expect(r.stroke, `${scheme} ${r.t} ${r.what} edge`).toBeGreaterThanOrEqual(3);
     }

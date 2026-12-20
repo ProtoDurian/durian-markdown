@@ -84,7 +84,7 @@ export function routeShape(a: RRect, b: RRect, rt: Route): Shape {
   if (OPP[rt.sa] === rt.sb) {
     if ((Q.x - P.x) * na.x + (Q.y - P.y) * na.y <= 4) return "bad";
     const jog = vertSide(rt.sa) ? Math.abs(Q.x - P.x) : Math.abs(Q.y - P.y);
-    return jog < JOG_MIN ? "straight" : "z";
+    return jog < 0.01 || (jog < JOG_MIN && canStraight(a, b, rt.sa)) ? "straight" : "z";
   }
   if (rt.sa === rt.sb) return "u";
   const C = vertSide(rt.sa) ? { x: P.x, y: Q.y } : { x: Q.x, y: P.y };
@@ -99,6 +99,18 @@ export function routePts(a: RRect, b: RRect, rt: Route): RPt[] {
     return [P, ...rt.way.map((p, i) => { const t = n < 2 ? 0.5 : i / (n - 1); return { x: p.x + da.x + (db.x - da.x) * t, y: p.y + da.y + (db.y - da.y) * t }; }), Q];
   }
   const sh = routeShape(a, b, rt);
+  if (sh === "straight" && !rt.line && OPP[rt.sa] === rt.sb) {
+    // Small port drift is a straight run, not a slightly slanted arrow. Slide both ends onto their shared span;
+    // scoreRoute sees these same points, so obstacle and fan checks still judge the line that will be drawn.
+    const ar = wallRect(a), br = wallRect(b), v = vertSide(rt.sa);
+    const ac = v ? ar.x + ar.w / 2 : ar.y + ar.h / 2, bc = v ? br.x + br.w / 2 : br.y + br.h / 2;
+    const lo = Math.max(ac - sideRoom(a, rt.sa), bc - sideRoom(b, rt.sb));
+    const hi = Math.min(ac + sideRoom(a, rt.sa), bc + sideRoom(b, rt.sb));
+    if (lo <= hi) {
+      const at = Math.max(lo, Math.min(hi, v ? (P.x + Q.x) / 2 : (P.y + Q.y) / 2));
+      return [portAt(a, rt.sa, at - ac), portAt(b, rt.sb, at - bc)];
+    }
+  }
   if (sh === "straight" || sh === "bad") return [P, Q];
   if (sh === "z") {
     if (vertSide(rt.sa)) { const y = P.y + (Q.y - P.y) * rt.m; return [P, { x: P.x, y }, { x: Q.x, y }, Q]; }

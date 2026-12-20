@@ -40,7 +40,7 @@
 .cal-chipbtn[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
 .cal-chipbtn[aria-pressed="false"] i { background: transparent; border: 2px solid var(--calendar-colour); box-sizing: border-box; }
 .cal-tz { font: 400 13px var(--font-sans); color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
-.cal-tz select { min-height: 32px; border-radius: var(--r-s); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 400 13px var(--font-sans); }
+.cal-tz select { min-height: 32px; } /* the look and the chevron: ui/controls.css */
 .cal-hint { margin: 0; padding: 6px 14px; font: 400 12px/1.4 var(--font-sans); color: var(--muted); border-top: 1px solid var(--line); }
 /* day, 3-day and week */
 .cal-tg { border-top: 1px solid var(--line); touch-action: pan-y; }

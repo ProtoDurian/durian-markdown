@@ -18,7 +18,7 @@ export const fontPx = (f: Font, phone: boolean): number => (phone ? PHONE_FONT[f
 
 export type Drawn = { p: Prim; o: number; key: string };
 function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: boolean }) {
-  const op = o < 0.999 ? o : undefined, cls = [p.cls, lit && "is-lit"].filter(Boolean).join(" ") || undefined;
+  const op = o < 0.999 ? o : undefined, cls = [p.cls, lit && "is-lit"].filter(Boolean).join(" ") || undefined, gid = "ag" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   switch (p.k) {
     case "rect": {
       const tone = p.tone && p.tone !== "off" ? p.tone : null, r = tone ?? p.role;
@@ -33,15 +33,19 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
     }
     case "path": {
       const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role);
-      const fill = p.fill === "soft" ? soft(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
-      return <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={p.fill === "soft" ? 0.5 : undefined} stroke={c ?? "var(--line)"} strokeWidth={sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
+      // pass 21g: the fill of a lone area fades down from its line (a soft vertical gradient in the series colour); a stacked band is the series colour at a flat 22%; every other closed shape keeps the flat soft fill
+      const grad = p.fill === "soft" && c !== null && /(^| )xy-area( |$)/.test(p.cls ?? "") && !/(^| )xy-stack( |$)/.test(p.cls ?? "");
+      const band = p.fill === "soft" && c !== null && /(^| )xy-stack( |$)/.test(p.cls ?? "");
+      const fill = grad ? `url(#${gid})` : band ? c! : p.fill === "soft" ? soft(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
+      const path = <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={band ? 0.22 : p.fill === "soft" && !grad ? 0.5 : undefined} stroke={c ?? "var(--line)"} strokeWidth={sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
+      return grad ? <><defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: c!, stopOpacity: 0.3 }} /><stop offset="1" style={{ stopColor: c!, stopOpacity: 0.03 }} /></linearGradient></defs>{path}</> : path;
     }
     case "dot": {
       const c = col(p.tone && p.tone !== "off" ? p.tone : p.role) ?? "var(--ink-2)";
       return <circle data-key={p.key} className={cls} cx={f1(p.x)} cy={f1(p.y)} r={Math.max(0, f1(p.r))} fill={p.hollow ? "var(--surface)" : c} stroke={p.hollow ? c : "var(--surface)"} strokeWidth={p.hollow ? 1.5 : 1} opacity={op} />;
     }
     case "text": {
-      const onSlice = p.key.startsWith("pct:"), fill = onSlice ? "var(--surface)" : p.ink === "muted" ? "var(--muted)" : p.ink === "role" ? inkOf(p.role) : p.ink === "tone" ? inkOf(p.tone) : "var(--ink)", size = fontPx(p.font, phone), pitch = funnelTextMetrics(p.cls)?.pitch ?? LINE_H[p.font] ?? 16;
+      const onSlice = p.key.startsWith("pct:"), fill = onSlice ? (fam(p.role) ? `var(--${fam(p.role)}-on, var(--surface))` : "var(--surface)") : p.ink === "muted" ? "var(--muted)" : p.ink === "role" ? inkOf(p.role) : p.ink === "tone" ? inkOf(p.tone) : "var(--ink)", size = fontPx(p.font, phone), pitch = funnelTextMetrics(p.cls)?.pitch ?? LINE_H[p.font] ?? 16;
       return <text data-key={p.key} className={cls} x={f1(p.x)} y={f1(p.y)} transform={rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${f1(p.x)} ${f1(p.y)})` : undefined} textAnchor={p.anchor} fill={fill} fontSize={size} fontWeight={FONT[p.font].weight >= 500 ? FONT[p.font].weight : undefined} fontFamily={FONT[p.font].mono ? "var(--font-mono)" : "var(--font-sans)"} opacity={op}>{p.lines.length === 1 ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={f1(p.x)} dy={i ? pitch : 0}>{l}</tspan>)}</text>;
     }
     case "chip": {

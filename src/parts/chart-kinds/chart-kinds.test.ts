@@ -70,7 +70,7 @@ describe("chart-kinds: parse and the LLM view", () => {
     expect(blockOf(fence("kind: bar\nx: { values: [a, b] }\ndata: [1, 2]"))).toBeUndefined();
   });
   test("the LLM view is the table, and the page's LLM view carries it", () => {
-    const want = "Chart (funnel): Funnel\n\n| stage | count | of the first | of the one before |\n| --- | --- | --- | --- |\n| Visited | 1,000 | 100% |  |\n| Paid | 100 | 10% | 10% |";
+    const want = "Chart (funnel): Funnel\n\n| stage | count | of the first | of the one before | drop-off from the one before |\n| --- | --- | --- | --- | --- |\n| Visited | 1,000 | 100% |  |  |\n| Paid | 100 | 10% | 10% | -90% |";
     const d = run(FUNNEL);
     expect(part.llm!(d, { body: FUNNEL, bodyLine: 1, line: 1, attrs: {}, head: "", steps: [] })).toBe(want);
     expect(parse(fence(FUNNEL), { path: "p.dh.md" }).llm).toContain(want);

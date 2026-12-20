@@ -3,7 +3,7 @@ import type { ChartSpec, Prim, Rect } from "../../types";
 import { keyOf, tickText, clip } from "../axis";
 import { makeFrame, r2, wrapWords, LINE_PX, type Ctx } from "./frame";
 import { readXy } from "./model";
-import { annotations, tagsOffData, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
+import { annotations, tagsOffData, buildKey, catTitle, rowsOfLines, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
 import { linePoints, linePrims } from "./category";
 
 // ------------------------------------------------------------------ scatter and bubble
@@ -63,7 +63,7 @@ export function buildCandles(spec: ChartSpec, values: number[][], rect: Rect, ct
     const c = candles?.candles?.[i];
     const rows: string[] = c ? ["open", "high", "low", "close"].map((w, j) => `${m.words[w]}: ${valueText(m, c[j])}`) : [];
     for (const s of lines) if (Number.isFinite(s.y[i])) rows.push(`${s.name}: ${valueText(m, s.y[i], s.axis)}`);
-    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
+    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rows: rowsOfLines(rows, m.sers), rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
   });
   return { prims, marks };
 }

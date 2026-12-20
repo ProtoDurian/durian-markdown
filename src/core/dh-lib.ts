@@ -497,13 +497,13 @@ export function mouseSvg(act: string): string {
   const m = MOUSE_PRESS[act] ?? { press: "", badge: "" };
   const btn = (d: string, on: boolean) => `<path class="${on ? "mp" : "mo"}" d="${d}"/>`;
   const wheel = `<rect class="${m.press === "w" ? "mw mp" : "mw"}" x="9.6" y="6" width="2.8" height="5.4" rx="1.4"/>`;
-  const badge = m.badge === "2" ? `<circle class="mbadge" cx="25" cy="7.5" r="6.5"/><text class="mbadge-t" x="25" y="11" text-anchor="middle">2</text>`
+  const badge = m.badge === "2" ? `<circle class="mbadge" cx="28.5" cy="7.5" r="6.5"/><text class="mbadge-t" x="28.5" y="11.3" text-anchor="middle">2</text>`
     : m.badge === "scroll" ? `<path class="ma" d="M25 2.5l3.5 4h-7zM25 23.5l3.5-4h-7z"/>`
     : m.badge === "drag" ? `<path class="ma" d="M21.5 18h6M25.5 15l3 3-3 3" fill="none"/>`
     : m.badge === "drop" ? `<path class="ma" d="M25 13v8M22 18l3 3 3-3" fill="none"/>`
     : m.badge === "hover" ? `<path class="ma" d="M22 5q3 2.5 0 5M25.5 3q4.5 4.5 0 9" fill="none"/>`
     : m.badge === "select" ? `<path class="ma" d="M23 14h4M25 14v9M23 23h4" fill="none"/>` : "";
-  return `<svg class="dh-mouse-icon" data-act="${act}" viewBox="0 0 31 30" width="31" height="30" aria-hidden="true">${btn(MOUSE_L, m.press === "l")}${btn(MOUSE_R, m.press === "r")}${MOUSE_BODY}<line class="ml" x1="11" y1="3" x2="11" y2="13"/><line class="ml" x1="3" y1="13" x2="19" y2="13"/>${wheel}${badge}</svg>`;
+  return `<svg class="dh-mouse-icon" data-act="${act}" viewBox="0 0 36 30" width="36" height="30" aria-hidden="true">${btn(MOUSE_L, m.press === "l")}${btn(MOUSE_R, m.press === "r")}${MOUSE_BODY}<line class="ml" x1="11" y1="3" x2="11" y2="13"/><line class="ml" x1="3" y1="13" x2="19" y2="13"/>${wheel}${badge}</svg>`;
 }
 export function inlineToHtml(md: string): string {
   return mapOutsideCode(md, (t) => replaceBracketed(replaceBracketed(t, ":kbd[", (_, k: string) => `<span class="dh-keys" aria-label="${escHtml(chords(k).map((c) => keysOf(c).map((x) => KEY_NAMES[x.toLowerCase()] ?? x).join("+")).join(", then "))}">${chords(k).map((chord) => `<span class="dh-chord">${keysOf(chord).map((key) => `<kbd>${escHtml(KEY_GLYPHS[key.toLowerCase()] ?? key)}</kbd>`).join('<span class="dh-plus">+</span>')}</span>`).join('<span class="dh-then">then</span>')}</span>`), ":mouse[", (_, inner: string) => { const { act, target } = mouseParts(inner); return `<span class="dh-mouse">${mouseSvg(act)}<span class="dh-mouse-act">${escHtml(act)}</span>${target ? ` <b>${escHtml(target)}</b>` : ""}</span>`; }));

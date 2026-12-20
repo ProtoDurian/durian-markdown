@@ -97,7 +97,9 @@ export type AnyFrame = CartesianFrame | PolarFrame | PartitionFrame | CalendarFr
  *  arrow keys; `hit` a tap shape (SVG path d in the mark's own box); `help` a bigger tap shape under the rest (a mark too small for a finger);
  *  `card` where its card points (in the chart's box), when not at the top middle of `rect` (a slice: its middle); `under`: the `help` shape lies
  *  under every mark's own shape, not over the big ones (a round chart's slice: it takes a tap only where no slice is drawn) */
-export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; note?: number; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string }; card?: { x: number; y: number }; under?: boolean };
+/** one line of a card: a colour dot (role), the name on the left and the value on the right (p21g TIPS) */
+export type CardRow = { label: string; value: string; role?: string };
+export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; rows?: CardRow[]; lead?: boolean; guide?: number; note?: number; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string }; card?: { x: number; y: number }; under?: boolean };
 /** `h`: the chart's height when it needs more than its rect (pfix: a legend that needs more room than 0.10.0's grows the chart instead of shrinking the plot) */
 /** `tagRows` (pass 19 TAGS): the rows of tags the chart opened above its plot for tags with no free spot */
 /** `fit` (pass 21): `h` is the height the drawing fills, the page draws it that tall even when that is less than its own height (a phone radar) */

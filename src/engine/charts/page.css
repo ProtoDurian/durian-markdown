@@ -28,3 +28,9 @@
 .chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) { .chart-mark-help { display: none; } } /* a mouse needs no bigger shape: the big arc under it keeps its hover and click (review S1) */
 .chart-mark-up { border-radius: 50%; }
+/* p21g TIPS: a line or area chart's hover shows a thin guide line at the hovered x (Vercel, Featurebase) in place of the tinted column; the card lists every series at that x */
+.chart-mark-guide::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--guide-x, 50%); width: 1px; margin-left: -.5px; background: var(--muted); opacity: 0; pointer-events: none; }
+@media (hover: hover) { .chart-mark-guide:hover { background: transparent; } .chart-mark-guide:hover::after { opacity: .7; } }
+.chart-mark-guide[aria-expanded="true"] { background: transparent; }
+.chart-mark-guide[aria-expanded="true"]::after, .chart-mark-guide:focus-visible::after { opacity: .7; }
+@media print { .chart-mark-guide::after { display: none; } }

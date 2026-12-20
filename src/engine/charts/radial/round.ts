@@ -52,7 +52,7 @@ export function pieData(g: PieGeom, ctx: DrawCtx): Prim[] {
       prims.push({ k: "path", key: key("slice", s, i), d: ringPath(f.cx, f.cy, r0, r1, a0, a1), role: roleOf(i), fill: "role", cls: "ch-slice" });
       const rm = (r0 + r1) / 2, [lx, ly] = pt(f.cx, f.cy, rm, (a0 + a1) / 2), txt = `${st > 0 ? sh[i] : 0}%`;
       // a percentage sits in its slice only when it fits there; the key always carries it
-      if (st > 0 && v > 0 && sweep * rm >= ctx.measure(txt, "sub") + 6 && band >= 16) prims.push({ k: "text", key: key("pct", s, i), x: lx, y: ly + 4, lines: [txt], font: "sub", anchor: "middle", ink: "ink" });
+      if (st > 0 && v > 0 && sweep * rm >= ctx.measure(txt, "sub") + 6 && band >= 16) prims.push({ k: "text", key: key("pct", s, i), x: lx, y: ly + 4, lines: [txt], font: "sub", anchor: "middle", ink: "ink", role: roleOf(i) });
     });
   });
   return prims;

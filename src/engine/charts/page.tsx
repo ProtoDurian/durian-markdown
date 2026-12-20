@@ -10,7 +10,7 @@ import { chartMeta, type ChartControl } from "../../core/chart";
 import { fmtValue, EMPTY_EXT } from "../../core/chart11";
 import { usePopover } from "../../parts/kit/popover";
 import { Controls } from "../../ui/parts";
-import { useBreakout, Calculator, ScaleToggle, PW } from "../../ui/pagecharts";
+import { useBreakout, Calculator, ScaleToggle, PW, ResetIco, rangePct } from "../../ui/pagecharts";
 import type { Val } from "../../core/expr";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps, type StaticProp } from "../../parts/kit/static";
@@ -269,7 +269,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
           {controls.map((c) => {
             if (c.kind === "slider") return (
               <label key={c.name} className="cc cc-slider"><span className="cc-label">{c.label ?? c.name}</span>
-                <input type="range" min={c.min} max={c.max} step={c.step ?? 1} value={vals[c.name] as number} onChange={(e) => set(c.name, +e.currentTarget.value)} />
+                <input type="range" min={c.min} max={c.max} step={c.step ?? 1} value={vals[c.name] as number} style={{ ["--pct" as any]: rangePct(vals[c.name], c.min, c.max) }} onChange={(e) => set(c.name, +e.currentTarget.value)} />
                 <output className="cc-val">{fmtNum(vals[c.name])}</output></label>
             );
             if (c.kind === "select") return (
@@ -279,7 +279,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
             if (c.kind === "toggle") return <label key={c.name} className="cc cc-toggle"><input type="checkbox" checked={!!vals[c.name]} onChange={(e) => set(c.name, e.currentTarget.checked)} /><span className="cc-label">{c.label ?? c.name}</span></label>;
             return <button key={c.name} type="button" className="btn btn-s" onClick={() => setVals((s) => ({ ...s, ...(c.set as any) }))}>{c.label ?? c.name}</button>;
           })}
-          {controls.some((c) => c.kind !== "button") && <button type="button" className="btn btn-s btn-quiet" onClick={() => setVals(start)}>{ui.reset}</button>}
+          {controls.some((c) => c.kind !== "button") && <button type="button" className="btn btn-s btn-quiet" onClick={() => setVals(start)}><ResetIco />{ui.reset}</button>}
         </div>
       )}
       {(!calc || calc.hasChart) && <details className="chart-table"><summary>{ui.table}</summary>

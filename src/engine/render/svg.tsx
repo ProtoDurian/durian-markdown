@@ -83,7 +83,7 @@ function blend(a: Prim, b: Prim, t: number): Prim | null {
 }
 type Drawn = { p: Prim; o: number; key: string };
 /** the funnel's words (names, counts, shares, step words): where they move between two looks they never travel through a shape */
-const FUN_WORD = /(^|\s)(kd-st-(name|val|share)|kd-drop|kd-rise|kd-conv)(\s|$)/;
+const FUN_WORD = /(^|\s)(kd-st-(name|val|share|drop)|kd-drop|kd-rise|kd-conv)(\s|$)/;
 const numsOf = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 /** a funnel shape's box (a four-corner path of the funnel kind) */
 function shapeBox(d: string): [number, number, number, number] { const n = numsOf(d), xs = [n[0], n[2], n[3], n[5]], ys = [n[1], n[4]]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
@@ -730,11 +730,10 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       const back = p.arrow === "both" || (p.arrow === "end" && !(rel && e.from === rel.to && e.from !== rel.from)) ? HEAD_ROOM : 0; // eng-polish: the end that has a head
       if (rel && e.from === rel.to && e.from !== rel.from) pts = [...pts].reverse();
       const col = wireOf(pal(e.role ?? rel?.role ?? null));
-      // a token send (`style token`) rests at the line's end once it has arrived, so a still step still shows it
-      // render2: a finished send rests clear of words: a dot that would sit on a badge, a chip or a line's words is gone
-      // (gt 02's ACK, gt 03's GET, gt 05, gt 10 at their last step)
+      // A travelling dot is the send token, not an endpoint marker. Once it arrives, a headed connector stands on
+      // its own (including reduced-motion stills); a headless token send may rest in the clear, away from words.
       const atRest = !forward || t >= 1;
-      if (atRest && e.style !== "lost") { if (e.style === "token") { const q = polyAt(pts, 1, back); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col }, "eng-dot eng-rest")} />); } continue; }
+      if (atRest && e.style !== "lost") { if (e.style === "token" && !back) { const q = polyAt(pts, 1); if (restsOnWords(q, wordBoxes, placedLabels, B)) continue; fx.push(<circle key={`fx${i}`} cx={q.x} cy={q.y} r={4.2} {...atomsOf({ fill: col }, "eng-dot eng-rest")} />); } continue; }
       const tb = atRest ? 1 : local(e.beat);
       if (e.style === "stream") {
         for (let j = 0; j < 3; j++) { const ph = (tb * 1.6 + j / 3) % 1; const q = polyAt(pts, ph, back); fx.push(<circle key={`fx${i}.${j}`} data-key={`dot:${e.rel}`} cx={q.x} cy={q.y} r={3.4} {...atomsOf({ fill: col, opacity: tb > 0 && tb < 1 ? 0.9 : 0 }, "eng-dot")} />); }

@@ -3,23 +3,31 @@ import type { Prim, Rect } from "../../types";
 import { keyOf, tickText } from "../axis";
 import { makeFrame, r2, LINE_PX, type Ctx, type Frame } from "./frame";
 import { readMax, readXy, type Ser, type XyModel } from "./model";
-import { annotations, tagsOffData, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
+import { annotations, tagsOffData, buildKey, catTitle, rowsOfLines, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
 import type { ChartSpec } from "../../types";
 
 type P = [number, number];
 
-/** a smooth path through points: gentle cubic curves (tension 0.25), never past the two points they join */
+/** a smooth path through points: a monotone cubic (Fritsch-Carlson, the way d3's curveMonotoneX draws it). Between two points it
+ *  never leaves the band their two heights make, so a value never swells past a neighbour; at a peak or a dip the line runs flat
+ *  through it (no overshoot, no loop). A log axis, and a run of one or two points, stay straight (`straight`). */
 export function curve(pts: P[], first: boolean, straight = false): string {
   if (!pts.length) return "";
   let d = first ? `M${r2(pts[0][0])} ${r2(pts[0][1])}` : "";
   if (straight) { for (let i = 1; i < pts.length; i++) d += `L${r2(pts[i][0])} ${r2(pts[i][1])}`; return pts.length === 1 && !first ? `L${r2(pts[0][0])} ${r2(pts[0][1])}` : d; }
   if (pts.length === 1) return d + (first ? "" : `L${r2(pts[0][0])} ${r2(pts[0][1])}`);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
-    const c1y = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) * 0.25 / 1.0 * 0.5)), c2y = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) * 0.25 / 1.0 * 0.5));
-    const dx = (p2[0] - p1[0]) / 3;
-    d += `C${r2(p1[0] + dx)} ${r2(c1y)} ${r2(p2[0] - dx)} ${r2(c2y)} ${r2(p2[0])} ${r2(p2[1])}`;
+  const n = pts.length, h: number[] = [], s: number[] = [], t: number[] = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) { h[i] = pts[i + 1][0] - pts[i][0]; s[i] = h[i] ? (pts[i + 1][1] - pts[i][1]) / h[i] : 0; }
+  const sg = (v: number) => (v < 0 ? -1 : 1);
+  for (let i = 1; i < n - 1; i++) {
+    const p = h[i - 1] + h[i] ? (s[i - 1] * h[i] + s[i] * h[i - 1]) / (h[i - 1] + h[i]) : 0;
+    t[i] = (sg(s[i - 1]) + sg(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), 0.5 * Math.abs(p)) || 0;
+  }
+  const end = (k: number, other: number) => (h[k] ? (3 * s[k] - other) / 2 : other);
+  t[0] = n === 2 ? s[0] : end(0, t[1]); t[n - 1] = n === 2 ? s[0] : end(n - 2, t[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    const p1 = pts[i], p2 = pts[i + 1], dx = h[i] / 3;
+    d += `C${r2(p1[0] + dx)} ${r2(p1[1] + t[i] * dx)} ${r2(p2[0] - dx)} ${r2(p2[1] - t[i + 1] * dx)} ${r2(p2[0])} ${r2(p2[1])}`;
   }
   return d;
 }
@@ -82,7 +90,7 @@ export function linePoints(m: XyModel, f: Frame, s: Ser, top?: number[]): (P | n
 export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | null, area: boolean, withMarkers: boolean): Prim[] {
   const out: Prim[] = [], rs = runs(pts);
   const dashed = s.line === "dashed";
-  const cls = s.line === "dotted" ? "xy-line xy-dotted" : "xy-line";
+  const cls = s.line === "dotted" ? "xy-line xy-dotted" : dashed ? "xy-line xy-dashed" : "xy-line";
   const k = keyOf(s.name) || `s${s.i}`;
   const st = !!f.scale[s.axis]?.log; // a curve between points of a log axis would misstate the data
   if (area) {
@@ -94,13 +102,15 @@ export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | 
       const back: P[] = idx.map((i) => [pts[i]![0], base ? base[i] : floor] as P).reverse();
       d += curve(run, true, st) + `L${r2(back[0][0])} ${r2(back[0][1])}` + (base ? curve(back, false, st) : `L${r2(back[back.length - 1][0])} ${r2(back[back.length - 1][1])}`) + "Z";
     }
-    out.push({ k: "path", key: `a:${k}`, d: d || "M0 0", role: s.role, width: "thin", fill: "soft", cls: "xy-area" });
+    out.push({ k: "path", key: `a:${k}`, d: d || "M0 0", role: s.role, width: "thin", fill: "soft", cls: base ? "xy-area xy-stack" : "xy-area" });
   }
   out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => clipped(r, true, st, f.plot)).join("") || "M0 0", role: s.role, dashed, width: "line", cls });
   if (withMarkers && s.marker !== "none") {
-    const r = s.marker ? 4 : 2.5;
+    // pass 21g (Kirin: "thinner, more slick"): small marks. A mark the writer asked for is 2.5 px, the plain dot 2 px; a line of many points
+    // (more than 12) carries a dot on its last point only (the shape of the line says the rest, the card and the table give the numbers)
+    const r = s.marker ? 2.5 : 2, dense = pts.filter(Boolean).length > 12 && !s.marker, lastOf = new Set(rs.map((run) => run[run.length - 1]));
     const shown = (p: P) => p[0] >= f.plot.x - 0.5 && p[0] <= f.plot.x + f.plot.w + 0.5 && p[1] >= f.plot.y - 0.5 && p[1] <= f.plot.y + f.plot.h + 0.5; // a value past the axis range has no marker
-    pts.forEach((p, i) => { if (p && shown(p)) out.push(...markerPrims(`m:${k}:${s.pts ? i : keyOf(f.n ? String(i) : "")}`, s.marker || "circle", p[0], p[1], s.role, r)); });
+    pts.forEach((p, i) => { if (p && shown(p) && (!dense || lastOf.has(p))) out.push(...markerPrims(`m:${k}:${s.pts ? i : keyOf(f.n ? String(i) : "")}`, s.marker || "circle", p[0], p[1], s.role, r)); });
   }
   return out;
 }
@@ -188,6 +198,7 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
   prims.push(...an.over, ...labelPrims, ...kp.prims);
 
   // ---- marks: one per category, the way a hover lists every series at that place
+  const guided = !horizontal && vis.some((s) => !s.pts && (s.kind === "line" || s.kind === "area")); // p21g: a thin guide line at the hovered x
   marks.push(...an.marks);
   for (let i = 0; i < n; i++) {
     const lines: string[] = [];
@@ -203,7 +214,7 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
       lines.push(`${s.name}: ${t}`);
     }
     const mid = f.mid(i), sz = f.size;
-    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"),
+    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(lines, m.sers), ...(guided ? { guide: mid } : {}),
       rect: horizontal ? { x: f.plot.x, y: mid - sz / 2, w: f.plot.w, h: sz } : (() => { const x0 = Math.max(f.plot.x, mid - sz / 2), x1 = Math.min(f.plot.x + f.plot.w, mid + sz / 2); return { x: x0, y: f.plot.y, w: Math.max(1, x1 - x0), h: f.plot.h }; })() }); // eng-stagebars: a time axis's first and last points sit on the plot's edge: the hit area stays inside it
   }
   for (const s of vis) if (s.pts) s.pts.forEach((p, i) => { if (f.time && Number.isFinite(p.y)) marks.push({ key: `pt:${keyOf(s.name)}:${i}`, kind: "point", title: s.name, meta: String(p.x), text: valueText(m, p.y, s.axis), series: s.i, rect: { x: f.time(p.x) - 8, y: f.val(s.axis, p.y) - 8, w: 16, h: 16 } }); });
