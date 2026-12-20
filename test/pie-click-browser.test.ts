@@ -148,3 +148,17 @@ describe('a touch is not followed by a hover',()=>{
   expect(`after a second tap: ${(await openCard()).key}`).toBe('after a second tap: null');
  },120000);
 });
+
+// combined check of 21e (WebKit iPhone emulation 375 landscape): a tap on a numbered note pin (which opens its own tooltip, not the chart's
+// card) was followed by WebKit's compatibility mouse events, and the hover timer opened the card of the slice under the pin as well.
+// Any touch on the page, not only one on a thing that opens the card, starts the second in which a mouse "hover" is not one.
+describe('a touch elsewhere is not followed by a hover either',()=>{
+ test.skipIf(!enabled)('phone 390: a mouse move right after a tap outside any slice opens no card',async()=>{
+  await load(390,true);
+  const ss=await slices(0), s=ss[0];
+  await tap(8,8); // a touch on the page, not on a slice (as on a note pin, which is no card's opener)
+  await page!.mouse('mouseMoved',s.mid.x,s.mid.y,'none',0);
+  await page!.sleep(450);
+  expect(`after the compatibility mouse move: ${(await openCard()).key}`).toBe('after the compatibility mouse move: null');
+ },120000);
+});

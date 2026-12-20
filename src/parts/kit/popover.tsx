@@ -8,6 +8,15 @@ export type PopData = { title: string; meta?: string; text?: React.ReactNode; ac
   /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
 type Open = { id: string; data: PopData; x: number; y: number; w: number; h: number } | null;
 
+/** when a finger or pen last pressed anywhere on the page (one listener for every card): a tap on a note pin, which opens its own tooltip
+ *  and not this card, is followed by WebKit's compatibility mouse events too (p21e: the card of the sunburst arc under the pin opened) */
+let touchedAt = 0, watching = false;
+const watchTouches = (): void => {
+  if (watching || typeof document === "undefined") return;
+  watching = true;
+  document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") touchedAt = Date.now(); }, true);
+};
+
 /** `host` is the part's own box (position: relative); the card sits inside it */
 export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel = "Close") {
   const [open, setOpen] = useState<Open>(null);
@@ -19,7 +28,8 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   // when a finger or pen last pressed: WebKit then sends compatibility mouse events (pointerType "mouse", no mouse there) to what lies under
   // the finger's path, and a "hover" from one swapped the card to a neighbour (p21e, a doughnut's inner ring); a mouse hover within 1 s is not one
   const touchAt = useRef(0);
-  const hovering = (e: React.PointerEvent) => e.pointerType === "mouse" && Date.now() - touchAt.current > 1000;
+  const hovering = (e: React.PointerEvent) => e.pointerType === "mouse" && Date.now() - Math.max(touchAt.current, touchedAt) > 1000;
+  useEffect(watchTouches, []);
   openId.current = open?.id ?? null;
   const clear = () => { clearTimeout(timer.current); };
   const show = useCallback((id: string, data: PopData, anchor: Element) => {
