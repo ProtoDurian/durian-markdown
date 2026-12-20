@@ -113,7 +113,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         </SelectorRow>
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
-      <AnnList anns={cur.anns ?? []} />
+      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} />
       {noteTip.node}
       <details className="chart-table"><summary>{ui.table || W.table}</summary>
         <div className="table-wrap"><table><thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody></table></div>
