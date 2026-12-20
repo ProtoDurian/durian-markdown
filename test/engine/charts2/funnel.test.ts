@@ -1,5 +1,4 @@
-// The funnel as horizontal bars (pass 20, lane sf): bar widths are linear in the count, a tiny stage is still a bar, the loss shows as a
-// ghost out to the stage before, the words never sit on a bar and the numbers end at one edge.
+// Funnel bars: widths follow counts, tiny stages stay visible, names wrap clear of bars, and one stacked number column has leaders.
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
@@ -25,10 +24,9 @@ describe("the funnel's bars", () => {
     expect(stageWidth(9, 1200, 560)).toBe(12);
     expect(stageWidth(0, 100, 560)).toBe(12);
   });
-  test("the height: 74 px a stage on a phone (0.10.0's), 54 px wide", () => {
+  test("short names have a compact row with room for count over percent, at every width", () => {
     const v = VIEW([["A", 10], ["B", 5], ["C", 2]]);
-    expect(draw(v, 390).h).toBe(3 * 52 + 2 * 22 + 4);
-    expect(draw(v, 1280).h).toBe(3 * 30 + 2 * 24 + 4);
+    for (const w of [390, 1280]) { const b = draw(v, w); expect(b.h).toBeLessThan(200); expect(b.h).toBeGreaterThan(3 * 40); }
   });
   for (const w of [360, 390, 412, 1280, 1920]) test(`at ${w}: bars are 26 px tall, start at one edge, the chart is at most 720 px wide`, () => {
     const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96], ["D", 9]]), w);
@@ -38,25 +36,26 @@ describe("the funnel's bars", () => {
     expect(bars[3][2] - bars[3][0]).toBeGreaterThanOrEqual(12);
     expect(bars[1][2] - bars[1][0]).toBeCloseTo((bars[0][2] - bars[0][0]) * (310 / 1200), 0);
   });
-  test("the loss is a ghost from a bar's end out to the stage before's width", () => {
+  test("each leader joins a bar's end to the common number column", () => {
     const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96]]), 390);
-    expect(path(prims, "stage:0:lost")).toBeUndefined();
-    for (const i of [1, 2]) {
-      const bar = nums(path(prims, `stage:${i}`).d), prev = nums(path(prims, `stage:${i - 1}`).d), ghost = nums(path(prims, `stage:${i}:lost`).d);
-      expect(ghost[0]).toBe(bar[2]); expect(ghost[2]).toBe(prev[2]); expect(ghost[1]).toBe(bar[1]);
+    const ends: number[] = [];
+    for (const i of [0, 1, 2]) {
+      const bar = nums(path(prims, `stage:${i}`).d), leader = nums(path(prims, `stage:${i}:lead`).d);
+      expect(leader[0]).toBeGreaterThanOrEqual(bar[2]); expect(leader[1]).toBe((bar[1] + bar[4]) / 2); ends.push(leader[2]);
     }
+    expect(new Set(ends).size).toBe(1);
   });
 });
 
 describe("the funnel on a wide page", () => {
-  test("left-aligned at the chart's edge, one row per stage: name | bar and ghost | count and share, at most 720 px wide", () => {
+  test("one row per stage: right-aligned name | bar | stacked count and share, at most 720 px wide", () => {
     const rows: [string, number][] = [["Visited the site", 48200], ["Opened a product page", 19600], ["Created an account", 8700], ["Paid", 1350]];
     const { prims } = draw(VIEW(rows), 1280), t = prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
     const name = t.find((p) => p.key === "stage:1:name")!, bar = nums(path(prims, "stage:1").d), first = nums(path(prims, "stage:0").d), val = t.find((p) => p.key === "stage:0:val")!, share = t.find((p) => p.key === "stage:0:share")!;
-    expect(name.x).toBe(0); // with the page text
+    expect(name.anchor).toBe("end");
     expect(name.lines[0]).toBe("Opened a product page");
-    expect(bar[0]).toBeGreaterThan(name.x + measure(name.lines[0], "title")); // the bar starts after the longest name
-    expect(val.x).toBeGreaterThan(first[2]); expect(share.x).toBeGreaterThan(val.x); // the numbers follow the bar
+    expect(bar[0]).toBeGreaterThan(name.x); // the name ends before the shared bar origin
+    expect(val.x).toBeGreaterThan(first[2]); expect(share.x).toBe(val.x); expect(share.y).toBeGreaterThan(val.y); // one stacked column
     expect(share.x).toBeLessThanOrEqual(720);
     for (const i of [0, 1, 2, 3]) { const b = nums(path(prims, `stage:${i}`).d), y = t.find((p) => p.key === `stage:${i}:name`)!.y; expect(y).toBeGreaterThan(b[1]); expect(y).toBeLessThan(b[4] + 1); } // the name is level with its bar
   });
@@ -67,27 +66,25 @@ describe("the funnel's words", () => {
   for (const w of [360, 390, 1280]) test(`at ${w}: a long name is whole, the counts and shares end at one edge, no word sits on a bar`, () => {
     const { prims } = draw(VIEW([["Visited the site", 48200], ["Opened a product page", 19600], ["Created an account", 8700], ["Paid", 1350]]), w);
     const t = words(prims);
-    expect(t.find((p) => p.key === "stage:1:name")!.lines[0]).toBe("Opened a product page");
+    expect(t.find((p) => p.key === "stage:1:name")!.lines.join(" ")).toBe("Opened a product page");
     for (const k of ["val", "share"]) { const xs = new Set(t.filter((p) => p.key.endsWith(`:${k}`)).map((p) => p.x)); expect(xs.size).toBe(1); }
-    expect(t.filter((p) => p.key.endsWith(":share")).every((p) => p.anchor === "end")).toBe(true);
+    expect(t.filter((p) => p.key.endsWith(":share")).every((p) => p.anchor === "start")).toBe(true);
     const bars = [0, 1, 2, 3].map((i) => nums(path(prims, `stage:${i}`).d));
     for (const p of t) {
       const x0 = p.anchor === "end" ? p.x - measure(p.lines[0], p.font) : p.x, x1 = x0 + measure(p.lines[0], p.font);
       for (const b of bars) { const on = x1 > b[0] && x0 < b[2] && p.y - 11 < b[4] && p.y + 3 > b[1]; expect(on).toBe(false); }
     }
   });
-  test("the drop words are red and 13.5 px (the title font), the share that went on beside them with a gap", () => {
+  test("conversion and loss remain in the stage cards without a second number row between bars", () => {
     for (const w of [390, 1280]) {
-      const { prims } = draw(four(), w), t = words(prims), d = t.find((p) => p.key === "stage:0:drop")!, c = t.find((p) => p.key === "stage:0:conv")!;
-      for (const k of [d, c]) expect(k.font).toBe("title");
-      expect(c.x - (d.x + measure(d.lines[0], "title"))).toBeGreaterThanOrEqual(8);
+      const { prims, marks } = draw(four(), w), t = words(prims);
+      expect(t.filter((p) => /:(drop|conv)$/.test(p.key))).toEqual([]);
+      expect(marks[1].text).toContain("of the stage before"); expect(marks[1].text).toContain("dropped out");
     }
-    const { prims } = draw(four(), 390), t = words(prims);
-    expect(t.find((p) => p.key === "stage:0:drop")!.cls).toBe("kd-drop");
   });
-  test("a stage's words keep their keys across steps (name, val, share, drop, conv)", () => {
+  test("a stage's words keep their keys across steps (name, val, share)", () => {
     const keys = draw(four(), 1280).prims.map((p) => p.key);
-    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:share", "stage:0:drop", "stage:0:conv", "stage:1:lost", "stage:3"]) expect(keys).toContain(s);
+    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:share", "stage:0:lead", "stage:3"]) expect(keys).toContain(s);
   });
 });
 
@@ -100,11 +97,11 @@ describe("a name is never cut, at every width (it wraps onto as many lines as it
     const { prims } = draw(VIEW(LONG), w), t = prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
     for (const [i, [name]] of LONG.entries()) {
       const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines;
-      expect(lines.join(" ")).toBe(i < 5 ? name : lines.join(" ")); expect(lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, "")); expect(lines.join("")).not.toContain("…");
+      expect(lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, "")); expect(lines.join("")).not.toContain("…");
     }
     // the height the page asks for is the height the drawing uses
     const { h } = draw(VIEW(LONG), w); expect(h).toBeGreaterThan(0);
-    const bottom = Math.max(...prims.filter((p) => p.k === "path").map((p: any) => nums(p.d)[4]));
+    const bottom = Math.max(...prims.filter((p) => p.k === "path" && /^stage:\d+$/.test(p.key)).map((p: any) => nums(p.d)[4]));
     expect(bottom).toBeLessThanOrEqual(h);
   });
   test("the words of one stage keep off the next stage's words (lines never run into the row under them)", () => {
@@ -117,30 +114,29 @@ describe("a name is never cut, at every width (it wraps onto as many lines as it
 
 describe("a stage that grows", () => {
   const words = (prims: Prim[], k: string) => (prims.find((p) => p.key === k) as Extract<Prim, { k: "text" }>);
-  test("100 -> 125 -> 80: the bar is honest to its own count, a rise is +25% in a plain colour, no ghost, no double sign", () => {
+  test("100 -> 125 -> 80: widths are honest to counts; the card explains growth and loss, without a double sign", () => {
     for (const w of [390, 1280]) {
       const { prims } = draw(VIEW([["A", 100], ["B", 125], ["C", 80]]), w);
       const a = nums(path(prims, "stage:0").d), b = nums(path(prims, "stage:1").d), c = nums(path(prims, "stage:2").d);
       expect(b[2] - b[0]).toBeGreaterThan(a[2] - a[0]); expect(a[2] - a[0]).toBeCloseTo((b[2] - b[0]) * (100 / 125), 0); expect(c[2] - c[0]).toBeCloseTo((b[2] - b[0]) * (80 / 125), 0);
       expect(path(prims, "stage:1:lost")).toBeUndefined();
-      expect(path(prims, "stage:2:lost")).toBeDefined();
-      const up = words(prims, "stage:0:drop"), down = words(prims, "stage:1:drop");
-      expect(up.lines[0]).toBe("+25%"); expect(up.cls).toBe("kd-rise");
-      expect(down.lines[0]).toBe("−36%"); expect(down.cls).toBe("kd-drop");
+      const { marks } = draw(VIEW([["A", 100], ["B", 125], ["C", 80]]), w);
+      expect(marks[1].text).toBe("125% of the stage before; 25% more.");
+      expect(marks[2].text).toBe("64% of the stage before; 36% dropped out.");
       for (const p of prims) if (p.k === "text") expect(p.lines[0]).not.toMatch(/[−+]{2}|−\+|\+−/);
     }
   });
 });
 
-describe("a hidden stage: the words under the bars and the card say the same share", () => {
+describe("a hidden stage: the card explains the share of the previous shown stage", () => {
   test("hiding Signup in 1000 -> 300 -> 80", () => {
     const view = VIEW([["Visit", 1000], ["Signup", 300], ["Pay", 80]]), { spec, values } = specOfView(view);
     for (const w of [390, 1280]) {
       setPhoneFont(w < 480);
       const s = { ...spec, opts: { ...spec.opts, hidden: "1" } };
       const b = buildChart(s, values, { x: 0, y: 0, w, h: kindHeight(s, w) }, { phone: w < 480, look: "stage", measure, step: 0, prev: null, max: [], lit: [] } as any);
-      const conv = (b.prims.find((p) => p.key === "stage:0:conv") as any).lines[0], pay = b.marks.find((m) => m.key === "stage:2")!;
-      expect(conv).toBe("8% went on"); expect(pay.text).toContain("8% of the stage before");
+      const pay = b.marks.find((m) => m.key === "stage:2")!;
+      expect(pay.text).toContain("8% of the stage before"); expect(pay.meta).toContain("8% of the first");
     }
     // hide the first: the first stage that shows has no stage before, in the chart and in its card
     for (const w of [390, 1280]) {
@@ -162,10 +158,11 @@ describe("the height the page asks for is the height the drawing uses", () => {
       setPhoneFont(w < 480);
       const built = kindBuild(spec, { x: 0, y: 0, w, h: asked }, { phone: w < 480, look: "stage", measure, step: 0, prev: null, max: [], lit: [] } as any);
       setPhoneFont(false);
-      const bottom = Math.max(...built.prims.filter((p) => p.k === "path").map((p: any) => nums(p.d)[4]));
+      const bottom = Math.max(...built.prims.filter((p) => p.k === "path" && /^stage:\d+$/.test(p.key)).map((p: any) => nums(p.d)[4]));
       expect(kindHeight(spec, w)).toBe(asked); // the same at the other font state
       expect(bottom).toBeLessThanOrEqual(asked);
-      expect(asked - bottom).toBeLessThanOrEqual(30); // and no empty band under it
+      const lastText = Math.max(...built.prims.filter((p) => p.k === "text").map((p: any) => p.y + 5 + (p.lines.length - 1) * 22));
+      expect(asked - Math.max(bottom, lastText)).toBeLessThanOrEqual(24); // no empty band under the last stage's words or bar
     }
   });
 });

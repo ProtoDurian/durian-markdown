@@ -8,6 +8,12 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 Format version 13. One release for everything since 0.10.0: the review fixes and new options (planned as 0.11.0, which was never published) and the document diff.
 
+### Fixed: Kirin's test of 0.12.0
+
+- Numbered chart notes and the small numbers used when a diagram label has no room now explain themselves on hover, keyboard focus or tap. Their words appear beside the number in the shared tooltip look; the matching **Notes:** or **Labels:** key lights up, and a key row lights its number back. The tooltip floats without moving the drawing or key, and Escape or a tap elsewhere closes it. The key stays in static and print output.
+- Citation numbers open their reference on focus as well as hover or tap, and highlight the matching reference; its number highlights the citation back. Step counters say which step they mean, with its caption when available, in the same tooltip look.
+- Temporary tooltips preserve existing screen-reader descriptions. Escape closes an open label tooltip before resetting a diagram's camera; long notes scroll inside the viewport, and a clipped mark leaves its tooltip beside the visible key.
+
 ### Added
 
 - `:::columns` layout words, in the words of CSS grid and flex: `gap=none|small|medium|large` (or pixels, `gap=24`), `align=start|center|end|stretch`, `justify=start|center|end|between`, `wrap=no` (never stack), `min=14rem` (columns wrap by themselves when narrower than this) and `max=20rem`. `widths=` stays and is the span of each column. A page that writes none draws as before. doccheck names a wrong value and the words that do not go together.
@@ -59,6 +65,11 @@ Format version 13. One release for everything since 0.10.0: the review fixes and
 - Step players stay on one row without the counter covering Speed or Next. The slider stays available whenever at least 80 px fits beside the buttons and counter.
 - Data viewers open on Raw, with Rich one tap away. JSON, YAML, TOML, CSV, SQL, diffs and log fields use syntax colours that follow the page theme. Search fields and selector chips are slimmer, with 32 px touch targets.
 
+### Fixed: Kirin's test of 0.12.0
+
+- Pie, doughnut and polar area: a click or tap on a slice opens that slice's card. Each slice's button was its bounding box, and the boxes overlap, so a press often opened a neighbour (a doughnut's inner ring could not be pressed at all). Now a slice takes a press only on its own shape, as a sunburst arc does; a slice too thin for a finger also takes a press just outside the ring, never inside another slice. Its card points at the spot pressed (it pointed at the top of the box, up to 140 px away) and never covers it, on a phone too.
+- Pie and doughnut legends stay still when an item hides: a hidden slice's words drop their share and got shorter, so the items after it moved sideways (on a phone the whole row moved). A slice's tag above the chart ("Quick") took its row away when the slice hid, and the whole chart moved up. Now each item keeps the room of its words at a 100% share and a hidden slice's tag keeps its row, so a second press on the same spot shows the slice again.
+
 ### Changed: light mode colours
 
 - **Light mode has a new palette** (dark is unchanged). The old light colours were uneven: an electric indigo, two near-grey ones (the second chart colour was almost black-green) and two near-black ones. The eight family colours now take dark mode's hues (indigo, teal, gold, orchid, orange-red, blue, pink, green) at one even strength, with calm pale fills. Charts, lines, arrows, the data viewers, HTTP badges, the sparklines and the animations all follow. The status colours (good, warn, bad) are a little deeper so they hold 3:1 on a white page (the old orange was 2.7:1). The accent, the strike-then-replace chip and the progress bar follow.
@@ -67,6 +78,11 @@ Format version 13. One release for everything since 0.10.0: the review fixes and
 - Light mode, error words and sunburst rings: the error message of a data viewer query, the log and the stack trace is the bad ink colour (8.6:1 on white; it was the mark colour, 4.4:1). Neighbouring sunburst segments of one family are separated by a dark line that is 3:1 against their fill (white was 2.2:1 on the outer ring). Dark is unchanged.
 - Light mode, words in the accent and good tones: links in the data viewer and the log, the stack-trace code link and its expanded source line, a link's hover colour, the current step of a 3D scene's text list and the conflict badge now use ink colours that are 4.5:1 on every surface (some were 3.4 to 4.3:1), and the plus of an added line on its dark code panel is a light green (4.5:1 also on the green row tint). Dark is unchanged.
 - Light mode, map value colours: the low end of a map's value ramp is a quiet khaki and the high end a deeper brick, so every band is 3:1 on the sea and the land and the ends are told apart (the new gold made the lowest band too strong and the ends too close). Dark is unchanged.
+
+### Fixed: Kirin's test of 0.12.0
+
+- **Funnel numbers are easier to read.** Bars have right-aligned stage names, one shared bar origin and thin leaders to a single right column: bold count over percent. Funnel has linked percent circles at the left, a bold name over its count beside each band, and a faint shape behind the bands. Counts and percents keep the page’s body and small sizes on phones too; long names wrap clear of the numbers. Short names still reserve the full count width, and long counts share one phone-width budget with names, bars and note space; they wrap whole when needed. The Bars / Funnel switch, legend, notes and changing steps still work. Each stage’s card still explains conversion and loss, and the numbers table keeps all stages, without competing number rows between bars.
+- A map with arcs but no filled region (the Format page's "Arcs between places") starts its globe again: the Globe button showed on it, but the world's boundaries were decoded only for a map with regions or `view=globe`, so the globe got no land, never started and stayed an empty stage. Switching to the globe now decodes the land (once; the flat map still draws it only for regions), and a globe with no land would still start, ocean only, instead of staying empty. Test: `test/map-globe-switch-browser.test.ts` (real Chrome: every map with a Globe button starts its globe, paints it with the land, and again after the flat map).
 
 ### Fixed: Kirin's review of 0.10.0
 

@@ -94,8 +94,10 @@ export type AnyFrame = CartesianFrame | PolarFrame | PartitionFrame | CalendarFr
 
 // ------------------------------------------------------------------ marks (one popover list for every layer)
 /** a popover place: `kind` says what it is; `series` a legend item's series; `zoom` a tree's node to open; `skip` is not walked by the
- *  arrow keys; `hit` a tap shape (SVG path d in the mark's own box); `help` a bigger tap shape under the rest (a mark too small for a finger) */
-export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string } };
+ *  arrow keys; `hit` a tap shape (SVG path d in the mark's own box); `help` a bigger tap shape under the rest (a mark too small for a finger);
+ *  `card` where its card points (in the chart's box), when not at the top middle of `rect` (a slice: its middle); `under`: the `help` shape lies
+ *  under every mark's own shape, not over the big ones (a round chart's slice: it takes a tap only where no slice is drawn) */
+export type Mark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; note?: number; series?: number; zoom?: number; skip?: boolean; pin?: { x: number; y: number }; hit?: string; help?: { rect: Rect; hit: string }; card?: { x: number; y: number }; under?: boolean };
 /** `h`: the chart's height when it needs more than its rect (pfix: a legend that needs more room than 0.10.0's grows the chart instead of shrinking the plot) */
 /** `tagRows` (pass 19 TAGS): the rows of tags the chart opened above its plot for tags with no free spot */
 /** `fit` (pass 21): `h` is the height the drawing fills, the page draws it that tall even when that is less than its own height (a phone radar) */
@@ -182,7 +184,9 @@ export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & 
 // ------------------------------------------------------------------ legend (P6: ./legend.ts)
 export type LegendShape = "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "slice" | "more";
 /** one legend item: a series or a category of a round or tree chart (`cat` set), numbered from 0; i >= FIXED_FROM (1,000,000) is a fixed item (not a button), "more" is the "+N more" word */
-export interface LegendItem { i: number; label: string; role: string; shape: LegendShape; line: string; marker: string; hidden: boolean; cat?: number }
+export interface LegendItem { i: number; label: string; role: string; shape: LegendShape; line: string; marker: string; hidden: boolean; cat?: number;
+  /** p21e: the words the item's cell is sized for, when its label can be shorter than they are (a hidden slice drops its share): no item moves when one hides */ room?: string;
+  /** p21e: its words with nothing hidden (the rows they take are 0.10.0's; a row only `room` adds grows the chart) */ base?: string }
 export interface LegendIn { items: LegendItem[]; rect: Rect; ctx: CoreCtx; opts: LegendOpts; /** a colour ramp drawn as a key (no buttons) */ ramp?: ColourScale }
 /** the legend's primitives, its marks (kind "key": one button per item, aria-pressed, 44 px tap area), and the room it takes */
 /** `grow`: how much more room (px) this legend takes above or below the plot than the same items in plain 18 px rows with no "Show all" row (0.10.0's key):

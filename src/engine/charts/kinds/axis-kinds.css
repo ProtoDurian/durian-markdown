@@ -40,9 +40,12 @@
 .kd-fun.kd-t-good { --kd-shape: color-mix(in oklab, var(--good) 58%, var(--good-ink)); }
 .kd-fun.kd-t-warn { --kd-shape: color-mix(in oklab, var(--warn) 52%, var(--warn-ink)); }
 .kd-fun { stroke: var(--kd-shape); stroke-width: 1; stroke-linejoin: round; fill-opacity: 1; }
-.kd-st-name { fill: var(--ink); font-weight: 500; }
-.kd-st-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-st-share { fill: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kd-st-name { fill: var(--ink); font-size: var(--fs-s); font-weight: 500; }
+.kd-st-band-name { font-weight: 700; }
+.kd-st-val { fill: var(--ink); font-size: var(--fs-m); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kd-st-share { fill: var(--ink-2); font-size: var(--fs-s); font-weight: 500; font-variant-numeric: tabular-nums; }
+.kd-st-lead, .kd-st-link { stroke: var(--muted); stroke-width: 1; fill: none; pointer-events: none; }
+.kd-fun.kd-st-badge { fill: var(--surface); stroke: var(--kd-shape); stroke-width: 1.5; }
 .kd-drop { fill: var(--bad-ink, var(--bad)); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
 .kd-rise { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
 .kd-conv { fill: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }

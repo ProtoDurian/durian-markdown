@@ -16,10 +16,12 @@ import { PACE_MIN_MS, PACE_MAX_MS } from "../../core/pace";
 import type { StaticProp } from "../../parts/kit/static";
 import { useStatic, StaticSteps } from "../../parts/kit/static";
 import { Controls } from "../../ui/parts";
+import { useLinkedNotes } from "../../parts/kit/linked-notes";
+import { LabelMarks } from "./note-marks";
 import { useSpeed } from "../../ui/speed";
 import { screenPlanWidth, PRINT_W, followBy } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
-import { atSizes, measureAt, poppinsAt } from "./font";
+import { atSizes, funnelTextMetrics, funnelWordBox, measureAt, poppinsAt } from "./font";
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
 import { curvePoints } from "./route";
@@ -45,7 +47,12 @@ const MUTED = "var(--lk-ink-muted, var(--muted))", INK = "var(--lk-ink, var(--in
 /** a font's size and weight from the look (the phone's own sizes where the look has them) */
 const PHONE_FS = new Set(["title", "body", "sub", "chip"]), FW: Record<string, string> = { title: "var(--lk-fw-title, 500)", lane: "var(--lk-fw-lane, 500)", chip: "var(--lk-fw-chip, 500)", big: "var(--lk-fw-big, 600)", "small-b": "600" };
 const FS: Record<string, number> = { title: 13.5, body: 12.5, sub: 12, lane: 12.5, chip: 11.5, big: 21, mono: 12, "small-b": 11.5 }, PFS: Record<string, number> = { title: 12.5, body: 11.5, sub: 11, chip: 11 };
-export const fontStyle = (f: string, phone: boolean): React.CSSProperties => ({ fontSize: phone && PHONE_FS.has(f) ? `var(--lk-fs-phone-${f}, var(--lk-fs-${f}, ${PFS[f]}px))` : `var(--lk-fs-${f}, ${FS[f] ?? 12}px)`, fontWeight: FW[f] as any, fontFamily: f === "mono" ? "var(--lk-font-mono, var(--font-mono))" : "var(--lk-font, var(--font-sans))" });
+export const fontStyle = (f: string, phone: boolean, cls?: string): React.CSSProperties => {
+  const fun = funnelTextMetrics(cls);
+  return { fontSize: fun ? fun.size === 17 ? "var(--fs-m, 17px)" : "var(--fs-s, 15px)" : phone && PHONE_FS.has(f) ? `var(--lk-fs-phone-${f}, var(--lk-fs-${f}, ${PFS[f]}px))` : `var(--lk-fs-${f}, ${FS[f] ?? 12}px)`,
+    fontWeight: fun ? /(^|\s)kd-st-(val|band-name)(\s|$)/.test(cls ?? "") ? 700 : 500 : FW[f] as any,
+    fontFamily: f === "mono" ? "var(--lk-font-mono, var(--font-mono))" : "var(--lk-font, var(--font-sans))" };
+};
 
 // ------------------------------------------------------------------ tween
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -82,6 +89,7 @@ const numsOf = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Numb
 function shapeBox(d: string): [number, number, number, number] { const n = numsOf(d), xs = [n[0], n[2], n[3], n[5]], ys = [n[1], n[4]]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
 /** a funnel word's box, a little generous (8.2 px a letter, a line 18 px tall, the baseline 12 px down) */
 function wordBox(t: Extract<Prim, { k: "text" }>, x: number, y: number): [number, number, number, number] {
+  const r = funnelWordBox({ ...t, x, y }); if (r) return [r.x, r.y, r.x + r.w, r.y + r.h];
   const w = Math.max(...t.lines.map((l) => l.length)) * 8.2, x0 = t.anchor === "end" ? x - w : t.anchor === "middle" ? x - w / 2 : x;
   return [x0, y - 13, x0 + w, y + 5 + (t.lines.length - 1) * 18];
 }
@@ -501,7 +509,7 @@ const paint = (fill: string, stroke: string, extra: { dash?: string; fo?: number
 const join = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 /** eng-polish: one straight line over each line of a struck word, in the stage's strike colour (the stage's struckSlash: baseline minus 0.32 em, the word's width plus a pixel each side) */
 function StrikeLines({ p, phone, transform, op }: { p: Extract<Prim, { k: "text" }>; phone: boolean; transform?: string; op?: number }) {
-  const F = FONT[p.font], size = atSizes(phone, () => fontSize(p.font)), pitch = LINE_H[p.font] ?? 16;
+  const F = FONT[p.font], size = atSizes(phone, () => fontSize(p.font)), pitch = funnelTextMetrics(p.cls)?.pitch ?? LINE_H[p.font] ?? 16;
   return <>{p.lines.map((l, i) => {
     if (!l) return null;
     const w = (measureAt(l, p.font, phone) / (F.mono || F.weight >= 500 ? 1 : 0.95)) * (size / F.size);
@@ -555,7 +563,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       const turn = has(p.cls, /(^|\s)stg-rot90/) ? `rotate(-90 ${p.x} ${p.y})` : rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${p.x} ${p.y})` : undefined;
       // eng-polish: struck words: SVG text ignores text-decoration-color, so the strike is its own line in the stage's red (--stg-struck-line)
       const strike = has(p.cls, /(^|\s)(stg-struck|g-strike)(\s|$)/) ? <StrikeLines p={p} phone={phone} transform={turn} op={op} /> : null;
-      const word = <text data-key={p.key} x={p.x} y={p.y} textAnchor={p.anchor} transform={turn} {...atomsOf({ ...fontStyle(p.font, phone), ...paint(fill, "none"), opacity: op }, join("eng-p", "stg-t", `stg-f-${p.font}`, p.cls))}>{tip && <title>{tip}</title>}{p.lines.length === 1 && !p.runs?.[0] && !tip ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={p.x} dy={i ? pitch : 0}>{p.runs?.[i] ? p.runs[i]!.map((r, j) => <Run key={j} r={r} />) : l}</tspan>)}</text>;
+      const word = <text data-key={p.key} x={p.x} y={p.y} textAnchor={p.anchor} transform={turn} {...atomsOf({ ...fontStyle(p.font, phone, p.cls), ...paint(fill, "none"), opacity: op }, join("eng-p", "stg-t", `stg-f-${p.font}`, p.cls))}>{tip && <title>{tip}</title>}{p.lines.length === 1 && !p.runs?.[0] && !tip ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={p.x} dy={i ? pitch : 0}>{p.runs?.[i] ? p.runs[i]!.map((r, j) => <Run key={j} r={r} />) : l}</tspan>)}</text>;
       return strike ? <>{word}{strike}</> : word;
     }
     case "chip": {
@@ -878,6 +886,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
 const overlapR = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** the box a text primitive's words take (measured: the stage's own widths) */
 export function textBox(q: Prim & { k: "text" }, phone: boolean): Rect {
+  const fun = funnelWordBox(q); if (fun) return fun;
   const w = Math.max(0, ...q.lines.map((l) => measureAt(l, q.font, phone))), pitch = LINE_H[q.font] ?? 16, top = q.y - pitch + 4;
   return { x: q.anchor === "middle" ? q.x - w / 2 : q.anchor === "end" ? q.x - w : q.x, y: top, w, h: q.lines.length * pitch };
 }
@@ -967,12 +976,13 @@ export function ChipKey({ plan, k, n, label }: { plan: Plan; k: number; n: numbe
   if (!plan.key) return null;
   const all = Array.from({ length: Math.max(1, n) }, (_, i) => plan.key!(i + 1));
   if (!all.some((x) => x.length)) return null;
-  const row = (e: { n: number; s: string }) => <li key={e.n}><span className="eng-chipkey-n">{e.n}</span>{" "}<span>{e.s}</span></li>;
+  const row = (e: { n: number; s: string }, interactive = true) => <li key={e.n}>{interactive ? <button type="button" className="eng-chipkey-line" data-note-id={`label:${e.n}`} data-note-words={e.s} aria-label={`Label ${e.n}: ${e.s}`}><span className="eng-chipkey-n">{e.n}</span>{" "}<span>{e.s}</span></button> : <><span className="eng-chipkey-n">{e.n}</span>{" "}<span>{e.s}</span></>}</li>;
   const cur = plan.key(k);
   return (
     <div className="eng-chipkey-box">
-      <ol className="eng-chipkey" aria-label={label ?? "Words on the lines"}>{cur.map(row)}</ol>
-      {all.map((x, i) => (x.length ? <ol key={i} className="eng-chipkey eng-chipkey-room" aria-hidden="true">{x.map(row)}</ol> : null))}
+      <strong className="eng-chipkey-lead" style={cur.length ? undefined : { visibility: "hidden" }}>Labels:</strong>
+      <ol className="eng-chipkey" aria-label={label ?? "Words on the lines"}>{cur.map((e) => row(e))}</ol>
+      {all.map((x, i) => (x.length ? <ol key={i} className="eng-chipkey eng-chipkey-room" aria-hidden="true">{x.map((e) => row(e, false))}</ol> : null))}
     </div>
   );
 }
@@ -1183,9 +1193,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   const notes = plan?.words === "own" ? [] : (c.motions[k]?.events ?? []).filter((e): e is Extract<Event, { k: "note" | "foot" }> => e.k === "note" || e.k === "foot");
   const phone = !!plan?.phone;
   const hint = mode3 ? ((active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom") : phone ? ui.hintShort ?? ui.hintOff : active ? ui.hintOn : ui.hintOff;
+  const noteTip = useLinkedNotes(root, `${k}:${w}:${cam.x}:${cam.y}:${cam.w}:${cam.h}`, !st.on && !mode3);
   const fitted = cam.x <= whole.x + 0.5 && cam.y <= whole.y + 0.5 && cam.x + cam.w >= whole.x + whole.w - 0.5 && cam.y + cam.h >= whole.y + whole.h - 0.5;
   return (
-    <div ref={root} className={`stg eng eng-stage${st.on ? " stg-static" : ""}`} data-look={m.look} data-origin={m.origin} data-dh-slot="stage" data-engine="12" data-steps={n} data-step={k} data-bar-steps={n || 1}
+    <div ref={root} {...noteTip.bind} className={`stg eng eng-stage${st.on ? " stg-static" : ""}`} data-look={m.look} data-origin={m.origin} data-dh-slot="stage" data-engine="12" data-steps={n} data-step={k} data-bar-steps={n || 1}
       tabIndex={n && !st.on ? 0 : undefined} aria-label={m.title || undefined} onKeyDown={onKey}>
       <div className="stg-bar">
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
@@ -1204,10 +1215,11 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
       </div>
       <div className={plan && !mode3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 ? { aspectRatio: `${view.w} / ${view.h}` } : undefined} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
-        : plan ? <div className="stg-plan"><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} /></div>
+        : plan ? <div className="stg-plan"><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
       </div>
       {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
+      {noteTip.node}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
       {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}

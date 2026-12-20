@@ -28,7 +28,7 @@ export function roundCircle(r: Rect): RoundBox {
 }
 /** what the core adds to a drawing: the plot (the key's room already taken) and the categories (or series) the reader hid */
 export interface RoundOpts { plot?: Rect; hidden?: Set<number> }
-export interface PieGeom { box: RoundBox; names: string[]; labels: string[]; rows: number[][]; hole: number; hidden: Set<number> }
+export interface PieGeom { box: RoundBox; names: string[]; labels: string[]; rows: number[][]; hole: number; hidden: Set<number>; /** p21e: the widest words each key item can show (its share at 100%): the room its cell keeps, so no item moves when shares change */ rooms: string[] }
 /** the names, the key's words and the circle's place of a pie or doughnut */
 export function pieGeom(kind: "pie" | "doughnut", spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx, o: RoundOpts = {}): PieGeom {
   const rows = values.length ? values : [[]], n = Math.max(...rows.map((v) => v.length), spec.x.length), names = cats(spec, n), hidden = o.hidden ?? new Set<number>();
@@ -36,7 +36,8 @@ export function pieGeom(kind: "pie" | "doughnut", spec: ChartSpec, values: numbe
   const vs = (rows[0] ?? []).map((v, i) => (hidden.has(i) ? 0 : Math.max(0, num(v)))), total = vs.reduce((a, b) => a + b, 0);
   const sh0 = wholeShares(names.map((_, i) => vs[i] ?? 0)); // charts2: the shares add up to 100%
   const labels = names.map((nm, i) => `${nm}  ${fmtNum(spec, num(rows[0]?.[i]), ctx)}${total > 0 && !hidden.has(i) ? ` (${sh0[i]}%)` : ""}`);
-  return { box: o.plot ? roundCircle(o.plot) : roundBox(rect, labels, ctx), names, labels, rows, hole: kind === "doughnut" ? 0.55 : 0, hidden };
+  const any = (rows[0] ?? []).some((v) => num(v) > 0), rooms = names.map((nm, i) => `${nm}  ${fmtNum(spec, num(rows[0]?.[i]), ctx)}${any ? " (100%)" : ""}`);
+  return { box: o.plot ? roundCircle(o.plot) : roundBox(rect, labels, ctx), names, labels, rows, hole: kind === "doughnut" ? 0.55 : 0, hidden, rooms };
 }
 /** the slices (and the percent words that fit in them), one ring per series */
 export function pieData(g: PieGeom, ctx: DrawCtx): Prim[] {
@@ -126,3 +127,24 @@ export function polarAnchors(g: PolarGeom): Record<string, { x: number; y: numbe
   g.names.forEach((nm, i) => { if (g.hidden.has(i) || nm in out) return; const [x, y] = pt(f.cx, f.cy, Math.max(14, (g.vs[i] / g.top) * f.R), ((i + 0.5) / g.n) * TAU); out[nm] = { x, y }; });
   return out;
 }
+
+// ------------------------------------------------------------------ where each drawn slice is (the marks' tap shapes, p21e PIE)
+/** one drawn slice or wedge: its key (the same as its path's) and its ring and angles (radians, 0 at the top, clockwise) */
+export interface SliceGeo { key: string; r0: number; r1: number; a0: number; a1: number }
+/** the slices of a pie or doughnut as pieData draws them (one ring per series; a hidden slice is not there) */
+export function pieSlices(g: PieGeom): SliceGeo[] {
+  const f = g.box, inner = f.R * g.hole, band = (f.R - inner) / g.rows.length, out: SliceGeo[] = [];
+  g.rows.forEach((row, s) => {
+    const sv = g.names.map((_, i) => (g.hidden.has(i) ? 0 : Math.max(0, num(row[i])))), st = sv.reduce((a, b) => a + b, 0);
+    let a = 0;
+    sv.forEach((v, i) => {
+      if (g.hidden.has(i)) return;
+      const sweep = st > 0 ? (v / st) * TAU : 0, a0 = a; a += sweep;
+      out.push({ key: key("slice", s, i), r0: inner + band * s, r1: inner + band * (s + 1), a0, a1: a });
+    });
+  });
+  return out;
+}
+/** the wedges of a polar area chart as polarData draws them */
+export const polarSlices = (g: PolarGeom): SliceGeo[] =>
+  g.names.flatMap((_, i) => (g.hidden.has(i) ? [] : [{ key: key("slice", 0, i), r0: 0, r1: (g.vs[i] / g.top) * g.box.R, a0: (i / g.n) * TAU, a1: ((i + 1) / g.n) * TAU }]));

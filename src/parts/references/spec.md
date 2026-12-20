@@ -1,5 +1,8 @@
 #### Citations (`[@key]` and `references`)
 
+- **Reading a numbered mark:** hover, focus or tap opens its reference. A screen reader gets the reference through the mark's description. The mark highlights its reference row; hover, focus or tap on the reference number highlights the citations back and shows the entry in a floating tooltip. The key keeps the same bracketed number. Escape or a tap elsewhere closes the card or tooltip; no page content moves.
+- A temporary tooltip appends its description ID to the citation's permanent reference description and restores the original attribute exactly when it closes.
+
 ````
 Marks make a study easier to read [@smith2020, p. 12], and two together [@smith2020; @lee2019].
 

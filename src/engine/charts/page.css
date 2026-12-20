@@ -22,6 +22,7 @@
 .xy-num.xy-on-dark { fill: var(--surface); }
 /* a mark with its own tap shape (a sunburst's arc): the box is clipped to the shape, so the hover and focus are painted on the shape too (an outline would be clipped); a helper shape (z 2) for an arc too thin for a finger lies over the big arcs (z 1) and under the thin arcs themselves (z 3): a tap near a thin arc counts for it, a tap on a thin arc is that arc */
 .chart-mark-shaped { border-radius: 0; touch-action: manipulation; }
+.chart-mark-at { position: absolute; width: 0; height: 0; pointer-events: none; } /* p21e: where a slice's card points (its middle) */
 .chart-mark-shaped:focus-visible { outline: none; background: color-mix(in oklab, var(--acc) 34%, transparent); }
 .chart-mark-shaped[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 22%, transparent); }
 .chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

@@ -29,6 +29,26 @@ export function tapPads(keys: PMark[], room: number = Infinity): { up: number; d
   });
 }
 
+/** p21e PIE: the card of a mark with `card` (a slice) points at a place on the slice, not at the top middle of the mark's box (up to 140 px
+ *  off on a big slice): where the pointer entered or pressed it, else (the keyboard) the slice's middle. The handlers that open the card are given
+ *  the mark's anchor (a zero-size span inside the button, moved to that place) as the element to place the card by. At the pointer, the card sits
+ *  over or under it, never on it, so a second press on the same spot reaches the slice and closes the card. */
+function anchored<T extends Record<string, any>>(b: T, el: () => HTMLElement | null | undefined, home: { x: number; y: number }): T {
+  const out: Record<string, any> = { ...b };
+  const to = (x: number, y: number) => { const a = el(); if (a) { a.style.left = `${x}px`; a.style.top = `${y}px`; } };
+  const atPointer = (e: any) => { const btn = e.currentTarget as HTMLElement | null, r = btn?.getBoundingClientRect(); if (r && Number.isFinite(e.clientX)) to(e.clientX - r.left, e.clientY - r.top); };
+  for (const k of ["onPointerEnter", "onPointerDown", "onFocus", "onClick", "onBlur"]) {
+    const h = b[k];
+    out[k] = (e: any) => {
+      if (k === "onPointerEnter" || k === "onPointerDown") atPointer(e);
+      if (typeof h !== "function") return;
+      if (k === "onBlur" || k === "onPointerDown") { h(e); if (k === "onBlur") to(home.x, home.y); return; }
+      const a = el(); h(a ? new Proxy(e, { get: (t, p) => (p === "currentTarget" ? a : Reflect.get(t, p)) }) : e);
+    };
+  }
+  return out as T;
+}
+
 /** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover).
  *  A mark with a `hit` shape (a sunburst's arc) takes a tap only on that shape (clip-path), so a tap lands on the arc under the finger and not on the box of
  *  a neighbour; a mark with `help` (an arc too thin for a finger) also has a bigger shape under the others that passes a tap on to its button. */
@@ -46,6 +66,8 @@ export function Marks({ marks, pop, onMark, hidden }: { marks: PMark[]; pop: Pop
 function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[]; label: string; slot: string }) {
   const [cur, setCur] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const anchors = useRef<(HTMLSpanElement | null)[]>([]);
+  const home = (m: PMark) => ({ x: m.card!.x - m.rect.x, y: m.card!.y - m.rect.y });
   // the arrow keys walk the marks that are not skipped; a skipped mark (a tree's "up" centre) is reached by a tap only (the path above is the keyboard way up)
   const walk = marks.flatMap((m, i) => (m.skip ? [] : [i]));
   const to = (j: number) => { setCur(j); refs.current[j]?.focus(); };
@@ -59,15 +81,17 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>
       {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text }, all = key && m.series === SHOW_ALL;
-        const bound = key ? {} : pop.bind(m.key, data);
+        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
+        const ann = m.kind === "ann" && m.note !== undefined, words = [m.title, m.meta, m.text].filter(Boolean).join(". ");
+        const bound0 = key || ann ? {} : pop.bind(m.key, data), bound = m.card && !key && !ann ? anchored(bound0, () => anchors.current[i], home(m)) : bound0;
         const pad = pads?.[i];
         return (
           <React.Fragment key={m.key}>
-            {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
+            {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: m.under ? 0 : 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
             <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${all ? " chart-mark-all" : ""}${m.hit ? " chart-mark-shaped" : ""}`} data-hit={m.key}
+              data-note-id={ann ? m.key : undefined} data-note-mark={ann ? "" : undefined} data-note-words={ann ? words : undefined}
               style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...(pad ? ({ "--tap-up": `${pad.up}px`, "--tap-down": `${pad.down}px` } as React.CSSProperties) : null), ...clip(m.hit) }} tabIndex={!m.skip && i === (walk.includes(at) ? at : first) ? 0 : -1}
-              aria-label={key ? m.title : [m.title, m.meta, m.text].filter(Boolean).join(". ")} aria-pressed={key && !all && (m.series ?? 0) < FIXED_FROM ? !hidden?.includes(m.series ?? -1) : undefined}
+              aria-label={key ? m.title : words} aria-pressed={key && !all && (m.series ?? 0) < FIXED_FROM ? !hidden?.includes(m.series ?? -1) : undefined}
               {...(bound as object)}
               onFocus={(e) => { setCur(i); (bound as any).onFocus?.(e); }}
               onClick={(e) => { if (onMark?.(m)) return; (bound as any).onClick?.(e); }}
@@ -76,7 +100,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
                 if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); move(i, 1); }
                 else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); move(i, -1); }
                 else if (k === "Home") { e.preventDefault(); to(first); } else if (k === "End") { e.preventDefault(); to(walk[walk.length - 1] ?? i); }
-              }} />
+              }}>{m.card && !key ? <span className="chart-mark-at" aria-hidden="true" ref={(el) => { anchors.current[i] = el; }} style={{ left: home(m).x, top: home(m).y }} /> : null}</button>
           </React.Fragment>
         );
       })}

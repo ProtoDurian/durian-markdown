@@ -11,6 +11,7 @@ import { keyPrefix } from "./read";
 import { PRESETS } from "./presets/index";
 import { buildLegend, legendAt } from "./legend";
 import { legendItemsOf, type KindModel } from "./presets/partition";
+import { funnel } from "../kinds/funnel";
 import { annotationsOf, drawAnnotations, wordBoxes, type Anchor } from "./annotations";
 import { dataObstacles, placeTags, pointTags } from "../xy/shared";
 import { ANN_ROW } from "../xy/frame";
@@ -50,15 +51,26 @@ export const buildPartition: CoordBuild = (model, rect0, ctx) => {
   const p0 = PRESETS[model.layers[0].kind] as Preset<PartitionFrame, KindModel>;
   const m = p0.model ? p0.model(model.spec, model.values) : undefined;
   const items = m && "full" in m ? legendItemsOf(m, model.spec) : [];
-  let lg = items.length ? buildLegend({ items, rect, ctx, opts: model.opts.legend }) : { prims: [], marks: [], h: 0, w: 0 } as LegendOut;
+  let legend = model.opts.legend;
+  let lg = items.length ? buildLegend({ items, rect, ctx, opts: legend }) : { prims: [], marks: [], h: 0, w: 0 } as LegendOut;
+  // Readable funnel columns need their room: a side key flows above them on a narrow chart, and a side key on a wide one
+  // can make names wrap onto more lines. Measure the actual plot width before giving the funnel its height.
+  if (m?.view?.kind === "funnel" && legendAt(legend) === "right" && carve(rect, lg, legend).w < 240) {
+    legend = { ...legend, at: "top" };
+    lg = buildLegend({ items, rect, ctx, opts: legend });
+  }
   // pfix: a treemap or funnel had no legend in 0.10.0: its legend (above or below) grows the chart by its whole height, so the blocks and bands keep their room
-  if (lg.h > 0 && legendAt(model.opts.legend) !== "right") { rect = { ...rect, h: rect.h + lg.h }; lg = buildLegend({ items, rect, ctx, opts: model.opts.legend }); }
+  if (lg.h > 0 && legendAt(legend) !== "right") { rect = { ...rect, h: rect.h + lg.h }; lg = buildLegend({ items, rect, ctx, opts: legend }); }
+  if (m?.view?.kind === "funnel") {
+    const plot = carve(rect, lg, legend), extra = Math.max(0, funnel.height(m.full, plot.w) - plot.h);
+    if (extra) { rect = { ...rect, h: rect.h + extra }; lg = buildLegend({ items, rect, ctx, opts: legend }); }
+  }
   // pass 19 TAGS: a funnel's tag with no free spot off the stages takes a row above them (the chart grows by it), at most one per annotation;
   // a chart in steps keeps the tallest step's height (ctx.keepH: a shorter step's rest is empty rows)
   const rect1 = rect;
   const draw = (rows: number) => {
     const g = rows * ANN_ROW, r = Math.floor(rows + 1e-6), R = g ? { ...rect1, h: rect1.h + g } : rect1;
-    const L = g && items.length ? buildLegend({ items, rect: R, ctx, opts: model.opts.legend }) : lg, c = carve(R, L, model.opts.legend);
+    const L = g && items.length ? buildLegend({ items, rect: R, ctx, opts: legend }) : lg, c = carve(R, L, legend);
     const frame = partitionFrame(g ? { ...c, y: c.y + g, h: c.h - g } : c);
     return { R, L, b: annotate(model, frame, composeLayers(model, frame, m, ctx), ctx, r ? { top: c.y + g - r * ANN_ROW, rows: r } : undefined) };
   };

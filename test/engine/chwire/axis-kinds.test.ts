@@ -159,9 +159,9 @@ describe("the popover words are the old ones", () => {
 });
 
 describe("the funnel's words (the stage label rule, as redesigned)", () => {
-  test("a stage's words keep their keys: name, val, then share and the drop", () => {
+  test("a stage's words keep their keys: name, val, share and the number leader", () => {
     const k = build(all.find((x) => x.kind === "funnel")!.views[0], 1280).prims.map((p) => p.key);
-    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:drop", "stage:3"]) expect(k).toContain(s);
+    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:share", "stage:0:lead", "stage:3"]) expect(k).toContain(s);
   });
 });
 

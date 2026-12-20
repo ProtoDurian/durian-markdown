@@ -56,11 +56,14 @@ describe("compact axes on a narrow chart (the value formats)", () => {
 describe("the funnel", () => {
   const SRC = "# P\n\n```chart\nkind: funnel\ntitle: From visit to paid\ndata:\n  - [Visited the site, 48200]\n  - [Created an account, 8700]\n  - [Paid, 1350]\n```\n";
   const markup = () => renderToString(React.createElement(DhDocument, { doc: parse(SRC, { path: "f.dh.md" }) as any }));
-  test("the drawing: one bar per stage (and a ghost for each loss), the drop in the gap between stages in words, every name and count as text", () => {
+  test("the drawing: one bar and leader per stage, one count and percent column, and the drop explained in the stage card", () => {
     const h = markup();
-    expect((h.match(/class="kd-fun kd-b/g) ?? []).length).toBe(3); expect((h.match(/class="kd-fun kd-lost/g) ?? []).length).toBe(2);
-    expect((h.match(/class="kd-drop"/g) ?? []).length).toBe(2);
-    expect(h).toContain("−82%"); // 8,700 of 48,200 fell 82%
+    expect((h.match(/class="kd-fun kd-b/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-lead"/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-val"/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-share"/g) ?? []).length).toBe(3);
+    expect(h).not.toContain('class="kd-drop"');
+    expect(h).toContain("82% dropped out."); // 8,700 of 48,200 fell 82%; the accessible stage card retains it
     for (const w of ["Visited the site", "48,200", "Created an account", "8,700", "Paid", "1,350"]) expect(h).toContain(w);
   });
   test("a percent never carries a stray decimal (82%, not 82.0%)", () => { expect(markup()).not.toMatch(/\.0%/); });

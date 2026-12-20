@@ -213,8 +213,11 @@ describe("round charts at 390: the circle keeps at least 0.10.0's size", () => {
     const ka = keys(a.marks), kh = keys(hid.marks).filter((m) => m.series !== SHOW_ALL), all = keys(hid.marks).find((m) => m.series === SHOW_ALL)!;
     expect(ka.some((m) => m.series === SHOW_ALL)).toBe(false);
     expect(kh.map((m) => [m.rect.x, m.rect.y])).toEqual(ka.map((m) => [m.rect.x, m.rect.y]));
-    expect(all.rect.y).toBeGreaterThan(Math.max(...ka.map((m) => m.rect.y)));
-    expect(hid.h!).toBeGreaterThan(a.h!);
+    // p21e: under the others, or on the last row after them when it has room there (the cells keep the room of a 100% share), never over an item
+    const lastY = Math.max(...ka.map((m) => m.rect.y));
+    expect(all.rect.y).toBeGreaterThanOrEqual(lastY);
+    if (all.rect.y === lastY) expect(all.rect.x).toBeGreaterThanOrEqual(Math.max(...ka.filter((m) => m.rect.y === lastY).map((m) => m.rect.x + m.rect.w)));
+    expect(hid.h!).toBeGreaterThanOrEqual(a.h!); // p21e: no taller when "Show all" fits on the last row
     // the ring stays where it was (a hidden slice leaves; the circle does not move or shrink)
     const ring = (x: typeof a) => x.prims.find((p) => p.key === "slice:0:0") as any;
     expect(/^M([-\d.]+) /.exec(ring(hid).d)![1]).toBe(/^M([-\d.]+) /.exec(ring(a).d)![1]);
@@ -229,7 +232,8 @@ describe("tree and funnel charts at 390", () => {
   });
   test("funnel with legend: off: no empty band under it (a name that wraps grows its row by a line)", () => {
     const { h, b } = chart(FUNNEL);
-    expect(h).toBeGreaterThanOrEqual(5 * 52 + 4 * 22 + 4); expect((h - (5 * 52 + 4 * 22 + 4)) % 18).toBe(0);
+    const bottom = Math.max(...b.prims.filter((p) => p.k === "text" && /^stage:/.test(p.key)).map((p: any) => p.y + 5 + (p.lines.length - 1) * 22));
+    expect(bottom).toBeLessThanOrEqual(h); expect(h - bottom).toBeLessThanOrEqual(24);
     expect(b.h).toBeUndefined();
   });
   test("funnel: a stage's place for a note is its drawn band, not the whole row (a pin moved off the words went to the row's far end)", () => {

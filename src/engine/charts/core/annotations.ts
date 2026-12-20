@@ -17,6 +17,7 @@ import type { ChartAnn } from "../../../core/chart-ann";
 import type { Ann, XyModel } from "../xy/model";
 import { clip } from "../axis";
 import type { Annotation, AnnOut, AnyFrame, CartesianFrame, CoreCtx, Mark, PolarFrame, Prim, Rect } from "./types";
+import { funnelWordBox } from "../../render/font";
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const OLD = ["event", "range", "threshold"];
@@ -50,6 +51,7 @@ export function wordBoxes(prims: Prim[], ctx: { measure: (s: string, f: any) => 
   const out: Rect[] = [];
   for (const p of prims as any[]) {
     if (p.k !== "text" || !Array.isArray(p.lines)) continue;
+    const f = funnelWordBox(p); if (f) { out.push(f); continue; }
     const w = Math.max(0, ...p.lines.map((l: string) => ctx.measure(l, p.font))), h = p.lines.length * 16, turned = /rot|turn/.test(String(p.cls ?? ""));
     const x0 = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y0 = p.y - 13;
     out.push(turned ? { x: p.x - w / 2, y: p.y - w / 2, w, h: w } : { x: x0, y: y0, w, h: h + 1 });
@@ -110,7 +112,7 @@ function pinPrims(k: string, x: number, y: number, n: number, lk: Look, out: Pri
 /** the mark of a small drawn thing: its box, and a 44 px tap shape under it */
 function markOf(a: Annotation, k: string, box: Rect, cx: number, cy: number, room: Rect, meta: string, note?: number): Mark {
   const r = { x: Math.max(0, box.x), y: Math.max(0, box.y), w: Math.max(24, box.w), h: Math.max(24, box.h) };
-  return { key: k, kind: "ann", rect: r, title: a.label, meta: note ? `Note ${note}. ${meta}` : meta, text: a.text || undefined, help: help(cx, cy, room) };
+  return { key: k, kind: "ann", rect: r, title: a.label, meta: note ? `Note ${note}. ${meta}` : meta, text: a.text || undefined, ...(note ? { note } : {}), help: help(cx, cy, room) };
 }
 
 // ------------------------------------------------------------------ cartesian

@@ -21,6 +21,8 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const [pos, setPos] = useState<{ left: number; top: number } | "sheet">("sheet");
   const [copy, setCopy] = useState<string>(W.copy);
   const cardId = `${use.id}-card`;
+  const skipFocus = useRef(false);
+  const noteId = `cite:${use.id.slice(0, -`cite-${use.key}-${use.n}`.length)}ref-${use.key}`;
   const close = useCallback(() => { clearTimeout(timer.current); clearTimeout(leave.current); setOpen(false); }, []);
   const place = useCallback(() => {
     const m = mark.current, c = card.current;
@@ -36,7 +38,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   useEffect(() => {
     if (!open) return;
     const owner = mark.current;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !inOtherDocument(mark.current, e.target)) { close(); mark.current?.focus(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !inOtherDocument(mark.current, e.target)) { close(); if (document.activeElement !== mark.current) { skipFocus.current = true; mark.current?.focus(); } } };
     const down = (e: PointerEvent) => { const t = e.target as Node; if (inOtherDocument(mark.current, e.target)) return; if (card.current?.contains(t) || mark.current?.contains(t)) return; close(); };
     const move = () => place();
     document.addEventListener("keydown", key); document.addEventListener("pointerdown", down, true);
@@ -57,9 +59,12 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   return (
     <>
       <button ref={mark} type="button" id={use.id} className="cite-mark" data-cite={use.key} data-dh-slot="cite" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? cardId : undefined}
+        data-note-id={noteId} data-note-mark="" data-note-passive="" aria-label={`Reference ${shown}`} aria-describedby={noteId.slice(5)}
         onPointerEnter={(e) => { if (e.pointerType === "touch") return; clearTimeout(timer.current); timer.current = window.setTimeout(show, HOVER_MS); }}
         onPointerLeave={() => { clearTimeout(timer.current); leave.current = window.setTimeout(() => { if (!card.current?.matches(":hover")) close(); }, LEAVE_MS); }}
-        onClick={() => (open ? close() : show())}
+        onFocus={() => { if (skipFocus.current) { skipFocus.current = false; return; } show(); }}
+        onBlur={(e) => { if (!card.current?.contains(e.relatedTarget as Node | null)) close(); }}
+        onClick={show}
         onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{shown}</button>
       {host && createPortal(
         <div ref={card} id={cardId} className={`dh-pop cite-card${pos === "sheet" ? " dh-pop-sheet" : ""}`} role="dialog" aria-label={W.entry} data-dh-slot="popover"

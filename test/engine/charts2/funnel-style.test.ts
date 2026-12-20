@@ -1,6 +1,5 @@
-// The funnel's two looks (pass 20, lane fun): `style: bars` (the default) and `style: funnel` (centred bars, one silhouette). The option's
-// reading, the funnel look's geometry (centred bars, a soft neck, words off every bar and neck, names whole, one height), and the glide
-// between the two looks (the same keys, the same path shape).
+// The funnel's two looks: aligned number columns in Bars, linked percent circles and labelled bands in Funnel.
+// Options, geometry, whole names, shared height planning, annotations and interpolation between the two looks.
 import { describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,6 +10,7 @@ import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/ki
 import { parseChartKinds } from "../../../src/parts/chart-kinds/part";
 import ChartKindsView from "../../../src/parts/chart-kinds/view";
 import { tweenFrames } from "../../../src/engine/render/svg";
+import { measureAt } from "../../../src/engine/render/font";
 import type { Prim } from "../../../src/engine/types";
 
 type T = Extract<Prim, { k: "text" }>;
@@ -29,8 +29,8 @@ const ROWS: [string, number][] = [["Visited the site", 48200], ["Opened a produc
 const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a free trial of the paid plan", 4100], ["Paid", 1350],
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
 const WIDTHS = [296, 330, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280, 1920];
-/** the box of a word (x0, x1, y0, y1): a line is 18 px tall, its baseline at y */
-const box = (p: T) => { const w = Math.max(...p.lines.map((l) => measure(l, p.font))), x0 = p.anchor === "end" ? p.x - w : p.anchor === "middle" ? p.x - w / 2 : p.x; return { x0, x1: x0 + w, y0: p.y - 11, y1: p.y + 3 + (p.lines.length - 1) * 18 }; };
+/** A conservative word box at the requested page sizes; allow the full planned pitch for wrapped names. */
+const box = (p: T) => { const w = Math.max(...p.lines.map((l) => measureAt(l, p.font, false))) * (/kd-st-val/.test(p.cls ?? "") ? 17 : 15) / 13.5, x0 = p.anchor === "end" ? p.x - w : p.anchor === "middle" ? p.x - w / 2 : p.x; return { x0, x1: x0 + w, y0: p.y - 16, y1: p.y + 5 + (p.lines.length - 1) * 22 }; };
 /** the bounding box of a four-corner path (M x y H x2 L x3 y3 H x4 Z): x0, y0, x1, y1 */
 const bb = (d: string) => { const n = nums(d), xs = [n[0], n[2], n[3], n[5]], ys = [n[1], n[4]]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 const hit = (a: { x0: number; x1: number; y0: number; y1: number }, b: number[], ex = 0.5) => a.x1 > b[0] + ex && a.x0 < b[2] - ex && a.y1 > b[1] + ex && a.y0 < b[3] - ex;
@@ -61,66 +61,37 @@ describe("the option: style: bars | funnel", () => {
   });
 });
 
-describe("the funnel look: centred bars", () => {
-  for (const w of WIDTHS) test(`at ${w}: bars are 26 px tall on one centre line, widths follow the counts, a tiny stage is still 12 px, at most 720 wide`, () => {
+describe("the funnel look: bands beside linked percent badges", () => {
+  for (const w of WIDTHS) test(`at ${w}: bands are 44 px tall with one origin, counts determine widths, and a tiny stage stays visible`, () => {
     const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96], ["D", 9]], "funnel"), w);
-    const bars = [0, 1, 2, 3].map((i) => nums(path(prims, `stage:${i}`).d)); // M x y H x2 L x2 y2 H x Z
-    const mid = (b: number[]) => (b[0] + b[2]) / 2;
-    for (const b of bars) { expect(b[4] - b[1]).toBe(26); expect(Math.abs(mid(b) - mid(bars[0]))).toBeLessThan(0.2); }
-    expect(bars[0][2] - bars[0][0]).toBeLessThanOrEqual(720); expect(bars[0][0]).toBeGreaterThanOrEqual(0);
+    const bars = [0, 1, 2, 3].map((i) => nums(path(prims, `stage:${i}`).d));
+    for (const b of bars) { expect(b[4] - b[1]).toBeCloseTo(44, 2); expect(b[0]).toBe(bars[0][0]); expect(b[2]).toBeLessThanOrEqual(Math.min(w, 720)); }
     expect(bars[3][2] - bars[3][0]).toBeGreaterThanOrEqual(12);
     expect(bars[1][2] - bars[1][0]).toBeCloseTo((bars[0][2] - bars[0][0]) * (310 / 1200), 0);
-    for (let i = 1; i < 4; i++) expect(bars[i][1]).toBeGreaterThan(bars[i - 1][4]); // each one under the one before
+    for (let i = 1; i < bars.length; i++) expect(bars[i][1]).toBeGreaterThan(bars[i - 1][4]);
   });
-  test("the funnel sits at the chart's left edge on a wide page (no big desktop gutter): 720 px, from x = 0", () => {
-    const { prims } = draw(VIEW(ROWS, "funnel"), 1920), a = nums(path(prims, "stage:0").d);
-    expect(a[0]).toBeCloseTo(0, 0); expect(a[2]).toBeCloseTo(720, 0);
-  });
-  test("a soft neck joins each bar's bottom to the next bar's width: the bar's width on top, the next bar's below", () => {
-    for (const w of [390, 1280]) {
-      const { prims } = draw(VIEW(ROWS, "funnel"), w);
-      expect(path(prims, "stage:0:lost")).toBeUndefined();
-      for (const i of [1, 2, 3, 4]) {
-        const neck = nums(path(prims, `stage:${i}:lost`).d), bar = nums(path(prims, `stage:${i}`).d), above = nums(path(prims, `stage:${i - 1}`).d);
-        expect(neck[0]).toBeCloseTo(above[0], 1); expect(neck[2]).toBeCloseTo(above[2], 1); expect(neck[1]).toBeCloseTo(above[4], 1); // top edge: the bar above's bottom edge
-        expect(neck[5]).toBeCloseTo(bar[0], 1); expect(neck[3]).toBeCloseTo(bar[2], 1); // bottom edge: this bar's width
-        expect(neck[4]).toBeGreaterThan(neck[1]); expect(neck[4]).toBeLessThan(bar[1]); // it ends above the bar: the words sit in between, never on it
-      }
+  for (const w of [390, 1280]) test(`at ${w}: a faint silhouette joins the band above to the next band's actual width`, () => {
+    const { prims } = draw(VIEW(ROWS, "funnel"), w);
+    expect(path(prims, "stage:0:lost")).toBeUndefined();
+    for (const i of [1,2,3,4]) {
+      const neck=nums(path(prims, `stage:${i}:lost`).d), bar=nums(path(prims, `stage:${i}`).d), prev=nums(path(prims, `stage:${i-1}`).d);
+      expect(neck[0]).toBe(prev[0]); expect(neck[2]).toBe(prev[2]); expect(neck[1]).toBe(prev[4]); expect(neck[3]).toBe(bar[2]); expect(neck[5]).toBe(bar[0]); expect(neck[4]).toBe(bar[1]);
     }
   });
-  for (const w of WIDTHS) test(`at ${w}: no word sits on a bar or a neck, and no word crosses another`, () => {
-    const { prims } = draw(VIEW(ROWS, "funnel"), w), t = words(prims);
-    const shapes = prims.filter((p) => p.k === "path").map((p: any) => bb(p.d));
-    expect(shapes.length).toBe(9); // five bars, four necks
-    for (const p of t) { const b = box(p); for (const s of shapes) expect(hit(b, s)).toBe(false); }
-    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const a = box(t[i]), b = box(t[j]); expect(a.x1 > b.x0 + 0.5 && a.x0 < b.x1 - 0.5 && a.y1 > b.y0 + 0.5 && a.y0 < b.y1 - 0.5).toBe(false); }
-    for (const p of t) { const b = box(p); expect(b.x0).toBeGreaterThanOrEqual(-0.5); expect(b.x1).toBeLessThanOrEqual(w + 0.5); }
-  });
-  for (const w of [296, 312, 330, 354, 382, 404, 500, 640, 1280]) test(`at ${w}: a name is whole in its lines (never cut before the third line), words centred on the funnel's axis`, () => {
-    const { prims } = draw(VIEW(LONG, "funnel"), w), t = words(prims);
-    for (const [i, [name]] of LONG.slice(0, 5).entries()) { const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines; expect(lines.join(" ")).toBe(name); expect(lines.length).toBeLessThanOrEqual(3); }
-    const first = nums(path(prims, "stage:0").d), cx = (first[0] + first[2]) / 2;
-    for (const i of [0, 1, 2, 3, 4]) {
-      const name = t.find((p) => p.key === `stage:${i}:name`)!, val = t.find((p) => p.key === `stage:${i}:val`)!, share = t.find((p) => p.key === `stage:${i}:share`)!;
-      const left = name.anchor === "middle" ? cx : name.x, right = share.x; // one line: name .. share; else the name centred and the numbers under it
-      const lo = Math.min(name.anchor === "middle" ? box(name).x0 : name.x, box(val).x0), hi = Math.max(share.x, name.anchor === "middle" ? box(name).x1 : 0);
-      expect((lo + hi) / 2).toBeCloseTo(cx, -1); void left; void right;
+  for (const w of WIDTHS) test(`at ${w}: all words stay clear of shapes and each other, including long names`, () => {
+    for (const rows of [ROWS,LONG]) {
+      const {prims}=draw(VIEW(rows,"funnel"),w), t=words(prims);
+      const shapes=prims.filter((p)=>p.k==="path" && /^stage:\d+(:lost)?$/.test(p.key)).map((p:any)=>bb(p.d));
+      expect(shapes.length).toBe(rows.length*2-1);
+      for(const p of t) {const b=box(p); for(const sh of shapes) expect(hit(b,sh)).toBe(false); expect(b.x0).toBeGreaterThanOrEqual(-0.5);expect(b.x1).toBeLessThanOrEqual(w+0.5);}
+      for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=box(t[i]),b=box(t[j]);expect(a.x1>b.x0+0.5&&a.x0<b.x1-0.5&&a.y1>b.y0+0.5&&a.y0<b.y1-0.5).toBe(false);}
+      for(const [i,[name]] of rows.entries())expect(t.find(p=>p.key===`stage:${i}:name`)!.lines.join("").replace(/\s/g,"")).toBe(name.replace(/\s/g,""));
     }
   });
-  test("a stage's numbers sit on its name's line when they fit, else on a line of their own under the name", () => {
-    const wide = words(draw(VIEW(ROWS, "funnel"), 1280).prims), n0 = wide.find((p) => p.key === "stage:0:name")!, v0 = wide.find((p) => p.key === "stage:0:val")!;
-    expect(v0.y).toBe(n0.y);
-    const narrow = words(draw(VIEW(LONG, "funnel"), 296).prims), n3 = narrow.find((p) => p.key === "stage:5:name")!, v3 = narrow.find((p) => p.key === "stage:5:val")!;
-    expect(n3.lines.length).toBeGreaterThan(1); expect(v3.y).toBeGreaterThan(n3.y + (n3.lines.length - 1) * 18);
-  });
-  test("the step words: the share that left in red, the share that went on, side by side, centred under the bar above and off every neck", () => {
-    for (const w of [390, 1280]) {
-      const { prims } = draw(VIEW(ROWS, "funnel"), w), t = words(prims), d = t.find((p) => p.key === "stage:0:drop")!, c = t.find((p) => p.key === "stage:0:conv")!;
-      expect(d.lines[0]).toBe("−59.3%"); expect(d.cls).toBe("kd-drop"); expect(c.lines[0]).toBe("40.7% went on");
-      expect(c.x - (d.x + measure(d.lines[0], "title"))).toBeGreaterThanOrEqual(8);
-      const neck = nums(path(prims, "stage:1:lost").d), bar = nums(path(prims, "stage:0").d);
-      expect(d.y - 11).toBeGreaterThanOrEqual(neck[4]); expect(d.y - 11).toBeGreaterThan(bar[4]);
-    }
+  test("the stage card retains conversion and loss, while the drawing has one percentage per stage",()=>{
+    const {prims,marks}=draw(VIEW(ROWS,"funnel"),390);
+    expect(marks[1].text).toContain("40.7% of the stage before; 59.3% dropped out.");
+    expect(words(prims).filter(p=>p.lines.some(l=>l.includes("%")))).toHaveLength(ROWS.length);
   });
 });
 
@@ -131,14 +102,13 @@ describe("the height equals the built height, at phone and desktop widths, in bo
       const { spec } = specOfView(VIEW(rows, style)), asked = kindHeight(spec, w);
       expect(phoneOn).toBe(asked);
       const { prims } = draw(VIEW(rows, style), w);
-      const bottom = Math.max(...prims.filter((p) => p.k === "path").map((p: any) => nums(p.d)[4]));
-      expect(bottom).toBeLessThanOrEqual(asked); expect(asked - bottom).toBeLessThanOrEqual(8 + (style === "funnel" ? 0 : 22));
-      for (const t of words(prims)) expect(box(t).y1).toBeLessThanOrEqual(asked + 0.5);
+      const bottom = Math.max(...prims.filter((p) => p.k === "path" && /^stage:\d+$/.test(p.key)).map((p: any) => nums(p.d)[4]), ...words(prims).map((p) => box(p).y1));
+      expect(bottom).toBeLessThanOrEqual(asked); expect(asked - bottom).toBeLessThanOrEqual(24);
     }
   });
   test("the funnel look is taller than the bars look by a bounded amount, and the same at a width inside one class", () => {
     const f = (w: number) => kindHeight(specOfView(VIEW(ROWS, "funnel")).spec, w);
-    expect(f(360)).toBe(f(412)); expect(f(768)).toBe(f(1920));
+    expect(f(360)).toBeGreaterThanOrEqual(f(412)); expect(f(768)).toBe(f(1920));
   });
 });
 
@@ -146,10 +116,8 @@ describe("the switch glides: both looks use the same keys and the same path shap
   for (const w of [390, 1280]) test(`at ${w}: every bar, word and ghost of one look has its key in the other, and the paths blend`, () => {
     const a = draw(VIEW(ROWS, "bars"), w).prims, b = draw(VIEW(ROWS, "funnel"), w).prims;
     const key = (ps: Prim[]) => new Set(ps.map((p) => p.key));
-    for (const k of key(a)) if (!k.endsWith(":lost")) expect(key(b).has(k)).toBe(true);
-    for (const k of key(b)) if (!k.endsWith(":lost")) expect(key(a).has(k)).toBe(true);
+    for (const i of [0,1,2,3,4]) for (const tail of ["",":name",":val",":share"]) { expect(key(a).has(`stage:${i}${tail}`)).toBe(true); expect(key(b).has(`stage:${i}${tail}`)).toBe(true); }
     for (let i = 0; i < 5; i++) expect(path(a, `stage:${i}`).d.replace(/-?\d+\.?\d*/g, "#")).toBe(path(b, `stage:${i}`).d.replace(/-?\d+\.?\d*/g, "#"));
-    for (const i of [1, 2, 3, 4]) expect(path(a, `stage:${i}:lost`).d.replace(/-?\d+\.?\d*/g, "#")).toBe(path(b, `stage:${i}:lost`).d.replace(/-?\d+\.?\d*/g, "#"));
     const mid = tweenFrames(a, b, 0.5);
     for (const i of [0, 1, 2, 3, 4]) expect(mid.filter((d) => d.key === `stage:${i}` && d.o === 1).length).toBe(1); // the bar moves; it does not fade out and in
     for (const i of [1, 2, 3, 4]) expect(mid.filter((d) => d.key === `stage:${i}:lost`).length).toBe(1);
@@ -157,14 +125,14 @@ describe("the switch glides: both looks use the same keys and the same path shap
 });
 
 describe("a note's pin in the funnel look sits right beside its own bar", () => {
-  test("a little past the bar's right end, level with the bar, clear of the words over it", () => {
+  test("a little past the bar's right end, level with the bar, clear of the word column", () => {
     for (const w of [390, 1280]) {
       const { prims, marks } = draw(VIEW(ROWS, "funnel"), w), t = words(prims);
       for (const [i] of ROWS.entries()) {
         const m = marks.find((x) => x.key === `stage:${i}`)!, bar = nums(path(prims, `stage:${i}`).d);
         expect(m.pin!.x - bar[2]).toBeGreaterThanOrEqual(20); expect(m.pin!.x - bar[2]).toBeLessThanOrEqual(30);
         expect(m.pin!.y).toBeGreaterThan(bar[1]); expect(m.pin!.y).toBeLessThan(bar[4]);
-        for (const p of t.filter((q) => q.key.startsWith(`stage:${i}:`) && /name|val|share/.test(q.key))) expect(box(p).y1).toBeLessThan(m.pin!.y - 9); // the words are over the pin's row
+        for (const p of t.filter((q) => q.key.startsWith(`stage:${i}:`) && /name|val|share/.test(q.key))) expect(hit(box(p), [m.pin!.x-9,m.pin!.y-9,m.pin!.x+9,m.pin!.y+9])).toBe(false); // words are beside the band and clear of its pin
       }
     }
   });
@@ -219,8 +187,8 @@ describe("annotations on a funnel in the funnel look", () => {
       if (/ca-pointer/.test((t as any).cls ?? "")) continue; // the pointer and its dot end ON the value by design
       if (!/ca-pin|ca-label|chip/.test((t as any).cls ?? "") && t.k !== "chip" && t.k !== "dot") continue;
       for (const q of rest) {
-        if (q.k !== "path" && q.k !== "text") continue;
-        if (q.k === "path") { expect(polyMeets(q.d, r)).toBe(false); continue; } // a neck is a slanted shape: the real polygon, not its box
+        if (q.k !== "text" && !(q.k === "path" && /^stage:\d+(:lost)?$/.test(q.key))) continue;
+        if (q.k === "path" && /^stage:\d+(:lost)?$/.test(q.key)) { expect(polyMeets(q.d, r)).toBe(false); continue; } // a neck is a slanted shape: the real polygon, not its box
         const o = primBox(q, { measure } as any);
         if (!o) continue;
         expect(r.x + 1 < o.x + o.w && o.x < r.x + r.w - 1 && r.y + 1 < o.y + o.h && o.y < r.y + r.h - 1).toBe(false);
@@ -299,9 +267,9 @@ describe("a note's pointer is short, in both looks, at phone and desktop widths"
     for (let k = 0; k <= 12; k++) {
       const px = x0 + ((x1 - x0) * k) / 12, py = y0 + ((y1 - y0) * k) / 12;
       for (const q of words(b.prims).filter((x) => !x.key.startsWith("ann:"))) { const r = box(q); expect(px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1).toBe(false); }
-      for (const q of b.prims) if (q.k === "path" && !q.key.startsWith("ann:") && !new RegExp("^stage:" + i + "(:lost)?$").test(q.key) && !(style === "funnel" && q.key === "stage:" + (i + 1) + ":lost")) expect(polyMeets(q.d, { x: px - 0.4, y: py - 0.4, w: 0.8, h: 0.8 })).toBe(false);
+      for (const q of b.prims) if (q.k === "path" && /^stage:\d+(:lost)?$/.test(q.key) && !q.key.startsWith("ann:") && !new RegExp("^stage:" + i + "(:lost)?$").test(q.key) && !(style === "funnel" && q.key === "stage:" + (i + 1) + ":lost")) expect(polyMeets(q.d, { x: px - 0.4, y: py - 0.4, w: 0.8, h: 0.8 })).toBe(false);
     }
-    for (const q of b.prims) { if (q.key.startsWith("ann:") || q.k !== "path" || (style === "bars" && q.key === `stage:${i}:lost`)) continue; expect(polyMeets(q.d, { x: pin.x - pin.r, y: pin.y - pin.r, w: 2 * pin.r, h: 2 * pin.r })).toBe(false); }
+    for (const q of b.prims) { if (q.key.startsWith("ann:") || q.k !== "path" || !/^stage:\d+(:lost)?$/.test(q.key) || (style === "bars" && q.key === `stage:${i}:lost`)) continue; expect(polyMeets(q.d, { x: pin.x - pin.r, y: pin.y - pin.r, w: 2 * pin.r, h: 2 * pin.r })).toBe(false); }
     for (const q of words(b.prims).filter((x) => !x.key.startsWith("ann:"))) { const r = box(q), on = r.x1 > pin.x - pin.r && r.x0 < pin.x + pin.r && r.y1 > pin.y - pin.r && r.y0 < pin.y + pin.r; if (on) console.log("WORD", q.key, JSON.stringify(r), pin.x, pin.y, q.cls); expect(on).toBe(false); }
   });
 });

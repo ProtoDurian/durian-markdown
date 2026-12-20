@@ -91,7 +91,8 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
   // three.js: the sphere, its texture, the lights
   const statesOn = p.fills.some((f) => f.code.startsWith("US-"));
   useEffect(() => {
-    const host = stage.current, cv = canvas.current; if (!host || !cv || !p.geo.world) return;
+    // no land (it should always come, see useGeo) still starts the sphere, ocean only: the stage must never stay an empty canvas
+    const host = stage.current, cv = canvas.current; if (!host || !cv) return;
     let dead = false;
     (async () => {
       try {
@@ -111,7 +112,7 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
         const texture = new THREE.CanvasTexture(tcv); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         const mat = new THREE.MeshLambertMaterial({ map: texture }); const mesh = new THREE.Mesh(geom, mat); scene.add(mesh);
         // Theme/data changes must repaint even below the viewport: full-page capture and print can see it there.
-        const repaint = () => { const q = props.current; paint(tcv, host, q.geo, q.fills, q.colours, q.fills.some((f) => f.code.startsWith("US-"))); texture.needsUpdate = true; render(); dirty.current = false; };
+        const repaint = () => { const q = props.current; paint(tcv, host, q.geo, q.fills, q.colours, q.fills.some((f) => f.code.startsWith("US-"))); host.dataset.land = q.geo.world ? "world" : "none"; texture.needsUpdate = true; render(); dirty.current = false; };
         const resize = () => { const s = sizeRef.current; renderer.setSize(s.w, s.h, false); dirty.current = true; };
         const render = () => {
           const c = camRef.current, s = sizeRef.current, r = R(s, c.k);

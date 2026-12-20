@@ -4,7 +4,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { inOtherDocument } from "../../react/document-popover";
 
-export type PopData = { title: string; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[] };
+export type PopData = { title: string; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
+  /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
 type Open = { id: string; data: PopData; x: number; y: number; w: number; h: number } | null;
 
 /** `host` is the part's own box (position: relative); the card sits inside it */
@@ -59,7 +60,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   });
   const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
   const node = open ? (
-    <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
+    <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}${phone && open.data.keepClear && open.y > open.h / 2 ? " dh-pop-sheet-top" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
       data-side={phone ? undefined : open.y > 130 ? "above" : "below"} style={phone ? undefined : placed(open)}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); timer.current = window.setTimeout(hide, 160); } }}>
       <div className="dh-pop-title">{open.data.title}</div>

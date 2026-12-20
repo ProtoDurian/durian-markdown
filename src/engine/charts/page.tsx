@@ -25,6 +25,7 @@ import { Prims, useGlide, fontPx } from "./paint";
 import { Marks } from "./marks";
 import { useLegend, startHidden } from "./legend-state";
 import { AnnList, useAnnSwitch } from "./ann-ui";
+import { useLinkedNotes } from "../../parts/kit/linked-notes";
 
 type Pop = ReturnType<typeof usePopover>;
 /** the width a chart is drawn at before the first measure (the server's HTML) */
@@ -228,6 +229,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const host = useRef<HTMLDivElement>(null);
   useBreakout(host, !!calc);
   const pop = usePopover(host, ui.close);
+  const noteTip = useLinkedNotes(host, cspec, !sx.on || (stp === undefined && !sx.print));
   const [anim, setAnim] = useState(true);
   useEffect(() => { setAnim(!reduced()); }, []);
   useEffect(() => {
@@ -244,7 +246,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const fmtNum = fmtChartNum;
   const ok = !data.error && cspec && lg;
   return (
-    <div className="chart" ref={host} data-dh-part="chart" data-dh-layout={calc ? "calculator" : undefined} data-dh-static={sx.on || undefined}>
+    <div className="chart" ref={host} {...noteTip.bind} data-dh-part="chart" data-dh-layout={calc ? "calculator" : undefined} data-dh-static={sx.on || undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
       {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={calcOut.vars} isStatic={sx.on} w={pw} error={calcOut.error} />}
       {ok && (!calc || calc.hasChart) && (
@@ -258,7 +260,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} />}
       {nSteps > 1 && !sx.on && (
         <div className="chart-steps">
-          <Controls ui={ui} i={step} n={nSteps} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { if (step >= nSteps - 1) setStep(0); setPlaying(true); } }} />
+          <Controls ui={ui} i={step} n={nSteps} stepNames={titles} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { if (step >= nSteps - 1) setStep(0); setPlaying(true); } }} />
           <p className="step-cap" aria-live="polite">{spec.steps[step]?.title}</p>
         </div>
       )}
@@ -298,6 +300,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
         </div>
       </details>}
       <AnnList anns={data.ext.anns} />
+      {noteTip.node}
       {pop.node}
     </div>
   );

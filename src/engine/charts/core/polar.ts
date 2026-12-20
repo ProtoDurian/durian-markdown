@@ -29,6 +29,12 @@ export const buildPolar: CoordBuild = (model, rect, ctx0) => {
   let rows = 0, out = drawPolar(rows);
   while (out.stuck > 0 && rows < anns.length) { /* (pass 20 ANNOT: a pie's or a ring's point tag too) */ rows = Math.min(anns.length, rows + out.stuck); out = drawPolar(rows); }
   for (let r = rows - 1; r >= 0; r--) { const o2 = drawPolar(r); if (o2.stuck > out.stuck) break; out = o2; rows = r; } // pass 20 ANNOT: no empty rows
+  // p21e PIE: a hidden slice's tag leaves but its row stays (the rows the chart needs with nothing hidden): hiding a slice moves nothing, so a
+  // second press on the same legend item shows it again (its tag's row closed and the whole chart, legend too, moved up by it)
+  if ((model.spec.opts.hidden ?? "").trim() !== "" && ctx0.keepH === undefined) {
+    const all = buildPolar({ ...model, spec: { ...model.spec, opts: { ...model.spec.opts, hidden: "" } } }, rect, ctx0) as { tagRows?: number };
+    if ((all.tagRows ?? 0) > rows) { rows = all.tagRows!; out = drawPolar(rows); }
+  }
   if (ctx0.keepH !== undefined && ctx0.keepH > out.h + 0.5) { rows += (ctx0.keepH - out.h) / ANN_ROW; out = drawPolar(rows); }
   // pass 21: a phone's radar is as tall as it is wide, so its own height left a blank band under its legend (up to 120 px): it is drawn as tall
   // as what it draws (its tags' rows, the radar, its legend), no taller (not a stepped one: its steps keep one height)

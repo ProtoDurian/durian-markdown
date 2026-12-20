@@ -18,6 +18,7 @@ import type { PMark } from "../../engine/charts/build";
 import { useLegend, startHidden } from "../../engine/charts/legend-state";
 import { legendOpts } from "../../core/chart-layers";
 import { AnnList, useAnnSwitch } from "../../engine/charts/ann-ui";
+import { useLinkedNotes } from "../kit/linked-notes";
 
 type Fmt = (x: number, compact?: boolean) => string;
 const W = { cannot: "This chart cannot be drawn:", table: "Table", style: "Funnel style", bars: "Bars", funnel: "Funnel" };
@@ -88,13 +89,14 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
     for (const s of data.steps) numbersOf(s.view).forEach((row, i) => row.forEach((x, j) => { out[i] ??= []; if (Number.isFinite(x) && !(out[i][j] >= x)) out[i][j] = x; }));
     return out;
   }, [data]);
+  const noteTip = useLinkedNotes(host, drawn, !st.sx.on || (stp === undefined && !st.sx.print));
   if (data.errors.length || !cur || !v || !drawn) return <div className="ck"><div className="cw-error">{W.cannot} {data.errors[0]?.msg ?? "it has no data"}</div></div>;
   const t = tableOf(v), tree = v.kind === "treemap" || v.kind === "sunburst";
   const path = tree ? crumbs(v, zoom) : [];
   const onMark = (m: PMark): boolean => { if (legend.onMark(m)) return true; if (m.zoom !== undefined && tree) { pop.hide(); setZoom(m.zoom); return true; } return false; };
   const label = v.title || `${v.kind} chart`;
   return (
-    <div className={`ck ck-${v.kind} dh-pop-host`} ref={host} data-dh-kind={v.kind} data-dh-static={st.sx.on || undefined} tabIndex={n > 1 ? 0 : undefined} onKeyDown={(e) => { if (tree && e.key === "Backspace" && zoom !== 0) { e.preventDefault(); setZoom(v.nodes[zoom].parent); } else stepKeys(st, n)(e); }}>
+    <div className={`ck ck-${v.kind} dh-pop-host`} ref={host} {...noteTip.bind} data-dh-kind={v.kind} data-dh-static={st.sx.on || undefined} tabIndex={n > 1 ? 0 : undefined} onKeyDown={(e) => { if (tree && e.key === "Backspace" && zoom !== 0) { e.preventDefault(); setZoom(v.nodes[zoom].parent); } else stepKeys(st, n)(e); }}>
       {v.title && <div className="ck-title">{v.title}</div>}
       {tree && <nav className="ck-crumbs" aria-label={v.kind === "sunburst" ? "Sunburst path" : "Treemap path"}>{path.map((c, i) => i < path.length - 1
         ? <React.Fragment key={c.id}><button type="button" className="ck-crumb" onClick={() => setZoom(c.id)}>{c.name}</button><span aria-hidden="true">›</span></React.Fragment>
@@ -112,6 +114,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
       <AnnList anns={cur.anns ?? []} />
+      {noteTip.node}
       <details className="chart-table"><summary>{ui.table || W.table}</summary>
         <div className="table-wrap"><table><thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody></table></div>
       </details>

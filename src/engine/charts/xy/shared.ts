@@ -5,6 +5,7 @@ import type { Ctx, Frame, KeyItem } from "./frame";
 import { ANN_ROW, FIXED_FROM, LEGEND_MAX, keyLayout, keyNo, LINE_PX, r2 } from "./frame";
 import type { Ann, XyModel } from "./model";
 import { fmtTime } from "../../../core/chart-time";
+import { funnelWordBox } from "../../render/font";
 
 /** A mark the page can put one popover on: a bar, a point, a candle, a cell, an annotation, a key item. */
 export interface Mark { key: string; kind: "bar" | "point" | "candle" | "cell" | "ann" | "key"; rect: Rect; title: string; meta?: string; text?: string; series?: number }
@@ -250,7 +251,7 @@ export function primBox(q: Prim, ctx: { measure: Ctx["measure"] }): Rect | null 
   if (q.k === "chip") { const w = ctx.measure(q.words, "chip") * 1.15 + 24; return { x: q.x - w / 2, y: q.y - 14, w, h: 18 }; }
   if (q.k === "dot") return { x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r };
   if (q.k === "rect" || q.k === "box") return q.rect;
-  if (q.k === "text") { const w = Math.max(...q.lines.map((l) => ctx.measure(l, q.font))), x = q.anchor === "end" ? q.x - w : q.anchor === "middle" ? q.x - w / 2 : q.x; return { x, y: q.y - 11, w, h: 14 * q.lines.length }; }
+  if (q.k === "text") { const f = funnelWordBox(q); if (f) return f; const w = Math.max(...q.lines.map((l) => ctx.measure(l, q.font))), x = q.anchor === "end" ? q.x - w : q.anchor === "middle" ? q.x - w / 2 : q.x; return { x, y: q.y - 11, w, h: 14 * q.lines.length }; }
   return null;
 }
 /** drawn things as obstacles: every path a line (a filled one, `fill: role`, with its inside), every rect, box, dot, chip and words a box;

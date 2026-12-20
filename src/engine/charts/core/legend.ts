@@ -100,8 +100,10 @@ export const columnH = (n: number, phone: boolean): number => legendH(n, phone, 
 function layout(items: LegendItem[], width: number, at: "top" | "bottom" | "right", ctx: LayoutCtx, showAll: boolean, anyHidden = false): { cells: Cell[]; h: number; w: number; plain: number } {
   const all: (LegendItem | null)[] = [...items, ...(showAll ? [null] : [])], phone = !!ctx.phone;
   const cells: Cell[] = [], words = (it: LegendItem): string => trim(it.label);
+  // p21e: a cell is as wide as its widest words (`room`), so an item whose words get shorter when it hides keeps its place, and so do the rest
+  const wide = (it: LegendItem): number => Math.max(ctx.measure(words(it), "sub"), it.room ? ctx.measure(trim(it.room), "sub") : 0);
   if (at === "right") {
-    const cap = Math.max(80, width), ws = all.map((it) => 22 + Math.ceil((it ? ctx.measure(words(it), "sub") : ctx.measure(SHOW_ALL_WORDS, "sub")) * 1.1) + 14);
+    const cap = Math.max(80, width), ws = all.map((it) => 22 + Math.ceil((it ? wide(it) : ctx.measure(SHOW_ALL_WORDS, "sub")) * 1.1) + 14);
     const w = Math.min(cap, Math.max(0, ...ws));
     all.forEach((it, j) => cells.push({ it, x: 0, y: rowY(j, all.length, phone, COL_ROW), w, label: it ? cut(it.label, w - 36, ctx.measure) : SHOW_ALL_WORDS }));
     return { cells, h: columnH(all.length, phone), w, plain: columnH(all.length, phone) };
@@ -109,7 +111,7 @@ function layout(items: LegendItem[], width: number, at: "top" | "bottom" | "righ
   let x = 0, r = 0;
   const rowOf: number[] = [];
   for (const it of all) {
-    const label = it ? words(it) : SHOW_ALL_WORDS, mw = it ? 22 + Math.ceil(ctx.measure(label, "sub") * 1.1) + 14 : 8 + Math.ceil(ctx.measure(label, "sub") * 1.1) + 14;
+    const label = it ? words(it) : SHOW_ALL_WORDS, mw = it ? 22 + Math.ceil(wide(it) * 1.1) + 14 : 8 + Math.ceil(ctx.measure(label, "sub") * 1.1) + 14;
     // pfix: "Show all" is the last cell, so its trailing gap may pass the edge: it shares the last row whenever its words fit there
     if (x > 0 && x + (it ? mw : mw - ITEM_GAP) > width) { x = 0; r++; }
     const w = it ? Math.min(mw, width) : Math.min(mw, width - x);
@@ -124,7 +126,10 @@ function layout(items: LegendItem[], width: number, at: "top" | "bottom" | "righ
   // pfix (b): a legend at the foot keeps no empty "Show all" row: the row comes with the first hide, under the others, and the chart grows there
   if (at === "bottom" && showAll && rows > itemRows && !anyHidden) { cells.pop(); rowOf.pop(); rows = itemRows; }
   cells.forEach((c, j) => { c.y = slots ? rowOf[j] * TAP_PX + (TAP_PX - ROW) / 2 : rowOf[j] * ROW; });
-  return { cells, h: slots ? rows * TAP_PX : rows * ROW, w: width, plain: itemRows * ROW };
+  // p21e: `plain` counts the rows the items' own words take with nothing hidden (0.10.0's key; `base`, so it is the same whatever is hidden): a row that only the reserved room (`room`) adds grows the chart, the plot keeps its size
+  let plainRows = itemRows;
+  if (items.some((it) => it.room)) { let px = 0, pr = 0; for (const it of items) { const mw = 22 + Math.ceil(ctx.measure(trim(it.base ?? it.label), "sub") * 1.1) + 14; if (px > 0 && px + mw > width) { px = 0; pr++; } px += mw; } plainRows = items.length ? Math.min(itemRows, pr + 1) : 0; }
+  return { cells, h: slots ? rows * TAP_PX : rows * ROW, w: width, plain: plainRows * ROW };
 }
 
 /** the items a legend lists: at most LEGEND_MAX buttons, and a column no taller than its box; the rest are the word "+N more" (not a button). The fixed items stay. */
@@ -258,7 +263,7 @@ export function itemsOfSeries(m: XyModel): LegendItem[] {
   }) as LegendItem);
 }
 /** the items of a chart of categories (pie, doughnut, polar, funnel, treemap, units ...): one dot each, hidden from `spec.opts.hidden` */
-export function itemsOfCategories(spec: Pick<ChartSpec, "opts">, labels: string[], roles: (string | null)[]): LegendItem[] {
+export function itemsOfCategories(spec: Pick<ChartSpec, "opts">, labels: string[], roles: (string | null)[], /** p21e: the words each cell is sized for (see LegendItem.room) */ rooms?: string[], /** p21e: the words with nothing hidden (LegendItem.base) */ bases?: string[]): LegendItem[] {
   const h = hiddenIds(spec.opts);
-  return labels.map((label, i) => ({ i, cat: i, label, role: roles[i] ?? `c${(i % 8) + 1}`, shape: "slice", line: "solid", marker: "", hidden: h.has(i) }) as LegendItem);
+  return labels.map((label, i) => ({ i, cat: i, label, role: roles[i] ?? `c${(i % 8) + 1}`, shape: "slice", line: "solid", marker: "", hidden: h.has(i), ...(rooms?.[i] && rooms[i] !== label ? { room: rooms[i] } : {}), ...(bases?.[i] ? { base: bases[i] } : {}) }) as LegendItem);
 }

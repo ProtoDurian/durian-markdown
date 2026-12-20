@@ -5,7 +5,7 @@ import { rotOf } from "./rot";
 import React, { useEffect, useRef, useState } from "react";
 import type { Prim, Font } from "../types";
 import { FONT, PHONE_FONT, LINE_H, measure } from "../../core/stage-core";
-import { measureAt } from "../render/font"; // phone sizes scoped, not a global flag (review 2)
+import { funnelTextMetrics, measureAt } from "../render/font"; // phone sizes scoped, not a global flag (review 2)
 import { tweenFrames } from "../render/svg";
 
 const NAMED: Record<string, string> = { accent: "acc", acc: "acc", muted: "faint", good: "good", bad: "bad", warn: "warn" };
@@ -41,7 +41,7 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
       return <circle data-key={p.key} className={cls} cx={f1(p.x)} cy={f1(p.y)} r={Math.max(0, f1(p.r))} fill={p.hollow ? "var(--surface)" : c} stroke={p.hollow ? c : "var(--surface)"} strokeWidth={p.hollow ? 1.5 : 1} opacity={op} />;
     }
     case "text": {
-      const onSlice = p.key.startsWith("pct:"), fill = onSlice ? "var(--surface)" : p.ink === "muted" ? "var(--muted)" : p.ink === "role" ? inkOf(p.role) : p.ink === "tone" ? inkOf(p.tone) : "var(--ink)", size = fontPx(p.font, phone), pitch = LINE_H[p.font] ?? 16;
+      const onSlice = p.key.startsWith("pct:"), fill = onSlice ? "var(--surface)" : p.ink === "muted" ? "var(--muted)" : p.ink === "role" ? inkOf(p.role) : p.ink === "tone" ? inkOf(p.tone) : "var(--ink)", size = fontPx(p.font, phone), pitch = funnelTextMetrics(p.cls)?.pitch ?? LINE_H[p.font] ?? 16;
       return <text data-key={p.key} className={cls} x={f1(p.x)} y={f1(p.y)} transform={rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${f1(p.x)} ${f1(p.y)})` : undefined} textAnchor={p.anchor} fill={fill} fontSize={size} fontWeight={FONT[p.font].weight >= 500 ? FONT[p.font].weight : undefined} fontFamily={FONT[p.font].mono ? "var(--font-mono)" : "var(--font-sans)"} opacity={op}>{p.lines.length === 1 ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={f1(p.x)} dy={i ? pitch : 0}>{l}</tspan>)}</text>;
     }
     case "chip": {

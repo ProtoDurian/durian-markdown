@@ -15,12 +15,14 @@ export type GeoData = { world: Map<string, RegionPoly> | null; us: Map<string, R
 
 export const needsLand = (s:MapSpec)=>s.fills.length>0||s.globe;
 export const needsUs = (s:MapSpec)=>s.fills.some(f=>f.code.startsWith("US-"));
-/** Decode only the bundled boundaries needed by this part; also works during server rendering. */
-export function useGeo(spec:MapSpec,want:boolean):GeoData {
-  return useMemo(()=>!want||!needsLand(spec)?{world:null,us:null,failed:false}:{
+/** Decode only the bundled boundaries needed by this part; also works during server rendering. `globe`: the reader has switched this map
+ *  to the globe, which always draws the world's land (pass 21e: a map of arcs alone showed the Globe button, got no land and never started). */
+export function useGeo(spec:MapSpec,want:boolean,globe=false):GeoData {
+  const land=needsLand(spec)||globe;
+  return useMemo(()=>!want||!land?{world:null,us:null,failed:false}:{
     world:decodeRegions(WORLD_DATA,WORLD,WORLD_Q,spec.geoPointLimit),
     us:needsUs(spec)?decodeRegions(US_DATA,US_STATES,US_Q,spec.geoPointLimit):null,failed:false
-  },[spec,want]);
+  },[spec,want,land]);
 }
 
 // ---------- region paths ----------

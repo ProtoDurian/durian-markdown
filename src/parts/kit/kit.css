@@ -39,6 +39,12 @@
 @media (prefers-reduced-motion: reduce) { .dh-pop, .dh-pop-sheet, .am-flag-tip, .vm-tip { animation: none; transition: none; } }
 [data-dh-motion="off"] .dh-pop, [data-dh-motion="off"] .dh-pop-sheet { animation: none; }
 .dh-pop-title { font-weight: 600; color: var(--tip-ink); overflow-wrap: anywhere; }
+.dh-note-tip { position: fixed; z-index: 80; display: flex; flex-direction: column; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: calc(100dvh - 32px); overflow-wrap: anywhere; padding: var(--tip-pad-s); border-radius: var(--tip-radius-s); }
+.dh-note-tip-words { min-height: 0; overflow: auto; }
+.ctl-count[data-note-id] { border: 0; background: transparent; padding: 0; border-radius: 4px; }
+[data-note-id] { cursor: pointer; }
+[data-note-id]:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
+.is-note-active { background-color: var(--acc-soft); outline: 2px solid var(--acc); outline-offset: 1px; border-radius: 5px; }
 .dh-pop-meta { font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .dh-pop-text { margin-top: 6px; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; }
 .dh-pop-actions { display: flex; gap: 8px; margin-top: 8px; }
@@ -46,6 +52,7 @@
 .dh-pop-act:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
 .dh-pop-sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none; animation-name: dh-tip-sheet; }
 .dh-pop-sheet .dh-pop-act { min-height: 40px; }
+.dh-pop-sheet.dh-pop-sheet-top { top: 8px; bottom: auto; } /* p21e: a slice's card keeps clear of the spot tapped in the lower half of the part */
 
 /* static: one state drawn whole, no motion of any kind inside it */
 [data-dh-static] *, [data-dh-static] *::before, [data-dh-static] *::after { animation: none !important; transition: none !important; }
@@ -60,6 +67,7 @@
 @media (prefers-reduced-motion: reduce) { .dh-dg * { animation: none !important; transition: none !important; } }
 [data-dh-motion="off"] .dh-dg * { animation: none !important; transition: none !important; }
 @media print {
+  .dh-note-tip { display: none !important; }
   .dh-dg .ctl, .dh-dg .btn-play, .dh-dg .btn-speed { display: none !important; }
   .dh-box .dh-inner { min-width: 0 !important; }
   .dh-static-steps details > summary { list-style: none; }

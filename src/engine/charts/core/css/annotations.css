@@ -14,10 +14,18 @@
 .ca-outline.ca-un{stroke:var(--chart-ann-line)}
 .ca-ring{fill:none}
 .ca-ring-band{fill-opacity:.35}
+.chart-mark-ann[data-note-mark]{z-index:4}
 .chart-ann-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
 .chart-ann-ctl .cc-toggle{min-height:44px}
 .chart-anns ol{margin:6px 0 0;padding-left:1.4em}
-.chart-anns .ca-num{display:inline-block;min-width:1.4em;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:.8em;margin-right:.4em}
+.ca-num{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:11px;line-height:1}
+.chart-note-key{display:flex;align-items:baseline;gap:6px;margin:8px 0;font-size:var(--fs-s);color:var(--ink-2)}
+.chart-note-key ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;min-width:0}
+.chart-note-key li{margin:0;min-width:0;max-width:100%}
+.ca-key-line{display:inline-flex;align-items:baseline;gap:6px;border:0;background:transparent;color:inherit;font:inherit;line-height:1.5;text-align:left;padding:2px;border-radius:5px;overflow-wrap:anywhere;max-width:100%}
+.ca-key-line.is-note-active{background:var(--acc-soft)}
+.chart-mark-ann.is-note-active{background:transparent;box-shadow:0 0 0 2px var(--acc);border-radius:999px}
+@media print{.chart-note-key{display:flex}.chart-anns{display:block}.ca-key-line{outline:none!important}}
 /* pass 20 ANNOT: a tag's pointer to its value (xy/shared.ts pointTags), its dot on the value, the outline of the cell a pin marks */
 .ca-pointer{fill:none;stroke-linecap:round}
 .ca-pointer.ca-un{stroke:var(--chart-ann-line)}

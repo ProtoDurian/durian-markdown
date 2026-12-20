@@ -1,0 +1,78 @@
+// Kirin's reference: a single readable number column in Bars, a linked badge column in Funnel.
+import { describe, expect, test } from "bun:test";
+import { measure, setPhoneFont } from "../../../src/core/stage-core";
+import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
+import { buildChart } from "../../../src/engine/charts/build";
+import { measureAt } from "../../../src/engine/render/font";
+import type { Prim } from "../../../src/engine/types";
+
+type Text = Extract<Prim, { k: "text" }>;
+const rows: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["A stage with a really long name that must wrap without losing any words", 8700], ["Paid", 1350]];
+const draw = (style: "bars" | "funnel", w: number) => {
+  const view = { kind: "funnel", title: "T", yLabel: "", fmt: { format: "number" }, tone: "c1", style,
+    stages: rows.map(([name, value], i) => ({ name, value, ofFirst: value / rows[0][1], ofPrev: i ? value / rows[i - 1][1] : null })) } as const;
+  const { spec } = specOfView(view), h = kindHeight(spec, w);
+  setPhoneFont(w < 480);
+  return { h, ...kindBuild(spec, { x: 0, y: 0, w, h }, { phone: w < 480, look: "stage", measure, step: 0, prev: null, max: [], lit: [] }) };
+};
+const text = (ps: Prim[], key: string) => ps.find((p): p is Text => p.k === "text" && p.key === key)!;
+const path = (ps: Prim[], key: string) => (ps.find((p) => p.k === "path" && p.key === key) as Extract<Prim, { k: "path" }>).d;
+const nums = (d: string) => (d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+
+describe("the reference's number layout", () => {
+  for (const w of [296, 330, 360, 390, 430, 640, 768, 1378, 1920]) {
+    test(`Bars at ${w}: names on the left, a shared bar origin, count over percent in one right column, leaders to the numbers`, () => {
+      const { prims } = draw("bars", w);
+      const bars = rows.map((_, i) => nums(path(prims, `stage:${i}`)));
+      const vals = rows.map((_, i) => text(prims, `stage:${i}:val`));
+      for (const [i, [name]] of rows.entries()) {
+        const n = text(prims, `stage:${i}:name`), v = vals[i], s = text(prims, `stage:${i}:share`);
+        expect(n.anchor).toBe("end"); expect(n.x).toBeLessThan(bars[i][0]);
+        expect(n.lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, ""));
+        expect(bars[i][0]).toBe(bars[0][0]);
+        expect(v.x).toBe(vals[0].x); expect(s.x).toBe(v.x); expect(s.anchor).toBe(v.anchor);
+        expect(v.x).toBeGreaterThan(bars[0][2]); expect(s.y - v.y).toBeGreaterThanOrEqual(20);
+        const lead = nums(path(prims, `stage:${i}:lead`));
+        expect(lead[0]).toBeGreaterThanOrEqual(bars[i][2]); expect(lead[2]).toBeLessThan(v.x);
+      }
+    });
+    test(`Funnel at ${w}: linked circles at the left, name and count left-aligned beside each band`, () => {
+      const { prims, marks, h } = draw("funnel", w);
+      const badges = rows.map((_, i) => prims.find((p) => p.key === `stage:${i}:badge`)!);
+      for (const [i] of rows.entries()) {
+        const badge = badges[i]; expect(badge?.k).toBe("dot"); if (badge.k !== "dot" || badges[0].k !== "dot") continue;
+        expect(badge.x).toBe(badges[0].x); expect(badge.r).toBeGreaterThanOrEqual(27);
+        const s = text(prims, `stage:${i}:share`), n = text(prims, `stage:${i}:name`), v = text(prims, `stage:${i}:val`);
+        expect(s.anchor).toBe("middle"); expect(s.x).toBe(badge.x);
+        expect(n.anchor).toBe("start"); expect(v.anchor).toBe("start"); expect(n.x).toBe(v.x);
+        expect(n.x).toBe(text(prims, "stage:0:name").x); expect(n.x).toBeGreaterThan(badge.x + badge.r);
+        expect(v.y).toBeGreaterThan(n.y + (n.lines.length - 1) * 22);
+        expect(v.y + 6).toBeLessThanOrEqual(h);
+        if (i) expect(prims.some((p) => p.key === `stage:${i}:link` && p.k === "path")).toBe(true);
+      }
+      expect(marks[1].text).toContain("of the stage before");
+      expect(marks[1].text).toContain("dropped out");
+    });
+  }
+});
+
+describe("a side legend leaves enough room for the readable columns", () => {
+  for (const style of ["bars", "funnel"] as const) for (const w of [268, 296, 390, 640, 1378]) test(`${style} at ${w}: the key and all whole names fit; a narrow side key moves above`, () => {
+    const view = { kind: "funnel", title: "T", yLabel: "", fmt: { format: "number" }, tone: "c1", style,
+      stages: rows.map(([name, value], i) => ({ name, value, ofFirst: value / rows[0][1], ofPrev: i ? value / rows[i - 1][1] : null })) } as const;
+    const d = specOfView(view), spec = { ...d.spec, opts: { ...d.spec.opts, "legend.at": "right" } }, h = kindHeight(spec, w);
+    setPhoneFont(w < 480);
+    const b = buildChart(spec, d.values, { x: 0, y: 0, w, h }, { phone: w < 480, look: "stage", measure });
+    const hidden = buildChart({ ...spec, opts: { ...spec.opts, hidden: "2" } }, d.values, { x: 0, y: 0, w, h }, { phone: w < 480, look: "stage", measure });
+    expect(hidden.h ?? h).toBe(b.h ?? h); // hiding the longest name retains the plot's room
+    const key = b.marks.filter(m=>m.kind==="key"), stage = b.marks.filter(m=>m.kind==="stage");
+    expect(key.length).toBeGreaterThanOrEqual(rows.length);
+    if(w < 480) expect(Math.max(...key.map(m=>m.rect.y+m.rect.h))).toBeLessThanOrEqual(Math.min(...stage.map(m=>m.rect.y)));
+    for(const p of b.prims) if(p.k==="text" && /^stage:/.test(p.key)) {
+      const width = Math.max(...p.lines.map(l=>measureAt(l,"title",false))) * (/:val$/.test(p.key)?17:15) / 13.5;
+      const left = p.anchor==="end"?p.x-width:p.anchor==="middle"?p.x-width/2:p.x;
+      expect(left).toBeGreaterThanOrEqual(-0.5);expect(left+width).toBeLessThanOrEqual(w+0.5);
+      expect(p.y+5+(p.lines.length-1)*18).toBeLessThanOrEqual((b.h??h)+0.5);
+    }
+  });
+});

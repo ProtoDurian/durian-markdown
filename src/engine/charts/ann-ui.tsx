@@ -4,6 +4,7 @@
 // A part frame calls `useAnnSwitch(has, annStart(spec.opts))`, puts `node` in its control row and sends `on` to the drawing as
 // opts["annotations-on"] = "0" when it is false (core/read.ts chartOpts reads it).
 import React, { useId, useState } from "react";
+import { cssWord } from "../../safety";
 
 export const ANN_WORDS = { annList: "Show the annotations as a list", annSwitch: "Annotations" };
 export interface AnnSwitch { on: boolean; /** the switch for the chart's control row (null: none) */ node: React.ReactNode }
@@ -24,13 +25,18 @@ export function useAnnSwitch(has: boolean, start = true): AnnSwitch {
   );
   return { on, node };
 }
-export interface AnnItem { label: string; when?: string; text?: string; kind?: string }
+export interface AnnItem { label: string; when?: string; text?: string; kind?: string; tone?: string }
 export function AnnList({ anns }: { anns: AnnItem[] }) {
   if (!anns.length) return null;
   let n = 0;
+  const notes = anns.flatMap((a, i) => a.kind === "note" ? [{ ...a, i, n: ++n }] : []);
+  const words = (a: AnnItem) => [a.label, a.when, a.text].filter(Boolean).join(". ");
+  const pinStyle = (a: AnnItem) => a.tone ? { background: `var(--${cssWord(/^[1-8]$/.test(a.tone) ? `c${a.tone}` : a.tone, "chart-ann-pin")})` } : undefined;
+  const row = (a: AnnItem, i: number) => <li key={i}>{a.kind === "note" ? <button type="button" className="ca-key-line" data-note-id={`ann:${i}`} data-note-words={words(a)} aria-label={words(a)}><span className="ca-num ca-list-num" style={pinStyle(a)} aria-hidden="true">{notes.find((note) => note.i === i)?.n}</span><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</button> : <><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</>}</li>;
   return (
-    <details className="chart-table chart-anns"><summary>{ANN_WORDS.annList}</summary>
-      <ul>{anns.map((a, i) => <li key={i}>{a.kind === "note" && <span className="ca-num" aria-label={`Note ${++n}`}>{n}</span>}<strong>{a.label}</strong> · {a.when}{a.text ? ` · ${a.text}` : ""}</li>)}</ul>
-    </details>
+    <>
+      {notes.length > 0 && <div className="chart-note-key"><strong>Notes:</strong><ul>{notes.map((a) => <li key={a.i}><button type="button" className="ca-key-line" data-note-id={`ann:${a.i}`} data-note-words={words(a)} aria-label={`Note ${a.n}: ${words(a)}`}><span className="ca-num" style={pinStyle(a)} aria-label={`Note ${a.n}`}>{a.n}</span><span>{a.label}{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</span></button></li>)}</ul></div>}
+      <details className="chart-table chart-anns"><summary>{ANN_WORDS.annList}</summary><ul>{anns.map(row)}</ul></details>
+    </>
   );
 }

@@ -9,10 +9,10 @@ import { carveLegend, legendSide, roundFrame, roundMarks, type RoundFrame } from
 import { buildLegend, hiddenIds, itemsOfCategories } from "../legend";
 import { chartOpts } from "../read";
 import type { Anchor } from "../annotations";
-import { pieGeom, pieData, pieAnchors, polarGeom, polarDecor, polarData, polarTicks, polarAnchors, type PieGeom, type PolarGeom } from "../../radial/round";
+import { pieGeom, pieData, pieAnchors, pieSlices, polarGeom, polarDecor, polarData, polarTicks, polarAnchors, polarSlices, type PieGeom, type PolarGeom, type SliceGeo } from "../../radial/round";
 import { radarGeom, radarDecor, radarData, radarTicks, radarAnchors, type RadarGeom } from "../../radial/radar";
-import { roleOf } from "../../radial/common";
-import { hideGroups, sunburst as sunburstKind, sunburstAnchors } from "../../kinds/sunburst";
+import { pt, roleOf } from "../../radial/common";
+import { HIT_MIN, hideGroups, hitsOf, sunburst as sunburstKind, sunburstAnchors } from "../../kinds/sunburst";
 import { viewOf, zoomOf } from "../../kinds/common";
 import { toneProps } from "../../kinds/treemap";
 
@@ -30,6 +30,27 @@ const out = (data: Prim[], labels: Prim[], marks: Mark[]): LayerOut => ({
   data: [{ z: 10, s: 0, v: data }], labels: labels.length ? [{ z: 10, s: 0, v: labels }] : [], marks: marks.map((v) => ({ z: 10, s: 0, v })),
 });
 const noLegend = { prims: [], marks: [], h: 0, w: 0 };
+/** p21e PIE: a slice mark takes a tap only on its own slice (`hit`), as a sunburst arc does: its button was the slice's bounding box, and the boxes
+ *  of a round chart overlap (a press on one slice opened its neighbour; a doughnut's inner ring lay wholly under the outer ring's boxes). Its card
+ *  points at the middle of the slice (`card`), not at the top of its box. A slice too small for a finger also gets a bigger `help` shape under
+ *  every slice's own shape (`under`, review 21e: a sunburst's lies over the big arcs; here a press inside any drawn slice is that slice): it takes
+ *  a press only where no slice is drawn, out past the outer ring or in the hole. A polar wedge's grows outward only (every wedge is as wide). */
+function shaped(marks: Mark[], slices: SliceGeo[], cx: number, cy: number, hole: number, edge: number, polar = false): Mark[] {
+  const by = new Map(slices.map((s) => [s.key, s])), lo = Math.min(...slices.map((s) => s.r0)), hi = Math.max(...slices.map((s) => s.r1));
+  return marks.map((m) => {
+    const s = by.get(m.key);
+    if (!s || !(s.r1 > s.r0) || !(s.a1 > s.a0)) return m;
+    const [x, y] = pt(cx, cy, (s.r0 + s.r1) / 2, (s.a0 + s.a1) / 2);
+    if (polar) {
+      // a short wedge: its help is the wedge out to a finger's size (the room past it, under the rings, is empty)
+      const h = hitsOf(cx, cy, 0, edge, 0, s.r1, s.a0, s.a1), far = Math.min(edge, Math.max(s.r1, HIT_MIN));
+      return { ...m, rect: h.rect, hit: h.hit, ...(far > s.r1 + 0.5 ? { help: hitsOf(cx, cy, 0, edge, 0, far, s.a0, s.a1), under: true } : {}), card: { x, y } };
+    }
+    // a ring grows into the hole only when it is the innermost, past the edge only when it is the outermost
+    const h = hitsOf(cx, cy, s.r0 <= lo + 0.5 ? hole : s.r0, s.r1 >= hi - 0.5 ? edge : s.r1, s.r0, s.r1, s.a0, s.a1);
+    return { ...m, rect: h.rect, hit: h.hit, ...(h.help ? { help: { rect: h.help.rect, hit: h.help.hit }, under: true } : {}), card: { x, y } };
+  });
+}
 
 // ------------------------------------------------------------------ pie and doughnut
 const pie = (kind: "pie" | "doughnut"): PolarPreset<PieGeom> => ({
@@ -38,13 +59,17 @@ const pie = (kind: "pie" | "doughnut"): PolarPreset<PieGeom> => ({
     const c = ctxOf(ctx), hidden = hiddenIds(m.spec.opts);
     // the key's words first (they say the shares of what shows), then the circle in what the legend leaves
     const g0 = pieGeom(kind, m.spec, m.values, rect, c, { hidden });
-    const { leg, plot, rect: R } = carveLegend(itemsOfCategories(m.spec, g0.labels, g0.names.map((_, i) => roleOf(i))), rect, ctx, chartOpts(m.spec).legend);
+    // p21e PIE: each item keeps the room of its widest words (its share at 100%: hiding a slice makes the others' shares grow), so hiding a
+    // slice moves no item: a second press on the same spot shows it again
+    const rooms = g0.rooms, bases = hidden.size ? pieGeom(kind, m.spec, m.values, rect, c).labels : g0.labels;
+    const { leg, plot, rect: R } = carveLegend(itemsOfCategories(m.spec, g0.labels, g0.names.map((_, i) => roleOf(i)), rooms, bases), rect, ctx, chartOpts(m.spec).legend);
     const g = pieGeom(kind, m.spec, m.values, R, c, { hidden, plot });
     return roundFrame({ h: R.h, plot, cx: g.box.cx, cy: g.box.cy, r0: g.box.R * g.hole, r1: g.box.R, leg, g });
   },
   draw: ({ model: m, frame, ctx }: LayerIn<RoundFrame<PieGeom>, PolarModel>) => {
     const data = pieData(frame.g, ctxOf(ctx));
-    return out(data, [], roundMarks(m.spec, m.values, data, frame.g.hidden));
+    const b = frame.g.box;
+    return out(data, [], shaped(roundMarks(m.spec, m.values, data, frame.g.hidden), pieSlices(frame.g), b.cx, b.cy, Math.max(0, b.R * frame.g.hole - 14), b.R + 4));
   },
   anchors: (_m, f) => pieAnchors(f.g),
 });
@@ -60,7 +85,8 @@ const polarArea: PolarPreset<PolarGeom> = {
   },
   draw: ({ model: m, frame, ctx }) => {
     const data = polarData(frame.g);
-    return out(data, polarTicks(m.spec, frame.g, ctxOf(ctx)), roundMarks(m.spec, m.values, data));
+    const b = frame.g.box;
+    return out(data, polarTicks(m.spec, frame.g, ctxOf(ctx)), shaped(roundMarks(m.spec, m.values, data), polarSlices(frame.g), b.cx, b.cy, 0, b.R, true));
   },
   anchors: (_m, f) => polarAnchors(f.g),
 };

@@ -9,10 +9,12 @@ import { join } from "node:path";
 import { buildCss } from "../scripts/build-css";
 import { launch, type Page } from "../scripts/cdp";
 import { parse } from "../src/index"; // parsed here (the browser bundle has no Bun YAML); the document travels as data
+import { inspectFunnel } from "./funnel-geometry";
 const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
 const root = join(import.meta.dir, "..");
 const ROWS = "data:\n  - [Visited the site, 48200]\n  - [Opened a product page, 19600]\n  - [Created an account, 8700]\n  - [Paid, 1350]\n";
-const MD = `# Funnels\n\n\`\`\`chart\nkind: funnel\ntitle: First\n${ROWS}\`\`\`\n\n\`\`\`chart\nkind: funnel\ntitle: Second\nstyle: funnel\n${ROWS}\`\`\`\n`;
+const BASE_MD = `# Funnels\n\n\`\`\`chart\nkind: funnel\ntitle: First\n${ROWS}\`\`\`\n\n\`\`\`chart\nkind: funnel\ntitle: Second\nstyle: funnel\n${ROWS}\`\`\`\n\n\`\`\`chart\nkind: funnel\ntitle: Legend and changing steps\nlegend: { at: right }\ndata:\n  - [Visited the site, 48200]\n  - [A stage with a long name that must wrap without losing any of its words, 19600]\n  - [Paid, 1350]\nsteps:\n  - title: Before\n  - title: After\n    data:\n      - [Visited the site, 49500]\n      - [A stage with a long name that must wrap without losing any of its words, 20100]\n      - [Paid, 1720]\n\`\`\`\n`;
+const MD=BASE_MD+`\n\`\`\`chart\nkind: funnel\ntitle: Short labels and full counts\nstyle: funnel\nlegend: off\ndata:\n  - [A, 48200]\n  - [B, 19600]\n\`\`\`\n\n\`\`\`chart\nkind: funnel\ntitle: Large counts with a note\nlegend: off\ndata:\n  - [Visitors to the website, 4820000000]\n  - [Registered users, 1960000000]\nannotations:\n  - { kind: note, on: Visitors to the website, label: Note, text: The full count stays readable. }\nsteps:\n  - title: Before\n  - title: After\n    data:\n      - [Visitors to the website, 111111111111111]\n      - [Registered users, 1111111111111]\n\`\`\`\n`;
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
   if (!enabled) return;
@@ -49,7 +51,7 @@ describe("the funnel style toggle", () => {
     for (const h of m.h) expect(h).toBeGreaterThanOrEqual(32); expect(new Set(m.tops).size).toBe(1); expect(m.fits).toBe(true);
     if (w === 390) for (const h of m.h) expect(h).toBeLessThanOrEqual(34);
   }, 60000);
-  test.skipIf(!enabled)("a click switches the look (the bar moves to the centre line), and back; the other chart does not change", async () => {
+  test.skipIf(!enabled)("a click switches the look (the bands move beside the badges), and back; the other chart does not change", async () => {
     await load(1280);
     const first0 = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
     const before = centred(await bar(0)), other = await bar(1);
@@ -59,7 +61,8 @@ describe("the funnel style toggle", () => {
     expect(await pressed(0)).toBe("Bars:false Funnel:true");
     const after = centred(await bar(0)), first = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
     expect(Math.abs(after.left - before.left)).toBeGreaterThan(5); // it moved
-    expect(Math.abs(after.mid - centred(first).mid)).toBeLessThan(0.5);
+    expect(Math.abs(after.left - centred(first).left)).toBeLessThan(0.5);
+    expect(await q<number>(`${chart(0)}.querySelectorAll('circle.kd-st-badge').length`)).toBe(4);
     expect(await bar(1)).toBe(other);
     await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][0].click()`);
     await page!.sleep(1400);
@@ -96,6 +99,55 @@ describe("the funnel style toggle", () => {
     expect(await pressed(0)).toBe("Bars:false Funnel:true");
     expect(await q<string>(`document.activeElement.textContent`)).toBe("Funnel");
   }, 60000);
+  for (const w of [390, 1378]) for (const dark of [false, true]) test.skipIf(!enabled)(`at ${w}, ${dark ? "dark" : "light"}: readable numbers, wrapped names, legend hide/show and data steps work in both looks`, async () => {
+    await page!.dark(dark); await load(w);
+    for (const style of ["Bars", "Funnel"]) {
+      await q(`[...${chart(2)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent === ${JSON.stringify(style)}).click()`); await page!.sleep(1100);
+      const bad = await q<string[]>(`(() => { const c=${chart(2)}, svg=c.querySelector('svg'), area=svg.getBoundingClientRect(), ts=[...svg.querySelectorAll('text[data-key^="stage:"]')].filter(t=>+getComputedStyle(t).opacity>.05), out=[];
+        for(let i=0;i<ts.length;i++){const t=ts[i],r=t.getBoundingClientRect();if(parseFloat(getComputedStyle(t).fontSize)<15)out.push('small '+t.dataset.key); if(r.left<area.left-1||r.right>area.right+1||r.top<area.top-1||r.bottom>area.bottom+1)out.push('outside '+t.dataset.key);
+          for(let j=i+1;j<ts.length;j++){const b=ts[j].getBoundingClientRect();if(Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1)out.push(t.dataset.key+' touches '+ts[j].dataset.key);}}
+        return out; })()`);
+      expect(bad).toEqual([]);
+      const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(2)})`);
+      expect([...proof.decorContacts,...proof.lineContacts]).toEqual([]);
+      expect(await q<string>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').textContent.replace(/\\s/g,'')`)).toBe("Astagewithalongnamethatmustwrapwithoutlosinganyofitswords");
+      const before = await q<string>(`${chart(2)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
+      const height = await q<string>(`${chart(2)}.querySelector('svg').getAttribute('height')`);
+      await q(`${chart(2)}.querySelector('[data-hit="key:c1"]').click()`); await page!.sleep(1100);
+      expect(await q<string>(`${chart(2)}.querySelector('[data-hit="key:c1"]').getAttribute('aria-pressed')`)).toBe("false");
+      expect(await q<boolean>(`!!${chart(2)}.querySelector('[data-key="stage:1"]')`)).toBe(false);
+      expect(await q<string>(`${chart(2)}.querySelector('[data-key="stage:0"]').getAttribute('d')`)).toBe(before);
+      expect(await q<string>(`${chart(2)}.querySelector('svg').getAttribute('height')`)).toBe(height);
+      await q(`${chart(2)}.querySelector('.chart-mark-all').click()`); await page!.sleep(1100);
+      expect(await q<boolean>(`!!${chart(2)}.querySelector('[data-key="stage:1"]')`)).toBe(true);
+      await q(`[...${chart(2)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`); await page!.sleep(1100);
+      expect(await q<string>(`${chart(2)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe("49,500");
+      await q(`[...${chart(2)}.querySelectorAll('button')].find(b=>b.textContent.includes('Back')).click()`); await page!.sleep(1100);
+    }
+    await page!.dark(false);
+  }, 60000);
+  for(const w of [360,390,1378])for(const dark of [false,true])test.skipIf(!enabled)(`budget at ${w}, ${dark?"dark":"light"}: short labels and long counts clear every band, leader, link, badge and note`,async()=>{
+    await page!.dark(dark);await load(w);
+    for(const index of [3,4]) {
+      if(w<480)await q(`${chart(index)}.style.maxWidth='302px'`); // an actual 268 px plot, including the card's padding
+      await page!.sleep(600);
+      for(const style of ["Bars","Funnel"]) {
+        await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
+        const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
+        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(proof.barOrigin).toBe(true);expect(proof.minNumbers).toBeGreaterThanOrEqual(15);
+        if(style==="Bars")expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
+        expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
+        if(index===4) {
+          await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`);await page!.sleep(1100);
+          const next=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
+          expect([...next.collisions,...next.decorContacts,...next.lineContacts]).toEqual([]);expect(next.overflow).toEqual([]);
+          expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe("111,111,111,111,111");
+          await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Back')).click()`);await page!.sleep(1100);
+        }
+      }
+    }
+    await page!.dark(false);
+  },60000);
 });
 
 // round 2 (victor): the fills and edges that carry the funnel's shape reach 3:1 against the page, every tone, light and dark, bars look and funnel look
@@ -110,7 +162,7 @@ describe("the funnel's colours", () => {
       const lum = (c) => { const f = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
       const ratio = (a, b) => { const p = lum(a), r = lum(b); return (Math.max(p, r) + 0.05) / (Math.min(p, r) + 0.05); };
       const surf = rgb(getComputedStyle(d).getPropertyValue("--surface").trim()), out = [];
-      for (const t of ${JSON.stringify(TONES)}) for (const [what, cls] of [["bar 1", "kd-b100"], ["bar last", "kd-b88"], ["ghost", "kd-lost"], ["neck", "kd-lost kd-neck"]]) {
+      for (const t of ${JSON.stringify(TONES)}) for (const [what, cls] of [["bar 1", "kd-b100"], ["bar last", "kd-b88"], ["ghost", "kd-lost"], ["neck", "kd-lost kd-neck"], ["badge", "kd-st-badge"], ["leader", "kd-st-lead"], ["link", "kd-st-link"]]) {
         const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("class", "kd-fun " + cls + " kd-t-" + t); s.appendChild(p);
         const cs = getComputedStyle(p); out.push({ t, what, fill: ratio(rgb(cs.fill), surf), stroke: cs.stroke === "none" ? 0 : ratio(rgb(cs.stroke), surf) }); p.remove();
       }

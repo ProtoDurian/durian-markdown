@@ -235,7 +235,7 @@ describe("the legend: a funnel's stages and a tree's top-level groups (design 3)
   });
 });
 
-describe("a funnel with its legend still fits its chart (pfix: the chart grows by the legend; the funnel keeps 0.10.0's height)", () => {
+describe("a funnel with its legend still fits its chart (the chart grows by the legend; the funnel keeps its planned height)", () => {
   for (const { name, view } of views.filter((v) => v.view.kind === "funnel")) for (const w of [358, 390, 640, 1000]) test(`${name} at ${w}`, () => {
     const { spec, values } = specOfView(view), h = kindHeight(spec, w), b = buildChart(spec, values, { x: 0, y: 0, w, h }, at(w));
     const last = b.prims.filter((p) => /^stage:\d+$/.test(p.key)).pop() as any, bottom = Number(/H[-\d.]+L[-\d.]+ ([-\d.]+)H/.exec(last.d)![1]);
@@ -243,16 +243,22 @@ describe("a funnel with its legend still fits its chart (pfix: the chart grows b
   });
 });
 
-describe("a funnel grows by exactly its legend's height at each width (compact; pfix: its own height is 0.10.0's)", () => {
+describe("a funnel grows by exactly its legend's height at each width (compact; its height follows the requested column layout)", () => {
   for (const { name, view } of views.filter((v) => v.view.kind === "funnel")) for (const w of [358, 390, 640, 1000, 1440]) test(`${name} at ${w}`, () => {
-    const { spec, values } = specOfView(view), n = (view as any).stages.length, base = w < 480 ? n * 52 + (n - 1) * 22 + 4 : n * 30 + (n - 1) * 24 + 4, h = kindHeight(spec, w);
+    const { spec, values } = specOfView(view), h = kindHeight(spec, w);
     const b = buildChart(spec, values, { x: 0, y: 0, w, h }, at(w)), keys = b.marks.filter((m) => m.kind === "key");
     // no spare room: the chart is the stages plus the legend's rows, and the legend's last row ends exactly where the funnel starts
-    expect(h).toBe(base);
-    const legendH = (b.h ?? h) - base, firstTop = Number(/^M[-\d.]+ ([-\d.]+)H/.exec((b.prims.find((p) => p.key === "stage:0") as any).d)![1]);
-    expect(firstTop).toBe(legendH + (w < 480 ? 26 : 4)); // the bar sits under its words (phone) or in its row (wide)
+    const legendH = (b.h ?? h) - h, firstTop = Number(/^M[-\d.]+ ([-\d.]+)H/.exec((b.prims.find((p) => p.key === "stage:0") as any).d)![1]);
+    const plain = kindBuild(spec, { x: 0, y: 0, w, h }, at(w)), plainTop = Number(/^M[-\d.]+ ([-\d.]+)H/.exec((plain.prims.find((p) => p.key === "stage:0") as any).d)![1]);
+    expect(firstTop).toBe(legendH + plainTop); // the legend adds its rows; the requested stage layout retains all of its room
     expect(Math.max(...keys.map((m) => m.rect.y + m.rect.h))).toBeLessThanOrEqual(legendH);
     expect(legendH).toBeLessThan(w < 480 ? 120 : 60);
+  });
+  test("two short stages have an independent 128 px compact baseline, before any key takes room", () => {
+    const v = { kind: "funnel", title: "T", fmt: { format: "number" }, tone: "c1", style: "bars", stages: [{ name: "A", value: 100, ofFirst: 1, ofPrev: null }, { name: "B", value: 50, ofFirst: 0.5, ofPrev: 0.5 }] } as any;
+    const { spec } = specOfView(v);
+    // Two 56 px readable number rows, 12 px between them and 4 px at the foot. No call to the height function supplies this expected value.
+    for (const w of [268, 390, 1378]) expect(kindHeight(spec, w)).toBe(128);
   });
   test("hiding a stage does not move the plot: stage 0 keeps its top, the height is the same", () => {
     const view = views.find((v) => v.view.kind === "funnel")!.view, { spec, values } = specOfView(view);

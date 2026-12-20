@@ -111,7 +111,10 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
   const [gfocus, setGfocus] = useState<{ lat: number; lng: number; k: number; nonce: number } | null>(null);
   const globeRef = useRef<GlobeHandle>(null);
   const nonce = useRef(0);
-  const geo = useGeo(spec, true);
+  // the globe always needs the land; once the reader has switched to it, the land stays decoded (the flat map draws it only for regions)
+  const globeSeen = useRef(false);
+  if (mode === "globe") globeSeen.current = true;
+  const geo = useGeo(spec, true, globeSeen.current);
   const visibleFills = useMemo(() => spec.fills.filter((f) => f.from <= step), [spec, step]);
   const range = useMemo(() => rangeOf(spec.fills.map((f) => f.value), spec.scale), [spec]);
   const colours = useMemo(() => fillColours(spec.fills, range, spec), [spec, range]);
