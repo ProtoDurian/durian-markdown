@@ -56,7 +56,10 @@ function plan(v: F, w: number): Plan {
   const badge = fancy ? Math.min(Math.max(58, naturalShare + 16), Math.max(58, total - note - 2 * GAP - MIN_BAR - minName)) : 0;
   const available = Math.max(minName, total - note - 2 * GAP - MIN_BAR - badge);
   const nums = fancy ? Math.min(naturalValue, available) : Math.min(Math.max(naturalValue, naturalShare), Math.max(20, available - minName));
-  const nameCol = fancy ? Math.min(available, Math.max(minName, desiredName, nums)) : Math.max(minName, Math.min(desiredName, available - nums));
+  const nameCol0 = fancy ? Math.min(available, Math.max(minName, desiredName, nums)) : Math.max(minName, Math.min(desiredName, available - nums));
+  // p21e: the column holds the longest word whenever the bar floor and the numbers still fit, so a name wraps at its spaces ("Applicatio / ns" on a phone)
+  const longestWord = Math.max(0, ...every.flatMap((s) => s.name.split(/\s+/).filter(Boolean).flatMap(pieces).map(est))) + 2;
+  const nameCol = Math.max(nameCol0, Math.min(longestWord, fancy ? available : total - note - 2 * GAP - MIN_BAR - badge - nums));
   const barMax = total - note - 2 * GAP - badge - nameCol - (fancy ? 0 : nums);
   const lines = v.stages.map((s) => nameLines(s.name, nameCol, est));
   const values = v.stages.map(s => nameLines(fullOf(v.fmt, s.value), fancy ? nameCol : nums, valueWidth));

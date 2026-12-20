@@ -34,5 +34,5 @@
 .refs-text a { overflow-wrap: anywhere; }
 .refs-uses { font-size: var(--fs-xs); color: var(--references-uses-ink); }
 .refs-uses a { margin-left: 6px; display: inline-block; min-width: 24px; min-height: 24px; text-align: center; line-height: 24px; }
-.refs-num { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; border-radius: 4px; }
+.refs-num { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; font-weight: 600; border-radius: 4px; } /* font: inherit would undo the 600 above */
 .refs-num.is-note-active { background: var(--acc-soft); }
