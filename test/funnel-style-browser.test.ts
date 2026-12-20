@@ -40,7 +40,7 @@ async function load(w: number) {
 }
 const pressed = (n: number) => q<string>(`[...${chart(n)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed')).join(' ')`);
 const bar = (n: number) => q<string>(`${chart(n)}.querySelector('[data-key="stage:1"]').getAttribute('d')`);
-const centred = (d: string) => { const v = d.match(/-?\d+\.?\d*/g)!.map(Number); return { mid: (v[0] + v[2]) / 2, left: v[0] }; };
+const centred = (d: string) => { const v = d.match(/-?\d+\.?\d*/g)!.map(Number); return { mid: (v[0] + v[2]) / 2, left: v[0], top: v[1], h: v[4] - v[1] }; };
 describe("the funnel style toggle", () => {
   for (const w of [390, 1280]) test.skipIf(!enabled)(`at ${w}: one labelled row, two buttons of at least 32 px, no wrap; the writer's style is pressed`, async () => {
     await load(w);
@@ -51,29 +51,31 @@ describe("the funnel style toggle", () => {
     for (const h of m.h) expect(h).toBeGreaterThanOrEqual(32); expect(new Set(m.tops).size).toBe(1); expect(m.fits).toBe(true);
     if (w === 390) for (const h of m.h) expect(h).toBeLessThanOrEqual(34);
   }, 60000);
-  test.skipIf(!enabled)("a click switches the look (the bands move beside the badges), and back; the other chart does not change", async () => {
+  // p21e (Kirin: no circles, keep the drop-off): both looks share the left edge; Funnel has taller bands and a drop-off shape between them
+  test.skipIf(!enabled)("a click switches the look (taller bands with the drop-off between them, no circles), and back; the other chart does not change", async () => {
     await load(1280);
     const first0 = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
     const before = centred(await bar(0)), other = await bar(1);
-    expect(Math.abs(before.mid - centred(first0).mid)).toBeGreaterThan(20); // bars: left-aligned, the middles differ
+    expect(Math.abs(before.left - centred(first0).left)).toBeLessThan(0.5); // one left edge
     await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].click()`);
     await page!.sleep(1400);
     expect(await pressed(0)).toBe("Bars:false Funnel:true");
     const after = centred(await bar(0)), first = await q<string>(`${chart(0)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
-    expect(Math.abs(after.left - before.left)).toBeGreaterThan(5); // it moved
-    expect(Math.abs(after.left - centred(first).left)).toBeLessThan(0.5);
-    expect(await q<number>(`${chart(0)}.querySelectorAll('circle.kd-st-badge').length`)).toBe(4);
+    expect(after.h - before.h).toBeGreaterThan(10); // the bands are taller
+    expect(Math.abs(after.left - centred(first).left)).toBeLessThan(0.5); expect(Math.abs(after.left - before.left)).toBeLessThan(0.5);
+    expect(await q<number>(`${chart(0)}.querySelectorAll('circle.kd-st-badge').length`)).toBe(0);
+    expect(await q<number>(`${chart(0)}.querySelectorAll('[data-key$=":lost"]').length`)).toBe(3);
     expect(await bar(1)).toBe(other);
     await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][0].click()`);
     await page!.sleep(1400);
-    expect(await pressed(0)).toBe("Bars:true Funnel:false"); expect(centred(await bar(0)).left).toBeCloseTo(before.left, 0);
+    expect(await pressed(0)).toBe("Bars:true Funnel:false"); expect(centred(await bar(0)).h).toBeCloseTo(before.h, 0);
   }, 60000);
   test.skipIf(!enabled)("the bars glide: a bar is between its two places a moment after the click", async () => {
     await load(1280);
-    const a = centred(await bar(0)).left;
+    const a = centred(await bar(0)).h; // p21e: the looks share the left edge; the band height glides
     await q(`[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][1].click()`);
     const seen: number[] = [];
-    for (let i = 0; i < 30; i++) { seen.push(centred(await bar(0)).left); await page!.sleep(25); }
+    for (let i = 0; i < 30; i++) { seen.push(centred(await bar(0)).h); await page!.sleep(25); }
     const b = seen[seen.length - 1];
     expect(Math.abs(b - a)).toBeGreaterThan(5);
     expect(seen.some((x) => Math.min(a, b) + 1 < x && x < Math.max(a, b) - 1)).toBe(true);
@@ -135,7 +137,7 @@ describe("the funnel style toggle", () => {
         await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
         const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
         expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(proof.barOrigin).toBe(true);expect(proof.minNumbers).toBeGreaterThanOrEqual(15);
-        if(style==="Bars")expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
+        expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
         expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
         if(index===4) {
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`);await page!.sleep(1100);

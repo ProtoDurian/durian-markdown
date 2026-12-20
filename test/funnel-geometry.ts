@@ -44,7 +44,8 @@ export function inspectFunnel(e: Element, style?: string) {
   const overflow=text.filter(t=>t.box.x<box.x-1||t.box.right>box.right+1||t.box.y<box.y-1||t.box.bottom>box.bottom+1).map(t=>t.key);
   const vals=text.filter(t=>/:val$/.test(t.key)),shares=text.filter(t=>/:share$/.test(t.key)),names=text.filter(t=>/:name$/.test(t.key));
   // Equal SVG text origins define alignment; font bearings can move the glyph bounds by a pixel between a bold A and a digit.
-  const align=style==="bars"?vals.every((v,i)=>v.x===vals[0].x&&shares[i].x===v.x&&shares[i].box.y>=v.box.bottom-1)&&names.every(t=>t.anchor==="end"&&t.box.right<bars[0].box.x):vals.every((v,i)=>v.x===names[i].x&&v.box.y>=names[i].box.bottom-1);
+  // p21e (Kirin: no circles in Funnel): both looks share the Bars columns: names right-aligned left of the bars, count over percent in one right column
+  const align=vals.every((v,i)=>v.x===vals[0].x&&shares[i].x===v.x&&shares[i].box.y>=v.box.bottom-1)&&names.every(t=>t.anchor==="end"&&t.box.right<bars[0].box.x);
   const raw=getComputedStyle(e).getPropertyValue("--fs-s").trim(),small=parseFloat(raw)*(raw.endsWith("rem")?parseFloat(getComputedStyle(document.documentElement).fontSize):1);
   return{title:e.querySelector(".ck-title")?.textContent,box,text,bars,notes,collisions,decorContacts,lineContacts,overflow,align,barOrigin:bars.every(b=>Math.abs(b.box.x-bars[0].box.x)<1),leaders:svg.querySelectorAll(".kd-st-lead").length,small,minNumbers:Math.min(...vals.map(t=>t.font),...shares.map(t=>t.font)),badges:circles.length,links:svg.querySelectorAll(".kd-st-link").length,pageOverflow:document.documentElement.scrollWidth>innerWidth+1};
 }

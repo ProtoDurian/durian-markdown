@@ -1,4 +1,4 @@
-// Kirin's reference: a single readable number column in Bars, a linked badge column in Funnel.
+// Kirin's reference: a single readable number column in Bars; Funnel (Kirin, p21e: no circles, keep the drop-off) uses the same column.
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
@@ -36,20 +36,24 @@ describe("the reference's number layout", () => {
         expect(lead[0]).toBeGreaterThanOrEqual(bars[i][2]); expect(lead[2]).toBeLessThan(v.x);
       }
     });
-    test(`Funnel at ${w}: linked circles at the left, name and count left-aligned beside each band`, () => {
-      const { prims, marks, h } = draw("funnel", w);
-      const badges = rows.map((_, i) => prims.find((p) => p.key === `stage:${i}:badge`)!);
+    test(`Funnel at ${w}: no circles; names right-aligned at the left, bands from one edge with the drop-off between them, count over percent in the Bars column`, () => {
+      const { prims, marks, h } = draw("funnel", w), bars = draw("bars", w).prims;
+      expect(prims.some((p) => /:badge$|:link$/.test(p.key))).toBe(false); // Kirin: "i dont like the circle"
+      const bands = rows.map((_, i) => nums((prims.find((p) => p.key === `stage:${i}`) as any).d));
       for (const [i] of rows.entries()) {
-        const badge = badges[i]; expect(badge?.k).toBe("dot"); if (badge.k !== "dot" || badges[0].k !== "dot") continue;
-        expect(badge.x).toBe(badges[0].x); expect(badge.r).toBeGreaterThanOrEqual(27);
-        const s = text(prims, `stage:${i}:share`), n = text(prims, `stage:${i}:name`), v = text(prims, `stage:${i}:val`);
-        expect(s.anchor).toBe("middle"); expect(s.x).toBe(badge.x);
-        expect(n.anchor).toBe("start"); expect(v.anchor).toBe("start"); expect(n.x).toBe(v.x);
-        expect(n.x).toBe(text(prims, "stage:0:name").x); expect(n.x).toBeGreaterThan(badge.x + badge.r);
-        expect(v.y).toBeGreaterThan(n.y + (n.lines.length - 1) * 22);
-        expect(v.y + 6).toBeLessThanOrEqual(h);
-        if (i) expect(prims.some((p) => p.key === `stage:${i}:link` && p.k === "path")).toBe(true);
+        const n = text(prims, `stage:${i}:name`), v = text(prims, `stage:${i}:val`), s = text(prims, `stage:${i}:share`);
+        expect(n.anchor).toBe("end"); expect(n.x).toBe(text(prims, "stage:0:name").x); expect(n.x).toBeLessThan(bands[i][0]);
+        expect(bands[i][0]).toBe(bands[0][0]); // one left edge
+        // the same right-hand column as Bars: count (start) over percent (start), at the Bars view's x
+        expect(v.anchor).toBe("start"); expect(s.anchor).toBe("start"); expect(s.x).toBe(v.x); expect(s.y).toBeGreaterThan(v.y);
+        expect(v.x).toBe(text(bars, `stage:${i}:val`).x);
+        expect(v.x).toBeGreaterThan(bands[0][2]);
+        expect(s.y + 6).toBeLessThanOrEqual(h);
+        if (i) { const lost = nums((prims.find((p) => p.key === `stage:${i}:lost`) as any).d); expect(lost[2]).toBeCloseTo(bands[i - 1][2], 1); expect(lost[0]).toBeCloseTo(bands[0][0], 1); }
       }
+      // even spacing: every band the same height and the same gap between bands
+      const gaps = bands.slice(1).map((b, i) => b[1] - bands[i][4]);
+      for (const g of gaps) expect(Math.abs(g - gaps[0])).toBeLessThan(0.6);
       expect(marks[1].text).toContain("of the stage before");
       expect(marks[1].text).toContain("dropped out");
     });

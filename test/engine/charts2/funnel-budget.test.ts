@@ -35,8 +35,7 @@ for(const style of ["bars","funnel"] as const)for(const width of [268,296,360,39
       expect(name.lines.join("").replace(/\s/g,"")).toBe(rows[i][0].replace(/\s/g,""));
       expect(bars[i].w).toBeGreaterThanOrEqual(12);
       if(i)expect(bars[i].y).toBeGreaterThan(bars[i-1].y+bars[i-1].h);
-      if(style==="bars") {const lead=b.prims.find(p=>p.key===`stage:${i}:lead`) as Extract<Prim,{k:"path"}>, n=ns(lead.d);expect(n[0]).toBeGreaterThanOrEqual(bars[i].x+bars[i].w);expect(n[2]).toBeGreaterThan(n[0]);}
-      else expect(textBox(value).x+textBox(value).w).toBeLessThanOrEqual(bars[i].x-8);
+      {const lead=b.prims.find(p=>p.key===`stage:${i}:lead`) as Extract<Prim,{k:"path"}>, n=ns(lead.d);expect(n[0]).toBeGreaterThanOrEqual(bars[i].x+bars[i].w);expect(n[2]).toBeGreaterThan(n[0]);}
     }
   });
 }

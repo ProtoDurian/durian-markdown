@@ -127,7 +127,8 @@ describe("the switch glides: both looks use the same keys and the same path shap
 describe("a note's pin in the funnel look sits right beside its own bar", () => {
   test("a little past the bar's right end, level with the bar, clear of the word column", () => {
     for (const w of [390, 1280]) {
-      const { prims, marks } = draw(VIEW(ROWS, "funnel"), w), t = words(prims);
+      // a chart with a note is `noted` (compute.ts), which keeps the pin's gutter between the bars and the number column (p21e: the numbers moved there)
+      const { prims, marks } = draw({ ...VIEW(ROWS, "funnel"), noted: true }, w), t = words(prims);
       for (const [i] of ROWS.entries()) {
         const m = marks.find((x) => x.key === `stage:${i}`)!, bar = nums(path(prims, `stage:${i}`).d);
         expect(m.pin!.x - bar[2]).toBeGreaterThanOrEqual(20); expect(m.pin!.x - bar[2]).toBeLessThanOrEqual(30);
@@ -217,10 +218,13 @@ describe("the switch between the two looks: every frame keeps words off the bars
     expect(seenWord).toBe(true);
     expect(worst).toBeLessThanOrEqual(1);
   });
-  test("the words are out before the bars have moved much, and back after they have nearly arrived (a stagger, not a crossing)", () => {
+  test("a word that moves is out before the bars have moved much, and back after they have nearly arrived (a stagger, not a crossing); one that stays put stays", () => {
     const a = draw(VIEW(ROWS, "bars"), 1280).prims, b = draw(VIEW(ROWS, "funnel"), 1280).prims;
     const op = (t: number, key: string) => tweenFrames(a, b, t).filter((d) => d.key === key).map((d) => d.o);
-    expect(Math.max(...op(0.5, "stage:0:name~was"), ...op(0.5, "stage:0:name"))).toBeLessThan(0.05);
+    const at = (ps: any[], key: string) => { const p = ps.find((q) => q.key === key); return `${p.x},${p.y}`; };
+    // p21e: both looks share the name column, so a name moves only when its row height changes
+    if (at(a, "stage:0:name") !== at(b, "stage:0:name")) expect(Math.max(...op(0.5, "stage:0:name~was"), ...op(0.5, "stage:0:name"))).toBeLessThan(0.05);
+    else expect(Math.min(...op(0.5, "stage:0:name"))).toBeGreaterThan(0.9);
     expect(op(0.99, "stage:0:name")[0]).toBeGreaterThan(0.9);
   });
 });
