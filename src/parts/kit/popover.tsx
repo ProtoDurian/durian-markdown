@@ -88,7 +88,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   // the slot keeps the height of the tallest card this part can show (zero jumps): each mark's data is noted as it is bound, the likeliest tallest few are drawn out of sight at the slot's width
   // (never painted: measured in the same pass and dropped) and the biggest height is the slot's minimum
   const known = useRef(new Map<string, PopData>()), planned = useRef(""), ghostBox = useRef<HTMLDivElement>(null);
-  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0), [tall, setTall] = useState(false);
+  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0), [tall, setTall] = useState(false); // tall: this card's slot would be off the screen when it opens, so it sticks to the screen's bottom
   const estimate = () => estimateOf(known.current);
   const slot = useCallback((el: HTMLElement | null) => { slotEl.current = el; setHasSlot(!!el); }, []);
   useLayoutEffect(() => {
@@ -98,15 +98,6 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     check(); setReady(true); mq.addEventListener?.("change", check);
     return () => mq.removeEventListener?.("change", check);
   }, [host]);
-  // a plot taller than most of the screen: only then does the slot stick to the screen's bottom (a short plot's slot stays under the plot, never over its legend)
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!narrow || !hasSlot || !el) { setTall(false); return; }
-    const calc = () => { if (!slotEl.current) return; setTall(slotEl.current.getBoundingClientRect().top - el.getBoundingClientRect().top + (slotH || estimateOf(known.current)) + 24 > innerHeight * 0.8); };
-    calc();
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(calc) : null; ro?.observe(el); // (a deferred chart is drawn after the first render)
-    return () => ro?.disconnect();
-  }, [narrow, hasSlot, slotH, host]);
   useLayoutEffect(() => {
     if (!narrow || !hasSlot || !slotEl.current) return;
     const w = Math.round(slotEl.current.clientWidth), all = [...known.current.values()];
@@ -191,6 +182,14 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
       <CardBody d={open.data} head={phone} body={body} closeLabel={closeLabel} hide={hide} />
     </div>
   ) : null;
+  // judged once, as a card opens in the slot: if the slot sits (even partly) below the screen it is stuck to the screen's bottom for as long as this card is open (the page never moves on a tap);
+  // a slot already on the screen stays under its plot, so it never covers the plot's legend
+  const openedId = open?.id ?? "";
+  useLayoutEffect(() => {
+    if (!slotted || !slotEl.current) { setTall(false); return; }
+    const r = slotEl.current.getBoundingClientRect();
+    setTall(r.bottom > innerHeight - 4);
+  }, [openedId, slotted]);
   const ghostNode = ghosts.length && slotEl.current ? (
     <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
       {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={g} head body={!!(g.rows?.length || g.meta || g.text)} closeLabel={closeLabel} hide={hide} /></div>)}

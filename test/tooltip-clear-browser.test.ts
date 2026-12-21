@@ -22,7 +22,7 @@ CHARTS.sunburst = "kind: sunburst\ntitle: Lines of code by team\ndata:\n  - name
 const NAMES = Object.keys(CHARTS);
 // the fences are JSON (valid YAML); the document is parsed here (the browser bundle has no Bun YAML) and travels as data
 const TRACE = "```trace title=\"POST /checkout\" unit=ms\nweb        POST /checkout        0 842\n  gateway  route /checkout       3 838\n    auth   verify.token          6  44\n    cart   cart.load            47 205\n      db   SELECT prices       126 198\n    payment charge.card        208 812\n      payment provider.call    258 804\n```\n";
-const CAL = "```chart\nkind: calendar\ntitle: Commits\nfrom: 2026-07-01\nto: 2026-10-31\ndata: [[\"2026-07-01\", 7], [\"2026-07-02\", 6], [\"2026-08-03\", 5], [\"2026-09-07\", 4]]\n```\n";
+const CAL = "```chart\nkind: calendar\ntitle: Commits\nfrom: 2026-01-01\nto: 2026-12-31\ndata: [[\"2026-01-02\", 7], [\"2026-07-02\", 6], [\"2026-08-03\", 5], [\"2026-09-07\", 4]]\n```\n";
 const FLAME = "```flame title=\"Request, traced\"\n0 120 request\n  2 14 auth.check\n  15 95 handler.order\n    16 70 db.query\n```\n";
 const MAP = "```map title=\"Lunch\"\nplace office \"Office\" 37.7897, -122.3972\nplace cafe \"Blue Cafe\" 37.7880, -122.4010 [c3]\n```\n";
 const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n") + "\n" + FLAME + "\n" + MAP + "\n" + TRACE + "\n" + CAL;
@@ -137,7 +137,8 @@ describe("a card in the readout slot of a tall plot", () => {
       await page!.touch("touchStart", [{ x: target!.x, y: target!.y }]); await page!.touch("touchEnd", []); await page!.sleep(700);
       const c = await popup();
       expect(c, "a card opened").not.toBeNull();
-      expect(c!.t >= 0 && c!.b <= target!.h, `the card is wholly on the screen ${JSON.stringify(c)} of ${target!.h}`).toBe(true);
+      const info = await q<string>(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}),h=e.closest('.ck, .trace, .dh-pop-host'),sl=h.querySelector('.dh-pop-slot'),r=(x)=>{const b=x.getBoundingClientRect();return [Math.round(b.top),Math.round(b.bottom)];};return JSON.stringify({tall:sl.getAttribute('data-tall'),est:sl.getAttribute('data-est'),host:r(h),slot:r(sl),pos:getComputedStyle(sl).position});})()`);
+      expect(c!.t >= 0 && c!.b <= target!.h, `the card is wholly on the screen ${JSON.stringify(c)} of ${target!.h} ${info}`).toBe(true);
       expect(await q<number>("window.scrollY"), "the page has not moved").toBe(target!.sy);
       expect(hits(c!, target!.r), "the card is not over the tapped mark").toBe(false);
     }, 90000);
