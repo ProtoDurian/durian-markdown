@@ -56,7 +56,7 @@ series:
   });
   test("the old-syntax candle chart keeps its rows too", () => {
     const m = built("kind: candlestick\nx: { values: [Mon, Tue] }\nseries:\n  - { name: Price, data: [[10, 12, 9, 11], [11, 13, 10, 12]] }\n").marks.find((q) => q.key.startsWith("cat:"))!;
-    expect(m.rows?.map((r) => r.label)).toContain("open");
+    expect(m.rows?.map((r) => r.label)).toContain("Open"); // the chart's own word, capitalised as the card always showed it
   });
 });
 describe("review 1, finding 8: no guide for a layer a step turned off", () => {

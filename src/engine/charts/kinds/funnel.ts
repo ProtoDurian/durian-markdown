@@ -25,17 +25,13 @@ const estimate = (s: string): number => funnelMeasure(s, "kd-st-name");
 const valueWidth = (s: string): number => funnelMeasure(s, "kd-st-val");
 const shareWidth = (s: string): number => funnelMeasure(s, "kd-st-share");
 const dropWidth = (s: string): number => funnelMeasure(s, "kd-st-drop");
-/** one rule per chart for the percents drawn in the number columns (share and drop-off): whole numbers when every one is whole at 0.1%, else every one with one decimal ("8.0%", "25.8%", "-69.0%") */
-export const decimalsOf = (stages: { ofFirst: number; ofPrev: number | null }[]): 0 | 1 =>
-  stages.some((s) => Math.round(s.ofFirst * 1000) % 10 !== 0 || (s.ofPrev !== null && Math.round(Math.abs(s.ofPrev - 1) * 1000) % 10 !== 0)) ? 1 : 0;
-export const fixedPct = (x: number, dec: 0 | 1): string => (dec ? `${(Math.round(x * 1000) / 10).toFixed(1)}%` : `${Math.round(x * 1000) / 10}%`);
 /** a stage's change from the stage before, as the number column shows it: "−74%" (a drop), "+25%" (a rise), "0%" (the same); null for the first stage.
- *  The sign is the true minus (U+2212); the LLM view and the stage card say it in words. `dec`: the chart's one decimals rule (decimalsOf). */
-export const dropText = (ofPrev: number | null, dec: 0 | 1 = 0): string | null => {
+ *  The sign is the true minus (U+2212); the LLM view and the stage card say it in words. */
+export const dropText = (ofPrev: number | null): string | null => {
   if (ofPrev === null) return null;
   if (ofPrev - 1 > MAX_RISE) return `>+${MAX_RISE * 100}%`; // a huge rise (a stage thousands of times the one before) has a short form
-  const d = fixedPct(Math.abs(ofPrev - 1), dec);
-  return Math.round(Math.abs(ofPrev - 1) * 1000) === 0 ? fixedPct(0, dec) : ofPrev < 1 ? `\u2212${d}` : `+${d}`;
+  const d = pct(Math.abs(ofPrev - 1)); // the page's percent rule: a whole value has no ".0" (100%, -69%), else one decimal (2.8%, -74.2%)
+  return Math.round(Math.abs(ofPrev - 1) * 1000) === 0 ? "0%" : ofPrev < 1 ? `\u2212${d}` : `+${d}`;
 };
 /** a rise past this (+999%) is drawn as ">+999%" */
 export const MAX_RISE = 9.99;
@@ -70,20 +66,20 @@ export function nameLines(name: string, room: number, width: (s: string) => numb
 
 /** where a stage's drop-off percent sits: beside its share (one line, a column of its own), under the share (a third line), or nowhere (the Funnel look, or no stage has one) */
 type DropAt = "beside" | "under" | "none";
-interface Plan { total: number; nameCol: number; nums: number; badge: number; barMax: number; lines: string[][]; values: string[][]; shares: string[][]; drops: (string | null)[]; dropAt: DropAt; rows: number[]; pad: number; h: number }
+interface Plan { total: number; nameCol: number; nums: number; badge: number; barMax: number; lines: string[][]; values: string[][]; shares: string[][]; drops: (string | null)[]; dropAt: DropAt; rows: number[]; h: number }
 /** A note keeps room past the largest bar for its pin and pointer. */
-const NOTE = 38, PIN_AT = 26, PIN_TOP = 6, PIN_UP = 24, PIN_NEAR = 14;
+const NOTE = 38, PIN_AT = 26, PIN_UP = 24, PIN_FIRST = 17, PIN_NEAR = 14;
 /** the room the bars keep when the drop-off percent sits beside the share; with less the percent goes under the share instead */
 const BESIDE_BARS = 120, DROP_GAP = 10;
 function plan(v: F, w: number): Plan {
-  const every = v.shown?.all ?? v.stages, est = estimate, fancy = v.style === "funnel", dec = decimalsOf([...every, ...v.stages]);
+  const every = v.shown?.all ?? v.stages, est = estimate, fancy = v.style === "funnel";
   const total = Math.max(1, Math.min(w - 8, MAX_W));
   const note = v.noted ? NOTE : 0, minName = Math.max(20, ...every.flatMap(s => graphemes(s.name).map(est)));
   const naturalValue = Math.max(0, ...every.map(s => valueWidth(fullOf(v.fmt, s.value)))) + 2;
-  const naturalShare = Math.max(0, ...every.map(s => shareWidth(fixedPct(s.ofFirst, dec)))) + 2;
+  const naturalShare = Math.max(0, ...every.map(s => shareWidth(pct(s.ofFirst)))) + 2;
   // the drop-off percent is drawn in the Bars look only (the Funnel look has its drop-off shape between the bands), but both looks keep the same columns
   // (a switch moves no number), so the Funnel look reserves the room too. Measured over what is drawn too: hiding a stage recomputes the shown stages' percents from the stage shown before.
-  const naturalDrop = Math.max(0, ...[...every, ...v.stages].map(s => { const t = dropText(s.ofPrev, dec); return t === null ? 0 : dropWidth(t); })) + 2;
+  const naturalDrop = Math.max(0, ...[...every, ...v.stages].map(s => { const t = dropText(s.ofPrev); return t === null ? 0 : dropWidth(t); })) + 2;
   const desiredName = Math.min(Math.max(0, ...every.map(s => est(s.name))) + 4, NAME_MAX, total * 0.34);
   // Reserve every fixed piece first. Names wrap before a bar's floor can eat the number column or its note gutter.
   const badge = 0; // p21e (Kirin): the Funnel look has no percent circles; its percent sits in the Bars column
@@ -104,17 +100,15 @@ function plan(v: F, w: number): Plan {
   const { nums, nameCol, barMax } = cols;
   const lines = v.stages.map((s) => nameLines(s.name, nameCol, est));
   const values = v.stages.map(s => nameLines(fullOf(v.fmt, s.value), nums, valueWidth));
-  const shares = v.stages.map(s => nameLines(fixedPct(s.ofFirst, dec), nums, shareWidth));
-  const drops = v.stages.map((s) => (fancy || dropAt === "none" ? null : dropText(s.ofPrev, dec)));
+  const shares = v.stages.map(s => nameLines(pct(s.ofFirst), nums, shareWidth));
+  const drops = v.stages.map((s) => (fancy || dropAt === "none" ? null : dropText(s.ofPrev)));
   const under = (t: string | null): number => (dropAt === "under" && t !== null ? LINE : 0); // drawn in the Bars look only
   const rows0 = lines.map((l, i) => Math.max(fancy ? BAND : 0, l.length * LINE, values[i].length * VALUE_LINE + shares[i].length * LINE + under(drops[i])) + 8);
   // the Funnel look spaces its bands evenly (one row height for all), so the drop-off between any two bands has the same height
   // measured over every stage, hidden ones too, so hiding a stage with a long name moves no band
-  const rowOf = (s: { name: string; value: number; ofFirst: number }) => Math.max(BAND, nameLines(s.name, nameCol, est).length * LINE, nameLines(fullOf(v.fmt, s.value), nums, valueWidth).length * VALUE_LINE + nameLines(fixedPct(s.ofFirst, dec), nums, shareWidth).length * LINE) + 8;
+  const rowOf = (s: { name: string; value: number; ofFirst: number }) => Math.max(BAND, nameLines(s.name, nameCol, est).length * LINE, nameLines(fullOf(v.fmt, s.value), nums, valueWidth).length * VALUE_LINE + nameLines(pct(s.ofFirst), nums, shareWidth).length * LINE) + 8;
   const rows = fancy ? rows0.map(() => Math.max(...rows0, ...every.map(rowOf))) : rows0;
-  // a note's pin in the Bars look sits above its bar end (clear of the ghost's top edge), so a chart with notes keeps a little room above its first row
-  const pad = v.noted && !fancy ? PIN_TOP : 0;
-  return { total, nameCol, nums, badge, barMax, lines, values, shares, drops, dropAt, rows, pad, h: pad + rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * GAP + 4 };
+  return { total, nameCol, nums, badge, barMax, lines, values, shares, drops, dropAt, rows, h: rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * GAP + 4 };
 }
 /** Four corners in the same order in both looks, so counts and style changes interpolate as paths: the top edge from `left` to `right`, the bottom edge back from `rightBelow` to `leftBelow`
  *  (a funnel's neck is wider or narrower below than above, on both sides). */
@@ -131,7 +125,7 @@ export const funnel: KindImpl = {
     // p21g: the Funnel look's bands are centred on one vertical axis in the middle of the bar column; the Bars look's share one left edge
     const axis = barX + P.barMax / 2, left = (i: number): number => (fancy ? axis - bw[i] / 2 : barX), rightOf = (i: number): number => left(i) + bw[i];
     const shapes: Prim[] = [], texts: Prim[] = [], marks: KMark[] = [];
-    const cy: number[] = [], ys: number[] = []; let y = rect.y + P.pad;
+    const cy: number[] = [], ys: number[] = []; let y = rect.y;
     for (const h of P.rows) { ys.push(y); cy.push(y + h / 2); y += h + GAP; }
     v.stages.forEach((s, i) => {
       const id = v.shown?.ids[i] ?? i, K = `stage:${id}`, t = all > 1 ? id / (all - 1) : 0, band = fancy ? BAND : BAR;
@@ -159,9 +153,9 @@ export const funnel: KindImpl = {
       put("share", numX, vy + vl * VALUE_LINE, P.shares[i], "kd-st-share", "start", "muted");
       // the drop-off percent: on the share's line, right-aligned to the number column's edge, or (a narrow column) a line under the share
       if (drop !== null) put("drop", P.dropAt === "beside" ? numX + P.nums : numX, vy + vl * VALUE_LINE + (below ? sl * LINE : 0), [drop], `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), P.dropAt === "beside" ? "end" : "start", "muted");
-      // a note's pin. Funnel look: just past the band, level with it. Bars look: just above the end of its filled bar, clear of the ghost (its dashed top edge, which a level pointer
+      // a note's pin. The first stage has no ghost, so its pin sits beside its bar end (a chart with notes does not grow); Funnel look: just past the band, level with it. Bars look: just above the end of its filled bar, clear of the ghost (its dashed top edge, which a level pointer
       // would run along) and of the number leader; the pointer is a short slant down to the bar's end
-      const pin = fancy ? { x: r2(right + PIN_AT), y: r2(cy[i]) } : { x: r2(right + PIN_NEAR), y: r2(cy[i] - PIN_UP) };
+      const pin = fancy ? { x: r2(right + PIN_AT), y: r2(cy[i]) } : { x: r2(right + PIN_NEAR), y: r2(cy[i] - (i ? PIN_UP : PIN_FIRST)) };
       marks.push({ key: K, kind: "stage", rect: { x: rect.x, y: r2(ys[i]), w: r2(rect.w), h: P.rows[i] + (i < n - 1 ? GAP / 2 : 4) }, title: s.name,
         meta: `${fullOf(v.fmt, s.value)} · ${pct(s.ofFirst)} of the first`,
         text: s.ofPrev === null ? undefined : s.ofPrev > 1 ? `${pct(s.ofPrev)} of the stage before; ${pct(s.ofPrev - 1)} more.` : `${pct(s.ofPrev)} of the stage before; ${pct(1 - s.ofPrev)} dropped out.`,

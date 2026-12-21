@@ -1,5 +1,6 @@
 // A 10 px arrowhead has another 10 px of straight line behind it, measured on the drawn curve.
-// The baseline stores collision pairs and ports from 455a57f, deduplicated across steps/widths. It stores no picture.
+// The baseline stores collision pairs from 455a57f and ports and attainable short ends re-pinned in pass 21g (square connectors:
+// grown outlines route afresh, near-straight ports snap; 0 new hits or crossings; the eight colours s1->q1 phone end 17 -> 16 px), deduplicated across steps/widths. It stores no picture.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { compile } from "../../../src/engine/pipeline";

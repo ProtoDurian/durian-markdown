@@ -258,7 +258,9 @@ describe("a funnel grows by exactly its legend's height at each width (compact; 
     const v = { kind: "funnel", title: "T", fmt: { format: "number" }, tone: "c1", style: "bars", stages: [{ name: "A", value: 100, ofFirst: 1, ofPrev: null }, { name: "B", value: 50, ofFirst: 0.5, ofPrev: 0.5 }] } as any;
     const { spec } = specOfView(v);
     // Two 56 px readable number rows, 12 px between them and 4 px at the foot. No call to the height function supplies this expected value.
-    for (const w of [268, 390, 1378]) expect(kindHeight(spec, w)).toBe(128);
+    for (const w of [390, 1378]) expect(kindHeight(spec, w)).toBe(128);
+    // p21g (on purpose): at 268 px the Bars look cannot fit the drop-off percent beside the share without the bars losing their room, so it takes its own 22 px line under the share in the second row (56 + 22 + 12 + 56 + 4)
+    expect(kindHeight(spec, 268)).toBe(150);
   });
   test("hiding a stage does not move the plot: stage 0 keeps its top, the height is the same", () => {
     const view = views.find((v) => v.view.kind === "funnel")!.view, { spec, values } = specOfView(view);

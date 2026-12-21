@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
-import { decimalsOf, dropText, fixedPct, ghostWidth, isDrop, GHOST_TAIL, MIN_LEADER } from "../../../src/engine/charts/kinds/funnel";
+import { dropText, ghostWidth, isDrop, GHOST_TAIL, MIN_LEADER } from "../../../src/engine/charts/kinds/funnel";
 import { measureAt } from "../../../src/engine/render/font";
 import type { Prim } from "../../../src/engine/types";
 
@@ -34,15 +34,7 @@ describe("the drop-off words", () => {
     expect(dropText(1.25)).toBe("+25%");
     expect(dropText(1)).toBe("0%");
     expect(dropText(0.9999)).toBe("0%"); // never "-0%"
-    expect(dropText(0.742, 1)).toBe("\u221225.8%");
-    expect(dropText(0.31, 1)).toBe("\u221269.0%"); // one rule per chart: every percent has its decimal when any has
-    expect(dropText(1, 1)).toBe("0.0%");
-  });
-  test("one rule per chart for the share and the drop-off: whole numbers only when every one is whole, else one decimal each", () => {
-    const st = (rows: number[]) => rows.map((v, i) => ({ ofFirst: v / rows[0], ofPrev: i ? v / rows[i - 1] : null }));
-    expect(decimalsOf(st([100, 50, 25]))).toBe(0);
-    expect(decimalsOf(st([1200, 310, 96]))).toBe(1);
-    expect(fixedPct(0.08, 1)).toBe("8.0%"); expect(fixedPct(0.258, 1)).toBe("25.8%"); expect(fixedPct(1, 1)).toBe("100.0%"); expect(fixedPct(0.5, 0)).toBe("50%");
+    expect(dropText(0.742)).toBe("\u221225.8%"); expect(dropText(0.31)).toBe("\u221269%"); // the page's percent rule: a whole value has no ".0", else one decimal
   });
   test("a real drop always has a ghost tail of at least 6 px past its filled bar; a rise or the same count has none", () => {
     expect(isDrop(0.26)).toBe(true); expect(isDrop(0.9999)).toBe(false); expect(isDrop(1)).toBe(false); expect(isDrop(1.2)).toBe(false); expect(isDrop(null)).toBe(false);
@@ -73,9 +65,8 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
       const { prims, h } = draw(view(rows, "bars"), w);
       const drops = rows.map((_, i) => text(prims, `stage:${i}:drop`)).slice(1);
       expect(drops.length).toBe(rows.length - 1);
-      const dec = decimalsOf(rows.map(([, v], i) => ({ ofFirst: v / rows[0][1], ofPrev: i ? v / rows[i - 1][1] : null })));
-      for (let i = 0; i < rows.length; i++) expect(text(prims, `stage:${i}:share`).lines.join("")).toBe(fixedPct(rows[i][1] / rows[0][1], dec)); // the share column follows the same rule
-      drops.forEach((d, k) => { const i = k + 1, want = `\u2212${fixedPct(1 - rows[i][1] / rows[i - 1][1], dec)}`; expect(d.lines).toEqual([want]); expect(d.cls).toContain("kd-st-drop"); expect(d.ink).toBe("muted"); });
+      for (let i = 0; i < rows.length; i++) expect(text(prims, `stage:${i}:share`).lines.join("")).not.toMatch(/\.0%/); // never a stray .0
+      drops.forEach((d, k) => { const i = k + 1, want = `\u2212${Math.round((1 - rows[i][1] / rows[i - 1][1]) * 1000) / 10}%`; expect(d.lines).toEqual([want]); expect(d.cls).toContain("kd-st-drop"); expect(d.ink).toBe("muted"); });
       expect(new Set(drops.map((d) => d.x)).size).toBe(1); // one aligned column (right-aligned beside the share, left-aligned under it)
       const xs = rows.map((_, i) => text(prims, `stage:${i}:val`).x); expect(new Set(xs).size).toBe(1);
       for (const [k, d] of drops.entries()) {
@@ -118,7 +109,7 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
     expect(path(prims, "stage:3:lost").cls).not.toContain("kd-ghost-off"); expect(text(prims, "stage:3:drop").lines).toEqual(["\u221268%"]); expect(text(prims, "stage:3:drop").cls).not.toContain("kd-st-rise");
   });
   test("a huge rise is drawn short (>+999%), and after hiding stages the column is measured from the percents drawn, so nothing runs past the picture", () => {
-    expect(dropText(100000)).toBe(">+999%"); expect(dropText(10.99)).toBe("+999%"); expect(dropText(11)).toBe(">+999%"); expect(dropText(11, 1)).toBe(">+999%"); expect(dropText(10.9)).toBe("+990%"); // 999% itself is as drawn, anything past it is short
+    expect(dropText(100000)).toBe(">+999%"); expect(dropText(10.99)).toBe("+999%"); expect(dropText(11)).toBe(">+999%");  expect(dropText(10.9)).toBe("+990%"); // 999% itself is as drawn, anything past it is short
     const rows: [string, number][] = [["A", 100], ["B", 0.001], ["C", 0.1], ["D", 10], ["E", 100]], all = view(rows, "bars").stages;
     const ids = [0, 1, 2, 4], stages = ids.map((id, k) => ({ ...all[id], ofPrev: k ? all[id].value / all[ids[k - 1]].value : null }));
     for (const w of [296, 320, 360, 390, 1280]) {

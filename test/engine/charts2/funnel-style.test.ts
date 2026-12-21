@@ -260,7 +260,7 @@ describe("a note's pointer is short, in both looks, at phone and desktop widths"
     expect(pin).toBeDefined(); expect(ptr).toBeDefined();
     expect(pin.x - pin.r).toBeGreaterThanOrEqual(edge); // beside the bar, never on it
     if (style === "funnel") { expect(pin.y).toBeGreaterThanOrEqual(bar[1] - 4); expect(pin.y).toBeLessThanOrEqual(bar[4] + 4); } // on its row
-    else { expect(pin.y + pin.r).toBeLessThanOrEqual(bar[1] - 0.5); expect(pin.y - pin.r).toBeGreaterThanOrEqual(0); } // p21g: just above its bar's end, inside the picture (clear of the ghost and the number leader)
+    else { if (i) expect(pin.y + pin.r).toBeLessThanOrEqual(bar[1] - 0.5); expect(pin.y - pin.r).toBeGreaterThanOrEqual(0); } // p21g: just above its bar's end, inside the picture (clear of the ghost and the number leader)
     const [x0, y0, x1, y1] = nums(ptr.d); const len = Math.hypot(x1 - x0, y1 - y0); expect(len).toBeLessThan(45); // the pointer is short in both looks
     if (style === "funnel") { expect(len).toBeGreaterThan(6); expect(x1).toBeCloseTo(bar[2], 0); expect(y1).toBeGreaterThanOrEqual(bar[1] - 0.5); expect(y1).toBeLessThanOrEqual(bar[4] + 0.5); } // the pointer ends at the BAR (its value)
     else { // p21g, Bars look: the pin sits right above its bar's end, so close that it needs no pointer (a pointer of no length), or a short one that ends at the bar

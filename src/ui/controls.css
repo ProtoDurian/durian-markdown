@@ -100,11 +100,11 @@
 .ck-seg:has(> .ck-seg-b:nth-child(3)[aria-pressed="true"]) { --seg-i: 2; }
 .ck-seg:has(> .ck-seg-b:nth-child(4)[aria-pressed="true"]) { --seg-i: 3; }
 .pc-seg > .pc-seg-b[aria-pressed], .ck-seg > .ck-seg-b[aria-pressed] {
-  min-height: 28px; min-width: 64px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: 500 var(--ctl-fs) var(--font-sans); cursor: pointer; transition: color .18s ease;
+  min-height: 32px; min-width: 64px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: 500 var(--ctl-fs) var(--font-sans); cursor: pointer; transition: color .18s ease;
 }
 .pc-seg > .pc-seg-b[aria-pressed="true"], .ck-seg > .ck-seg-b[aria-pressed="true"] { background: transparent; color: var(--on-acc); font-weight: 700; }
 @media (hover: hover) { .pc-seg > .pc-seg-b[aria-pressed="false"]:hover, .ck-seg > .ck-seg-b[aria-pressed="false"]:hover { color: var(--ink); } }
-@media (pointer: coarse) { .pc-seg > .pc-seg-b[aria-pressed], .ck-seg > .ck-seg-b[aria-pressed] { min-height: 36px; } }
+@media (pointer: coarse) { .pc-seg > .pc-seg-b[aria-pressed], .ck-seg > .ck-seg-b[aria-pressed] { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) {
   .pc-seg::before, .ck-seg::before, .pc-seg-b, .ck-seg-b, .cc-toggle input, .pc-check input, .cc-toggle input::after, .pc-check input::after, .cc-slider input[type="range"]::-webkit-slider-thumb, .pc-range::-webkit-slider-thumb, .ctl-range::-webkit-slider-thumb { transition: none; }
 }
