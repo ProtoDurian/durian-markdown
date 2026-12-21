@@ -11,5 +11,12 @@
 /* a hit area of at least 24 px, whatever the line's height (40 px for a finger) */
 .spark::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: max(24px, 100%); transform: translateY(-50%); }
 @media (pointer: coarse) { .spark::before { height: max(40px, 100%); } }
-.spark:hover::after, .spark:focus::after { content: attr(data-vals); position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; max-width: min(var(--spark-card-w), 70vw); width: max-content; padding: var(--tip-pad-s); border-radius: var(--tip-radius-s); background: var(--tip-bg); color: var(--tip-ink); border: 1px solid var(--tip-border); box-shadow: var(--tip-shadow); animation: dh-tip-in var(--tip-dur) var(--ease, ease-out) both; font: 500 var(--tip-fs)/var(--tip-lh) var(--font-sans); font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
-.spark[data-side="right"]:hover::after, .spark[data-side="right"]:focus::after { left: auto; right: 0; }
+/* the card (the kit's card look: kit.css): the last, lowest and highest value as rows, and every value under them */
+.spark-card { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; flex-direction: column; width: max-content; max-width: min(var(--spark-card-w), 70vw); padding: var(--tip-pad); border-radius: var(--tip-radius); background: var(--tip-bg); color: var(--tip-ink); border: 1px solid var(--tip-border); box-shadow: var(--tip-shadow); animation: dh-tip-in var(--tip-dur) var(--ease, ease-out) both; font: 400 var(--tip-fs)/var(--tip-lh) var(--font-sans); font-variant-numeric: tabular-nums; white-space: normal; text-align: left; }
+.spark:hover .spark-card, .spark:focus .spark-card { display: flex; }
+.spark[data-side="right"] .spark-card { left: auto; right: 0; }
+.spark-card .dh-pop-title { display: block; }
+.spark-card .dh-pop-rows { display: grid; }
+.spark-card .dh-pop-row { display: grid; }
+/* on a phone the card is the smallest it can be (three rows, no list of values): it covers as little of the text round the line as it can */
+@media (max-width: 560px) { .spark-card { max-width: min(160px, 60vw); } .spark-card .dh-pop-hint { display: none; } }

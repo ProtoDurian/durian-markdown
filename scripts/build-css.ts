@@ -96,7 +96,9 @@ export function buildCss(): string {
   // 0.8.1: the declarations the stage's shapes repeat, one class each (src/engine/render/atoms.ts), after the engine's own sheet
   parts.push(`/* ---- engine/render/atoms.ts (scoped) ---- */\n${transform(atomsCss(), false)}`);
   const own = readFileSync(join(PKG, "src/styles/dh.css"), "utf8");
-  return `/* durian-markdown styles: every rule is scoped under .dh-doc. Theme tokens: THEME.md. */\n${parts.join("\n\n")}\n\n/* ---- dh.css (the package's own rules) ---- */\n${own}`;
+  // p21g TYPE: the data type layer, last, so no part's own sheet out-ranks it (src/styles/data-type.css)
+  const dataType = transform(readFileSync(join(PKG, "src/styles/data-type.css"), "utf8"), false);
+  return `/* durian-markdown styles: every rule is scoped under .dh-doc. Theme tokens: THEME.md. */\n${parts.join("\n\n")}\n\n/* ---- dh.css (the package's own rules) ---- */\n${own}\n\n/* ---- styles/data-type.css (the data type layer, scoped) ---- */\n${dataType}`;
 }
 if (import.meta.main) {
   mkdirSync(join(PKG, "dist"), { recursive: true });

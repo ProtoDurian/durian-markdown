@@ -12,15 +12,15 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 - **Map a host theme:** set the tokens on `.dh-doc` in the host's CSS, after `styles.css`:
   `.dh-doc { --acc: var(--host-accent); --surface: var(--host-card); }` and the same under the host's dark selector.
 - **Fonts:** the package loads no font. `--font-sans`, `--font-mono` and `--font-display` name the host's fonts (the default lists
-  fall back to the system fonts). The composed stage measures its words with Poppins metrics: map `--font-sans` (or `--stg-font`) to Poppins, or a font of the same widths, else lines can run past their boxes. The package ships no font; its example self-hosts Poppins, IBM Plex Mono and the KaTeX maths faces (SIL OFL 1.1). Maths reads `--math-font` (default `KaTeX_Main` first): a host declares KaTeX_Main regular, italic, bold and bold-italic with local WOFF2 URLs, or maps that token to its own maths face. The example's OFL notices stay beside its font files; the package's stylesheet contains no font URLs.
+  fall back to the system fonts). The composed stage measures its words with Poppins metrics: map `--font-sans` (or `--stg-font`) to Poppins, or a font of the same widths, else lines can run past their boxes. **Data text** (charts, their cards, keys and notes, tables, compare, calculators, the data viewer) is set in `--font-data` (the example: DMD Data = Inter, a variable latin file with tabular figures) on the data scale `--fs-d1` to `--fs-d4` (12, 13, 14, 16 px) at weights 400, 500 and 600: a host maps `--font-data` to its own face (charts measure their words with the table in src/core/data-face.ts, made by `bun scripts/gen-data-widths.ts` from that face: give a face of Inter's widths, or regenerate the table), and headings and page prose keep `--font-sans` and `--font-display`. The package ships no font; its example self-hosts Poppins, Inter, IBM Plex Mono and the KaTeX maths faces (SIL OFL 1.1). Maths reads `--math-font` (default `KaTeX_Main` first): a host declares KaTeX_Main regular, italic, bold and bold-italic with local WOFF2 URLs, or maps that token to its own maths face. The example's OFL notices stay beside its font files; the package's stylesheet contains no font URLs.
 - The 3D stage and the charts read the tokens from their own element when they draw and again when `data-theme` changes on
   `<html>`; after changing tokens any other way, toggle `data-theme` or re-mount.
 
-## Colours (382 tokens)
+## Colours (403 tokens)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
-| `--acc` | primary accent: links, focus, "the answer"; read by button.dh-chip:focus-visible, .ctl-range, .btn:hover:not(:disabled) | `#5964EA` | `#8D94FF` |
+| `--acc` | primary accent: links, focus, "the answer"; read by button.dh-chip:focus-visible, .btn:hover:not(:disabled), .btn-go | `#5964EA` | `#8D94FF` |
 | `--acc-2` | accents; read by .coderef | `#7F87FF` | `#6C74FF` |
 | `--acc-ink` | accent as text (>= 7:1 on surface); read by .btn:hover:not(:disabled), .btn-choice, .seg button[aria-pressed="true"] | `#2E36C5` | `#B9BEFF` |
 | `--acc-soft` | accents; read by .btn-choice, .seg button[aria-pressed="true"], .tone-acc .scn-shape | `#DEE0FF` | `#272D5C` |
@@ -102,34 +102,50 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--c0-soft` | family 0: its pale fill; read by .cc-0, :root | `var(--c0-fill)` | `var(--c0-fill)` |
 | `--c1` | family colour 1: borders, lines and dots of family 1 (animation, tier list, alignment grid, chart); read by .tone-c1, .tl, .cc-1 | `#076FF3` | `#8A92FF` |
 | `--c1-ink` | family 1: its words on small tags; read by .tone-c1, .tl, .cc-1 | `#2064C8` | `#B6BFFE` |
+| `--c1-mark` | status; read by stage (code) | `var(--c1)` | `var(--c1)` |
+| `--c1-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
 | `--c1-plane` | motion; read by .cc-1 | `#D6EBFF` | `#29295E` |
 | `--c1-soft` | family 1: its pale fill; read by .tone-c1, .tl, .cc-1 | `#D6EBFF` | `#29295E` |
 | `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .kd-t-c2 | `#08868C` | `#9DFAF1` |
 | `--c2-ink` | family 2: its words on small tags; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#007379` | `#19E1D5` |
+| `--c2-mark` | status; read by stage (code) | `#00A3AD` | `var(--c2)` |
+| `--c2-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c2-plane` | motion; read by .cc-2 | `#B3FFFF` | `#12534A` |
 | `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, stage (code) | `#B3FFFF` | `#12534A` |
 | `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .kd-t-c3 | `#AD690A` | `#E5B104` |
 | `--c3-ink` | family 3: its words on small tags; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#965300` | `#EBBE4A` |
+| `--c3-mark` | status; read by stage (code) | `#D17A00` | `var(--c3)` |
+| `--c3-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c3-plane` | motion; read by .cc-3 | `#FFE0B4` | `#644402` |
 | `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, stage (code) | `#FFE0B4` | `#644402` |
 | `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .kd-t-c4 | `#CA1FCB` | `#E7A5FE` |
 | `--c4-ink` | family 4: its words on small tags; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#933593` | `#E8A8FE` |
+| `--c4-mark` | status; read by stage (code) | `var(--c4)` | `var(--c4)` |
+| `--c4-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
 | `--c4-plane` | motion; read by .cc-4 | `#F7CBF5` | `#553F75` |
 | `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, stage (code) | `#F7CBF5` | `#553F75` |
 | `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .kd-t-c5 | `#AC0105` | `#FA6E21` |
 | `--c5-ink` | family 5: its words on small tags; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#AC2820` | `#FEAE8C` |
+| `--c5-mark` | status; read by stage (code) | `var(--c5)` | `var(--c5)` |
+| `--c5-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
 | `--c5-plane` | motion; read by .cc-5 | `#FFCAC2` | `#3E1600` |
 | `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, stage (code) | `#FFCAC2` | `#3E1600` |
 | `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .kd-t-c6 | `#005182` | `#25A6BE` |
 | `--c6-ink` | family 6: its words on small tags; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#1C6294` | `#20DBFB` |
+| `--c6-mark` | status; read by stage (code) | `var(--c6)` | `var(--c6)` |
+| `--c6-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
 | `--c6-plane` | motion; read by .cc-6 | `#ABE1FF` | `#012930` |
 | `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, stage (code) | `#ABE1FF` | `#012930` |
 | `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .kd-t-c7 | `#DE3270` | `#FA61AC` |
 | `--c7-ink` | family 7: its words on small tags; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#B6335F` | `#FEA5CB` |
+| `--c7-mark` | status; read by stage (code) | `var(--c7)` | `var(--c7)` |
+| `--c7-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c7-plane` | motion; read by .cc-7 | `#FFE0E6` | `#4D3339` |
 | `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, stage (code) | `#FFE0E6` | `#4D3339` |
 | `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .kd-t-c8 | `#0C5D2C` | `#AAEB6E` |
 | `--c8-ink` | family 8: its words on small tags; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#2B7441` | `#A2D774` |
+| `--c8-mark` | status; read by stage (code) | `var(--c8)` | `var(--c8)` |
+| `--c8-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
 | `--c8-plane` | motion; read by .cc-8 | `#C3F7CE` | `#283C00` |
 | `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, stage (code) | `#C3F7CE` | `#283C00` |
 | `--ch-5` | code colours (Code Hike theme github-from-css): function; read by .t-pr.t-root, .t-q | `#FF8DBA` | `#FF8DBA` |
@@ -149,6 +165,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--colmin` | read by .al-grid, .al-arrows .al-grid, align (code) | `-` | `-` |
 | `--cols-gap` | space between columns side by side; read by .cols, containers (code) | `var(--s-6)` | `var(--s-6)` |
 | `--cols-stack-gap` | space between columns stacked on a phone; read by .cols, containers (code) | `var(--s-5)` | `var(--s-5)` |
+| `--ctl-fs` | read by .cc-val, .cc select, .btn.btn-quiet | `-` | `-` |
 | `--dg-edge-w` | read by .scn-conn .scn-end, [data-dh-part="state"] .scn-conn path | `-` | `-` |
 | `--dg-node-bg` | read by .scn .scn-rec | `-` | `-` |
 | `--dg-node-border` | read by .scn-rec-edge, .scn-rec-rule | `-` | `-` |
@@ -158,12 +175,13 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--err-ink` | small error words: the ink of the bad tone (the mark colour is 3.6 to 4.4:1 on the light surfaces); dark keeps the mark colour; read by .b-conflict | `var(--bad-ink)` | `var(--bad)` |
 | `--es` | read by .xy-sb-bar | `-` | `-` |
 | `--faint` | meta text, only at weight >= 400 (>= 4.5:1); read by .al-ax-x::before, .al-ax-x::after, .al-ax-y | `#56627C` | `#98A3BC` |
-| `--focus-offset` | read by .chart-mark:focus-visible, .pc-seg-b:focus-visible, .ann:focus-visible | `-` | `-` |
-| `--focus-ring` | read by .chart-mark:focus-visible, .pc-seg-b:focus-visible, .ann:focus-visible | `-` | `-` |
+| `--focus-offset` | read by .chart-mark:focus-visible, .pc-seg-b:focus-visible, .cc-toggle input[type="checkbox"]:focus- | `-` | `-` |
+| `--focus-ring` | read by .chart-mark:focus-visible, .pc-seg-b:focus-visible, .cc-toggle input[type="checkbox"]:focus- | `-` | `-` |
 | `--good` | status; read by .tone-good, .ch-add, .tone-good .scn-shape | `#1A9951` | `#34C76E` |
 | `--good-ink` | status; read by .tone-good, .b-new, .chg | `#075829` | `#7BE3A4` |
 | `--good-soft` | status; read by .tone-good, .b-new, .fx-row.is-new | `#DCF1E3` | `#11301F` |
 | `--grid` | terminal / code; read by .xy-grid, .xy-axis, .xy-heat.xy-empty | `#E3E7F0` | `#1D2439` |
+| `--guide-x` | read by .chart-mark-guide::after | `-` | `-` |
 | `--heat-hi` | dark: same family, stepped for a navy page; read by .xy-h0, .xy-hp0, .xy-h1 | `#5964EA` | `#8D94FF` |
 | `--heat-lo` | dark: same family, stepped for a navy page; read by .xy-num.xy-on-hi, .xy-num.xy-on-top, .xy-h0 | `#EEF0FA` | `#1A2040` |
 | `--heat-mid` | dark: same family, stepped for a navy page; read by .xy-hp0, .xy-hn0, .xy-hp1 | `#F7F8FC` | `#1B2238` |
@@ -199,7 +217,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--kd-value-ink` | status; read by .kd-tv | `var(--ink)` | `var(--muted)` |
 | `--kd-violin-fill` | read by .kd-violin | `-` | `-` |
 | `--line` | hairline borders; read by .tl, .tl-row, .al-cell | `#D0D6E3` | `#232B44` |
-| `--line-2` | stronger borders, axes; read by .btn, .seg, .cc select | `#B6BFD3` | `#36415F` |
+| `--line-2` | stronger borders, axes; read by .btn, .seg, .scn-stage | `#B6BFD3` | `#36415F` |
 | `--lk-hairline-2` | read by .xy-sb-ref | `-` | `-` |
 | `--mark-bg` | highlight marker; read by .st-state tr.is-changed td | `#FFF0A8` | `#5B4A00` |
 | `--mark-ink` | text techniques; read by .st-state tr.is-changed td | `#00081C` | `#FFF6CC` |
@@ -217,8 +235,6 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--pc-result-border` | dark: same family, stepped for a navy page; read by .pc-result | `var(--acc)` | `var(--acc)` |
 | `--pc-result-fs` | dark: same family, stepped for a navy page; read by .pc-result-value | `var(--fs-xl)` | `var(--fs-xl)` |
 | `--pc-result-ink` | dark: same family, stepped for a navy page; read by .pc-result-value | `var(--acc-ink)` | `var(--acc-ink)` |
-| `--pc-seg-on` | dark: same family, stepped for a navy page; read by .pc-seg-b[aria-pressed="true"] | `var(--acc)` | `var(--acc)` |
-| `--pc-seg-on-ink` | dark: same family, stepped for a navy page; read by .pc-seg-b[aria-pressed="true"] | `var(--on-acc)` | `var(--on-acc)` |
 | `--pc-tone` | read by .pc-verdict, .pc-tile, .pc-tile-2 | `-` | `-` |
 | `--ref-card-pad` | read by .dh-xref-card | `-` | `-` |
 | `--ref-card-radius` | read by .dh-xref-card | `-` | `-` |
@@ -245,6 +261,8 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--scn-muted-edge` | dark: same family, stepped for a navy page; read by .tone-muted .scn-shape | `#5B616C` | `#98A3C2` |
 | `--scn-paper` | read by .scn-conn .scn-end.is-paper, .scn-end-t, .scn3-wire.is-end | `-` | `-` |
 | `--scn-warn-edge` | dark: same family, stepped for a navy page; read by .tone-warn .scn-shape | `#A04600` | `#FF8F3A` |
+| `--seg-i` | read by .pc-seg::before | `-` | `-` |
+| `--seg-n` | read by .pc-seg::before | `-` | `-` |
 | `--series-1` | chart series 1; read by .chart .bar.s1, .chart .line.s1, .legend .sw.s1 | `#076FF3` | `#6C74FF` |
 | `--series-2` | chart series 2; read by .chart .bar.s2, .chart .line.s2, .legend .sw.s2 | `#DE3270` | `#F0307E` |
 | `--state-bg` | read by [data-dh-part="state"] .k-box .scn-shape | `-` | `-` |
@@ -331,10 +349,13 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--term-line` | terminal / code; read by .code-block, .cw, .ide | `#232B44` | `#232B44` |
 | `--tip-bg` | read by .chart-tip | `-` | `-` |
 | `--tip-border` | read by .chart-tip | `-` | `-` |
+| `--tip-fs` | read by .chart-tip | `-` | `-` |
 | `--tip-ink` | read by .chart-tip | `-` | `-` |
+| `--tip-lh` | read by .chart-tip | `-` | `-` |
 | `--tip-pad-s` | read by .chart-tip | `-` | `-` |
 | `--tip-radius-s` | read by .chart-tip | `-` | `-` |
 | `--tip-shadow` | read by .chart-tip | `-` | `-` |
+| `--trk` | read by .cc-slider input[type="range"]::-webkit-, .cc-slider input[type="range"]::-moz-ran | `-` | `-` |
 | `--untested-ink` | status; read by .mk-untested | `#3A4560` | `#C5CDDD` |
 | `--untested-soft` | status; read by .mk-untested | `#E3E7F0` | `#1D2439` |
 | `--warn` | status; read by .tone-warn, .tone-warn .scn-shape, .hl-warn .scn-ring | `#D26707` | `#FF8F3A` |
@@ -403,7 +424,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--wh1184` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 | `--wh1200` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 
-## Shape, type, space and motion (33 tokens)
+## Shape, type, space and motion (39 tokens)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
@@ -411,19 +432,25 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--dur` | motion; read by .st-panel.is-active.is-fresh | `320ms` | `320ms` |
 | `--dur-fast` | motion; read by .st-dot::after, .card | `160ms` | `160ms` |
 | `--ease` | motion; read by .fx-row.is-new, .scn-chip-t, .st-panel.is-active.is-fresh | `cubic-bezier(.2, .75, .25, 1)` | `cubic-bezier(.2, .75, .25, 1)` |
-| `--font-display` | type; read by h1.title, h2, .part-name | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` |
+| `--font-data` | numbers and data text: charts, cards, tables, compare, calculators (the @font-face above); read by .chart-svg, .kd-st-name, .kd-st-val | `"DMD Data", system-ui, -apple-system, "Segoe UI", sans-serif` | `"DMD Data", system-ui, -apple-system, "Segoe UI", sans-serif` |
+| `--font-display` | type; read by :root, h1.title, h2 | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` |
 | `--font-mono` | type; read by .scn .scn-code, .scn-say-t.is-code, .ctl-count | `"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace` | `"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace` |
 | `--font-sans` | type; read by .dh-chip, .al-more, .al-cell-label | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` | `"Poppins", system-ui, -apple-system, "Segoe UI", sans-serif` |
 | `--fs-2xl` | h2 band title; read by h2 | `clamp(1.75rem, 5.4vw, 2.75rem)` | `clamp(1.75rem, 5.4vw, 2.75rem)` |
 | `--fs-3xl` | h1 page title; read by h1.title | `clamp(2.25rem, 8vw, 4.25rem)` | `clamp(2.25rem, 8vw, 4.25rem)` |
+| `--fs-d1` | 12px: ticks, keys, chips, notes; read by .ca-num | `.75rem` | `.75rem` |
+| `--fs-d2` | 13px: body of a card, percents, table cells; read by .kd-st-share, .kd-st-drop | `.8125rem` | `.8125rem` |
+| `--fs-d3` | 14px: labels, names, table heads; read by .kd-st-name | `.875rem` | `.875rem` |
+| `--fs-d4` | 16px: values, big numbers; read by .kd-st-val | `1rem` | `1rem` |
 | `--fs-l` | 20px: lead; read by .lead, .part-name, .card-t | `1.25rem` | `1.25rem` |
-| `--fs-m` | 17px: body; read by .tl-label, .kd-st-val, body | `1.0625rem` | `1.0625rem` |
+| `--fs-m` | 17px: body; read by .tl-label, body, .tab-panel::before | `1.0625rem` | `1.0625rem` |
 | `--fs-s` | 15px: captions, chips; read by .tl-title, .tl-label, .part-intro | `.9375rem` | `.9375rem` |
 | `--fs-xl` | h3; read by .three-h, :root, h3 | `clamp(1.375rem, 3.6vw, 1.75rem)` | `clamp(1.375rem, 3.6vw, 1.75rem)` |
 | `--fs-xs` | 13px: meta, kicker; read by .dh-chip, .dh-note, .al-col | `.8125rem` | `.8125rem` |
 | `--gutter` | page side gutter (16px on phones); read by .site-head, .page, .site-foot | `clamp(16px, 4.5vw, 48px)` | `clamp(16px, 4.5vw, 48px)` |
 | `--lh-body` | type; read by body, .dh-doc | `1.62` | `1.62` |
 | `--lh-head` | type; read by h1.title | `1.06` | `1.06` |
+| `--ls-data` | a little tight on numbers at 16-20 px; read by .kd-st-val | `-.011em` | `-.011em` |
 | `--ls-head` | type; read by h1.title | `-.03em` | `-.03em` |
 | `--ls-kicker` | type; read by .kicker | `.18em` | `.18em` |
 | `--r-l` | shape; read by .cw, .ide, .fx | `20px` | `20px` |
@@ -441,7 +468,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--w-head` | type; read by h1.title | `600` | `600` |
 | `--w-strong` | bold = the ONE key point; read by .scn .scn-cap strong, .scn-ttl, .dh-xref-card .dh-xref-label | `600` | `600` |
 
-## Other tokens (11)
+## Other tokens (10)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
@@ -452,13 +479,12 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--kd-kh` | status; read by .kd-tile.kd-head | `1.5` | `1` |
 | `--kd-kr` | status; read by .kd-arc.kd-r1, .kd-arc.kd-r2, .kd-arc.kd-r3 | `1.4` | `1` |
 | `--page-w` | animation, format version 4: one stage, a camera, entities drawn with page tokens only; read by .scn, .dh-doc > .table-wrap, anim (code) | `the page's width without a scrollbar (100vw would count the scrollbar)` | `the page's width without a scrollbar (100vw would count the scrollbar)` |
-| `--pc-input-h` | dark: same family, stepped for a navy page; read by .pc-num, .pc-select, .pc-check | `40px` | `40px` |
+| `--pc-input-h` | dark: same family, stepped for a navy page; read by .pc-num, .pc-check, .pc-select | `40px` | `40px` |
 | `--pc-key-h` | dark: same family, stepped for a navy page; read by button.pc-key-b | `32px` | `32px` |
-| `--pc-seg-h` | dark: same family, stepped for a navy page; read by .pc-seg-b | `36px` | `36px` |
 | `--pc-tile` | dark: same family, stepped for a navy page; read by .pc-tile, .pc-tiles[data-per-row] | `14px` | `14px` |
 
 
-Tokens read with no default in the package (a host may set them): `--ar240`, `--ar256`, `--ar272`, `--ar288`, `--ar304`, `--ar320`, `--ar336`, `--ar352`, `--ar368`, `--ar384`, `--ar400`, `--ar416`, `--ar432`, `--ar448`, `--ar464`, `--ar480`, `--ar496`, `--ar512`, `--ar528`, `--ar544`, `--ar560`, `--ar576`, `--ar592`, `--ar608`, `--ar624`, `--ar640`, `--ar656`, `--ar672`, `--ar688`, `--ar704`, `--ar720`, `--ar736`, `--ar752`, `--ar768`, `--ar784`, `--ar800`, `--ar816`, `--ar832`, `--ar848`, `--ar864`, `--ar880`, `--ar896`, `--ar912`, `--ar928`, `--ar944`, `--ar960`, `--ar976`, `--ar992`, `--ar1008`, `--ar1024`, `--ar1040`, `--ar1056`, `--ar1072`, `--ar1088`, `--ar1104`, `--ar1120`, `--ar1136`, `--ar1152`, `--ar1168`, `--ar1184`, `--ar1200`, `--bleed-l`, `--chart-ann-ink`, `--chart-ann-line`, `--chart-ann-pin`, `--class-head-bg`, `--class-member`, `--class-static`, `--code-bg`, `--colmin`, `--dg-edge-w`, `--dg-node-bg`, `--dg-node-border`, `--dh-table-max`, `--er-head-bg`, `--er-key-ink`, `--es`, `--focus-offset`, `--focus-ring`, `--ix-frame-border`, `--ix-frame-radius`, `--ix-off-chip`, `--ix-off-ink`, `--kd-bar-mix`, `--kd-box-fill`, `--kd-empty`, `--kd-heat-lo`, `--kd-mark`, `--kd-shape`, `--kd-tone`, `--kd-violin-fill`, `--lk-hairline-2`, `--nx`, `--ny`, `--pc-fig-ml`, `--pc-fig-w`, `--pc-per-row`, `--pc-tone`, `--ref-card-pad`, `--ref-card-radius`, `--ref-chip-bg`, `--ref-chip-border`, `--ref-chip-ink`, `--ref-failed-bg`, `--ref-failed-border`, `--ref-failed-ink`, `--ref-pending-bg`, `--ref-pending-border`, `--ref-pending-ink`, `--ref-radius`, `--ref-refused-bg`, `--ref-refused-border`, `--ref-refused-ink`, `--ref-type-ink`, `--scn-paper`, `--state-bg`, `--state-border`, `--state-current`, `--state-dot`, `--state-event`, `--stg-ar`, `--stg-bg`, `--stg-boxmin`, `--stg-btn-bg`, `--stg-btn-edge`, `--stg-corner-w`, `--stg-cross-fade`, `--stg-cross-w`, `--stg-dash`, `--stg-dim`, `--stg-edge`, `--stg-f0-d`, `--stg-f0-l`, `--stg-f1-d`, `--stg-f1-l`, `--stg-f2-d`, `--stg-f2-l`, `--stg-f3-d`, `--stg-f3-l`, `--stg-f4-d`, `--stg-f4-l`, `--stg-f5-d`, `--stg-f5-l`, `--stg-f6-d`, `--stg-f6-l`, `--stg-f7-d`, `--stg-f7-l`, `--stg-f8-d`, `--stg-f8-l`, `--stg-fade`, `--stg-flow`, `--stg-font`, `--stg-fs-big`, `--stg-fs-body`, `--stg-fs-chip`, `--stg-fs-lane`, `--stg-fs-mono`, `--stg-fs-small-b`, `--stg-fs-sub`, `--stg-fs-title`, `--stg-gap`, `--stg-halo`, `--stg-hint`, `--stg-hot-w`, `--stg-line-hot-w`, `--stg-line-w`, `--stg-max`, `--stg-need`, `--stg-note-w`, `--stg-off-line`, `--stg-phone-body`, `--stg-phone-chip`, `--stg-phone-sub`, `--stg-phone-title`, `--stg-radius`, `--stg-step-on`, `--stg-step-on-bg`, `--stg-struck-fade`, `--stg-struck-line`, `--stg-struck-w`, `--stg-thick`, `--stg-title-weight`, `--stg-z`, `--svg-max-h`, `--swipe-w`, `--tap-down`, `--tap-up`, `--tip-bg`, `--tip-border`, `--tip-ink`, `--tip-pad-s`, `--tip-radius-s`, `--tip-shadow`, `--wh`, `--wh240`, `--wh256`, `--wh272`, `--wh288`, `--wh304`, `--wh320`, `--wh336`, `--wh352`, `--wh368`, `--wh384`, `--wh400`, `--wh416`, `--wh432`, `--wh448`, `--wh464`, `--wh480`, `--wh496`, `--wh512`, `--wh528`, `--wh544`, `--wh560`, `--wh576`, `--wh592`, `--wh608`, `--wh624`, `--wh640`, `--wh656`, `--wh672`, `--wh688`, `--wh704`, `--wh720`, `--wh736`, `--wh752`, `--wh768`, `--wh784`, `--wh800`, `--wh816`, `--wh832`, `--wh848`, `--wh864`, `--wh880`, `--wh896`, `--wh912`, `--wh928`, `--wh944`, `--wh960`, `--wh976`, `--wh992`, `--wh1008`, `--wh1024`, `--wh1040`, `--wh1056`, `--wh1072`, `--wh1088`, `--wh1104`, `--wh1120`, `--wh1136`, `--wh1152`, `--wh1168`, `--wh1184`, `--wh1200`.
+Tokens read with no default in the package (a host may set them): `--ar240`, `--ar256`, `--ar272`, `--ar288`, `--ar304`, `--ar320`, `--ar336`, `--ar352`, `--ar368`, `--ar384`, `--ar400`, `--ar416`, `--ar432`, `--ar448`, `--ar464`, `--ar480`, `--ar496`, `--ar512`, `--ar528`, `--ar544`, `--ar560`, `--ar576`, `--ar592`, `--ar608`, `--ar624`, `--ar640`, `--ar656`, `--ar672`, `--ar688`, `--ar704`, `--ar720`, `--ar736`, `--ar752`, `--ar768`, `--ar784`, `--ar800`, `--ar816`, `--ar832`, `--ar848`, `--ar864`, `--ar880`, `--ar896`, `--ar912`, `--ar928`, `--ar944`, `--ar960`, `--ar976`, `--ar992`, `--ar1008`, `--ar1024`, `--ar1040`, `--ar1056`, `--ar1072`, `--ar1088`, `--ar1104`, `--ar1120`, `--ar1136`, `--ar1152`, `--ar1168`, `--ar1184`, `--ar1200`, `--bleed-l`, `--chart-ann-ink`, `--chart-ann-line`, `--chart-ann-pin`, `--class-head-bg`, `--class-member`, `--class-static`, `--code-bg`, `--colmin`, `--ctl-fs`, `--dg-edge-w`, `--dg-node-bg`, `--dg-node-border`, `--dh-table-max`, `--er-head-bg`, `--er-key-ink`, `--es`, `--focus-offset`, `--focus-ring`, `--guide-x`, `--ix-frame-border`, `--ix-frame-radius`, `--ix-off-chip`, `--ix-off-ink`, `--kd-bar-mix`, `--kd-box-fill`, `--kd-empty`, `--kd-heat-lo`, `--kd-mark`, `--kd-shape`, `--kd-tone`, `--kd-violin-fill`, `--lk-hairline-2`, `--nx`, `--ny`, `--pc-fig-ml`, `--pc-fig-w`, `--pc-per-row`, `--pc-tone`, `--ref-card-pad`, `--ref-card-radius`, `--ref-chip-bg`, `--ref-chip-border`, `--ref-chip-ink`, `--ref-failed-bg`, `--ref-failed-border`, `--ref-failed-ink`, `--ref-pending-bg`, `--ref-pending-border`, `--ref-pending-ink`, `--ref-radius`, `--ref-refused-bg`, `--ref-refused-border`, `--ref-refused-ink`, `--ref-type-ink`, `--scn-paper`, `--seg-i`, `--seg-n`, `--state-bg`, `--state-border`, `--state-current`, `--state-dot`, `--state-event`, `--stg-ar`, `--stg-bg`, `--stg-boxmin`, `--stg-btn-bg`, `--stg-btn-edge`, `--stg-corner-w`, `--stg-cross-fade`, `--stg-cross-w`, `--stg-dash`, `--stg-dim`, `--stg-edge`, `--stg-f0-d`, `--stg-f0-l`, `--stg-f1-d`, `--stg-f1-l`, `--stg-f2-d`, `--stg-f2-l`, `--stg-f3-d`, `--stg-f3-l`, `--stg-f4-d`, `--stg-f4-l`, `--stg-f5-d`, `--stg-f5-l`, `--stg-f6-d`, `--stg-f6-l`, `--stg-f7-d`, `--stg-f7-l`, `--stg-f8-d`, `--stg-f8-l`, `--stg-fade`, `--stg-flow`, `--stg-font`, `--stg-fs-big`, `--stg-fs-body`, `--stg-fs-chip`, `--stg-fs-lane`, `--stg-fs-mono`, `--stg-fs-small-b`, `--stg-fs-sub`, `--stg-fs-title`, `--stg-gap`, `--stg-halo`, `--stg-hint`, `--stg-hot-w`, `--stg-line-hot-w`, `--stg-line-w`, `--stg-max`, `--stg-need`, `--stg-note-w`, `--stg-off-line`, `--stg-phone-body`, `--stg-phone-chip`, `--stg-phone-sub`, `--stg-phone-title`, `--stg-radius`, `--stg-step-on`, `--stg-step-on-bg`, `--stg-struck-fade`, `--stg-struck-line`, `--stg-struck-w`, `--stg-thick`, `--stg-title-weight`, `--stg-z`, `--svg-max-h`, `--swipe-w`, `--tap-down`, `--tap-up`, `--tip-bg`, `--tip-border`, `--tip-fs`, `--tip-ink`, `--tip-lh`, `--tip-pad-s`, `--tip-radius-s`, `--tip-shadow`, `--trk`, `--wh`, `--wh240`, `--wh256`, `--wh272`, `--wh288`, `--wh304`, `--wh320`, `--wh336`, `--wh352`, `--wh368`, `--wh384`, `--wh400`, `--wh416`, `--wh432`, `--wh448`, `--wh464`, `--wh480`, `--wh496`, `--wh512`, `--wh528`, `--wh544`, `--wh560`, `--wh576`, `--wh592`, `--wh608`, `--wh624`, `--wh640`, `--wh656`, `--wh672`, `--wh688`, `--wh704`, `--wh720`, `--wh736`, `--wh752`, `--wh768`, `--wh784`, `--wh800`, `--wh816`, `--wh832`, `--wh848`, `--wh864`, `--wh880`, `--wh896`, `--wh912`, `--wh928`, `--wh944`, `--wh960`, `--wh976`, `--wh992`, `--wh1008`, `--wh1024`, `--wh1040`, `--wh1056`, `--wh1072`, `--wh1088`, `--wh1104`, `--wh1120`, `--wh1136`, `--wh1152`, `--wh1168`, `--wh1184`, `--wh1200`.
 
 Not theme tokens: `--ar`, `--d`, `--i`, `--lw`, `--pct`, `--rows`, `--t`, `--t-ink`, `--t-soft` are set by the components on their own elements (sizes, positions, a tier's colour).
 

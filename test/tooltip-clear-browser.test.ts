@@ -1,0 +1,90 @@
+// A card never covers the mark it came from or that mark's words (p21g TIPS review 3, Kirin's picture: a funnel card covered the next stage's label and bar).
+// In a real browser, at a phone's 390 and a laptop's 1378: for a funnel, bars, a pie and a line chart, open the card of several marks and check that
+// the card's box does not meet the hovered mark's box nor the words that belong to it (the funnel's stage name and numbers), and that it is wholly on screen.
+// Real input (mouse hover at 1378, touch at 390). Chrome only (scripts/cdp).
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { which } from "bun";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildCss } from "../scripts/build-css";
+import { launch, type Page } from "../scripts/cdp";
+import { parse } from "../src/index";
+const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
+const root = join(import.meta.dir, "..");
+const CHARTS: Record<string, unknown> = {
+  funnel: "kind: funnel\ntitle: Signup\ndata:\n  - [Visited the site, 48200]\n  - [Opened the sign-up page, 19600]\n  - [Created an account, 8700]\n  - [Paid, 1350]",
+  bars: { kind: "bar", title: "Orders by region", x: { values: ["eu-west", "us-east", "ap-south"] }, series: [{ name: "Q1", data: [12, 18, 9] }, { name: "Q2", data: [15, 11, 14] }] },
+  pie: { kind: "pie", title: "Time in one create", x: { values: ["Ask", "Validate", "Generate", "Write"] }, series: [{ name: "seconds", data: [4, 5, 12, 5] }] },
+  line: { kind: "line", title: "Latency", x: { values: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] }, series: [{ name: "p50", data: [12, 15, 11, 18, 16, 14] }, { name: "p95", data: [30, 41, 28, 52, 47, 39] }] },
+};
+const NAMES = Object.keys(CHARTS);
+// the fences are JSON (valid YAML); the document is parsed here (the browser bundle has no Bun YAML) and travels as data
+const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n");
+let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
+beforeAll(async () => {
+  if (!enabled) return;
+  dir = mkdtempSync(join(tmpdir(), "dh-tip-clear-"));
+  const entry = join(dir, "fixture.ts");
+  writeFileSync(entry, `import React from ${JSON.stringify(join(root, "node_modules/react"))}; import {createRoot} from ${JSON.stringify(join(root, "node_modules/react-dom/client"))}; import {DhDocument} from ${JSON.stringify(join(root, "src/react/index"))}; createRoot(document.getElementById('app')).render(React.createElement(DhDocument,{doc:${JSON.stringify(parse(MD))}}));`);
+  const result = await Bun.build({ entrypoints: [entry], outdir: dir, target: "browser", naming: "[name].[ext]" });
+  if (!result.success) throw new Error(result.logs.join("\n"));
+  writeFileSync(join(dir, "styles.css"), buildCss() + "\nbody {margin:0;} main {width:min(800px,100% - 32px);margin:auto;}");
+  writeFileSync(join(dir, "index.html"), '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="styles.css"><main id="app"></main><script type="module" src="fixture.js"></script>');
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) { const path = new URL(req.url).pathname; const name = path === "/" ? "index.html" : path.slice(1); if (!["index.html", "fixture.js", "styles.css"].includes(name)) return new Response("", { status: 404 }); return new Response(Bun.file(join(dir, name)), { headers: { "Content-Type": name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html" } }); } });
+  page = await launch();
+}, 90000);
+afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
+const q = <T,>(expr: string) => page!.eval<T>(expr);
+type R = { l: number; t: number; r: number; b: number };
+async function load(w: number, mobile: boolean) {
+  await page!.viewport(w, 900, mobile);
+  await page!.goto(`http://127.0.0.1:${server!.port}/`);
+  // charts below the fold are drawn when they come near the screen: walk down the page once so every chart exists
+  for (let i = 0; i < 100; i++) {
+    await q(`window.scrollBy(0, 500)`); await page!.sleep(100);
+    if (await q<number>(`document.querySelectorAll("svg.chart-svg").length`) >= NAMES.length) break;
+  }
+  await q(`window.scrollTo(0, 0)`);
+  await page!.sleep(600);
+}
+/** the marks of chart n (not keys or notes): key, box and the boxes of the words that belong to it (a funnel stage's name and numbers), the chart scrolled to the middle */
+const diag = () => q<string>(`JSON.stringify({svgs:[...document.querySelectorAll('svg.chart-svg')].map(s=>s.getAttribute('aria-label')),charts:[...document.querySelectorAll('[data-dh-slot]')].map(e=>e.getAttribute('data-dh-slot')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,30),text:document.querySelector('main').innerText.slice(0,300),h:document.body.scrollHeight})`);
+const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
+ const host=svg.parentElement,rect=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},sr=svg.getBoundingClientRect(),pt=svg.createSVGPoint(),out=[];
+ for(const m of host.querySelectorAll('.chart-mark[data-hit]')){if(/chart-mark-(key|ann)/.test(m.className))continue;const key=m.getAttribute('data-hit');
+  const words=[...svg.querySelectorAll('text')].filter((t)=>(t.getAttribute('data-key')||'').startsWith(key+':')).map(rect);
+  const names=[...svg.querySelectorAll('text')].filter((t)=>/:name$/.test(t.getAttribute('data-key')||'')).map(rect);
+  const p=svg.querySelector('path[data-key="'+key+'"]'),pts=[];
+  if(p&&key.startsWith('slice:')){const b=p.getBBox();for(let i=0;i<12;i++)for(let j=0;j<12;j++){const x=b.x+b.width*(i+.5)/12,y=b.y+b.height*(j+.5)/12;pt.x=x;pt.y=y;if(p.isPointInFill(pt))pts.push({x:sr.left+x,y:sr.top+y});}}
+  out.push({key,box:rect(m),words,names,pts});}
+ return out;})()`);
+const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
+const hits = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+const pick = <T,>(a: T[]): T[] => (a.length <= 3 ? a : [a[0], a[Math.floor(a.length / 2)], a[a.length - 1]]);
+for (const [w, mobile] of [[1378, false], [390, true]] as const) {
+  for (const [n, name] of NAMES.entries()) {
+    test.skipIf(!enabled)(`at ${w}, the ${name} card never covers its mark or the mark's words, and fits on the screen`, async () => {
+      await load(w, mobile);
+      if ((await q<number>(`document.querySelectorAll("svg.chart-svg").length`)) <= n) throw new Error("no chart " + name + ": " + await diag());
+      const all = (await marks(n)).filter((m) => m.box.r - m.box.l > 4 && m.box.b - m.box.t > 4), ms = name === "funnel" ? all : pick(all); // (a funnel: every stage, stage 2 is Kirin's picture)
+      expect(ms.length).toBeGreaterThan(0);
+      for (const m of ms) {
+        const x = m.pts.length ? m.pts[Math.floor(m.pts.length / 2)].x : (m.box.l + m.box.r) / 2, y = m.pts.length ? m.pts[Math.floor(m.pts.length / 2)].y : (m.box.t + m.box.b) / 2;
+        if (mobile) { await page!.touch("touchStart", [{ x, y }]); await page!.touch("touchEnd", []); await page!.sleep(500); }
+        else { await page!.mouse("mouseMoved", x - 6, y - 6, "none", 0); await page!.mouse("mouseMoved", x, y, "none", 0); await page!.sleep(600); }
+        const c = await popup();
+        expect(c, `${name} ${m.key}: a card opened`).not.toBeNull();
+        const card = c!, vw = w, vh = 900;
+        expect(card.l >= 0 && card.t >= 0 && card.r <= vw && card.b <= vh, `${name} ${m.key}: on screen ${JSON.stringify(card)}`).toBe(true);
+        if (m.pts.length) { const hit = m.pts.filter((p) => p.x >= card.l && p.x <= card.r && p.y >= card.t && p.y <= card.b).length; expect(hit, `${name} ${m.key}: ${hit} of ${m.pts.length} slice points under the card`).toBe(0); }
+        else expect(hits(card, m.box), `${name} ${m.key}: card ${JSON.stringify(card)} meets the mark ${JSON.stringify(m.box)}`).toBe(false);
+        // Kirin's picture (a funnel's stage 2): at a laptop's width the empty stretch beside the bar takes the card, so no stage's name is under it
+        if (name === "funnel" && !mobile) for (const t of m.names) expect(hits(card, t), `funnel ${m.key}: card meets a stage name ${JSON.stringify(t)}`).toBe(false);
+        for (const t of m.words) expect(hits(card, t), `${name} ${m.key}: card meets its words ${JSON.stringify(t)}`).toBe(false);
+        await page!.key("Escape", "Escape", 27); await page!.sleep(200);
+        if (mobile) { await page!.touch("touchStart", [{ x: 2, y: 2 }]); await page!.touch("touchEnd", []); await page!.sleep(300); }
+      }
+    }, 120000);
+  }
+}

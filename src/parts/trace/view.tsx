@@ -244,10 +244,10 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
     return {
       title: s.name,
       meta: `${svcLabel[s.service]} · ${fmtLen(lenOf(s), spec.unit)} · +${rel(s.start)} to +${rel(s.end)}${unit}`,
+      rows: [{ label: "Service", value: svcLabel[s.service] }, { label: "Length", value: fmtLen(lenOf(s), spec.unit) }, { label: w.self, value: fmtLen(s.self, spec.unit) }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "" }] : [])],
       text: (
         <div data-dh-slot="span-detail" className="tr-detail">
           {s.error !== null && <p className="tr-d-err"><b>{w.error}:</b> {s.error}</p>}
-          <p className="tr-d-line">{w.self} {fmtLen(s.self, spec.unit)} · {pct(lenOf(s), spec.length)}% {w.of}{s.critical && crit ? ` · ${w.onPath}` : ""}</p>
           {s.attrs.length > 0 && <dl className="tr-d-attrs">{s.attrs.slice(0, 12).map((a) => <React.Fragment key={a.k}><dt>{a.k}</dt><dd>{a.v}</dd></React.Fragment>)}</dl>}
           {logs.length > 0 && <ul className="tr-d-logs">{logs.map((g) => <li key={g.id}><span className="tr-lv" style={{ color: LEVEL_VAR[g.level] }}>{g.level}</span> <span className="tr-d-t">+{rel(g.time)}</span> {g.text}</li>)}</ul>}
         </div>

@@ -15,8 +15,9 @@ import type { KMark, KindImpl } from "./common";
 type F = Extract<View, { kind: "funnel" }> & { shown?: Shown };
 /** a funnel with stages hidden (the legend): the stages that show, their own numbers (keys and colours), how many there are in all and the first stage's value (widths stay as they were) */
 export interface Shown { ids: number[]; n: number; first: number; /** every stage, hidden ones too: the name and number columns keep their widths */ all?: F["stages"] }
-// Match the page's small type (15 px), even on a phone; counts use the body size (17 px). axis-kinds.css paints these same sizes.
-const BAR = 26, BAND = 44, MAX_W = 720, NAME_MAX = 240, MIN_BAR = 12, LINE = 22, VALUE_LINE = 26, GAP = 12;
+// p21g TYPE: the data face on the data scale (names 14 px, counts 16 px, shares 13 px, the same on a phone; render/font.ts funnelTextMetrics, axis-kinds.css paints these same sizes).
+// A name takes ONE line: its column gets room first (up to NAME_SHARE of the width, the bars keeping BAR_SHARE of it at least), and a name still wider is cut with an ellipsis (the stage card and the table keep the whole name).
+const BAR = 26, BAND = 44, MAX_W = 720, NAME_MAX = 240, NAME_SHARE = 0.6, BAR_SHARE = 0.2, MIN_BAR = 12, LINE = 20, VALUE_LINE = 24, GAP = 12;
 /** a stage's bar is as wide as its share of the largest count (100% is the full width); a bar never draws narrower than MIN_BAR px, so a tiny
  *  stage is still a bar (its count and share say the real number) */
 export const stageWidth = (value: number, first: number, full: number): number => Math.max(MIN_BAR, Math.min(1, Math.max(0, value) / (first || 1)) * full);
@@ -64,11 +65,20 @@ export function nameLines(name: string, room: number, width: (s: string) => numb
   return out.length ? out : [""];
 }
 
+/** a name on ONE line in `room` px: whole when it fits, else its letters cut at a grapheme with an ellipsis (a space before the ellipsis is dropped) */
+export function oneLine(name: string, room: number, width: (s: string) => number = estimate): string {
+  const t = name.replace(/\s+/g, " ").trim();
+  if (width(t) <= room) return t;
+  const g = graphemes(t); let n = g.length;
+  while (n > 1 && width(g.slice(0, n).join("").trimEnd() + "…") > room) n--;
+  return g.slice(0, n).join("").trimEnd() + "…";
+}
+
 /** where a stage's drop-off percent sits: beside its share (one line, a column of its own), under the share (a third line), or nowhere (the Funnel look, or no stage has one) */
 type DropAt = "beside" | "under" | "none";
 interface Plan { total: number; nameCol: number; nums: number; badge: number; barMax: number; lines: string[][]; values: string[][]; shares: string[][]; drops: (string | null)[]; dropAt: DropAt; rows: number[]; h: number }
 /** A note keeps room past the largest bar for its pin and pointer. */
-const NOTE = 38, PIN_AT = 26, PIN_UP = 24, PIN_FIRST = 17, PIN_NEAR = 14;
+const NOTE = 38, PIN_AT = 26, PIN_UP = 24, PIN_FIRST = 15, PIN_NEAR = 14; // p21g TYPE: PIN_FIRST 17 to 15, the first row is 4 px lower (20 and 24 px lines), the pin stays inside the plot
 /** the room the bars keep when the drop-off percent sits beside the share; with less the percent goes under the share instead */
 const BESIDE_BARS = 120, DROP_GAP = 10;
 function plan(v: F, w: number): Plan {
@@ -80,17 +90,16 @@ function plan(v: F, w: number): Plan {
   // the drop-off percent is drawn in the Bars look only (the Funnel look has its drop-off shape between the bands), but both looks keep the same columns
   // (a switch moves no number), so the Funnel look reserves the room too. Measured over what is drawn too: hiding a stage recomputes the shown stages' percents from the stage shown before.
   const naturalDrop = Math.max(0, ...[...every, ...v.stages].map(s => { const t = dropText(s.ofPrev); return t === null ? 0 : dropWidth(t); })) + 2;
-  const desiredName = Math.min(Math.max(0, ...every.map(s => est(s.name))) + 4, NAME_MAX, total * 0.34);
+  const desiredName = Math.min(Math.max(0, ...every.map(s => est(s.name))) + 4, NAME_MAX, total * NAME_SHARE);
   // Reserve every fixed piece first. Names wrap before a bar's floor can eat the number column or its note gutter.
   const badge = 0; // p21e (Kirin): the Funnel look has no percent circles; its percent sits in the Bars column
-  const available = Math.max(minName, total - note - 2 * GAP - MIN_BAR - badge);
+  const available = Math.max(minName, total - note - 2 * GAP - Math.max(MIN_BAR, Math.round(total * BAR_SHARE)) - badge);
   // the columns for a number column of at most `want` px: the number column, the name column and what is left for the bars
   const columns = (want: number) => {
     const nums = Math.min(want, Math.max(20, available - minName));
     const nameCol0 = Math.max(minName, Math.min(desiredName, available - nums));
-    // p21e: the column holds the longest word whenever the bar floor and the numbers still fit, so a name wraps at its spaces ("Applicatio / ns" on a phone)
-    const longestWord = Math.max(0, ...every.flatMap((s) => s.name.split(/\s+/).filter(Boolean).flatMap(pieces).map(est))) + 2;
-    const nameCol = Math.max(nameCol0, Math.min(longestWord, total - note - 2 * GAP - MIN_BAR - badge - nums));
+    // p21g TYPE: a name is one line (cut with an ellipsis when it does not fit), so the column needs no room for a whole word
+    const nameCol = nameCol0;
     return { nums, nameCol, barMax: total - note - 2 * GAP - badge - nameCol - nums };
   };
   let dropAt: DropAt = naturalDrop > 2 ? "beside" : "none";
@@ -98,7 +107,7 @@ function plan(v: F, w: number): Plan {
   // p21g: beside the share only when the bars keep real room (and the number column really holds both); else the percent is a third line under the share
   if (dropAt === "beside" && (cols.barMax < BESIDE_BARS || cols.nums < naturalShare + DROP_GAP + naturalDrop)) { dropAt = "under"; cols = columns(Math.max(naturalValue, naturalShare, naturalDrop)); }
   const { nums, nameCol, barMax } = cols;
-  const lines = v.stages.map((s) => nameLines(s.name, nameCol, est));
+  const lines = v.stages.map((s) => [oneLine(s.name, nameCol, est)]);
   const values = v.stages.map(s => nameLines(fullOf(v.fmt, s.value), nums, valueWidth));
   const shares = v.stages.map(s => nameLines(pct(s.ofFirst), nums, shareWidth));
   const drops = v.stages.map((s) => (fancy || dropAt === "none" ? null : dropText(s.ofPrev)));
@@ -106,7 +115,7 @@ function plan(v: F, w: number): Plan {
   const rows0 = lines.map((l, i) => Math.max(fancy ? BAND : 0, l.length * LINE, values[i].length * VALUE_LINE + shares[i].length * LINE + under(drops[i])) + 8);
   // the Funnel look spaces its bands evenly (one row height for all), so the drop-off between any two bands has the same height
   // measured over every stage, hidden ones too, so hiding a stage with a long name moves no band
-  const rowOf = (s: { name: string; value: number; ofFirst: number }) => Math.max(BAND, nameLines(s.name, nameCol, est).length * LINE, nameLines(fullOf(v.fmt, s.value), nums, valueWidth).length * VALUE_LINE + nameLines(pct(s.ofFirst), nums, shareWidth).length * LINE) + 8;
+  const rowOf = (s: { name: string; value: number; ofFirst: number }) => Math.max(BAND, LINE, nameLines(fullOf(v.fmt, s.value), nums, valueWidth).length * VALUE_LINE + nameLines(pct(s.ofFirst), nums, shareWidth).length * LINE) + 8;
   const rows = fancy ? rows0.map(() => Math.max(...rows0, ...every.map(rowOf))) : rows0;
   return { total, nameCol, nums, badge, barMax, lines, values, shares, drops, dropAt, rows, h: rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * GAP + 4 };
 }
@@ -147,12 +156,12 @@ export const funnel: KindImpl = {
       const put = (key: string, x: number, ty: number, lines: string[], cls: string, anchor: "start" | "middle" | "end", ink: "ink" | "muted" = "ink") => texts.push({ k: "text", key: `${K}:${key}`, x: r2(x), y: r2(ty), lines, font: "title", anchor, ink, cls });
       const nl = P.lines[i].length, vl = P.values[i].length, sl = P.shares[i].length, drop = P.drops[i], below = P.dropAt === "under" && drop !== null;
       const numberH = vl * VALUE_LINE + sl * LINE + (below ? LINE : 0);
-      const ny = cy[i] - (nl - 1) * LINE / 2 + 5, vy = cy[i] - numberH / 2 + 17;
+      const ny = cy[i] - (nl - 1) * LINE / 2 + 5, vy = cy[i] - numberH / 2 + 18;
       put("name", nameX, ny, P.lines[i], "kd-st-name", "end");
       put("val", numX, vy, P.values[i], "kd-st-val", "start");
-      put("share", numX, vy + vl * VALUE_LINE, P.shares[i], "kd-st-share", "start", "muted");
+      put("share", numX, vy + vl * VALUE_LINE - 3, P.shares[i], "kd-st-share", "start", "muted");
       // the drop-off percent: on the share's line, right-aligned to the number column's edge, or (a narrow column) a line under the share
-      if (drop !== null) put("drop", P.dropAt === "beside" ? numX + P.nums : numX, vy + vl * VALUE_LINE + (below ? sl * LINE : 0), [drop], `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), P.dropAt === "beside" ? "end" : "start", "muted");
+      if (drop !== null) put("drop", P.dropAt === "beside" ? numX + P.nums : numX, vy + vl * VALUE_LINE - 3 + (below ? sl * LINE : 0), [drop], `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), P.dropAt === "beside" ? "end" : "start", "muted");
       // a note's pin. The first stage has no ghost, so its pin sits beside its bar end (a chart with notes does not grow); Funnel look: just past the band, level with it. Bars look: just above the end of its filled bar, clear of the ghost (its dashed top edge, which a level pointer
       // would run along) and of the number leader; the pointer is a short slant down to the bar's end
       const pin = fancy ? { x: r2(right + PIN_AT), y: r2(cy[i]) } : { x: r2(right + PIN_NEAR), y: r2(cy[i] - (i ? PIN_UP : PIN_FIRST)) };

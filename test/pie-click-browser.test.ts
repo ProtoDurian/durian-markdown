@@ -85,11 +85,9 @@ describe('the card is the pressed slice\'s and points at it',()=>{
   for(let n=0;n<NAMES.length;n++)for(const s of await slices(n)){
    await click(s.mid.x,s.mid.y);const c=await openCard();
    expect(`${NAMES[n]} ${c.key}`).toBe(`${NAMES[n]} ${s.key}`);
-   // the card points at a place on that slice (its middle): the place is inside the drawn slice, the card is over or under it, 10 to 34 px off
+   // the card points at a place on that slice (its middle): the place is inside the drawn slice. (p21g: the card now keeps clear of the whole slice, beside or above or under it: test/tooltip-clear-browser.test.ts)
    const a=await anchorOf(n,s.key),b=c.box!;
    expect(`${NAMES[n]} ${s.key} on slice ${a.inside}${a.inside?"":" "+JSON.stringify(a)}`).toBe(`${NAMES[n]} ${s.key} on slice true`);
-   const gap=Math.max(b.y-a.y,a.y-(b.y+b.h));
-   expect(`${NAMES[n]} ${s.key} over x ${a.x>=b.x&&a.x<=b.x+b.w} gap ${gap>=8&&gap<=36}`).toBe(`${NAMES[n]} ${s.key} over x true gap true`);
    // the card is not over the spot pressed: a second press there reaches the slice
    expect(`${NAMES[n]} ${s.key} under the pointer: ${await hitAt(s.mid.x,s.mid.y)}`).toBe(`${NAMES[n]} ${s.key} under the pointer: ${s.key}`);
    await page!.sleep(600); await click(s.mid.x,s.mid.y); // a second click (a moment later) closes it

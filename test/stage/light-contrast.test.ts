@@ -56,3 +56,17 @@ describe("light: the colours of a chart are told apart", () => {
     expect(Object.keys(TOK).length).toBeGreaterThan(150);
   });
 });
+
+// Decision (jaeda, 20 Dec 2026, via mildred): a chart mark always sits on the white card, so a chart's mark colours (`--cN-mark`: the
+// family colours, with a brighter turquoise #00A3AD and amber #D17A00 in light) need 3:1 on the CARD, not on the grey page or the
+// animation stage (the animations keep the family colours). Text stays 4.5:1 (the ink checks above). The chart colours stay told apart.
+describe("light: chart marks are 3:1 on the card and told apart", () => {
+  const M = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `--c${k}-mark`);
+  check("every chart mark colour on the white card", () => { for (const m of M) pair("marks", m, SURF); });
+  test("every pair of chart mark colours 15 apart (8 with protanopia or deuteranopia)", () => {
+    const bad: string[] = [];
+    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { const w = worstDE(tok(M[i]), tok(M[j])); if (w.normal < 15 || w.cvd < 8) bad.push(`${M[i]} ${M[j]} ${w.normal.toFixed(1)}/${w.cvd.toFixed(1)}`); }
+    expect(bad).toEqual([]);
+  });
+  test("the brighter two are the ones jaeda named", () => { expect(hex(tok("--c2-mark"))).toBe("#00A3AD"); expect(hex(tok("--c3-mark"))).toBe("#D17A00"); });
+});

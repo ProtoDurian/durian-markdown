@@ -19,41 +19,49 @@
 .dh-pop-host { position: relative; }
 /* THE tooltip look (0.11.0): every card or tip that appears on hover, focus or tap (the popover below, the citation and glossary cards, the audio flag tip,
    the video thumbnail tip, a sparkline's values, .chart-tip) reads these tokens, so they look alike: one surface, edge, corner, shadow, text size, arrow and motion.
-   A host restyles all of them by setting the --tip-* tokens (or the older --pop-* ones, which --tip-* follows). Light and dark follow the base tokens. */
+   A host restyles all of them by setting the --tip-* tokens. (The older --pop-* tokens are no longer read: a host that set --pop-radius or --pop-bg gave the cards
+   two looks, and Kirin asked for one.) Light and dark follow the base tokens; a dark card is raised: a lighter surface than the chart, a visible edge, a deeper shadow. */
 :root {
-  --tip-bg: var(--pop-bg, var(--surface)); --tip-ink: var(--pop-ink, var(--ink)); --tip-border: var(--pop-border, var(--line));
+  --tip-bg: var(--surface); --tip-ink: var(--ink); --tip-border: var(--line-2);
   /* pass 21g (Kirin: "ALL tooltips look very ugly"): one compact card from the Mobbin refs (Plausible, Whop, Pinterest, Featurebase, Vercel): 13 px type, 8 px corners,
      a 1 px edge and a soft shadow, 8 to 10 px padding, as wide as its words (up to --tip-max-w). A light card on a light page, a dark-surface card on a dark one. */
-  --tip-radius: var(--pop-radius, 8px); --tip-radius-s: 8px;
-  --tip-shadow: var(--pop-shadow, 0 6px 18px rgba(0, 8, 28, .10), 0 1px 3px rgba(0, 8, 28, .10));
+  --tip-radius: 8px; --tip-radius-s: 8px;
+  --tip-shadow: 0 6px 18px rgba(0, 8, 28, .12), 0 1px 3px rgba(0, 8, 28, .12);
   --tip-pad: 8px 10px; --tip-pad-s: 5px 9px; --tip-max-w: 280px; --tip-arrow: 7px; --tip-dur: 120ms;
   --tip-fs: .8125rem; --tip-fs-s: .75rem; --tip-lh: 1.4;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tip-bg: var(--pop-bg, var(--surface-2)); --tip-shadow: var(--pop-shadow, 0 8px 22px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35)); } }
-:root[data-theme="dark"] { --tip-bg: var(--pop-bg, var(--surface-2)); --tip-shadow: var(--pop-shadow, 0 8px 22px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .35)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tip-bg: var(--surface-3); --tip-border: var(--line-2); --tip-shadow: 0 10px 26px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .05); } }
+:root[data-theme="dark"] { --tip-bg: var(--surface-3); --tip-border: var(--line-2); --tip-shadow: 0 10px 26px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .05); }
 .dh-pop { position: absolute; z-index: 20; box-sizing: border-box; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); background: var(--tip-bg); color: var(--tip-ink); border: 1px solid var(--tip-border); border-radius: var(--tip-radius); box-shadow: var(--tip-shadow); padding: var(--tip-pad); font-size: var(--tip-fs); line-height: var(--tip-lh); font-variant-numeric: tabular-nums; pointer-events: auto; animation: dh-tip-in var(--tip-dur) var(--ease, ease-out) both; }
 /* the arrow points at what opened the card: the popover sets --tip-arrow-x (its distance from the card's left edge) and data-side (above: the card is over it, below: under it) */
 .dh-pop[data-side]::after, .am-flag-tip::after, .vm-tip::after { content: ""; position: absolute; left: var(--tip-arrow-x, 50%); width: var(--tip-arrow); height: var(--tip-arrow); background: var(--tip-bg); border: 1px solid var(--tip-border); transform: translateX(-50%) rotate(45deg); pointer-events: none; }
 .dh-pop[data-side="above"]::after, .am-flag-tip::after, .vm-tip::after { bottom: calc(var(--tip-arrow) / -2 - 1px); border-top-color: transparent; border-left-color: transparent; }
 .dh-pop[data-side="below"]::after { top: calc(var(--tip-arrow) / -2 - 1px); border-bottom-color: transparent; border-right-color: transparent; }
 .dh-pop[data-side="below"] { --tip-from: -4px; }
+.dh-pop[data-side="left"]::after, .dh-pop[data-side="right"]::after { display: none; } /* a card beside its mark has no arrow */
 @keyframes dh-tip-in { from { opacity: 0; transform: translateY(var(--tip-from, 4px)); } to { opacity: 1; transform: none; } }
 @keyframes dh-tip-sheet { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dh-pop, .dh-pop-sheet, .am-flag-tip, .vm-tip { animation: none; transition: none; } }
 [data-dh-motion="off"] .dh-pop, [data-dh-motion="off"] .dh-pop-sheet { animation: none; }
 .dh-pop-title { font-weight: 600; color: var(--tip-ink); overflow-wrap: anywhere; }
 /* a data card (rows follow): the title is the muted small line over them (the place on the axis), the rows carry the numbers */
-.dh-pop-title:has(+ .dh-pop-rows) { font-size: var(--tip-fs-s); font-weight: 500; color: var(--muted); letter-spacing: .01em; }
+.dh-pop-title.is-muted { font-size: var(--tip-fs-s); font-weight: 500; color: var(--muted); letter-spacing: .01em; }
+.dh-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dh-pop-head .dh-pop-title { flex: 1 1 auto; min-width: 0; }
+.dh-pop-x { flex: none; width: 44px; height: 44px; margin: -13px -13px -13px 0; padding: 0; border: 0; background: transparent; color: var(--muted); font: 400 20px/1 var(--font-sans); cursor: pointer; border-radius: 8px; display: inline-grid; place-items: center; }
+.dh-pop-x:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -2px; }
+.dh-pop-hint { margin-top: 5px; font-size: var(--tip-fs-s); color: var(--muted); overflow-wrap: anywhere; }
 .dh-pop-title-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; } /* a slice's card: its row carries the name, the title stays for screen readers and the card's label */
 .dh-pop-rows { display: grid; gap: 3px; margin-top: 5px; }
-.dh-pop-title:has(+ .dh-pop-rows) + .dh-pop-rows { margin-top: 3px; }
+.dh-pop-title.is-muted + .dh-pop-rows, .dh-pop-head + .dh-pop-rows { margin-top: 3px; }
 .dh-pop-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 7px; align-items: baseline; }
 .dh-pop-dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; background: var(--faint); }
-.dh-pop-dot[data-none] { width: 0; margin-right: -7px; }
-.dh-pop-lbl { color: var(--ink-2); overflow-wrap: anywhere; }
+.dh-pop-lbl { color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; }
 .dh-pop-val { font-weight: 600; color: var(--tip-ink); text-align: right; font-variant-numeric: tabular-nums; margin-left: 10px; }
-.dh-note-tip { position: fixed; z-index: 80; display: flex; font-weight: 500; flex-direction: column; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: calc(100dvh - 32px); overflow-wrap: anywhere; padding: var(--tip-pad-s); border-radius: var(--tip-radius-s); }
-.dh-note-tip-words { min-height: 0; overflow: auto; }
+.dh-note-tip { position: fixed; z-index: 80; display: flex; flex-direction: column; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: calc(100dvh - 32px); overflow-wrap: anywhere; padding: var(--tip-pad-s); border-radius: var(--tip-radius-s); }
+.dh-note-tip-words { min-height: 0; overflow: auto; font-weight: 400; color: var(--ink-2); }
+.dh-note-tip-title { font-size: var(--tip-fs-s); font-weight: 500; color: var(--muted); letter-spacing: .01em; margin-bottom: 2px; }
+.dh-note-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; } /* the full stop between a note's title and its words, for a screen reader and a copy */
 .ctl-count[data-note-id] { border: 0; background: transparent; padding: 0; border-radius: 4px; }
 [data-note-id] { cursor: pointer; }
 [data-note-id]:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
@@ -63,9 +71,10 @@
 .dh-pop-actions { display: flex; gap: 6px; margin-top: 8px; }
 .dh-pop-act { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 500 var(--tip-fs-s) var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .dh-pop-act:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
-.dh-pop-sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none; animation-name: dh-tip-sheet; }
+/* a phone: the card is docked to the top or bottom of the screen, whichever is away from what was tapped, as wide as its words (centred), never taller than it needs */
+.dh-pop-sheet { position: fixed; left: 8px; right: 8px; margin: 0 auto; bottom: max(8px, env(safe-area-inset-bottom)); top: auto; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: 50dvh; overflow: auto; animation-name: dh-tip-sheet; }
 .dh-pop-sheet .dh-pop-act, .glossary-card.dh-pop-sheet .dh-pop-act { min-height: 44px; font-size: var(--tip-fs); } /* a finger's target */
-.dh-pop-sheet.dh-pop-sheet-top { top: 8px; bottom: auto; } /* p21e: a slice's card keeps clear of the spot tapped in the lower half of the part */
+.dh-pop-sheet.dh-pop-sheet-top { top: var(--tip-dock-top, 64px); bottom: auto; } /* the spot tapped is in the lower half of the screen: the card goes under the site's header, at the top */
 
 /* static: one state drawn whole, no motion of any kind inside it */
 [data-dh-static] *, [data-dh-static] *::before, [data-dh-static] *::after { animation: none !important; transition: none !important; }

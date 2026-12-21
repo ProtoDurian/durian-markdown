@@ -15,13 +15,13 @@ import type { Val } from "../../core/expr";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps, type StaticProp } from "../../parts/kit/static";
 import { toggleOf, applyScale, caseValues } from "../../core/pagecharts";
-import { measure, FONT, type Font } from "../../core/stage-core";
+import { dataMeasure } from "./data-type";
 import { atSizes } from "../render/font";
 import { evalChart11 } from "../../core/chart11";
 import { flattenLayers } from "../../core/chart-layers";
 import { chartFrom, type Legacy } from "./legacy";
 import { buildChart, kindHeight, kindWidth, isKindsChart, type BuildCtx, type PMark } from "./build";
-import { Prims, useGlide, fontPx } from "./paint";
+import { Prims, useGlide } from "./paint";
 import { Marks } from "./marks";
 import { useLegend, startHidden } from "./legend-state";
 import { AnnList, useAnnSwitch } from "./ann-ui";
@@ -31,24 +31,9 @@ type Pop = ReturnType<typeof usePopover>;
 /** the width a chart is drawn at before the first measure (the server's HTML) */
 export const FIRST_WIDTH = 640;
 const PHONE_W = 480;
-/** the page draws the kinds' words in its own face, a little wider than the stage measure: they plan for it, so no tick is cut at an edge and no two values touch */
-const wider: typeof measure = (s, f) => measure(s, f) * 1.12;
-/** the width of a word as the browser draws it in the page's own face (a canvas measure), once the page is up; the stage measure before that */
-function domMeasure(el: Element | null, phone: boolean): typeof measure | null {
-  try {
-    const c = document.createElement("canvas").getContext("2d");
-    if (!c || !el) return null;
-    const fam = getComputedStyle(el).fontFamily || "sans-serif", seen = new Map<string, number>();
-    return (s: string, f: Font) => {
-      const k = f + "|" + s, hit = seen.get(k);
-      if (hit !== undefined) return hit;
-      c.font = `${FONT[f].weight} ${fontPx(f, phone)}px ${fam}`;
-      const w = c.measureText(s).width;
-      seen.set(k, w);
-      return w;
-    };
-  } catch { return null; }
-}
+// p21g TYPE: a chart's words are measured in the data face at the size and weight they are drawn at (data-type.ts: the table made from the face, tabular
+// figures), on the server and in the browser alike: the first drawing and the one after the fonts load are the same, nothing moves. (It used to measure the
+// stage's Poppins estimate, a tenth wider for the kinds, then a canvas measure of the page face.)
 const reduced = (): boolean => typeof matchMedia === "function" && (matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector('[data-dh-motion="off"]'));
 
 /** the height of a chart that is not one of the eight kinds (it never depends on the width inside a phone or desktop class) */
@@ -116,9 +101,7 @@ export function ChartCanvas(p: CanvasProps) {
     return () => ro.disconnect();
   }, []);
   const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
-  const [faces, setFaces] = useState(0); // 0: the server's words, 1: measured in the browser, 2: measured again when the fonts are in
-  useEffect(() => { let dead = false; setFaces(1); (document.fonts?.ready ?? Promise.resolve()).then(() => { if (!dead) setFaces(2); }); return () => { dead = true; }; }, []);
-  const meas = useMemo(() => (faces ? domMeasure(box.current, phone) : null) ?? (kinds ? wider : measure), [faces, phone, kinds]);
+  const meas = dataMeasure;
   const h = p.height ?? (kinds ? kindHeight(p.spec, w) : heightOf(p.spec, p.legacy, phone));
   const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
@@ -134,7 +117,7 @@ export function ChartCanvas(p: CanvasProps) {
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
-  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
+  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);

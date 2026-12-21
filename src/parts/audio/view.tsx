@@ -265,7 +265,7 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
             <canvas ref={canvas} aria-hidden="true" />
             {spec.markers.map((m, i) => (
               <button key={i} type="button" className={`am-flag tone-${m.tone}${map.xOf(m.t) > (w || 600) * 0.5 ? " is-right" : ""}`} data-dh-slot="marker" style={{ left: spec.wave === "live" ? undefined : map.cssXOf(m.t), ...(spec.wave === "live" ? { display: "none" } : {}) }} onPointerDown={(e) => e.stopPropagation()} onClick={() => seek(m.t)} aria-label={`${STR.markers}: ${fmtTime(m.t)} ${m.title}`}>
-                <Icon n="flag" size={14} /><span className="am-flag-tip">{fmtTime(m.t)} {m.title}</span>
+                <Icon n="flag" size={14} /><span className="am-flag-tip"><span className="am-tip-time">{fmtTime(m.t)}</span><span className="am-tip-name">{m.title}</span></span>
               </button>
             ))}
           </div>

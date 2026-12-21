@@ -4,17 +4,20 @@
 import { rotOf } from "./rot";
 import React, { useEffect, useRef, useState } from "react";
 import type { Prim, Font } from "../types";
-import { FONT, PHONE_FONT, LINE_H, measure } from "../../core/stage-core";
-import { funnelTextMetrics, measureAt } from "../render/font"; // phone sizes scoped, not a global flag (review 2)
+import { FONT, LINE_H } from "../../core/stage-core";
+import { funnelTextMetrics } from "../render/font";
+import { DATA_PX, DATA_WEIGHT, DATA_FAMILY, dataMeasure } from "./data-type";
 import { tweenFrames } from "../render/svg";
 
 const NAMED: Record<string, string> = { accent: "acc", acc: "acc", muted: "faint", good: "good", bad: "bad", warn: "warn" };
 const fam = (r: string | null | undefined): string | null => (r ? (/^c[1-8]$/.test(r) ? r : NAMED[r] ?? null) : null);
-const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? `var(--${f}${part})` : null; };
+// a chart mark in a family colour reads the family's mark token (`--cN-mark`, the family colour unless the theme brightens it: light turquoise and amber, jaeda's decision of 20 Dec 2026), its soft fill and ink the family's own
+const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? (part === "" && /^c[1-8]$/.test(f) ? `var(--${f}-mark, var(--${f}))` : `var(--${f}${part})`) : null; };
 const soft = (r: string | null | undefined): string => col(r, "-soft") ?? "var(--surface-2)";
 const inkOf = (r: string | null | undefined): string => col(r, "-ink") ?? col(r) ?? "var(--ink)";
 const f1 = (n: number) => Math.round(n * 100) / 100;
-export const fontPx = (f: Font, phone: boolean): number => (phone ? PHONE_FONT[f] : undefined) ?? FONT[f].size;
+/** a chart word's size: the data scale (data-type.ts), the same on a phone and on a desktop (p21g TYPE; the phone's 11 px sizes are gone) */
+export const fontPx = (f: Font, _phone: boolean): number => DATA_PX[f];
 
 export type Drawn = { p: Prim; o: number; key: string };
 function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: boolean }) {
@@ -45,11 +48,11 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
     }
     case "text": {
       const onSlice = p.key.startsWith("pct:"), fill = onSlice ? (fam(p.role) ? `var(--${fam(p.role)}-on, var(--surface))` : "var(--surface)") : p.ink === "muted" ? "var(--muted)" : p.ink === "role" ? inkOf(p.role) : p.ink === "tone" ? inkOf(p.tone) : "var(--ink)", size = fontPx(p.font, phone), pitch = funnelTextMetrics(p.cls)?.pitch ?? LINE_H[p.font] ?? 16;
-      return <text data-key={p.key} className={cls} x={f1(p.x)} y={f1(p.y)} transform={rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${f1(p.x)} ${f1(p.y)})` : undefined} textAnchor={p.anchor} fill={fill} fontSize={size} fontWeight={FONT[p.font].weight >= 500 ? FONT[p.font].weight : undefined} fontFamily={FONT[p.font].mono ? "var(--font-mono)" : "var(--font-sans)"} opacity={op}>{p.lines.length === 1 ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={f1(p.x)} dy={i ? pitch : 0}>{l}</tspan>)}</text>;
+      return <text data-key={p.key} className={cls} x={f1(p.x)} y={f1(p.y)} transform={rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${f1(p.x)} ${f1(p.y)})` : undefined} textAnchor={p.anchor} fill={fill} fontSize={size} fontWeight={DATA_WEIGHT[p.font]} fontFamily={FONT[p.font].mono ? "var(--font-mono)" : DATA_FAMILY} opacity={op}>{p.lines.length === 1 ? p.lines[0] : p.lines.map((l, i) => <tspan key={i} x={f1(p.x)} dy={i ? pitch : 0}>{l}</tspan>)}</text>;
     }
     case "chip": {
-      const w = Math.ceil(measureAt(p.words, "chip", phone)) + 14, c = col(p.tone && p.tone !== "off" ? p.tone : p.role);
-      return <g data-key={p.key} className={cls} opacity={op}><rect x={f1(p.x - w / 2)} y={f1(p.y - 13)} width={w} height={18} rx={9} fill="var(--surface)" stroke={c ?? "var(--line-2)"} strokeWidth={1.2} /><text x={f1(p.x)} y={f1(p.y)} textAnchor="middle" fill="var(--ink)" fontSize={fontPx("chip", phone)} fontWeight={500} fontFamily="var(--font-sans)">{p.words}</text></g>;
+      const w = Math.ceil(dataMeasure(p.words, "chip")) + 14, c = col(p.tone && p.tone !== "off" ? p.tone : p.role);
+      return <g data-key={p.key} className={cls} opacity={op}><rect x={f1(p.x - w / 2)} y={f1(p.y - 13)} width={w} height={18} rx={9} fill="var(--surface)" stroke={c ?? "var(--line-2)"} strokeWidth={1.2} /><text x={f1(p.x)} y={f1(p.y)} textAnchor="middle" fill="var(--ink)" fontSize={fontPx("chip", phone)} fontWeight={DATA_WEIGHT.chip} fontFamily={DATA_FAMILY}>{p.words}</text></g>;
     }
   }
 }

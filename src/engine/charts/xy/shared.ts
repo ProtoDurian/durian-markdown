@@ -660,7 +660,7 @@ export function rowsOfLines(lines: (string | { s: number; v: string })[], sers: 
     if (ser && text.startsWith(`${ser.name}: `)) { out.push({ label: ser.name, value: text.slice(ser.name.length + 2), role: ser.role }); continue; }
     const k = text.indexOf(": ");
     if (k < 1 || k > 40) return undefined;
-    out.push({ label: text.slice(0, k), value: text.slice(k + 2) });
+    out.push({ label: text.slice(0, k), value: text.slice(k + 2), ...(ser ? { role: ser.role } : {}) }); // (a candle's Open, High, Low, Close take their series' colour)
   }
   return out;
 }

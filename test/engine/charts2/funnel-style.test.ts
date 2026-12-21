@@ -1,5 +1,6 @@
 // The funnel's two looks: aligned number columns in Bars, linked percent circles and labelled bands in Funnel.
 // Options, geometry, whole names, shared height planning, annotations and interpolation between the two looks.
+import { wordBox } from "./funnel-box";
 import { describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,7 +11,7 @@ import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/ki
 import { parseChartKinds } from "../../../src/parts/chart-kinds/part";
 import ChartKindsView from "../../../src/parts/chart-kinds/view";
 import { tweenFrames } from "../../../src/engine/render/svg";
-import { measureAt } from "../../../src/engine/render/font";
+import { funnelMeasure } from "../../../src/engine/render/font";
 import type { Prim } from "../../../src/engine/types";
 
 type T = Extract<Prim, { k: "text" }>;
@@ -30,7 +31,8 @@ const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
 const WIDTHS = [296, 330, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280, 1920];
 /** A conservative word box at the requested page sizes; allow the full planned pitch for wrapped names. */
-const box = (p: T) => { const w = Math.max(...p.lines.map((l) => measureAt(l, p.font, false))) * (/kd-st-val/.test(p.cls ?? "") ? 17 : 15) / 13.5, x0 = p.anchor === "end" ? p.x - w : p.anchor === "middle" ? p.x - w / 2 : p.x; return { x0, x1: x0 + w, y0: p.y - 16, y1: p.y + 5 + (p.lines.length - 1) * 22 }; };
+// p21g TYPE: a word's box in the data face at the size and weight each word is drawn (funnel-box.ts)
+const box = wordBox;
 /** the bounding box of a four-corner path (M x y H x2 L x3 y3 H x4 Z): x0, y0, x1, y1 */
 const bb = (d: string) => { const n = nums(d), xs = [n[0], n[2], n[3], n[5]], ys = [n[1], n[4]]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 const hit = (a: { x0: number; x1: number; y0: number; y1: number }, b: number[], ex = 0.5) => a.x1 > b[0] + ex && a.x0 < b[2] - ex && a.y1 > b[1] + ex && a.y0 < b[3] - ex;
@@ -85,7 +87,7 @@ describe("the funnel look: bands beside linked percent badges", () => {
       expect(shapes.length).toBe(rows.length*2-1);
       for(const p of t) {const b=box(p); for(const sh of shapes) expect(hit(b,sh)).toBe(false); expect(b.x0).toBeGreaterThanOrEqual(-0.5);expect(b.x1).toBeLessThanOrEqual(w+0.5);}
       for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=box(t[i]),b=box(t[j]);expect(a.x1>b.x0+0.5&&a.x0<b.x1-0.5&&a.y1>b.y0+0.5&&a.y0<b.y1-0.5).toBe(false);}
-      for(const [i,[name]] of rows.entries())expect(t.find(p=>p.key===`stage:${i}:name`)!.lines.join("").replace(/\s/g,"")).toBe(name.replace(/\s/g,""));
+      for(const [i,[name]] of rows.entries()){const ln=t.find(p=>p.key===`stage:${i}:name`)!.lines;expect(ln.length).toBe(1);expect(ln[0]===name||(ln[0].endsWith("…")&&name.startsWith(ln[0].slice(0,-1)))).toBe(true);}
     }
   });
   test("the stage card retains conversion and loss, while the drawing has one percentage per stage",()=>{
@@ -229,16 +231,18 @@ describe("the switch between the two looks: every frame keeps words off the bars
   });
 });
 
-// round 2 (victor): a name is never cut, in either look, at every phone width
+// round 2 (victor), p21g TYPE: a name takes ONE line, in either look, at every phone width: whole, or cut at a letter with an ellipsis (the card and the table keep the whole name)
 const HUGE = "Worldwide wholesale partner onboarding and fulfilment centre for small businesses and independent regional distributors";
-describe("a very long name wraps onto more lines and is never cut (both looks)", () => {
+describe("a very long name is one line, cut with an ellipsis, never wrapped into a ragged block (both looks)", () => {
   const rows: [string, number][] = [["Visited", 48200], [HUGE, 19600], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreakofthewordintoletters", 8700], ["Paid", 1350]];
-  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 393, 412, 430, 475, 480, 640, 1280]) test(`${style} at ${w}: every letter of the name is drawn, no ellipsis, inside the picture, off the bars`, () => {
+  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 393, 412, 430, 475, 480, 640, 1280]) test(`${style} at ${w}: the name is one line, whole or an ellipsis cut of it, inside the picture, off the bars`, () => {
     const { prims, h } = draw(VIEW(rows, style), w), t = words(prims);
     for (const [i, [name]] of rows.entries()) {
       const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines;
-      expect(lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, "")); expect(lines.join("")).not.toContain("…");
-      if (i === 1) expect(lines.length).toBeGreaterThan(1); // it took the lines it needed (more than three at 296 in the bars look)
+      expect(lines.length).toBe(1);
+      const one = name.replace(/\s+/g, " ");
+      expect(lines[0] === one || (lines[0].endsWith("…") && one.startsWith(lines[0].slice(0, -1))), `${lines[0]} is the name or its cut`).toBe(true);
+      if (i === 1 && w < 640) expect(lines[0].endsWith("…")).toBe(true); // too long for the column: cut
     }
     const bars = prims.filter((p) => p.k === "path").map((p: any) => bb(p.d));
     for (const p of t) { const b = box(p); expect(b.x0).toBeGreaterThanOrEqual(-0.5); expect(b.x1).toBeLessThanOrEqual(w + 0.5); expect(b.y1).toBeLessThanOrEqual(h + 0.5); for (const s of bars) expect(hit(b, s)).toBe(false); }
@@ -284,22 +288,23 @@ describe("a note's pointer is short, in both looks, at phone and desktop widths"
   });
 });
 
-// round 3 (victor): a name wraps between graphemes, never inside one (an emoji with a skin tone and a joiner, a flag, a letter and its accent)
-describe("names wrap on grapheme boundaries (both looks, every phone width)", () => {
+// round 3 (victor), p21g TYPE: a name is cut between graphemes, never inside one (an emoji with a skin tone and a joiner, a flag, a letter and its accent)
+describe("names are cut on grapheme boundaries (both looks, every phone width)", () => {
   const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" }), gs = (s: string): string[] => [...seg.segment(s)].map((x) => x.segment);
   const NAMES = ["法人のお客様向けの新規申し込み受付👩🏾‍💻", "👩🏾‍💻👨‍👩‍👧‍👦🇯🇵🇫🇷👩🏾‍💻👨‍👩‍👧‍👦🇯🇵🇫🇷 team onboarding", "écolé développement débutantś été", "नमस्ते दुनिया के लिए स्वागत है और धन्यवाद आपका", "ครับขอบคุณมากสำหรับการสมัครสมาชิกใหม่ทั้งหมด"];
-  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 412, 430, 480, 1280]) test(`${style} at ${w}: every line of every name is whole graphemes, and together they are the name`, () => {
+  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 412, 430, 480, 1280]) test(`${style} at ${w}: a name is whole graphemes: all of it, or a prefix of it and an ellipsis`, () => {
     const rows: [string, number][] = [["Visited", 1000], ...NAMES.map((n, k): [string, number] => [n, 900 - k * 100])];
     const { prims, h } = draw(VIEW(rows, style), w);
     for (const [i, [name]] of rows.entries()) {
       const lines = words(prims).find((p) => p.key === `stage:${i}:name`)!.lines, whole = gs(name.replace(/\s/g, ""));
-      expect(lines.flatMap(gs).filter((x) => x.trim() !== "")).toEqual(whole); // no cluster split: the lines' graphemes are exactly the name's
-      for (const l of lines) { expect(l).not.toMatch(/^[‍️̀-ͯ\u{1f3fb}-\u{1f3ff}]/u); expect(l).not.toMatch(/‍$/); expect(l.length).toBeGreaterThan(0); }
-      expect(lines.join("")).not.toContain("…");
+      expect(lines.length).toBe(1);
+      const cut = lines[0].endsWith("…"), got = gs(cut ? lines[0].slice(0, -1) : lines[0]).filter((x) => x.trim() !== "");
+      expect(got).toEqual(whole.slice(0, got.length)); if (!cut) expect(got).toEqual(whole); // no cluster split: the graphemes drawn are the name's first ones
+      for (const l of lines) { expect(l).not.toMatch(/^[‍️̀-ͯ\u{1f3fb}-\u{1f3ff}]/u); expect(l.replace(/…$/, "")).not.toMatch(/‍$/); expect(l.length).toBeGreaterThan(0); }
     }
     for (const t of words(prims)) { const b = box(t); expect(b.x0).toBeGreaterThanOrEqual(-0.5); expect(b.x1).toBeLessThanOrEqual(w + 0.5); expect(b.y1).toBeLessThanOrEqual(h + 0.5); }
   });
-  test("the reviewer's name at 296 in the funnel look: the woman with a skin tone, the joiner and the laptop share a line", () => {
+  test("the reviewer's name at 296 in the funnel look: the woman with a skin tone, the joiner and the laptop are never split by the cut", () => {
     const { prims } = draw(VIEW([["Visited", 1000], ["法人のお客様向けの新規申し込み受付👩🏾‍💻", 500]], "funnel"), 296), lines = words(prims).find((p) => p.key === "stage:1:name")!.lines;
     expect(lines.filter((l) => l.includes("👩🏾")).every((l) => l.includes("💻"))).toBe(true);
   });

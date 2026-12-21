@@ -14,12 +14,12 @@ import type { ChartSpec, Prim } from "../../src/engine/types";
 describe("the label on a slice", () => {
   test("light: every family's label colour is 4.5:1 on the family's slice colour", () => {
     const bad: string[] = [];
-    for (let k = 1; k <= 8; k++) { const r = contrast(tok(`--c${k}-on`), tok(`--c${k}`)); if (r < 4.5) bad.push(`--c${k}-on on --c${k}: ${r.toFixed(2)}`); }
+    for (let k = 1; k <= 8; k++) { const r = contrast(tok(`--c${k}-on`), tok(`--c${k}-mark`)); if (r < 4.5) bad.push(`--c${k}-on on --c${k}-mark: ${r.toFixed(2)}`); }
     expect(bad).toEqual([]);
   });
   test("dark: every family's label colour is 4.5:1 on the family's slice colour", () => {
     const bad: string[] = [];
-    for (let k = 1; k <= 8; k++) { const r = contrast(tok(`--c${k}-on`, DARK), tok(`--c${k}`, DARK)); if (r < 4.5) bad.push(`--c${k}-on on --c${k}: ${r.toFixed(2)}`); }
+    for (let k = 1; k <= 8; k++) { const r = contrast(tok(`--c${k}-on`, DARK), tok(`--c${k}-mark`, DARK)); if (r < 4.5) bad.push(`--c${k}-on on --c${k}-mark: ${r.toFixed(2)}`); }
     expect(bad).toEqual([]);
   });
   test("the label tokens exist in the light sheet", () => { for (let k = 1; k <= 8; k++) expect(TOK[`--c${k}-on`]).toBeDefined(); });
@@ -29,5 +29,6 @@ describe("the label on a slice", () => {
     const prims = CHART.pie.draw(spec, [[40, 30, 20, 10]], { x: 0, y: 0, w: 640, h: 320 }, { phone: false, look: "stage" as const, measure } as never) as Prim[];
     const html = renderToStaticMarkup(<svg><Prims drawn={prims.map((p) => ({ p, o: 1, key: p.key }))} phone={false} /></svg>);
     for (let k = 1; k <= 4; k++) expect(html).toContain(`var(--c${k}-on, var(--surface))`);
+    for (let k = 1; k <= 4; k++) expect(html).toContain(`fill="var(--c${k}-mark, var(--c${k}))"`); // the slices read the chart mark colour
   });
 });

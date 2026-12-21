@@ -1,6 +1,7 @@
 // What the polar presets and the polar build share (B25, lane P4): the round frame, a slice's popover marks, the key prefix and the
 // paint order. Kept apart from ./polar.ts so a preset (./presets/round.ts) never imports the build (no import cycle).
 import type { Prim, Rect } from "../../types";
+import { wholeShares } from "../radial/common";
 import { buildLegend, columnH, FIXED_FROM } from "./legend";
 import type { CoreCtx, LayerOut, LegendItem, LegendOpts, LegendOut, Mark, PolarFrame, Tagged } from "./types";
 
@@ -33,10 +34,15 @@ export function roundMarks(spec: { kind: string; x: string[]; series: { name: st
       const s = +m[1], i = +m[2], v = values[s]?.[i], row = (values[s] ?? []).filter((x, j) => Number.isFinite(x) && x > 0 && !hidden.has(j)), total = row.reduce((a, b) => a + b, 0);
       if (!(v > 0)) continue;
       const shown = hidden.size && spec.kind !== "polar" ? " of the shown" : "";
-      out.push({ key: p.key, kind: "slice", rect: bbox(p.d), title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: `${num(v, fmt)}${spec.kind !== "polar" && total > 0 ? ` · ${Math.round((v / total) * 100)}%${shown}` : ""}` , rows: [{ label: names(i), value: num(v, fmt) + (spec.kind !== "polar" && total > 0 ? ` · ${Math.round((v / total) * 100)}%${shown}` : ""), role: p.role ?? undefined }], lead: true });
+      // the share is the key's own (whole percents that add up to 100: wholeShares), not a rounding of its own: the key said 36% where the card said 35%
+      const share = wholeShares((values[s] ?? []).map((x, j) => (hidden.has(j) || !(x > 0) ? 0 : x)))[i], hasShare = spec.kind !== "polar" && total > 0;
+      const role = p.role ?? undefined, series = spec.series[s]?.name;
+      out.push({ key: p.key, kind: "slice", rect: bbox(p.d), title: names(i), meta: spec.series.length > 1 ? series : undefined, text: `${num(v, fmt)}${hasShare ? ` · ${share}%${shown}` : ""}`,
+        rows: [{ label: series ?? "Value", value: num(v, fmt), role }, ...(hasShare ? [{ label: `Share${shown}`, value: `${share}%`, role }] : [])] });
     } else if (q && p.k === "dot") {
       const s = +q[1], i = +q[2];
-      out.push({ key: p.key, kind: "point", rect: { x: p.x - 10, y: p.y - 10, w: 20, h: 20 }, title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: num(values[s]?.[i], fmt) });
+      out.push({ key: p.key, kind: "point", rect: { x: p.x - 10, y: p.y - 10, w: 20, h: 20 }, title: names(i), meta: spec.series.length > 1 ? spec.series[s]?.name : undefined, text: num(values[s]?.[i], fmt),
+        rows: [{ label: spec.series[s]?.name ?? "Value", value: num(values[s]?.[i], fmt), role: p.role ?? undefined }] });
     }
   }
   return out;

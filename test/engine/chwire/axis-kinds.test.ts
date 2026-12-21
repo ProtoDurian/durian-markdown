@@ -2,6 +2,7 @@
 // step, every mark inside the chart, no two value labels on top of each other, the LLM text unchanged, the popover words unchanged.
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
+import { funnelMeasure, funnelTextMetrics } from "../../../src/engine/render/font";
 import { llmText, type View } from "../../../src/parts/chart-kinds/compute";
 import { KINDS, kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
 import { numbersOf } from "../../../src/engine/charts/kinds/common";
@@ -57,7 +58,8 @@ describe("the sample charts of the five kinds", () => {
       const b = build(v, w, f.views);
       for (const p of b.prims) {
         if (p.k === "rect" || p.k === "box") { expect(p.rect.x).toBeGreaterThanOrEqual(-1); expect(p.rect.x + p.rect.w).toBeLessThanOrEqual(w + 1); expect(p.rect.y).toBeGreaterThanOrEqual(-1); expect(p.rect.y + p.rect.h).toBeLessThanOrEqual(b.rect.h + 1); }
-        if (p.k === "text") { const tw = measure(p.lines[0], p.font), l = p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - tw : p.x - tw / 2; expect(l).toBeGreaterThanOrEqual(-1); expect(l + tw).toBeLessThanOrEqual(w + 1); }
+        // p21g TYPE: the funnel's words are the data face (render/font.ts funnelMeasure), not the stage's Poppins estimate
+        if (p.k === "text") { const tw = funnelTextMetrics(p.cls) ? funnelMeasure(p.lines[0], p.cls!) : measure(p.lines[0], p.font), l = p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - tw : p.x - tw / 2; expect(l).toBeGreaterThanOrEqual(-1); expect(l + tw).toBeLessThanOrEqual(w + 1); }
       }
     });
     test(`${f.name} step ${s + 1} at ${w}: no two value labels overlap`, () => {

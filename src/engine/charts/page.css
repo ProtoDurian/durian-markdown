@@ -1,7 +1,7 @@
 /* The chart part's own rules (page.tsx): the SVG, the buttons over each mark, the round kinds' strokes. Tokens only. */
 .chart-canvas { position: relative; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .chart-frame { position: relative; max-width: none; }
-.chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
+.chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-data, var(--font-sans)); font-variant-numeric: tabular-nums; } /* p21g TYPE: chart words are the data face (data-type.ts) */
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
 .chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (hover: hover) { .chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } } /* no sticky tint after a tap */

@@ -1,7 +1,7 @@
 // Release review: short names must reserve their count width; names, counts, notes and the minimum bar share one finite budget.
 import { expect, test } from "bun:test";
 import { funnel } from "../../../src/engine/charts/kinds/funnel";
-import { measureAt } from "../../../src/engine/render/font";
+import { funnelMeasure, funnelTextMetrics } from "../../../src/engine/render/font";
 import { measure } from "../../../src/core/stage-core";
 import { buildChart } from "../../../src/engine/charts/build";
 import { kindHeight, specOfView } from "../../../src/engine/charts/kinds";
@@ -11,10 +11,11 @@ import type { Prim } from "../../../src/engine/types";
 type Text = Extract<Prim, { k: "text" }>;
 const ns = (d: string) => (d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
 const textBox = (t: Text) => {
-  const size = t.cls?.includes("kd-st-val") ? 17 : 15, pitch = size === 17 ? 26 : 22;
-  const width = Math.max(...t.lines.map(l=>measureAt(l,"title",false))) * size / 13.5;
+  // p21g TYPE: the data face on the data scale (names 14, counts 16, shares 13 px): the box is the face's own width
+  const pitch = funnelTextMetrics(t.cls)!.pitch;
+  const width = Math.max(...t.lines.map(l=>funnelMeasure(l,t.cls!)));
   const x=t.anchor==="end"?t.x-width:t.anchor==="middle"?t.x-width/2:t.x;
-  return {x,y:t.y-18,w:width,h:26+(t.lines.length-1)*pitch};
+  return {x,y:t.y-18,w:width,h:pitch+(t.lines.length-1)*pitch};
 };
 const overlaps = (a: {x:number;y:number;w:number;h:number}, b: {x:number;y:number;w:number;h:number}) => Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>0.5 && Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>0.5;
 const cases: [string,number][][] = [
@@ -32,7 +33,10 @@ for(const style of ["bars","funnel"] as const)for(const width of [268,296,360,39
       const value=words.find(t=>t.key===`stage:${i}:val`)!;
       expect(value.lines.join("")).toBe(rows[i][1].toLocaleString("en-US"));
       const name=words.find(t=>t.key===`stage:${i}:name`)!;
-      expect(name.lines.join("").replace(/\s/g,"")).toBe(rows[i][0].replace(/\s/g,""));
+      // p21g TYPE: a name is ONE line: whole, or cut with an ellipsis (the card's title and the table keep the whole name)
+      expect(name.lines.length).toBe(1);
+      expect(name.lines[0] === rows[i][0] || (name.lines[0].endsWith("…") && rows[i][0].startsWith(name.lines[0].slice(0,-1))),`${name.lines[0]} is the name or its cut`).toBe(true);
+      expect(b.marks.find(m=>m.key===`stage:${i}`)!.title).toBe(rows[i][0]);
       expect(bars[i].w).toBeGreaterThanOrEqual(12);
       if(i)expect(bars[i].y).toBeGreaterThan(bars[i-1].y+bars[i-1].h);
       {const lead=b.prims.find(p=>p.key===`stage:${i}:lead`) as Extract<Prim,{k:"path"}>, n=ns(lead.d);expect(n[0]).toBeGreaterThanOrEqual(bars[i].x+bars[i].w);expect(n[2]===n[0]||n[2]-n[0]>=12,"a leader is 12 px or longer, or not drawn (no length)").toBe(true);}
@@ -40,11 +44,13 @@ for(const style of ["bars","funnel"] as const)for(const width of [268,296,360,39
   });
 }
 
-for(const phone of [false,true])test(`engine text keeps the page's funnel sizes and bold counts, phone ${phone}`,()=>{
-  expect(fontStyle("title",phone,"kd-st-val")).toMatchObject({fontSize:"var(--fs-m, 17px)",fontWeight:700});
-  expect(fontStyle("title",phone,"kd-st-name")).toMatchObject({fontSize:"var(--fs-s, 15px)",fontWeight:500});
-  expect(fontStyle("title",phone,"kd-st-name kd-st-band-name")).toMatchObject({fontSize:"var(--fs-s, 15px)",fontWeight:700});
-  expect(fontStyle("title",phone,"kd-st-share")).toMatchObject({fontSize:"var(--fs-s, 15px)",fontWeight:500});
+// p21g TYPE: the data scale (names 14 px 500, counts 16 px 600, shares 13 px 500; one face, no 700), the same on a phone
+for(const phone of [false,true])test(`engine text keeps the page's funnel sizes and semibold counts, phone ${phone}`,()=>{
+  expect(fontStyle("title",phone,"kd-st-val")).toMatchObject({fontSize:"var(--fs-d4, 16px)",fontWeight:600});
+  expect(fontStyle("title",phone,"kd-st-name")).toMatchObject({fontSize:"var(--fs-d3, 14px)",fontWeight:500});
+  expect(fontStyle("title",phone,"kd-st-name kd-st-band-name")).toMatchObject({fontSize:"var(--fs-d3, 14px)",fontWeight:600});
+  expect(fontStyle("title",phone,"kd-st-share")).toMatchObject({fontSize:"var(--fs-d2, 13px)",fontWeight:500});
+  expect(fontStyle("title",phone,"kd-st-val").fontFamily).toContain("--font-data");
 });
 
 const segmentDistance=(x:number,y:number,a:[number,number],b:[number,number])=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);};

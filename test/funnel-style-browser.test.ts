@@ -110,13 +110,16 @@ describe("the funnel style toggle", () => {
     for (const style of ["Bars", "Funnel"]) {
       await q(`[...${chart(2)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent === ${JSON.stringify(style)}).click()`); await page!.sleep(1100);
       const bad = await q<string[]>(`(() => { const c=${chart(2)}, svg=c.querySelector('svg'), area=svg.getBoundingClientRect(), ts=[...svg.querySelectorAll('text[data-key^="stage:"]')].filter(t=>+getComputedStyle(t).opacity>.05), out=[];
-        for(let i=0;i<ts.length;i++){const t=ts[i],r=t.getBoundingClientRect();if(parseFloat(getComputedStyle(t).fontSize)<15)out.push('small '+t.dataset.key); if(r.left<area.left-1||r.right>area.right+1||r.top<area.top-1||r.bottom>area.bottom+1)out.push('outside '+t.dataset.key);
+        for(let i=0;i<ts.length;i++){const t=ts[i],r=t.getBoundingClientRect();if(parseFloat(getComputedStyle(t).fontSize)<13)out.push('small '+t.dataset.key); /* p21g TYPE: the data scale: counts 16, names 14, shares 13 px */ if(r.left<area.left-1||r.right>area.right+1||r.top<area.top-1||r.bottom>area.bottom+1)out.push('outside '+t.dataset.key);
           for(let j=i+1;j<ts.length;j++){const b=ts[j].getBoundingClientRect();if(Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1)out.push(t.dataset.key+' touches '+ts[j].dataset.key);}}
         return out; })()`);
       expect(bad).toEqual([]);
       const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(2)})`);
       expect([...proof.decorContacts,...proof.lineContacts]).toEqual([]);
-      expect(await q<string>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').textContent.replace(/\\s/g,'')`)).toBe("Astagewithalongnamethatmustwrapwithoutlosinganyofitswords");
+      { // p21g TYPE: a name is ONE line, whole or cut with an ellipsis (the card keeps the whole name)
+        const full = "Astagewithalongnamethatmustwrapwithoutlosinganyofitswords", got = await q<string>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').textContent.replace(/\\s/g,'')`);
+        expect(got === full || (got.endsWith("…") && full.startsWith(got.slice(0, -1)))).toBe(true);
+        expect(await q<number>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').querySelectorAll('tspan').length`)).toBeLessThanOrEqual(1); }
       const before = await q<string>(`${chart(2)}.querySelector('[data-key="stage:0"]').getAttribute('d')`);
       const height = await q<string>(`${chart(2)}.querySelector('svg').getAttribute('height')`);
       await q(`${chart(2)}.querySelector('[data-hit="key:c1"]').click()`); await page!.sleep(1100);
@@ -140,7 +143,7 @@ describe("the funnel style toggle", () => {
       for(const style of ["Bars","Funnel"]) {
         await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
         const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
-        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);expect(proof.minNumbers).toBeGreaterThanOrEqual(15);
+        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);expect(proof.minNumbers).toBeGreaterThanOrEqual(13); // p21g TYPE: counts 16 px, shares 13 px (was 15)
         expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getTotalLength()===0||p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
         expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
         if(index===4) {

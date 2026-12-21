@@ -61,7 +61,11 @@ describe("old syntax through the core draws exactly as 0.10.0", () => {
       if (hide && how === "candles") for (const m of old.marks) if (m.text) m.text = m.text.split("\n").filter((l) => !l.startsWith(`${sp.series[1].name}: `)).join("\n");
       const drop = (b: { prims: { key: string }[]; marks: { key: string }[] }) => ({ prims: b.prims.filter((x) => !x.key.startsWith("key:all")), marks: b.marks.filter((x) => !x.key.startsWith("key:all")) });
       // 0.12.0, on purpose (pass 21g, Kirin's look review): a chart with a drawn line or area gives each category card a guide x (the thin hover line); 0.10.0 had none
-      const unguided = { ...core, marks: core.marks.map(({ guide: _g, ...mk }: { guide?: number }) => mk) };
+      // 0.12.0, on purpose (pass 21g, second look round): the card of a mark also carries its numbers as rows (a colour dot, the name, the value: `rows`, and
+      // `lead`); the words (title, meta, text) it had in 0.10.0 are unchanged and are what is compared. Only these on-purpose fields are stripped, from both sides
+      // (the legacy builder, which the old syntax still shares with the core's candle cards, now writes the rows too).
+      for (const m of old.marks as { rows?: unknown; lead?: unknown }[]) { delete m.rows; delete m.lead; }
+      const unguided = { ...core, marks: core.marks.map(({ guide: _g, rows: _r, lead: _l, ...mk }: { guide?: number; rows?: unknown; lead?: unknown }) => mk) };
       if (!hide) { expect(JSON.stringify(r2(unguided))).toBe(JSON.stringify(normal(old))); return; }
       // 0.11.0, hidden: the legend adds "Show all" (P6), and the scales stay still (design 3: the hidden series still counts for them;
       // 0.10.0 refitted the axis). The same things are drawn as 0.10.0 drew; the value ticks are those of the chart with nothing hidden.

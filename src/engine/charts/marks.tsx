@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { usePopover } from "../../parts/kit/popover";
 import type { PMark } from "./build";
 import { FIXED_FROM, SHOW_ALL } from "./core/legend";
+import { cardRows } from "./card-rows";
 import { TAP_PX as TAP } from "./xy/frame";
 
 type Pop = ReturnType<typeof usePopover>;
@@ -49,6 +50,12 @@ function anchored<T extends Record<string, any>>(b: T, el: () => HTMLElement | n
   return out as T;
 }
 
+/** the card's rows: the mark's own, else read back from its words (card-rows.ts) */
+const cardOf = (m: PMark): { rows?: NonNullable<PMark["rows"]>; hint?: string } => {
+  if (m.rows) return { rows: m.rows };
+  const c = cardRows(m);
+  return c.rows ? { rows: c.rows, ...(c.hint ? { hint: c.hint } : {}) } : {};
+};
 /** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover).
  *  A mark with a `hit` shape (a sunburst's arc) takes a tap only on that shape (clip-path), so a tap lands on the arc under the finger and not on the box of
  *  a neighbour; a mark with `help` (an arc too thin for a finger) also has a bigger shape under the others that passes a tap on to its button. */
@@ -81,7 +88,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>
       {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...(m.rows ? { rows: m.rows } : {}), ...(m.lead ? { lead: true } : {}), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
+        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...cardOf(m), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
         const ann = m.kind === "ann" && m.note !== undefined, words = [m.title, m.meta, m.text].filter(Boolean).join(". ");
         const bound0 = key || ann ? {} : pop.bind(m.key, data), bound = m.card && !key && !ann ? anchored(bound0, () => anchors.current[i], home(m)) : bound0;
         const pad = pads?.[i];
@@ -89,7 +96,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
           <React.Fragment key={m.key}>
             {m.help && <span className="chart-mark-help" aria-hidden="true" data-pop-id={m.key} data-help={m.key} style={{ left: m.help.rect.x, top: m.help.rect.y, width: m.help.rect.w, height: m.help.rect.h, zIndex: m.under ? 0 : 2, ...clip(m.help.hit) }} onClick={() => refs.current[i]?.click()} />}
             <button type="button" ref={(el) => { refs.current[i] = el; }} className={`chart-mark chart-mark-${m.kind}${all ? " chart-mark-all" : ""}${m.hit ? " chart-mark-shaped" : ""}${m.guide !== undefined ? " chart-mark-guide" : ""}`} data-hit={m.key}
-              data-note-id={ann ? m.key : undefined} data-note-mark={ann ? "" : undefined} data-note-words={ann ? words : undefined}
+              data-note-id={ann ? m.key : undefined} data-note-mark={ann ? "" : undefined} data-note-words={ann ? words : undefined} data-note-title={ann ? m.title || undefined : undefined}
               style={{ left: m.rect.x, top: m.rect.y, width: m.rect.w, height: m.rect.h, ...(m.hit ? { zIndex: m.help ? 3 : 1 } : null), ...(pad ? ({ "--tap-up": `${pad.up}px`, "--tap-down": `${pad.down}px` } as React.CSSProperties) : null), ...(m.guide !== undefined ? ({ "--guide-x": `${m.guide - m.rect.x}px` } as React.CSSProperties) : null), ...clip(m.hit) }} tabIndex={!m.skip && i === (walk.includes(at) ? at : first) ? 0 : -1}
               aria-label={key ? m.title : words} aria-pressed={key && !all && (m.series ?? 0) < FIXED_FROM ? !hidden?.includes(m.series ?? -1) : undefined}
               {...(bound as object)}

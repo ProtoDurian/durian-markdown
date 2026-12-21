@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
 import { buildChart } from "../../../src/engine/charts/build";
-import { measureAt } from "../../../src/engine/render/font";
+import { funnelMeasure } from "../../../src/engine/render/font";
 import type { Prim } from "../../../src/engine/types";
 
 type Text = Extract<Prim, { k: "text" }>;
@@ -28,7 +28,7 @@ describe("the reference's number layout", () => {
       for (const [i, [name]] of rows.entries()) {
         const n = text(prims, `stage:${i}:name`), v = vals[i], s = text(prims, `stage:${i}:share`);
         expect(n.anchor).toBe("end"); expect(n.x).toBeLessThan(bars[i][0]);
-        expect(n.lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, ""));
+        expect(n.lines.length).toBe(1); expect(n.lines[0] === name || (n.lines[0].endsWith("…") && name.startsWith(n.lines[0].slice(0, -1)))).toBe(true); // p21g TYPE: one line, whole or cut
         expect(bars[i][0]).toBe(bars[0][0]);
         expect(v.x).toBe(vals[0].x); expect(s.x).toBe(v.x); expect(s.anchor).toBe(v.anchor);
         expect(v.x).toBeGreaterThan(bars[0][2]); expect(s.y - v.y).toBeGreaterThanOrEqual(20);
@@ -68,7 +68,7 @@ describe("the reference's number layout", () => {
 });
 
 describe("a side legend leaves enough room for the readable columns", () => {
-  for (const style of ["bars", "funnel"] as const) for (const w of [268, 296, 390, 640, 1378]) test(`${style} at ${w}: the key and all whole names fit; a narrow side key moves above`, () => {
+  for (const style of ["bars", "funnel"] as const) for (const w of [268, 296, 390, 640, 1378]) test(`${style} at ${w}: the key and every name (whole, or cut with an ellipsis) fit; a narrow side key moves above`, () => {
     const view = { kind: "funnel", title: "T", yLabel: "", fmt: { format: "number" }, tone: "c1", style,
       stages: rows.map(([name, value], i) => ({ name, value, ofFirst: value / rows[0][1], ofPrev: i ? value / rows[i - 1][1] : null })) } as const;
     const d = specOfView(view), spec = { ...d.spec, opts: { ...d.spec.opts, "legend.at": "right" } }, h = kindHeight(spec, w);
@@ -80,7 +80,7 @@ describe("a side legend leaves enough room for the readable columns", () => {
     expect(key.length).toBeGreaterThanOrEqual(rows.length);
     if(w < 480) expect(Math.max(...key.map(m=>m.rect.y+m.rect.h))).toBeLessThanOrEqual(Math.min(...stage.map(m=>m.rect.y)));
     for(const p of b.prims) if(p.k==="text" && /^stage:/.test(p.key)) {
-      const width = Math.max(...p.lines.map(l=>measureAt(l,"title",false))) * (/:val$/.test(p.key)?17:15) / 13.5;
+      const width = Math.max(...p.lines.map(l=>funnelMeasure(l,p.cls ?? ""))); // p21g TYPE: the data face, at the size and weight each word is drawn
       const left = p.anchor==="end"?p.x-width:p.anchor==="middle"?p.x-width/2:p.x;
       expect(left).toBeGreaterThanOrEqual(-0.5);expect(left+width).toBeLessThanOrEqual(w+0.5);
       expect(p.y+5+(p.lines.length-1)*18).toBeLessThanOrEqual((b.h??h)+0.5);

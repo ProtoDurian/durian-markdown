@@ -1,10 +1,11 @@
 // p21g (Kirin): the Bars look shows each stage's drop-off as an outline (ghost) bar the length of the stage before, with the drop-off percent in the number
 // column; the Funnel look is a true funnel (bands centred on one axis, a symmetric drop-off shape, the horizontal guide to each number kept).
+import { wordBox } from "./funnel-box";
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
 import { kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
 import { dropText, ghostWidth, isDrop, GHOST_TAIL, MIN_LEADER } from "../../../src/engine/charts/kinds/funnel";
-import { measureAt } from "../../../src/engine/render/font";
+import { funnelMeasure } from "../../../src/engine/render/font";
 import type { Prim } from "../../../src/engine/types";
 
 type T = Extract<Prim, { k: "text" }>;
@@ -24,7 +25,8 @@ const ROWS: [string, number][] = [["Visited the site", 48200], ["Opened a produc
 const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a free trial of the paid plan", 4100], ["Paid", 1350],
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
 const WIDTHS = [296, 330, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280, 1378, 1920];
-const box = (p: T) => { const w = Math.max(...p.lines.map((l) => measureAt(l, p.font, false))) * (/kd-st-val/.test(p.cls ?? "") ? 17 : 15) / 13.5, x0 = p.anchor === "end" ? p.x - w : p.anchor === "middle" ? p.x - w / 2 : p.x; return { x0, x1: x0 + w, y0: p.y - 16, y1: p.y + 5 + (p.lines.length - 1) * 22 }; };
+// p21g TYPE: a word's box in the data face at the size and weight each word is drawn (funnel-box.ts)
+const box = wordBox;
 
 describe("the drop-off words", () => {
   test("a drop is a minus and the rounded percent lost; a rise a plus; the same is 0%; the first stage has none", () => {
@@ -72,7 +74,7 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
       for (const [k, d] of drops.entries()) {
         const i = k + 1, share = text(prims, `stage:${i}:share`), val = text(prims, `stage:${i}:val`), bar = nums(path(prims, `stage:${i}`).d);
         if (d.anchor === "end") { expect(d.y).toBe(share.y); expect(d.x).toBeGreaterThan(share.x); } // beside the share, on its line
-        else { expect(d.anchor).toBe("start"); expect(d.x).toBe(val.x); expect(d.y).toBeGreaterThanOrEqual(share.y + 22 * share.lines.length - 1); } // under the share
+        else { expect(d.anchor).toBe("start"); expect(d.x).toBe(val.x); expect(d.y).toBeGreaterThanOrEqual(share.y + 20 * share.lines.length - 1); } // under the share
         const b = box(d); expect(b.x1).toBeLessThanOrEqual(w + 0.5); expect(b.x0).toBeGreaterThan(bar[2]); expect(b.y1).toBeLessThanOrEqual(h + 0.5);
       }
     }

@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { chartFrom } from "../src/engine/charts/legacy";
 import { buildChart } from "../src/engine/charts/build";
 import { rowsOfLines } from "../src/engine/charts/xy/shared";
+import { cardRows } from "../src/engine/charts/card-rows";
 import { measure, setPhoneFont } from "../src/core/stage-core";
 import { buildCss } from "../scripts/build-css";
 
@@ -80,17 +81,38 @@ steps:
     expect(at(1).length).toBeGreaterThan(0); for (const m of at(1)) expect(m.guide).toBeUndefined();
   });
 });
-describe("a slice's card is one row led by its own colour", () => {
-  test("the pie slice mark carries the row and no separate title", () => {
-    const m = built(`kind: pie\nx: { values: [A, B, C] }\nseries:\n  - { name: Share, data: [50, 30, 20] }\n`).marks.find((q) => q.kind === "slice")!;
-    expect(m.lead).toBe(true); expect(m.rows?.[0].label).toBe("A"); expect(m.rows?.[0].value).toContain("50"); expect(m.rows?.[0].role).toMatch(/^c\d$/);
+describe("a slice's card: the name as the muted title, a Value row and a Share row in its own colour", () => {
+  const PIE = `kind: pie\nx: { values: [A, B, C] }\nseries:\n  - { name: Hours, data: [50, 30, 20] }\n`;
+  test("the pie slice mark carries two rows", () => {
+    const m = built(PIE).marks.find((q) => q.kind === "slice")!;
+    expect(m.title).toBe("A"); expect(m.rows?.map((r) => r.label)).toEqual(["Hours", "Share"]); expect(m.rows?.[0].value).toBe("50"); expect(m.rows?.[1].value).toBe("50%"); expect(m.rows?.[0].role).toMatch(/^c\d$/);
+  });
+  test("the card's share is the key's own whole percent (they add up to 100): 8.5, 7.9, 7.9 are 35, 33, 32 in both, not 35, 32, 32", () => {
+    const b = built(`kind: pie\nx: { values: [A, B, C] }\nseries:\n  - { name: Hours, data: [8.5, 7.9, 7.9] }\n`);
+    const shares = b.marks.filter((q) => q.kind === "slice").map((q) => q.rows![1].value);
+    expect(shares.reduce((a, s) => a + parseInt(s), 0)).toBe(100);
+    const key = b.prims.filter((p: any) => p.k === "text" && /^key:/.test(p.key)).map((p: any) => String(p.lines.join(" "))).join(" | ");
+    for (const s of shares) expect(key).toContain(s);
+  });
+});
+describe("review 2: other kinds read back into rows (card-rows.ts)", () => {
+  test("a funnel stage, a tree node, a calendar day, a histogram bin, a box, a waterfall step", () => {
+    expect(cardRows({ kind: "stage", title: "Opened", meta: "19,600 · 40.7% of the first", text: "40.7% of the stage before; 59.3% dropped out." }).rows!.map((r) => r.label + "=" + r.value))
+      .toEqual(["Count=19,600", "Of the first=40.7%", "Of the stage before=40.7%", "Dropped out=59.3%"]);
+    const t = cardRows({ kind: "tile", title: "Photos", meta: "173.2 GiB · 17.5% of the whole", text: "In Media. 28.1% of Media. 3 inside; click to open." });
+    expect(t.rows!.map((r) => r.label + "=" + r.value)).toEqual(["Size=173.2 GiB", "Of the whole=17.5%", "In=Media", "Of Media=28.1%", "Inside=3"]); expect(t.hint).toBe("Click to open");
+    expect(cardRows({ kind: "day", title: "Tuesday", meta: "commits: 10" }).rows).toEqual([{ label: "Commits", value: "10" }]);
+    expect(cardRows({ kind: "bin", title: "1 to 2", meta: "35 of 400 values · 8.8%" }).rows!.map((r) => r.value)).toEqual(["35 of 400", "8.8%"]);
+    expect(cardRows({ kind: "box", title: "A", meta: "40 values", text: "min 1 · p25 2 · median 3 · p75 4 · max 5 · 2 outliers" }).rows!.map((r) => r.label)).toEqual(["Values", "Min", "p25", "Median", "p75", "Max", "Outliers"]);
+    expect(cardRows({ kind: "bar", title: "Q2", meta: "+3 → 8", text: "Running total goes from 5 to 8." }).rows!.map((r) => r.label)).toEqual(["Change", "From", "Running total"]);
+    expect(cardRows({ kind: "stage", title: "x", meta: "words that do not match" })).toEqual({});
   });
 });
 describe("the stylesheet", () => {
   const css = buildCss().replace(/\s+/g, " ");
   test("rows, dot and value are drawn; the card is compact (13 px, 8 px radius, as wide as its words)", () => {
     for (const s of [".dh-pop-rows", ".dh-pop-row", ".dh-pop-dot", ".dh-pop-val", ".chart-mark-guide::after"]) expect(css).toContain(s);
-    expect(css).toContain("--tip-fs: .8125rem"); expect(css).toContain("--tip-radius: var(--pop-radius, 8px)"); expect(css).toMatch(/\.dh-pop \{[^}]*width: max-content/);
+    expect(css).toContain("--tip-fs: .8125rem"); expect(css).toContain("--tip-radius: 8px"); expect(css).toMatch(/\.dh-pop \{[^}]*width: max-content/);
   });
   test("values use tabular numbers and sit on the right", () => { expect(css).toMatch(/\.dh-pop-val \{[^}]*tabular-nums/); expect(css).toMatch(/\.dh-pop-val \{[^}]*text-align: right/); });
   test("no hex colours in the new rules (theme tokens only)", () => { expect(css.match(/\.dh-pop-(rows|row|dot|val|lbl) \{[^}]*#[0-9a-fA-F]{3,6}/)).toBeNull(); });

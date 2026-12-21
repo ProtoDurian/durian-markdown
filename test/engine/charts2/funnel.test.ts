@@ -97,12 +97,15 @@ describe("the funnel's words", () => {
 import { buildChart } from "../../../src/engine/charts/build";
 const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a free trial of the paid plan", 4100], ["Paid", 1350],
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
-describe("a name is never cut, at every width (it wraps onto as many lines as it needs)", () => {
-  for (const w of [296, 312, 330, 354, 366, 382, 404, 500, 640, 1280]) test(`at ${w} every name of the fixture is whole in its lines`, () => {
-    const { prims } = draw(VIEW(LONG), w), t = prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
+// p21g TYPE (Kirin: a label must not wrap into a ragged block next to a bar): a name is ONE line, whole when its column holds it, else cut with an ellipsis; the card (mark title) and the table keep the whole name
+describe("a name is one line: whole, or cut with an ellipsis, at every width", () => {
+  for (const w of [296, 312, 330, 354, 366, 382, 404, 500, 640, 1280]) test(`at ${w} every name of the fixture is one line, the name or its cut`, () => {
+    const { prims, marks } = draw(VIEW(LONG), w), t = prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
     for (const [i, [name]] of LONG.entries()) {
       const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines;
-      expect(lines.join("").replace(/\s/g, "")).toBe(name.replace(/\s/g, "")); expect(lines.join("")).not.toContain("…");
+      expect(lines.length).toBe(1);
+      expect(lines[0] === name || (lines[0].endsWith("…") && name.startsWith(lines[0].slice(0, -1))), `${lines[0]} is the name or its cut`).toBe(true);
+      expect(marks.find((m) => m.key === `stage:${i}`)!.title).toBe(name); // the card keeps the whole name
     }
     // the height the page asks for is the height the drawing uses
     const { h } = draw(VIEW(LONG), w); expect(h).toBeGreaterThan(0);

@@ -9,7 +9,7 @@
 .ca-label{fill:var(--chart-ann-ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 .ca-pin{stroke:var(--surface);stroke-width:1.5}
 .ca-pin.ca-un{fill:var(--chart-ann-pin)}
-.ca-pin-n{fill:var(--surface);font-weight:700;pointer-events:none}
+.ca-pin-n{fill:var(--surface);font-weight:600;pointer-events:none}
 .ca-outline{stroke-width:1.5;stroke-dasharray:5 3}
 .ca-outline.ca-un{stroke:var(--chart-ann-line)}
 .ca-ring{fill:none}
@@ -18,7 +18,7 @@
 .chart-ann-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
 .chart-ann-ctl .cc-toggle{min-height:44px}
 .chart-anns ol{margin:6px 0 0;padding-left:1.4em}
-.ca-num{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:700;font-size:11px;line-height:1}
+.ca-num{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;text-align:center;border-radius:999px;background:var(--chart-ann-pin);color:var(--surface);font-weight:600;font-size:var(--fs-d1,12px);line-height:1}
 .chart-note-key{display:flex;align-items:baseline;gap:6px;margin:8px 0;font-size:var(--fs-s);color:var(--ink-2)}
 .chart-note-key ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;min-width:0}
 .chart-note-key li{margin:0;min-width:0;max-width:100%}

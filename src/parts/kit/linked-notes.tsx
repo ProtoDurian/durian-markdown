@@ -3,7 +3,12 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-type Open = { id: string; words: string; anchor: HTMLElement; passive: boolean };
+/** the words of a note: its title (a muted line) and the rest, when the words start with the title (the words stay the one source: a host that sets them gets them whole) */
+function noteWords(el: HTMLElement): { words: string; title?: string } {
+  const all = el.dataset.noteWords ?? el.getAttribute("aria-label") ?? el.textContent ?? "", t = el.dataset.noteTitle;
+  return t && all.startsWith(t + ". ") && all.length > t.length + 2 ? { title: t, words: all.slice(t.length + 2) } : { words: all };
+}
+type Open = { id: string; words: string; title?: string; anchor: HTMLElement; passive: boolean };
 const usePlaceEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 // A mark may have a viewport rect while its scroll box clips it away.
 function visibleMark(mark: HTMLElement) {
@@ -39,7 +44,7 @@ export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset:
     // row is the useful anchor (the drawing may be far above the references).
     const mark = [...root.querySelectorAll<HTMLElement>("[data-note-id]")].find((m) => m.dataset.noteId === id && m.hasAttribute("data-note-mark") && m.getBoundingClientRect().width);
     const anchor = mark && visibleMark(mark) ? mark : el;
-    const next = { id, words: el.dataset.noteWords ?? el.getAttribute("aria-label") ?? el.textContent ?? "", anchor, passive: el.hasAttribute("data-note-passive") };
+    const next = { id, ...noteWords(el), anchor, passive: el.hasAttribute("data-note-passive") };
     current.current = next; setOpen(next);
   };
   const enter = (e: { pointerType: string; target: EventTarget | null }) => { if (e.pointerType === "mouse") { const el = note(e.target); if (el) show(el); } };
@@ -111,6 +116,6 @@ export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset:
   const portal = typeof document === "undefined" ? null : host.current?.closest(".dh-doc");
   const node = portal && open && !open.passive ? createPortal(
     <div ref={tip} id={tipId} role="tooltip" className="dh-pop dh-note-tip" data-dh-slot="note-tooltip" style={position}
-      onPointerEnter={clear} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); leave.current = setTimeout(hide, 160); } }}><div className="dh-note-tip-words">{open.words}</div></div>, portal) : null;
+      onPointerEnter={clear} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); leave.current = setTimeout(hide, 160); } }}>{open.title && <div className="dh-note-tip-title">{open.title}<span className="dh-note-sep">. </span></div>}<div className="dh-note-tip-words">{open.words}</div></div>, portal) : null;
   return { bind, node };
 }

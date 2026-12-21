@@ -31,6 +31,11 @@ export default function SparkInline({ text, data }: InlineViewProps<Spark>) {
           ? sh.bars.map((b, i) => <rect key={i} x={r1(b.x)} y={r1(b.y)} width={r1(b.w)} height={r1(b.h)} rx="1" fill={col} {...(sh.hot && !sh.hot.includes(i) ? { opacity: "0.4" } : {})} />)
           : <><polyline points={sh.points} fill="none" stroke={col} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />{sh.last && <circle cx={r1(sh.last.x)} cy={r1(sh.last.y)} r="2.2" fill={col} />}{sh.dots?.map((d) => <circle key={d.kind} cx={r1(d.x)} cy={r1(d.y)} r="2.2" fill={col} />)}</>}
       </svg>
+      <span className="spark-card" aria-hidden="true" data-dh-slot="spark-card">
+        <span className="dh-pop-title is-muted">Trend, {data.values.length} values</span>
+        <span className="dh-pop-rows">{[["Last", data.values[data.values.length - 1]], ["Low", Math.min(...data.values)], ["High", Math.max(...data.values)]].map(([k, v]) => <span key={String(k)} className="dh-pop-row"><i className="dh-pop-dot" style={{ background: col }} /><span className="dh-pop-lbl">{k}</span><b className="dh-pop-val">{String(v)}</b></span>)}</span>
+        {data.values.length <= 14 && <span className="dh-pop-hint">{list}</span>}
+      </span>
     </span>
   );
 }

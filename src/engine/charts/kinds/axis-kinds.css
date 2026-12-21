@@ -14,6 +14,7 @@
 .kd-grid { stroke: var(--grid, var(--line)); stroke-width: 1; fill: none; }
 .kd-axis { stroke: var(--axis, var(--line-2)); stroke-width: 1.5; fill: none; }
 .kd-tick, .kd-cat, .kd-title, .kd-keytext { fill: var(--muted); font-variant-numeric: tabular-nums; }
+/* p21g TYPE: the funnel's words are the data face on the data scale (--fs-d1..4, theme.css): names 14 px 500, counts 16 px 600 (a little tight), shares and drop-offs 13 px 500 muted; only weights the face has */
 .kd-key { fill: var(--kd-tone); }
 .kd-gap { opacity: 0; }
 
@@ -40,10 +41,10 @@
 .kd-fun.kd-t-good { --kd-shape: color-mix(in oklab, var(--good) 58%, var(--good-ink)); }
 .kd-fun.kd-t-warn { --kd-shape: color-mix(in oklab, var(--warn) 52%, var(--warn-ink)); }
 .kd-fun { stroke: var(--kd-shape); stroke-width: 1; stroke-linejoin: round; fill-opacity: 1; }
-.kd-st-name { fill: var(--ink); font-size: var(--fs-s); font-weight: 500; }
-.kd-st-band-name { font-weight: 700; }
-.kd-st-val { fill: var(--ink); font-size: var(--fs-m); font-weight: 700; font-variant-numeric: tabular-nums; }
-.kd-st-share { fill: var(--ink-2); font-size: var(--fs-s); font-weight: 500; font-variant-numeric: tabular-nums; }
+.kd-st-name { fill: var(--ink); font-family: var(--font-data, var(--font-sans)); font-size: var(--fs-d3, 14px); font-weight: 500; }
+.kd-st-band-name { font-weight: 600; }
+.kd-st-val { fill: var(--ink); font-family: var(--font-data, var(--font-sans)); font-size: var(--fs-d4, 16px); font-weight: 600; letter-spacing: var(--ls-data, -.011em); font-variant-numeric: tabular-nums; }
+.kd-st-share { fill: var(--muted); font-family: var(--font-data, var(--font-sans)); font-size: var(--fs-d2, 13px); font-weight: 500; font-variant-numeric: tabular-nums; }
 .kd-st-lead, .kd-st-link { stroke: var(--muted); stroke-width: 1; fill: none; pointer-events: none; }
 .kd-fun.kd-st-badge { fill: var(--surface); stroke: var(--kd-shape); stroke-width: 1.5; }
 .kd-drop { fill: var(--bad-ink, var(--bad)); font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -53,8 +54,8 @@
 .kd-fun.kd-neck { stroke: var(--kd-shape); stroke-width: 1; stroke-dasharray: none; fill: color-mix(in oklab, var(--kd-shape) 22%, var(--surface)); } /* funnel style: the soft neck between two bars; its solid edge defines it (a fill, not a loss to be counted) */
 .kd-fun.kd-ghost { fill: color-mix(in oklab, var(--kd-shape) 7%, transparent); stroke-width: 1.5; stroke-dasharray: 4 3; } /* Bars look (p21g): the loss from the stage before as an outline bar the length of that stage; its dashed edge is the 3:1 line (the same shape colour as the bar) */
 .kd-fun.kd-ghost.kd-ghost-off { stroke: none; fill: none; } /* a stage that did not shrink: its ghost is its own length, drawn as nothing */
-.kd-st-drop { fill: var(--bad-ink, var(--bad)); font-size: var(--fs-s); font-weight: 500; font-variant-numeric: tabular-nums; } /* the drop-off percent in the number column; a rise (+25%) is plain */
-.kd-st-drop.kd-st-rise { fill: var(--ink-2); }
+.kd-st-drop { fill: var(--bad-ink, var(--bad)); font-family: var(--font-data, var(--font-sans)); font-size: var(--fs-d2, 13px); font-weight: 500; font-variant-numeric: tabular-nums; } /* the drop-off percent in the number column; a rise (+25%) is plain */
+.kd-st-drop.kd-st-rise { fill: var(--muted); }
 .kd-fun.kd-b86 { fill: color-mix(in oklab, var(--kd-shape) 86%, var(--surface)); }
 .kd-fun.kd-b87 { fill: color-mix(in oklab, var(--kd-shape) 87%, var(--surface)); }
 .kd-fun.kd-b88 { fill: color-mix(in oklab, var(--kd-shape) 88%, var(--surface)); }
@@ -76,4 +77,4 @@
 .kd-conn { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
 /* charts2: the break mark across a base bar when the axis does not start at 0 */
 .kd-wf-break { stroke: var(--surface); stroke-width: 4; fill: none; }
-.kd-wf-val { fill: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kd-wf-val { fill: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }

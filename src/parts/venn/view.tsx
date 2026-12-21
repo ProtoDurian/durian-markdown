@@ -52,7 +52,10 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
               const lh = VENN.lh, y0 = a.y - ((total - 1) * lh) / 2 + 5;
               const title = regionWords(spec, r.mask), items = itemsOf(r.mask);
               const id = `r${r.mask}`;
-              const b = pop.bind(id, { title, text: <>{items.map((t, q) => <div key={q}>{t}</div>)}</> });
+              // the card: the region's name muted, then a row per name (a dot in the first set's colour); a counted region is one row
+      const role = sets.find((_, k) => r.mask & (1 << k))?.colour || undefined, rg = spec.regions.find((q) => q.mask === r.mask)!;
+      const rows = rg.count != null ? [{ label: rg.countWord || "Count", value: String(rg.count), role }] : rg.items.map((q) => ({ label: q.name, value: q.note ?? "", role }));
+      const b = pop.bind(id, { title, rows });
               return (
                 <g key={r.mask} className={cx("venn-region", hot === r.mask && "is-hot", newAt(r.step, i, n) && "is-new")} data-dh-slot="region" role="button" tabIndex={0}
                   aria-label={`${title}: ${items.join(", ")}`} data-pop-id={b["data-pop-id"]} aria-expanded={b["aria-expanded"]}

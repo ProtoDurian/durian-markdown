@@ -16,14 +16,18 @@ const css = buildCss().replace(/\s+/g, " ");
 const rule = (sel: string) => { let out = "", i = css.indexOf(sel + " {"); while (i >= 0) { out += css.slice(i, css.indexOf("}", i)); i = css.indexOf(sel + " {", i + 1); } return out; };
 
 describe("the stylesheet", () => {
-  test("the tokens exist and follow the older --pop-* ones", () => {
-    for (const t of ["--tip-bg: var(--pop-bg", "--tip-border: var(--pop-border", "--tip-radius: var(--pop-radius", "--tip-shadow: var(--pop-shadow", "--tip-max-w:", "--tip-arrow:", "--tip-dur:"]) expect(css).toContain(t);
+  test("the tokens exist, are the package's own and are NOT read from the older --pop-* ones (a host that set them gave two looks; review 2)", () => {
+    for (const t of ["--tip-bg:", "--tip-border:", "--tip-radius: 8px", "--tip-shadow:", "--tip-max-w:", "--tip-arrow:", "--tip-dur:"]) expect(css).toContain(t);
+    const tokens = css.slice(css.indexOf("--tip-bg:"), css.indexOf("--tip-bg:") + 700);
+    expect(tokens).not.toContain("--pop-");
+    // dark: a lighter surface than the page's own, a visible edge
+    expect(css).toMatch(/\[data-theme="dark"\] \{ --tip-bg: var\(--surface-3\); --tip-border: var\(--line-2\)/);
   });
   test("every tooltip reads the tokens (none keeps its own dark box)", () => {
     for (const sel of [".dh-doc .dh-pop", ".dh-doc .am-flag-tip", ".dh-doc .vm-tip", ".dh-doc .chart-tip"]) {
       const r = rule(sel); expect(r).toContain("var(--tip-bg"); expect(r).toContain("var(--tip-border"); expect(r).toContain("var(--tip-radius");
     }
-    expect(css).toMatch(/\.dh-doc \.spark:hover::after[^{]*\{[^}]*var\(--tip-bg\)[^}]*var\(--tip-shadow\)/);
+    expect(css).toMatch(/\.dh-doc \.spark-card \{[^}]*var\(--tip-bg\)[^}]*var\(--tip-shadow\)/);
     expect(rule(".dh-doc .vm-tip")).not.toContain("rgba(8,10,24");
     expect(rule(".dh-doc .am-flag-tip")).not.toContain("background: var(--ink)");
   });

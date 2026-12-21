@@ -49,9 +49,10 @@ const PHONE_FS = new Set(["title", "body", "sub", "chip"]), FW: Record<string, s
 const FS: Record<string, number> = { title: 13.5, body: 12.5, sub: 12, lane: 12.5, chip: 11.5, big: 21, mono: 12, "small-b": 11.5 }, PFS: Record<string, number> = { title: 12.5, body: 11.5, sub: 11, chip: 11 };
 export const fontStyle = (f: string, phone: boolean, cls?: string): React.CSSProperties => {
   const fun = funnelTextMetrics(cls);
-  return { fontSize: fun ? fun.size === 17 ? "var(--fs-m, 17px)" : "var(--fs-s, 15px)" : phone && PHONE_FS.has(f) ? `var(--lk-fs-phone-${f}, var(--lk-fs-${f}, ${PFS[f]}px))` : `var(--lk-fs-${f}, ${FS[f] ?? 12}px)`,
-    fontWeight: fun ? /(^|\s)kd-st-(val|band-name)(\s|$)/.test(cls ?? "") ? 700 : 500 : FW[f] as any,
-    fontFamily: f === "mono" ? "var(--lk-font-mono, var(--font-mono))" : "var(--lk-font, var(--font-sans))" };
+  // p21g TYPE: the funnel kind's words (kd-st-*) are the data face on the data scale in the stage too: the kind's builder measures them so (render/font.ts)
+  return { fontSize: fun ? fun.size === 16 ? "var(--fs-d4, 16px)" : fun.size === 14 ? "var(--fs-d3, 14px)" : "var(--fs-d2, 13px)" : phone && PHONE_FS.has(f) ? `var(--lk-fs-phone-${f}, var(--lk-fs-${f}, ${PFS[f]}px))` : `var(--lk-fs-${f}, ${FS[f] ?? 12}px)`,
+    fontWeight: fun ? fun.weight : FW[f] as any,
+    fontFamily: fun ? "var(--font-data, var(--font-sans))" : f === "mono" ? "var(--lk-font-mono, var(--font-mono))" : "var(--lk-font, var(--font-sans))" };
 };
 
 // ------------------------------------------------------------------ tween
