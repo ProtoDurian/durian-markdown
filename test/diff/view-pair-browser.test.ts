@@ -92,6 +92,16 @@ describe.skipIf(!enabled)("a changed animation in Split: one timeline", () => {
     const r = await rects();
     expect(r.o.w).toBeGreaterThan(400);
   });
+  test("390: the paragraph after the animation is its own unchanged row below the stacked pair, not text inside it; no screen-reader line is visible", async () => {
+    await open(390, true);
+    const r = await ev<{ own: boolean; below: boolean; inside: boolean; sr: number }>(`(()=>{
+      const row=document.querySelector('.dh-op-stacked'); const after=[...document.querySelectorAll('.dh-row p')].find(p=>p.textContent.trim()==='After.');
+      const rr=row.getBoundingClientRect(), ar=after.getBoundingClientRect();
+      const vis=[...row.querySelectorAll('.dh-sr')].filter(e=>{const b=e.getBoundingClientRect();return b.width>2||b.height>2}).length;
+      return { own: after.closest('.dh-row')!==row && after.closest('.dh-row').getAttribute('data-row')!==row.getAttribute('data-row'), below: ar.top>=rr.bottom-1, inside: row.contains(after), sr: vis };
+    })()`);
+    expect(r).toEqual({ own: true, below: true, inside: false, sr: 0 });
+  });
   for (const [w, mobile, label] of [[1000, false, "desktop 1000"], [390, true, "Chromium Android emulation 390"]] as const) {
     test(`${label}: stacked, no shared row, each player keeps its own controls, no sideways scroll`, async () => {
       await open(w, mobile);
