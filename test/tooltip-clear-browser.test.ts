@@ -50,7 +50,7 @@ async function load(w: number, mobile: boolean) {
 }
 /** the marks of chart n (not keys or notes): key, box and the boxes of the words that belong to it (a funnel stage's name and numbers), the chart scrolled to the middle */
 const diag = () => q<string>(`JSON.stringify({svgs:[...document.querySelectorAll('svg.chart-svg')].map(s=>s.getAttribute('aria-label')),charts:[...document.querySelectorAll('[data-dh-slot]')].map(e=>e.getAttribute('data-dh-slot')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,30),text:document.querySelector('main').innerText.slice(0,300),h:document.body.scrollHeight})`);
-const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; bars: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
+const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; bars: R[]; chart: R; others: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
  const host=svg.parentElement,rect=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},sr=svg.getBoundingClientRect(),pt=svg.createSVGPoint(),out=[];
  for(const m of host.querySelectorAll('.chart-mark[data-hit]')){if(/chart-mark-(key|ann)/.test(m.className))continue;const key=m.getAttribute('data-hit');
   const words=[...svg.querySelectorAll('text')].filter((t)=>(t.getAttribute('data-key')||'').startsWith(key+':')).map(rect);
@@ -58,8 +58,10 @@ const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; ba
   const names=[...svg.querySelectorAll('text')].filter((t)=>/:name$/.test(t.getAttribute('data-key')||'')).map(rect);
   const p=svg.querySelector('path[data-key="'+key+'"]'),pts=[];
   if(p&&key.startsWith('slice:')){const b=p.getBBox();for(let i=0;i<12;i++)for(let j=0;j<12;j++){const x=b.x+b.width*(i+.5)/12,y=b.y+b.height*(j+.5)/12;pt.x=x;pt.y=y;if(p.isPointInFill(pt))pts.push({x:sr.left+x,y:sr.top+y});}}
-  out.push({key,box:rect(m),words,names,bars,pts});}
+  out.push({key,box:rect(m),words,names,bars,chart:rect(svg.closest('.chart')||svg.parentElement),others:[...document.querySelectorAll('.chart')].filter((c)=>c!==(svg.closest('.chart')||svg.parentElement)).map(rect),pts});}
  return out;})()`);
+/** the dots of the open card: how many, and how many have a colour of their own (an inline background) */
+const dots = () => q<{ n: number; coloured: number }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')];return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length};})()`);
 const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
 const hits = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 const pick = <T,>(a: T[]): T[] => (a.length <= 3 ? a : [a[0], a[Math.floor(a.length / 2)], a[a.length - 1]]);
@@ -85,6 +87,11 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         // Kirin's picture (a funnel's stage 2): at a laptop's width the empty stretch beside the bar takes the card, so no stage's name is under it
         if (name === "funnel" && !mobile) for (const t of m.names) expect(hits(card, t), `funnel ${m.key}: card meets a stage name ${JSON.stringify(t)}`).toBe(false);
         for (const t of m.words) expect(hits(card, t), `${name} ${m.key}: card meets its words ${JSON.stringify(t)}`).toBe(false);
+        // round 3: every row's dot is the colour of what is pointed at; a phone's card sits in or against the chart's own box (never over the page's controls far from it)
+        // never over another chart (Kirin's typography pictures: a phone's funnel card sat on the next chart's controls, a line card 2000 px below its chart)
+        for (const o of m.others) expect(hits(card, o), `${name} ${m.key}: the card is over another chart ${JSON.stringify(o)}`).toBe(false);
+        const d = await dots(); expect(d.coloured, `${name} ${m.key}: ${d.coloured} of ${d.n} dots have a colour`).toBe(d.n);
+        if (mobile) { const gap = Math.max(0, m.chart.t - card.b, card.t - m.chart.b); expect(gap, `${name} ${m.key}: phone card ${gap}px from the chart's box`).toBeLessThanOrEqual(16); }
         await page!.key("Escape", "Escape", 27); await page!.sleep(200);
         if (mobile) { await page!.touch("touchStart", [{ x: 2, y: 2 }]); await page!.touch("touchEnd", []); await page!.sleep(300); }
       }

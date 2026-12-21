@@ -20,6 +20,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DocumentView, type DocumentProps } from "../react/document";
 import { ALL_PARTS } from "../react/index";
 import { DEFAULT_SLOTS, type Slots } from "../react/context";
+import { UI } from "../ui/ui";
+import { Controls } from "../ui/parts";
+import { useSpeed } from "../ui/speed";
+import { StepLinkProvider, type StepLinkContextValue, type StepLinkInfo } from "../ui/step-link";
+import { diffWords } from "diff";
+import { alignSteps, heldOf, stepTitlesOf, type StepRow } from "./steps";
 import { Inline } from "../react/markdown";
 import { SourceTokens } from "../ui/source";
 import { splitPairs } from "../core/textdiff";
@@ -33,6 +39,8 @@ import type { DiffBlock, DiffModel, Detail, DLine, Mark, Row, Side, TableRow } f
 
 /** the view's own width under which split is drawn unified */
 export const SPLIT_MIN = 768;
+/** the view's own width from which a changed part is drawn as a side-by-side pair with one shared control row (each side keeps its desktop layout) */
+export const PART_SPLIT_MIN = 1024;
 /** unchanged rows kept visible on each side of a change */
 export const CONTEXT_ROWS = 2;
 
@@ -42,12 +50,15 @@ export interface DiffWords {
   unchanged: (n: number) => string; movedTo: string; movedFrom: string; added: string; removed: string;
   narrow: string; noChanges: string; oldSide: string; newSide: string; capped: string; rawTitle: string;
   stats: (s: DiffModel["stats"]) => string;
+  /** a side that has no step on this row of the shared timeline */
+  noStepAdded: string; noStepRemoved: string; resetBoth: string; timeline: string;
 }
 export const WORDS: DiffWords = {
   rendered: "Rendered", raw: "Raw", split: "Split", unified: "Unified", whitespace: "White space", view: "View", layout: "Layout",
   unchanged: (n) => `${n} unchanged ${n === 1 ? "block" : "blocks"}`, movedTo: "Moved to", movedFrom: "Moved from",
   added: "added", removed: "removed", narrow: "Narrow screen: shown as one column. Choose Split for two.", noChanges: "No changes.",
   oldSide: "Old", newSide: "New", capped: "Too big to compare block by block: the line diff is shown.", rawTitle: "Line diff",
+  noStepAdded: "No step here (added in new)", noStepRemoved: "No step here (removed in new)", resetBoth: "Reset both", timeline: "Old and new, step by step",
   stats: (s) => [s.changed + s.stacked && `${s.changed + s.stacked} changed`, s.added && `${s.added} added`, s.removed && `${s.removed} removed`, s.moved && `${s.moved} moved`].filter(Boolean).join(", ") || "no changes",
 };
 
@@ -64,6 +75,8 @@ export interface DiffViewOptions extends Omit<DocumentProps, "doc" | "static" | 
   context?: number;
   /** how a part (animation, chart, terminal, ...) is drawn: by default live, each copy its own instance paused at step 1 with its own controls (step, play, speed); a string draws that step as a still picture with no controls ("1": step 1), an explicit opt-in */
   partStatic?: string | false;
+  /** the view's own width from which a changed part is drawn old left, new right with one shared control row (default 1024; under it, and in Unified, old above new) */
+  partSplitMin?: number;
   /** the Split / Unified buttons (default true; renderDiffHtml turns them off: a static page has one layout) */
   modeToggle?: boolean;
   /** draws the raw (line diff) view; default: a plain line list with data-src-old / data-src-new on every row */
@@ -80,7 +93,7 @@ export interface DiffViewOptions extends Omit<DocumentProps, "doc" | "static" | 
 
 // ---------------------------------------------------------------------------------------------------------------
 // the context every piece reads
-interface Ctx { model: DiffModel; opts: DiffViewOptions; words: DiffWords; idPrefix: string; docProps: Omit<DocumentProps, "doc">; mode: "split" | "unified" }
+interface Ctx { model: DiffModel; opts: DiffViewOptions; words: DiffWords; idPrefix: string; docProps: Omit<DocumentProps, "doc">; mode: "split" | "unified"; wide: boolean }
 const C = React.createContext<Ctx | null>(null);
 const useC = (): Ctx => { const c = React.useContext(C); if (!c) throw new Error("durian-markdown/diff/view: draw a diff with renderDiff()"); return c; };
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
@@ -228,9 +241,126 @@ function TableDiff({ d, ob, nb, split }: { d: Extract<Detail, { t: "table" }>; o
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// a changed part in split: old left, new right, ONE control row under both (steps matched by title: steps.ts)
+const CAMERA_RESET = ".scn-reset:not(:disabled), .scn-back, .stg-btn";
+/** a caption: the old and new step titles with word marks when they differ */
+export function pairCaption(a: string | null, b: string | null, words: DiffWords): React.ReactNode {
+  if (a != null && b != null && a === b) return a;
+  if (a == null || b == null) return a ?? b ?? "";
+  const parts = diffWords(a, b);
+  return <>
+    <del className="dh-del"><span className="dh-sr">{words.removed}: </span>{parts.filter((p) => !p.added).map((p, i) => p.removed ? <mark key={i} className="dh-w">{p.value}</mark> : p.value)}</del>{" "}
+    <ins className="dh-ins"><span className="dh-sr">{words.added}: </span>{parts.filter((p) => !p.removed).map((p, i) => p.added ? <mark key={i} className="dh-w">{p.value}</mark> : p.value)}</ins>
+  </>;
+}
+/** A diagram whose stage takes its top-to-bottom layout below some width (the part's own style lists it: --wh<width>:var(--wh-a>, --ar<width>)
+ *  would flip at a half-width stage but not at the full width: the pair would change the picture's direction, so the row stays stacked. */
+export function flipsInHalf(style: string | null | undefined, half: number, full: number): boolean {
+  if (!style) return false;
+  let top = 0;
+  for (const m of style.matchAll(/--wh(\d+):var\(--wh-a\)|--ar(\d+):/g)) top = Math.max(top, Number(m[1] ?? m[2]));
+  return top > 0 && half > 0 && half < top + 16 && full >= top + 16;
+}
+function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "stacked" }>; ob: DiffBlock; nb: DiffBlock; cellProps: { old: DiffBlock; new: DiffBlock }; onFlat: () => void }) {
+  const { model, words, mode, opts } = useC();
+  const ui = useMemo(() => ({ ...UI.en, ...(opts.ui ?? {}) }), [opts.ui]);
+  const oldT = useMemo(() => stepTitlesOf(treeOf(model, ob)[0]), [model, ob]);
+  const newT = useMemo(() => stepTitlesOf(treeOf(model, nb)[0]), [model, nb]);
+  const rows = useMemo<StepRow[]>(() => alignSteps(oldT ?? [], newT ?? []), [oldT, newT]);
+  const [at, setAt] = useState(0);
+  const [live, setLive] = useState(false);   // the shared buttons do nothing in static HTML: they are disabled (same size) until React has hydrated
+  useEffect(() => setLive(true), []);
+  const [playing, setPlaying] = useState(false);
+  const [speed, cycleSpeed] = useSpeed();
+  const ms = useRef<{ old: number; new: number }>({ old: 0, new: 0 });
+  const infos = useRef<{ old?: StepLinkInfo; new?: StepLinkInfo }>({});
+  const root = useRef<HTMLFieldSetElement>(null);
+  const stages = useRef<(HTMLDivElement | null)[]>([null, null]);
+  useEffect(() => {
+    const check = () => {
+      const view = stages.current[0]?.closest<HTMLElement>(".dh-diff");
+      const full = (view?.clientWidth ?? 0) - 28;
+      for (const st of stages.current) for (const el of st?.querySelectorAll<HTMLElement>("[style]") ?? []) {
+        if (flipsInHalf(el.getAttribute("style"), el.clientWidth, full)) { onFlat(); return; }
+      }
+    };
+    check();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    stages.current.forEach((e) => e && ro?.observe(e));
+    return () => ro?.disconnect();
+  }, [onFlat]);
+  const n = rows.length;
+  const go = (k: number) => setAt(Math.max(0, Math.min(n - 1, k)));
+  const link = (side: "old" | "new"): StepLinkContextValue => {
+    const h = heldOf(rows, side, at);
+    return {
+      side, step: h && !h.held ? h.step : null,
+      register: (info) => { infos.current[side] = info; return () => { if (infos.current[side] === info) delete infos.current[side]; }; },
+      report: (t) => { ms.current[side] = t; },
+    };
+  };
+  const oldLink = link("old"), newLink = link("new");
+  // one timer for the pair: waits for the slower side's step, then the usual pause
+  useEffect(() => {
+    if (!playing) return;
+    if (at >= n - 1) { setPlaying(false); return; }
+    const wait = (Math.max(ms.current.old, ms.current.new) + 1700) / speed;
+    const t = setTimeout(() => setAt((x) => Math.min(n - 1, x + 1)), wait);
+    return () => clearTimeout(t);
+  }, [playing, at, n, speed]);
+  const row = rows[Math.min(at, n - 1)];
+  const oh = heldOf(rows, "old", at), nh = heldOf(rows, "new", at);
+  const oldTitle = oldT && oh ? oldT[oh.step] : null, newTitle = newT && nh ? newT[nh.step] : null;
+  const keys = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest("input,select,textarea")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { go(at + 1); e.preventDefault(); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { go(at - 1); e.preventDefault(); }
+  };
+  // the animation stage's own "Back to the story" button (a .stg-btn among its zoom buttons) and the diagram's "Reset the view" / "Back to the story"
+  const resetBoth = () => root.current?.closest(".dh-pair")?.querySelectorAll<HTMLElement>(CAMERA_RESET).forEach((b) => { if (!b.classList.contains("stg-btn") || b.textContent === ui.backToStory) b.click(); });
+  const held = (side: "old" | "new") => {
+    const h = side === "old" ? oh : nh;
+    return !!h?.held;
+  };
+  const chip = (side: "old" | "new") => held(side) && <span className="dh-held-chip" role="note">{row?.op === "removed" ? words.noStepRemoved : words.noStepAdded}</span>;
+  const cell = (side: "old" | "new") => {
+    const b = side === "old" ? ob : nb;
+    return (
+      <Cell b={b} tint={side === "old" ? "del" : "ins"} extra={cellProps} className={cx("dh-pair-cell", held(side) && "is-held")}>
+        <div className="dh-pair-head"><span className="dh-pair-side">{side === "old" ? words.oldSide : words.newSide}</span></div>
+        {chip(side)}
+        <div className="dh-pair-stage" ref={(e) => { stages.current[side === "old" ? 0 : 1] = e; }}><StepLinkProvider value={side === "old" ? oldLink : newLink}><Draw b={b} /></StepLinkProvider></div>
+      </Cell>
+    );
+  };
+  const stepped = n > 0;
+  return <>
+    {cell("old")}{cell("new")}
+    {stepped && mode === "split" && (
+      <fieldset className="dh-pair-ctl" ref={root} disabled={!live} role="group" aria-label={words.timeline} onKeyDown={keys} data-row={r.id}>
+        <Controls ui={ui} i={Math.min(at, n - 1)} n={n} onGo={go} playing={playing} speed={speed} onSpeed={cycleSpeed}
+          onPlay={() => { if (!playing && at >= n - 1) setAt(0); setPlaying(!playing); }} stepNames={rows.map((x) => (x.new != null ? newT![x.new] : oldT![x.old!]))} />
+        <p className="dh-pair-cap dh-sr" aria-live="polite">{pairCaption(oldTitle, newTitle, words)}</p>
+        <button type="button" className="btn dh-pair-reset" onClick={resetBoth}>{words.resetBoth}</button>
+      </fieldset>
+    )}
+  </>;
+}
+
+/** the pair, or (when a diagram would flip direction in half the width) the stacked row; a wider view tries the pair again */
+function PairOrStack({ cls, idp, r, ob, nb, stacked }: { cls: string; idp: Record<string, string>; r: Extract<Row, { op: "stacked" }>; ob: DiffBlock; nb: DiffBlock; stacked: React.ReactNode }) {
+  const { wide } = useC();
+  const [flat, setFlat] = useState(false);
+  useEffect(() => { setFlat(false); }, [wide]);
+  const onFlat = React.useCallback(() => setFlat(true), []);
+  if (flat) return <div className={cls} {...idp}>{stacked}</div>;
+  return <div className={cx(cls, "dh-pair")} {...idp}><PartPair r={r} ob={ob} nb={nb} cellProps={{ old: ob, new: nb }} onFlat={onFlat} /></div>;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // one row
 function RowView({ r }: { r: Row }) {
-  const { model, words, idPrefix, mode } = useC();
+  const { model, words, idPrefix, mode, wide, opts } = useC();
   const split = mode === "split";
   const ob = "old" in r ? blockOf(model, r.old) : null, nb = "new" in r ? blockOf(model, r.new) : null;
   const pair = { old: ob, new: nb };
@@ -255,8 +385,12 @@ function RowView({ r }: { r: Row }) {
       const cell = <Cell b={bd} extra={pair}><div className="dh-badgebar"><Badge r={r} from={!atOld} /></div><Draw b={bd} /></Cell>;
       return <div className={cls} {...idp}>{split ? (atOld ? <>{cell}<Spacer /></> : <><Spacer />{cell}</>) : cell}</div>;
     }
-    case "stacked":
+    case "stacked": {
+      // a changed part in split on a wide view: side by side with one control row (a still picture, a toc or a narrow view stays stacked)
+      const pair = split && wide && ob!.kind === "part" && nb!.kind === "part" && typeof opts.partStatic !== "string";
+      if (pair) return <PairOrStack cls={cls} idp={idp} r={r} ob={ob!} nb={nb!} stacked={<>{old("del")}{neu("ins")}</>} />;
       return <div className={cls} {...idp}>{old("del")}{neu("ins")}</div>;
+    }
     case "changed": {
       const d = r.detail;
       if (d.t === "whole") return <div className={cls} {...idp}>{old("del")}{neu("ins")}</div>;
@@ -342,34 +476,37 @@ function DiffRoot({ model, opts }: { model: DiffModel; opts: DiffViewOptions }) 
   // a fold that holds white-space changes is open while White space is on (state, chevron, aria-expanded and what shows agree)
   const [open, setOpen] = useState<Record<string, boolean>>(() => opts.whitespace ? Object.fromEntries(layout(model.rows, opts.collapse !== false, opts.context ?? CONTEXT_ROWS).flatMap((it) => it.t === "gap" && it.ws ? [[it.id, true]] : [])) : {});
   const [narrow, setNarrow] = useState(false);
+  const [wide, setWide] = useState(true);   // a changed part is a pair from PART_SPLIT_MIN (the server draws it: CSS stacks it under that width before the script runs)
+  const [js, setJs] = useState(false);
+  const partMin = opts.partSplitMin ?? PART_SPLIT_MIN;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const f = () => setNarrow(el.clientWidth < SPLIT_MIN);   // the same width the container query sees (the content box: the 1 px border is not in it)
+    const f = () => { setNarrow(el.clientWidth < SPLIT_MIN); setWide(el.clientWidth >= partMin); setJs(true); };   // the same width the container query sees (the content box: the 1 px border is not in it)
     f();
     let raf = 0;   // measured on the next frame: a state change inside the observer callback can make the browser report "ResizeObserver loop completed with undelivered notifications"
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(f); });
     ro.observe(el);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, []);
+  }, [partMin]);
   const eff: "split" | "unified" = chosen ?? (narrow ? "unified" : "split");
 
   // one Frame for the diff's own host block (no figure around it), the host's (or the default) for every real part
   const Base = (opts.slots?.Frame ?? DEFAULT_SLOTS.Frame) as Slots["Frame"];
   const Frame = useMemo<Slots["Frame"]>(() => function DiffFrame(p) { return p.block.type === "host" && (p.block as HostBlock).name === DRAW ? <>{p.children}</> : <Base {...p} />; }, [Base]);
   const docProps = useMemo<Omit<DocumentProps, "doc">>(() => {
-    const { mode: _m, view: _v, whitespace: _w, collapse: _c, context: _x, partStatic: _p, modeToggle: _t, renderRaw: _r, words: _wo, idPrefix: _i, inlines, className: _cn, components, blocks, slots, ...rest } = opts;
+    const { mode: _m, view: _v, whitespace: _w, collapse: _c, context: _x, partStatic: _p, partSplitMin: _ps, modeToggle: _t, renderRaw: _r, words: _wo, idPrefix: _i, inlines, className: _cn, components, blocks, slots, ...rest } = opts;
     return { ...rest, components: components ?? ALL_PARTS, blocks: [{ name: DRAW, Component: DrawHost } as any, ...(blocks ?? [])], inlines: inlineDefs(inlines) as any, slots: { ...slots, Frame } };
   }, [opts, Frame]);
-  const ctx = useMemo<Ctx>(() => ({ model, opts, words, idPrefix, docProps, mode: eff }), [model, opts, words, idPrefix, docProps, eff]);
+  const ctx = useMemo<Ctx>(() => ({ model, opts, words, idPrefix, docProps, mode: eff, wide }), [model, opts, words, idPrefix, docProps, eff, wide]);
   const items = useMemo(() => layout(model.rows, opts.collapse !== false, opts.context ?? CONTEXT_ROWS), [model, opts.collapse, opts.context]);
   const raw = model.capped || view === "raw";
   const showMode = opts.modeToggle !== false;
 
   return (
     <C.Provider value={ctx}>
-      <div ref={ref} className={cx("dh-doc dh-diff", opts.className)} data-mode={eff} data-want={chosen ?? "auto"} data-view={view} data-ws={ws ? "on" : "off"} data-narrow={narrow ? "1" : undefined} data-dh-motion={opts.motion === "off" ? "off" : undefined}>
+      <div ref={ref} className={cx("dh-doc dh-diff", opts.className)} data-mode={eff} data-want={chosen ?? "auto"} data-view={view} data-ws={ws ? "on" : "off"} data-narrow={narrow ? "1" : undefined} data-pair-js={js ? "1" : undefined} data-dh-motion={opts.motion === "off" ? "off" : undefined}>
         <div className="dh-bar">
           <span className="dh-stats">{words.stats(model.stats)}</span>
           <span className="dh-ctl">

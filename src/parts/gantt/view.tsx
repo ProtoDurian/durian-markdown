@@ -62,7 +62,8 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
     if (!s.milestone && (s.done || s.progress > 0)) rows.push({ label: W.progress, value: s.done ? W.done : `${Math.round(s.progress)}%` });
     if (s.moved) rows.push({ label: W.moved.replace(/^./, (c) => c.toUpperCase()), value: "" });
     if (s.critical) rows.push({ label: W.critical, value: "" });
-    return { rows, title: s.label, meta: s.milestone ? `${W.milestone} · ${x.start}` : `${x.start} → ${x.end}${x.whole ? ` · ${dayLen(s)} ${dayLen(s) === 1 ? "day" : "days"}` : ""}`, text: lines.filter(Boolean).join(" · ") };
+    const dot = colBase(colourOf(s));
+    return { rows: rows.map((r) => ({ ...r, role: dot })), title: s.label, meta: s.milestone ? `${W.milestone} · ${x.start}` : `${x.start} → ${x.end}${x.whole ? ` · ${dayLen(s)} ${dayLen(s) === 1 ? "day" : "days"}` : ""}`, text: lines.filter(Boolean).join(" · ") };
   };
   const todayAt = spec.today !== undefined && spec.today >= L.min && spec.today <= L.max ? X(spec.today) : null;
   // the arrows (a side entry where the bar starts clear of what it waits for, else a drop onto the bar), and where a phone's names go so no

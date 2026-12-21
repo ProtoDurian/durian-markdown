@@ -118,10 +118,10 @@ export function ChartCanvas(p: CanvasProps) {
   const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
   // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
-  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy, faces]);
+  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", oneLine: true, measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy, faces]);
   const keepH = extra === undefined ? undefined : h + extra;
   const built = useMemo(() => {
-    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
+    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", oneLine: true, measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
     catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
   }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH, faces]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
@@ -140,7 +140,7 @@ export function ChartCanvas(p: CanvasProps) {
           <Prims drawn={drawn} phone={phone} lit={lit} />
         </svg>
         {built.error && <div className="cw-error" role="alert">{built.error}</div>}
-        {p.interactive && <Marks marks={marks} pop={p.pop} onMark={p.onMark} hidden={p.hidden} />}
+        {p.interactive && <Marks marks={marks} pop={p.pop} onMark={p.onMark} hidden={p.hidden} prims={built.prims} />}
       </div>
     </div>
   );

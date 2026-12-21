@@ -652,7 +652,7 @@ export const litCls = (ctx: { lit?: string[] }, cat: string): string => (ctx.lit
 /** the lines of a category's card as rows (p21g TIPS): a colour dot by the series' role, the name left, the value right. A line is
  *  `{ s, v }` (the series index and "Name: value": the dot is that series' own, so two series with one name keep their tones) or a plain
  *  "name: value" string (a candle's words, no dot). A line that is not "name: value" (or no lines) leaves the card's text as it was (undefined). */
-export function rowsOfLines(lines: (string | { s: number; v: string })[], sers: { i: number; name: string; role: string }[]): { label: string; value: string; role?: string }[] | undefined {
+export function rowsOfLines(lines: (string | { s: number; v: string; role?: string })[], sers: { i: number; name: string; role: string }[]): { label: string; value: string; role?: string }[] | undefined {
   if (!lines.length) return undefined;
   const out: { label: string; value: string; role?: string }[] = [];
   for (const l of lines) {
@@ -660,7 +660,8 @@ export function rowsOfLines(lines: (string | { s: number; v: string })[], sers: 
     if (ser && text.startsWith(`${ser.name}: `)) { out.push({ label: ser.name, value: text.slice(ser.name.length + 2), role: ser.role }); continue; }
     const k = text.indexOf(": ");
     if (k < 1 || k > 40) return undefined;
-    out.push({ label: text.slice(0, k), value: text.slice(k + 2), ...(ser ? { role: ser.role } : {}) }); // (a candle's Open, High, Low, Close take their series' colour)
+    const role = typeof l === "string" ? undefined : l.role ?? ser?.role;
+    out.push({ label: text.slice(0, k), value: text.slice(k + 2), ...(role ? { role } : {}) }); // (a candle's Open, High, Low, Close take the candle's own colour: up or down)
   }
   return out;
 }

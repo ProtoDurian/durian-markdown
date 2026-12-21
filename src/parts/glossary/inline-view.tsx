@@ -74,7 +74,7 @@ export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>)
           style={pos === "sheet" ? { position: "fixed" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
-          <div className="dh-pop-title">{data.label}</div>
+          <div className="dh-pop-title is-muted">{data.label}</div>
           {data.also.length > 0 && <div className="dh-pop-meta">{W.also}: {data.also.join(", ")}</div>}
           <p className="dh-pop-text glossary-def"><Segs segs={data.segs} /></p>
           <div className="dh-pop-actions">

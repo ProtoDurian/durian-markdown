@@ -17,7 +17,7 @@ type F = Extract<View, { kind: "funnel" }> & { shown?: Shown };
 export interface Shown { ids: number[]; n: number; first: number; /** every stage, hidden ones too: the name and number columns keep their widths */ all?: F["stages"] }
 // p21g TYPE: the data face on the data scale (names 14 px, counts 16 px, shares 13 px, the same on a phone; render/font.ts funnelTextMetrics, axis-kinds.css paints these same sizes).
 // A name takes ONE line: its column gets room first (up to NAME_SHARE of the width, the bars keeping BAR_SHARE of it at least), and a name still wider is cut with an ellipsis (the stage card and the table keep the whole name).
-const BAR = 26, BAND = 44, MAX_W = 720, NAME_MAX = 240, NAME_SHARE = 0.6, BAR_SHARE = 0.2, MIN_BAR = 12, LINE = 20, VALUE_LINE = 24, GAP = 12;
+const BAR = 26, BAND = 44, MAX_W = 720, NAME_MAX = 240, NAME_SHARE = 0.6, BAR_SHARE = 0.14, MIN_BAR = 12, LINE = 20, VALUE_LINE = 24, GAP = 12;
 /** a stage's bar is as wide as its share of the largest count (100% is the full width); a bar never draws narrower than MIN_BAR px, so a tiny
  *  stage is still a bar (its count and share say the real number) */
 export const stageWidth = (value: number, first: number, full: number): number => Math.max(MIN_BAR, Math.min(1, Math.max(0, value) / (first || 1)) * full);
@@ -71,7 +71,9 @@ export function oneLine(name: string, room: number, width: (s: string) => number
   if (width(t) <= room) return t;
   const g = graphemes(t); let n = g.length;
   while (n > 1 && width(g.slice(0, n).join("").trimEnd() + "…") > room) n--;
-  return g.slice(0, n).join("").trimEnd() + "…";
+  // the cut uses the whole room the column has (a back-off to the word before left a blank band to its left; the card keeps the whole name)
+  const head = g.slice(0, n).join("");
+  return head.trimEnd() + "…";
 }
 
 /** where a stage's drop-off percent sits: beside its share (one line, a column of its own), under the share (a third line), or nowhere (the Funnel look, or no stage has one) */

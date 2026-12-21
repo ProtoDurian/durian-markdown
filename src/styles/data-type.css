@@ -8,7 +8,7 @@
    - every number is tabular (font-variant-numeric: tabular-nums); a big number is a little tight (--ls-data, --ls-data-xl);
    - a heading inside a data block (the chart's title, compare's title) keeps Poppins through --font-head.
    Tokens only; light and dark follow the theme. The chart's SVG words are sized and measured in code (engine/charts/data-type.ts). */
-.chart, .dh-pop:not(.glossary-card), .chart-tip, .cmp, .dx, .stats, .table-wrap, .ck, .dh-menu, .dh-selector-line, .am-flag-tip, .vm-tip {
+.chart, .dh-pop:not(.glossary-card), .chart-tip, .cmp, .dx, .stats, .table-wrap, .ck, .dh-menu, .dh-selector-line, .am-flag-tip, .vm-tip, .spark-card, .dh-note-tip {
   --font-sans: var(--font-data); --font-display: var(--font-data);
   --fs-xs: var(--fs-d2); --fs-s: var(--fs-d3); --fs-m: var(--fs-d4);
   --w-thin: 400; --w-body: 400;

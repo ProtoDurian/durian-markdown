@@ -114,7 +114,7 @@ describe.skipIf(!enabled)("diff view in Chromium", () => {
     }
   });
   test("the changed words are marked inside the paragraph, and a changed part is old above new with two accents", async () => {
-    await open("a", 1280);
+    await open("a", 1000);   // 21g: from 1024 px of the diff a changed part is side by side (view-pair-browser.test.ts); under it, old above new
     expect(await ev<string[]>(`[...document.querySelectorAll('del.dh-del')].map(e=>e.textContent.replace(/^removed: /,'')).slice(0,3)`)).toContain("8080");
     const st = await ev<{ old: number; neu: number; oldCol: string; newCol: string }>(`(()=>{const r=document.querySelector('.dh-op-stacked');const [a,b]=[...r.children];return {old:a.getBoundingClientRect().top,neu:b.getBoundingClientRect().top,oldCol:getComputedStyle(a).boxShadow,newCol:getComputedStyle(b).boxShadow}})()`);
     expect(st.old).toBeLessThan(st.neu);
@@ -223,7 +223,7 @@ describe.skipIf(!enabled)("diff view in Chromium", () => {
     }
   });
   test("a changed animation: both copies are live (paused at step 1) with their own controls; pressing one never moves the other", async () => {
-    await open("sc-animation-change", 1280);
+    await open("sc-animation-change", 1000);   // 21g: under 1024 px each copy keeps its own controls; from 1024 one shared row (view-pair-browser.test.ts)
     const copies = `[...document.querySelectorAll('.dh-op-stacked .dh-cell')]`;
     expect(await ev<number>(`${copies}.length`)).toBe(2);
     for (const sel of [".btn-play", ".btn-go", ".btn-speed"]) expect(await ev<number>(`${copies}.filter(c=>c.querySelector('${sel}')).length`), sel).toBe(2);

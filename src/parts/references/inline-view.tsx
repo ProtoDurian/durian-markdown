@@ -71,7 +71,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
           style={pos === "sheet" ? { position: "fixed" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
-          <div className="dh-pop-title">{shown}</div>
+          <div className="dh-pop-title is-muted">{shown}</div>
           <p className="dh-pop-text cite-entry">{use.card.segs.map((s, k) => (s.href && link(s.href) ? <a key={k} href={link(s.href)!} rel="noreferrer">{s.t}</a> : s.href ? <span key={k} className="dh-link-off">{s.t}</span> : s.i ? <i key={k}>{s.t}</i> : <React.Fragment key={k}>{s.t}</React.Fragment>))}</p>
           <div className="dh-pop-actions">
             {use.card.link && link(use.card.link) && <a href={link(use.card.link)!} className="dh-pop-act" rel="noreferrer">{W.open}</a>}

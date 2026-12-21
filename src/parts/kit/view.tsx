@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
+import { useStepLink } from "../../ui/step-link";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps } from "./static";
 import type { StaticProp } from "../types";
@@ -34,6 +35,8 @@ export function useSteps(n: number, stp: StaticProp, titles: string[] = []) {
   const sx = useStatic(stp, n, titles);
   useEffect(() => { if (sx.on) setPlaying(false); }, [sx.on]);
   const go = (k: number) => { setPlaying(false); setI(Math.max(0, Math.min(n - 1, k))); };
+  // 21g: on the diff page one shared row can drive this part (src/ui/step-link.ts); a kit part counts its steps from 0, as the link does
+  const link = useStepLink(n, titles, (k) => { setPlaying(false); setI(k); }, () => 0);
   useEffect(() => {
     if (!playing) return;
     const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), KIT_DWELL / speed);
@@ -41,25 +44,33 @@ export function useSteps(n: number, stp: StaticProp, titles: string[] = []) {
   }, [playing, n, i, speed]);
   const play = () => { if (playing) { setPlaying(false); return; } setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion()); };
   const dwell = KIT_DWELL / speed;
-  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell };
-  return { i, go, playing, play, sx, speed, cycleSpeed, dwell };
+  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false };
+  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked };
 }
 export type Steps = ReturnType<typeof useSteps>;
 
 export function StepTitle({ titles, index }: { titles: string[]; index: number }) {
   return <span className="dh-step-title">
-    {titles.map((title, i) => <span key={i} aria-hidden={i !== index || undefined} className={i === index ? undefined : "dh-step-hidden"}>{title}</span>)}
+    {titles.map((title, i) => <span key={i} data-band-room="" aria-hidden={i !== index || undefined} className={i === index ? undefined : "dh-step-hidden"}>{title}</span>)}
   </span>;
 }
 
-/** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all. */
-export function Stepper({ n, titles, st, ui, label }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string }) {
+/** The caption of the shown step: its number and its words. In the frame (pass 21g, 11a) it is the band right under the picture; static
+ * draws the chosen step's caption here too (the list of all steps stays under the control row's place). */
+export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui; inFrame?: boolean }>(function StepCap({ n, titles, st, ui, inFrame }, ref) {
+  if (n < 2) return null;
+  return <div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div>;
+});
+
+/** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.
+ * inFrame: the part draws its caption itself, in a band under its picture (StepCap), so only the control row (or the list) is here. */
+export function Stepper({ n, titles, st, ui, label, inFrame }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean }) {
   if (n < 2) return null;
   if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} />;
   return (
     <>
-      <div className="anim-cap dh-cap" aria-live="polite"><span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span><StepTitle titles={titles} index={st.i} /></div>
-      <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} stepNames={titles} />
+      {!inFrame && <StepCap n={n} titles={titles} st={st} ui={ui} />}
+      {!st.linked && <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} stepNames={titles} />}
     </>
   );
 }

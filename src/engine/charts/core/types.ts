@@ -135,7 +135,7 @@ export interface ChartModel {
 
 /** a piece of output tagged for paint order: sorted by `z` then the series index `s` (stable), across all layers.
  *  z: 10 bars and boxes, 20 lines and areas, 30 points, 40 candles. Labels and marks use the same tag. */
-export interface Tagged<T> { z: number; s: number; v: T }
+export interface Tagged<T> { z: number; s: number; v: T; /** the colour of this line's dot in the card, when it is not its series' (a candle's four numbers: up or down) */ role?: string }
 /** what a layer gives back. `data` is drawn between the annotations' under and over parts; `labels` above the annotations
  *  (value words on bars); `marks` are its own popover places (points); `cat[i]` adds lines to category i's shared popover
  *  (band x: one popover per category lists every layer's series there). Keys: the core prefixes `L<n>:` for a `layers:` layer n >= 1. */
@@ -181,7 +181,7 @@ export interface Preset<F extends CoordFrame = AnyFrame, M = unknown> {
 /** the chart context the core passes on: ChartCtx (phone, measure, step, prev, max, lit) and the chart part's extras */
 /** `keepH` (pass 19 TAGS): a stepped chart's height, the tallest step's (the page decides it once): a shorter step fills the rest with empty
  *  rows of tags above its plot, so no step changes the height and the plot keeps its size */
-export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number; keepH?: number };
+export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number; keepH?: number; oneLine?: boolean };
 
 // ------------------------------------------------------------------ legend (P6: ./legend.ts)
 export type LegendShape = "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "slice" | "more";

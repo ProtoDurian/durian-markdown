@@ -132,14 +132,16 @@ describe.skipIf(!enabled)('explorer copy buttons',()=>{
   // S4 (B11): the exact text. The row is the "sku" row; the copy comes from a tap on the value, not from the icon (S20: the whole row is the target on a touch screen)
   await q<any>(`(()=>{const r=[...document.querySelectorAll('.dx-row')].find(r=>r.querySelector('.dx-k')?.textContent==='sku');r.setAttribute('data-sku','1')})()`);
   await q<any>(`window.__clip.length=0`);
-  const v=await q<{x:number;y:number}>(`(()=>{const r=document.querySelector('[data-sku] .dx-v, [data-sku] .dx-string');const b=r.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}})()`);
-  await page!.touch('touchStart',[v]);await page!.touch('touchEnd',[]);await page!.sleep(250);
+  // (read where the value is each time: a phone's card now sits in the part's own box, so tapping one of its buttons scrolls the page to it, where a fixed card did not)
+  const vAt=()=>q<{x:number;y:number}>(`(()=>{const r=document.querySelector('[data-sku] .dx-v, [data-sku] .dx-string');r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}})()`);
+  const v=await vAt();
+  await page!.touch('touchStart',[await vAt()]);await page!.touch('touchEnd',[]);await page!.sleep(250);
   expect(await q<any>(`!!document.querySelector('.dh-pop')`)).toBe(true);
   const labels=await q<string[]>(`[...document.querySelectorAll('.dh-pop .dh-pop-act')].map(b=>b.textContent)`);expect(labels.slice(0,2)).toEqual(['Copy path','Copy value']);
   for(const h of await q<number[]>(`[...document.querySelectorAll('.dh-pop .dh-pop-act')].map(b=>b.getBoundingClientRect().height)`))expect(h).toBeGreaterThanOrEqual(43.9);
   await tap('.dh-pop .dh-pop-act:nth-child(1)');expect(await q<string[]>(`window.__clip`)).toEqual(['.order.sku']);
   expect(await q<any>(`document.querySelector('.dh-pop')===null`)).toBe(true);
-  await page!.touch('touchStart',[v]);await page!.touch('touchEnd',[]);await page!.sleep(250);
+  await page!.touch('touchStart',[await vAt()]);await page!.touch('touchEnd',[]);await page!.sleep(250);
   await tap('.dh-pop .dh-pop-act:nth-child(2)');expect(await q<string[]>(`window.__clip`)).toEqual(['.order.sku','tea']);
   // a row that holds rows: the tap folds it; its copy icon is 44 px tall and still opens the card, which copies the object as JSON
   const h=await q<number>(`document.querySelector('.dx-row.is-cont .dx-copy').getBoundingClientRect().height`);expect(h).toBeGreaterThanOrEqual(43.9);

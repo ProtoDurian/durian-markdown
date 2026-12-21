@@ -6,14 +6,22 @@ import { inOtherDocument } from "../../react/document-popover";
 
 /** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
 export type PopRow = { label: string; value: string; role?: string };
-const dotColour = (r?: string): string | undefined => (r ? (/^c[1-8]$/.test(r) || r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
+const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+\)$/.test(r) ? r : /^c[1-8]$/.test(r) || r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
 export type PopData = { title: string; /** rows replace the text: the numbers of this place, each a dot, a name and a value (a series at this place, a slice's share, a node's size) */ rows?: PopRow[]; /** a muted line under the rows (a hint: "click to open") */ hint?: string; lead?: boolean; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
   /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
 const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffectDom; // (no warning while a page renders on the server)
 /** the card's spot, all in the part's box (host) coordinates: `k` the mark it opened from (the card keeps clear of it), `ax, ay` the point it points at (the pointer on a big mark),
  *  `ht` the part's top in the window, `w, h` the part's size */
 type Box = { l: number; t: number; r: number; b: number };
-type Open = { id: string; data: PopData; k: Box; /** the empty stretches of a wide row, beside the bar and its words (a funnel stage): the card goes there first */ free?: Box[]; ax: number; ay: number; ht: number; w: number; h: number } | null;
+type Open = { id: string; data: PopData; k: Box; /** the empty stretches of a wide row, beside the bar and its words (a funnel stage): the card goes there first */ free?: Box[]; /** things the card keeps clear of (a part's controls: data-pop-avoid) */ avoid?: Box[]; ax: number; ay: number; ht: number; w: number; h: number } | null;
+/** what a card keeps clear of: the part's own controls (filter chips, fold buttons: data-pop-avoid) and every other chart or part on the page */
+function avoidOf(host: HTMLElement, hb: DOMRect): Box[] | undefined {
+  const out: Box[] = [];
+  // another chart or part on the page is kept clear too (a card never lands on the next chart's words or controls)
+  for (const e of document.querySelectorAll(".chart, .dh-pop-host")) { if (e === host || host.contains(e) || e.contains(host)) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ l: r.left - hb.left, t: r.top - hb.top, r: r.right - hb.left, b: r.bottom - hb.top }); }
+  for (const e of host.querySelectorAll("[data-pop-avoid]")) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ l: r.left - hb.left, t: r.top - hb.top, r: r.right - hb.left, b: r.bottom - hb.top }); }
+  return out.length ? out : undefined;
+}
 /** a wide mark (a row) is mostly empty beside its own drawn parts: the stretches (60 px or more) left between the shapes and words drawn under the mark's key (data-key id or id:...) */
 function freeOf(host: HTMLElement, id: string, m: DOMRect, hb: DOMRect): Box[] | undefined {
   if (m.width < 300 || m.height > 140) return undefined;
@@ -66,7 +74,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     const el = host.current!.querySelector(`[data-pop-id="${id.replace(/["\\]/g, "\\$&")}"]`), mr = el && el !== anchor ? el.getBoundingClientRect() : null, m = mr && mr.width > 0 && mr.height > 0 ? mr : ab;
     const p = ptr.current, onIt = !!p && p.x >= m.left && p.x <= m.right && p.y >= m.top && p.y <= m.bottom;
     const ax = (onIt && m.width > 300 ? p!.x : ab.left + ab.width / 2) - hb.left, ay = (onIt && m.height > 120 ? p!.y : ab.top + ab.height / 2) - hb.top;
-    setOpen({ id, data, k: { l: m.left - hb.left, t: m.top - hb.top, r: m.right - hb.left, b: m.bottom - hb.top }, free: freeOf(host.current!, id, m, hb), ax, ay, ht: hb.top, w: hb.width, h: hb.height });
+    setOpen({ id, data, k: { l: m.left - hb.left, t: m.top - hb.top, r: m.right - hb.left, b: m.bottom - hb.top }, free: freeOf(host.current!, id, m, hb), avoid: avoidOf(host.current!, hb), ax, ay, ht: hb.top, w: hb.width, h: hb.height });
   }, [host]);
   const showAt = useCallback((id: string, data: PopData, at: {x:number;y:number}) => {
     const box = host.current?.getBoundingClientRect(); if (!box) return;
@@ -105,12 +113,13 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     },
   });
   const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
+  const body = !!(open && (open.data.rows?.length || open.data.meta || open.data.text)); // a card with words under its title has the title muted (one look for every card); a title alone keeps the ink
   const node = open ? (
-    <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet" : ""}${phone && dockTop(open, chh) ? " dh-pop-sheet-top" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
-      data-side={phone ? undefined : spot(open, cw, chh).side} style={phone ? undefined : spot(open, cw, chh).css}
+    <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet dh-pop-dock" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
+      data-side={phone ? undefined : spot(open, cw, chh).side} style={phone ? (() => { const d = dockAt(open, cw, chh); return { top: d.top, left: d.left, right: "auto", margin: 0 }; })() : spot(open, cw, chh).css}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (hovering(e)) { clear(); timer.current = window.setTimeout(hide, 160); } }}>
-      {phone ? <div className="dh-pop-head"><div className={`dh-pop-title${open.data.rows?.length ? " is-muted" : ""}`}>{open.data.title}</div><button type="button" className="dh-pop-x" aria-label={closeLabel} onClick={hide}>×</button></div>
-        : <div className={`dh-pop-title${open.data.rows?.length ? " is-muted" : ""}`}>{open.data.title}</div>}
+      {phone ? <div className="dh-pop-head"><div className={`dh-pop-title${body ? " is-muted" : ""}`}>{open.data.title}</div><button type="button" className="dh-pop-x" aria-label={closeLabel} onClick={hide}>×</button></div>
+        : <div className={`dh-pop-title${body ? " is-muted" : ""}`}>{open.data.title}</div>}
       {open.data.meta && !open.data.rows?.length && <div className="dh-pop-meta">{open.data.meta}</div>}
       {open.data.rows?.length ? <PopRows rows={open.data.rows} /> : null}
       {open.data.text && (!open.data.rows?.length || typeof open.data.text !== "string") && <div className="dh-pop-text">{open.data.text}</div>}
@@ -125,21 +134,31 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   return { bind, node, hide, showAt, openId: open?.id ?? null };
 }
 /** the rows of a card: dot, name, value (one grid, so the values line up on the right) */
+/** one case style for the names of the rows: a lower-case first letter is raised ("hours" is "Hours"); a name with a capital inside ("iOS", "eBay") stays as written */
+const cap1 = (t: string): string => (/^[a-z]/.test(t) && !/[A-Z]/.test(t) ? t[0].toUpperCase() + t.slice(1) : t);
 export function PopRows({ rows }: { rows: PopRow[] }) {
   return (
     <div className="dh-pop-rows" data-dh-slot="popover-rows">
       {rows.map((r, k) => { const c = dotColour(r.role); return (
-        <div key={k} className="dh-pop-row"><i className="dh-pop-dot" aria-hidden="true" style={c ? { background: c } : undefined} /><span className="dh-pop-lbl">{r.label}</span><b className="dh-pop-val">{r.value}</b></div>
+        <div key={k} className="dh-pop-row"><i className="dh-pop-dot" aria-hidden="true" style={c ? { background: c } : undefined} /><span className="dh-pop-lbl">{cap1(r.label)}</span><b className="dh-pop-val">{r.value}</b></div>
       ); })}
     </div>
   );
 }
 const CARD_W = 280;
-/** a phone's card is docked to the top or the bottom of the screen: the one the tapped mark does not reach (the less covered when it reaches both) */
-function dockTop(o: NonNullable<Open>, ch: number): boolean {
-  const h = Math.min(ch || 120, innerHeight * 0.5), vt = o.ht + o.k.t, vb = o.ht + o.k.b, ov = (a0: number, a1: number) => Math.max(0, Math.min(a1, vb) - Math.max(a0, vt));
-  const top = ov(64, 64 + h), bottom = ov(innerHeight - 8 - h, innerHeight - 8);
-  return top === bottom ? (vt + vb) / 2 > innerHeight / 2 : top < bottom;
+/** a phone's card sits in or against the part's own box (never over the page's controls far from the chart): inside it at the top, inside it at the bottom, just above it, or just
+ *  under it; in the middle, or at the left or right edge when the tapped mark leaves that side free. The place that covers least of the tapped mark, the part's controls and the other
+ *  charts, and is on the screen, wins (the earlier ones on a tie). Returns its top and left in the part's box. */
+function dockAt(o: NonNullable<Open>, cw: number, ch: number): { top: number; left: number } {
+  const h = Math.min(ch || 120, innerHeight * 0.5), w = Math.min(cw || CARD_W, o.w - 16), G = 6, k = o.k;
+  const ov = (y: number, x: number, b: Box) => (x < b.r && x + w > b.l ? Math.max(0, Math.min(y + h, b.b) - Math.max(y, b.t)) : 0);
+  const tops = [8, o.h - 8 - h, -h - G, o.h + G], lefts = [(o.w - w) / 2, 8, o.w - 8 - w];
+  let best = { top: tops[0], left: lefts[0] }, bs = Infinity;
+  tops.forEach((y, n) => lefts.forEach((x, m) => {
+    const sc = 3 * ov(y, x, k) + 3 * (o.avoid ?? []).reduce((a, v) => a + ov(y, x, v), 0) + Math.max(0, 64 - (o.ht + y)) + Math.max(0, o.ht + y + h - (innerHeight - 8)) + n * 0.5 + m * 0.1;
+    if (sc < bs) { bs = sc; best = { top: y, left: x }; }
+  }));
+  return best;
 }
 /** where the card goes: beside or above or under the mark it opened from, 10 px clear of it, never on it. A narrow mark that is tall (a column of a line or bar chart) takes
  *  the sides first and the card stays inside its height (so it never covers the words under the plot); any other mark takes above, under, then the sides. The first that fits
@@ -152,7 +171,8 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
     above: { left: clampX(o.ax - w / 2), top: k.t - G - h }, below: { left: clampX(o.ax - w / 2), top: k.b + G },
     right: { left: k.r + G, top: sideY(o.ay - h / 2) }, left: { left: k.l - G - w, top: sideY(o.ay - h / 2) },
   };
-  const over = (p: { left: number; top: number }) => Math.max(0, 8 - p.left) + Math.max(0, p.left + w - (o.w - 8)) + Math.max(0, 8 - (o.ht + p.top)) + Math.max(0, o.ht + p.top + h - (innerHeight - 8));
+  const hitAvoid = (p: { left: number; top: number }) => (o.avoid ?? []).reduce((a, v) => a + (p.left < v.r && p.left + w > v.l && p.top < v.b && p.top + h > v.t ? 1000 : 0), 0);
+  const over = (p: { left: number; top: number }) => hitAvoid(p) + Math.max(0, 8 - p.left) + Math.max(0, p.left + w - (o.w - 8)) + Math.max(0, 8 - (o.ht + p.top)) + Math.max(0, o.ht + p.top + h - (innerHeight - 8));
   // a wide row: the empty stretch beside its bar and words, if the card fits in it (the widest stretch first, the card centred on the row)
   for (const z of (o.free ?? []).slice().sort((a, b) => b.r - b.l - (a.r - a.l))) {
     if (z.r - z.l < w + 16) continue;

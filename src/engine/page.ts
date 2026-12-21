@@ -11,6 +11,8 @@ import { ENGINE_DEFAULT, TRY_WIDTHS, engineSrcOf, tryEngine, type EngineMode } f
 import { checkLayout } from "./core/check-layout";
 import { compile } from "./pipeline";
 import { modelTexts } from "./core/texts";
+import { longCaptionWarnings } from "../core/band-warn";
+import { plainOf } from "./render/marks";
 
 let mode: EngineMode = ENGINE_DEFAULT;
 /** run `fn` with the page's engine mode (ParseOptions.engine); undefined keeps the mode already in force (ENGINE_DEFAULT at the top) */
@@ -68,5 +70,7 @@ export function engineCheck(v: EngineView, line: number): { errors: { line: numb
     const k = `${p.line}:${p.msg}`; if (seen.has(k)) continue; seen.add(k); (p.warn ? warnings : errors).push(p); }
   // the layouts' own findings, only for a block that has no refusal (a refused block is not drawn)
   if (!errors.length) for (const p of layoutProblems(v.c, line)) (p.warn ? warnings : errors).push(p);
+  // 21g 11a: a caption over ~90 characters is more than 2 lines on a phone, in the band under the picture
+  for (const w of longCaptionWarnings(v.c.model.steps.map((s) => plainOf(s.caption)), line)) warnings.push({ line: w.line ?? line, msg: w.message });
   return { errors, warnings };
 }

@@ -1,9 +1,10 @@
 // The sequence part's view (format version 11): our own SVG, placed by the pure layout, so the box is the same before
 // and after the script runs; a step changes what is shown, never the size. The heads stay at the top while the box
 // scrolls; three or more participants scroll sideways in the part's own box. Static draws one step whole.
-import React, { useId, useMemo } from "react";
+import React, { useId, useMemo, useRef } from "react";
+import { bandTooLong, useBandTooLong } from "../../ui/band";
 import { Budget, partLimitsOf } from "../../core/budget";
-import { Lines, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
+import { Lines, StepCap, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { SeqItem, SeqSpec } from "./part";
 import { SEQ, layoutSequence, lifeSegments } from "./layout";
@@ -24,6 +25,8 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
   const id = useId().replace(/:/g, "");
   const L = useMemo(() => layoutSequence(spec, scratch()), [spec]), n = spec.steps.length, titles = spec.steps.map((s) => s.title);
   const st = useSteps(n, stp, titles), f = SEQ.font, lh = SEQ.lh, i = st.i;
+  // 21g 11a: the step's caption sits in a band under the picture, inside the frame; one over 3 lines stays under the controls
+  const capRef = useRef<HTMLDivElement>(null), capLong = useBandTooLong(capRef, bandTooLong(titles), String(n));
   const many = spec.participants.length > 2;
   const vis = (it: SeqItem) => shownAt(it.step, i, n);
   const cls = (it: SeqItem) => cx(newAt(it.step, i, n) && "is-new", oldAt(it.step, i, n) && "is-old");
@@ -98,8 +101,10 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
           </svg>
         </div>
       </div>
+      {!capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} inFrame />}
       {L.minW > 330 && <p className="seq-hint">{ui.hintDiagram ?? "↔ Swipe to see the whole drawing"}</p>}
-      <Stepper n={n} titles={titles} st={st} ui={ui} />
+      {capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} />}
+      <Stepper n={n} titles={titles} st={st} ui={ui} inFrame />
     </div>
   );
 }

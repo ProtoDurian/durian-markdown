@@ -32,6 +32,8 @@ import { EndLabels, LineEnds } from "./line-ends";
 import { FieldRow, RecordBox } from "./record";
 import { hasMarks, plain } from "../core/inline";
 import { Rich, RichWords } from "./inline";
+import { bandTooLong, useBandTooLong } from "./band";
+import { useStepLink } from "./step-link"; // 21g: one outside row may drive this player // 21g 11a: the caption band inside the frame
 import { lineSlots, slotOf, wordOf, type LineSlots } from "./diagram-slots";
 
 // 3D needs WebGL and motion; without either, the reader gets the 2D stage and no toggle. A 3D-only scene (format
@@ -153,6 +155,12 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const gOfS = st.on ? (_b?: Box) => 1 : gOf;
   // format version 11: a still scene (no steps) and a static one show whole, laid out for the width of the stage
   const still = !!cWide.scene.attrs.still;
+  // 21g 11a: the caption sits in a band right under the picture, inside the frame; one over 3 lines keeps its old place (under the hint line)
+  const capBox = useRef<HTMLDivElement>(null);
+  const capLong = useBandTooLong(capBox, bandTooLong(src.steps.map((s) => s.title)), String(src.steps.length));
+  // 21g: on the diff page one shared row drives this player (step-link.ts); it counts its steps from 0, as the link does
+  const goRef = useRef<(k: number) => void>(() => {}), msRef = useRef<(k: number) => number>(() => 0);
+  const link = useStepLink(src.steps.length, src.steps.map((s) => s.title), (k) => goRef.current(k), (k) => msRef.current(k));
   const whole = st.on || still || !!src.part, wpx = layoutWidth(px0 || STAGE);
   // SPEC 6.14: the reader's camera (the 3D button, zoom, show everything, drag and wheel to move, and the line that says
   // how) comes only when the fence says zoom or 3d: steady. The story's own camera still follows the steps; a tap or
@@ -304,6 +312,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
     if (reducedMotion()) { setT(1); return; }
     setT(0);
     const start = performance.now(), d = stepOf(i, to).ms / speed;
+    link.report(d);
     // (format version 11) a frame's time can be a little before the click: clamped, so a step never runs back first
     const tick = (now: number) => { const p = stepT(now, start, d); setT(p); if (p < 1) raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
@@ -634,6 +643,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
       scene: mv ? mv.scene : sceneNow, sceneDir: mv?.dir, ...(mv ? { fade: stageO } : {}), sceneVia: mv && mv.half === 1 && mv.dir === "out" ? mv.viaKey : null,
     };
   }
+  goRef.current = go; msRef.current = (k) => stepOf(Math.max(0, k - 1), k).ms / speed; // 21g: the link calls the newest go
   const legend = src.part ? <span className="scn-legend scn-ttl" data-dh-slot="title">{src.title}</span> : families.length > 0 ? <ul className="scn-legend" aria-label={(ui as any).legend ?? "Colours"}>{families.map((k, n) => <li key={k.id} className={`scn-key cc cc-${n + 1}`}>{k.label}</li>)}</ul> : <span className="scn-legend" />;
   // the story camera keeps words readable, so a big scene can run past the stage: each edge with more of it beyond is
   // shaded, with a small arrow (format version 8 on a phone; format version 10 on every screen, tools/readable.ts), and
@@ -701,14 +711,17 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
       </div>
       {/* how to move: always shown, under the stage, so it never covers the scene */}
       {/* format version 9: one line; on a phone a short one; the ? button shows the whole of it */}
+      {!still && !capLong && n > 0 && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
+        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
+      </div>}
       {swipeW > 0 && <p className="table-more scn-swipe-more">{U.hintSwipe ?? "↔ Swipe to see all of it"}</p>}
       {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint"><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}
       {howOpen && !(listOnly && no3d) && !st.on && !steady && <p className="scn-how-full" role="note">{hint}</p>}
       {st.on && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} />}
-      {!still && !st.on && <><div className="scn-caps" aria-live="polite">
-        {src.steps.map((s, k) => <div key={k} className={cx("scn-cap", k === i && "is-active")} aria-hidden={k !== i}><span className="cw-num">{k + 1}</span><span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
-      </div>
-      <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={(stepOf(i - 1, i).ms + 1700) / speed} onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }} />
+      {!still && !st.on && <>{capLong && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
+        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
+      </div>}
+      {!link.linked && <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={(stepOf(i - 1, i).ms + 1700) / speed} onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }} />}
       <details className="scn-steps">
         <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
         {c.nest ? <StepList c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol>{src.steps.map((s, k) => <li key={k}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}

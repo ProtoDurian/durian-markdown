@@ -63,7 +63,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
               const f = spec.flows[l.i];
               const on = shown(f.appear), dim = lit && !lit.has(l.i);
               const share = Math.round(flowShare(spec, f, step) * 100);
-              const d = { title: `${nodeLabel(spec, f.from)} → ${nodeLabel(spec, f.to)}`, meta: `${num(f.amount)}${unit} · ${share}% ${W.of} ${nodeLabel(spec, f.from)}`, rows: [{ label: W.amount.replace(/^./, (c) => c.toUpperCase()), value: `${num(f.amount)}${unit}` }, { label: `${W.share} ${W.of} ${nodeLabel(spec, f.from)}`, value: `${share}%` }] };
+              const d = { title: `${nodeLabel(spec, f.from)} → ${nodeLabel(spec, f.to)}`, meta: `${num(f.amount)}${unit} · ${share}% ${W.of} ${nodeLabel(spec, f.from)}`, rows: [{ label: W.amount.replace(/^./, (c) => c.toUpperCase()), value: `${num(f.amount)}${unit}`, role: colBase(l.colour) }, { label: `${W.share} ${W.of} ${nodeLabel(spec, f.from)}`, value: `${share}%`, role: colBase(l.colour) }] };
               return (
                 <g key={l.i} className={`sk-flow${on ? "" : " is-hidden"}${lit && lit.has(l.i) ? " is-lit" : ""}${dim ? " is-dim" : ""}`} data-dh-slot="band" role="button" tabIndex={on ? 0 : -1} aria-hidden={on ? undefined : true}
                   aria-label={`${d.title}: ${d.meta}`} {...pop.bind(`f${l.i}`, d)}
@@ -77,7 +77,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
           <g className="sankey-nodes">
             {lay.nodes.map((n, k) => {
               const on = nodeShown(n.id), dim = litNodes && !litNodes.has(n.id), a = planned.labels.get(n.id)!;
-              const d = { title: n.label, meta: `${W.inFlow} ${num(n.inV)}${unit} · ${W.outFlow} ${num(n.outV)}${unit}`, rows: [{ label: W.inFlow, value: `${num(n.inV)}${unit}` }, { label: W.outFlow, value: `${num(n.outV)}${unit}` }] };
+              const d = { title: n.label, meta: `${W.inFlow} ${num(n.inV)}${unit} · ${W.outFlow} ${num(n.outV)}${unit}`, rows: [{ label: W.inFlow, value: `${num(n.inV)}${unit}`, role: colBase(n.colour) }, { label: W.outFlow, value: `${num(n.outV)}${unit}`, role: colBase(n.colour) }] };
               return (
                 <g key={n.id} className={`sk-node${on ? "" : " is-hidden"}${dim ? " is-dim" : ""}`} data-dh-slot="node" role="button" tabIndex={on ? 0 : -1} aria-hidden={on ? undefined : true} aria-label={`${d.title}: ${d.meta}`} {...pop.bind(`n${k}`, d)}
                   onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "node", k }); }} onPointerLeave={() => setHover(null)} onFocus={(e) => { setHover({ kind: "node", k }); pop.bind(`n${k}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`n${k}`, d).onBlur(e); }}>

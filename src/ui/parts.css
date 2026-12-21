@@ -695,3 +695,21 @@ li:has(.dh-mouse) { padding-block: .45em; }
 
 /* Keep a part's drawing and its caption together whenever the figure fits on a sheet. */
 @media print { figure.part { break-inside: avoid; } figure.part .dh-static-steps { break-before: avoid; } }
+
+/* pass 21g, 11a: the caption band. The step's words sit right under the picture, inside the frame (.scn), above the hint line and the
+   control row. Its room is the tallest caption (the hidden copies share the grid cell), up to 3 lines (band.ts); past that the caption keeps
+   its old place under the hint line (data-band="below"). */
+.scn-band { background: var(--surface); }
+/* the same look in all three players (animation, state, sequence): no step badge (the control row says "2 / 4"), 15 px words (14 on a phone), weight 500, 10 px above and 8 below, 14 px each side */
+.scn-band .scn-cap { padding: 10px 14px 8px; font-size: 15px; line-height: 1.45; font-weight: 500; }
+@media (max-width: 560px) {
+  .scn > .scn-band { order: -1; } .scn-band .scn-cap { font-size: 14px; }
+  /* the title goes above the picture, so the order reads title, picture, caption, tools, controls (the colour key stays in its bar) */
+  .scn-bar:has(> .scn-ttl) { display: contents; }
+  .scn-bar > .scn-ttl { order: -2; flex: 0 0 auto; padding: 8px 14px 6px; font-weight: 600; background: var(--surface); }
+  .scn-bar:has(> .scn-ttl) > .scn-tools { align-self: stretch; padding: 6px 8px 6px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+}
+@media print { .scn-band { break-before: avoid; } }
+/* the same weight in all three bands, whatever a host page sets on the state player's text (measured with getComputedStyle: band-measure test) */
+.scn .scn-band .scn-cap, .scn .scn-band .scn-cap > span { font-weight: 500 !important; }
+.scn .scn-band .scn-cap strong { font-weight: 600 !important; }

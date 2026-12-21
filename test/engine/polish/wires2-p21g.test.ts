@@ -209,7 +209,7 @@ gw -> pay
 orders -> db
 orders --> events: publishes`;
 
-test("still architecture: the dashed 'publishes' line takes two turns at most and keeps 8 px off orders database", () => {
+test("still architecture: the dashed 'publishes' line takes two turns at most, keeps 8 px off orders database and leaves the middle of Orders' side", () => {
   const c = anim(STILL), bad: string[] = [];
   for (const w of [313, 320, 330, 352, 356, 390, 702, 1178]) {
     const { rects, d } = pathOf(c, w, 0, "rel:orders->events");
@@ -220,6 +220,25 @@ test("still architecture: the dashed 'publishes' line takes two turns at most an
     // and off the orders -> database line beside it
     const db = pathOf(c, w, 0, "rel:orders->db").d, near = Math.min(...samples(d).filter((p) => p.y > rects.orders.y + rects.orders.h + 4).map((p) => Math.min(...samples(db).map((q) => Math.hypot(p.x - q.x, p.y - q.y)))));
     if (near < 8) bad.push(`w${w}: ${near.toFixed(1)} px from the orders -> database line`);
+    // it leaves the middle of the Orders side it leaves from (the database line steps aside)
+    const P = curvePoints(d)[0], o = rects.orders, bottom = Math.abs(P.y - (o.y + o.h + 3)) < 0.5;
+    const off = bottom ? Math.abs(P.x - (o.x + o.w / 2)) : Math.abs(P.y - (o.y + o.h / 2));
+    if (off > 2) bad.push(`w${w}: leaves ${off.toFixed(1)} px off the middle of Orders' side: ${d}`);
+  }
+  expect(bad).toEqual([]);
+});
+
+test("class on a phone: a line's end words sit nearest their own line, clear of every other line by more than that", () => {
+  const d: any = parse(CLASS), b = d.blocks.find((x: any) => x.type === "class");
+  const wide = compileScene(b.anim.head, b.anim.steps, b.anim.base, b.anim.info), bad: string[] = [];
+  const gapTo = (r: R, d0: string) => Math.min(...samples(d0).map((p) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h))));
+  for (const px of [320, 352, 368]) {
+    const f = wholeLayout(wide, px, true).frames[0];
+    const paths = new Map(f.edges.map((e) => [e.key, bezPath(edgeGeom(e, f.boxes.find((x) => x.key === e.from)!, f.boxes.find((x) => x.key === e.to)!))]));
+    for (const e of f.edges) for (const t of e.tags ?? []) {
+      const own = gapTo(t.r, paths.get(e.key)!);
+      for (const [k, p] of paths) if (k !== e.key && gapTo(t.r, p) <= own + 2) bad.push(`${px}: "${t.text}" of ${e.key} is ${own.toFixed(1)} px from its line, ${gapTo(t.r, p).toFixed(1)} px from ${k}`);
+    }
   }
   expect(bad).toEqual([]);
 });

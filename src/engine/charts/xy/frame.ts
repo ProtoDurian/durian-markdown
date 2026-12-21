@@ -2,12 +2,13 @@
 // room for the key, the value axes and the category labels, the scales, and the grid, ticks and labels as primitives.
 // Keys of the decor are fixed names (`g:y:<tick>`), so a step that moves the scale glides.
 import type { Prim, Rect, Font } from "../../types";
+import { oneLine } from "../kinds/funnel";
 import { linearScale, logScale, tickText, allWhole, clip, keyOf, type Scale } from "../axis";
 import type { Ser, XyModel, AxisId } from "./model";
 import { timeTicks, tickLabel, fmtTime, type TimeUnit } from "../../../core/chart-time";
 import { ticksEvery, TIME_UNITS } from "../../../core/pagecharts";
 
-export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[] }
+export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[]; oneLine?: boolean }
 export const LINE_PX = 16;      // height of one line of 12 px type (stage-core LINE_H.sub)
 /** the y2 axis title ends this far inside the chart box: a glyph a little wider than its measure still fits (390 px: "Volume" was cut to "Volum") */
 export const Y2_TITLE_PAD = 3;
@@ -170,8 +171,10 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars,
   const n = m.x.length;
   const lastTickOver = 8; // half a label hangs past the last tick on the category axis
   if (horizontal) {
-    const maxLabel = Math.max(0, ...m.x.map((l) => ctx.measure(clip(l, 22), "sub")));
-    catW = Math.min(maxLabel * 1.1 + 12, rect.w * (phone ? 0.4 : 0.34));
+    // p21g TYPE (the page's charts, not the stage's bars: ctx.oneLine): a category label is ONE line and gets its room first (the widest label whole when it can, up to 46% of a phone's plot, 40% of a
+    // desktop's), else it ends in an ellipsis; the whole label is in the bar's card and the table. The stage keeps its wrapped labels and column.
+    const one = !!ctx.oneLine, maxLabel = Math.max(0, ...m.x.map((l) => ctx.measure(one ? l : clip(l, 22), "sub")));
+    catW = one ? Math.min(maxLabel * 1.04 + 14, rect.w * (phone ? 0.46 : 0.4)) : Math.min(maxLabel * 1.1 + 12, rect.w * (phone ? 0.4 : 0.34));
     left = catW;
     bottomLines = 1;
   } else {
@@ -246,7 +249,7 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars,
   decor.push(line("axis:base", horizontal ? `M${r2(plot.x)} ${r2(plot.y)}L${r2(plot.x)} ${r2(plot.y + plot.h)}` : `M${r2(plot.x)} ${r2(plot.y + plot.h)}L${r2(plot.x + plot.w)} ${r2(plot.y + plot.h)}`, "xy-axis"));
   // category labels
   if (horizontal) {
-    for (let i = 0; i < n; i++) wrapWords(m.x[i], catW * 0.88 - 12, ctx, 2).forEach((l, j, all) => decor.push(text(`c:${keyOf(m.x[i]) || i}:${j}`, plot.x - 6, mid(i) + 4 + (j - (all.length - 1) / 2) * (LINE_PX + 2), l, "end", "xy-cat"))); // eng-polish: a wrapped category word is 18 px apart (label-check saw the two lines of "Run the template once" touch at 16)
+    for (let i = 0; i < n; i++) (ctx.oneLine ? [oneLine(m.x[i], catW - 12, (s) => ctx.measure(s, "sub"))] : wrapWords(m.x[i], catW * 0.88 - 12, ctx, 2)).forEach((l, j, all) => decor.push(text(`c:${keyOf(m.x[i]) || i}:${j}`, plot.x - 6, mid(i) + 4 + (j - (all.length - 1) / 2) * (LINE_PX + 2), l, "end", "xy-cat"))); // eng-polish: a wrapped category word is 18 px apart (label-check saw the two lines of "Run the template once" touch at 16)
   } else if (time && timeRange) {
     const span = timeRange[1] - timeRange[0];
     const own = m.ax.x.unit && TIME_UNITS.includes(m.ax.x.unit) ? ticksEvery(timeRange[0], timeRange[1], m.ax.x.unit, Math.max(1, Math.round(m.ax.x.every ?? 1)), m.tz, false) : null;

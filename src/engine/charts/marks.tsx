@@ -51,26 +51,39 @@ function anchored<T extends Record<string, any>>(b: T, el: () => HTMLElement | n
 }
 
 /** the card's rows: the mark's own, else read back from its words (card-rows.ts) */
-const cardOf = (m: PMark): { rows?: NonNullable<PMark["rows"]>; hint?: string } => {
-  if (m.rows) return { rows: m.rows };
+const cardOf = (m: PMark, roles: Map<string, string>): { rows?: NonNullable<PMark["rows"]>; hint?: string } => {
+  // a row with no colour of its own takes the mark's (the bar, tile or day it came from): the dot is the colour of the thing pointed at
+  const own = roles.get(m.key), dot = <T extends { role?: string }>(rs: T[]): T[] => (own ? rs.map((r) => (r.role ? r : { ...r, role: own })) : rs);
+  if (m.rows) return { rows: dot(m.rows) };
   const c = cardRows(m);
-  return c.rows ? { rows: c.rows, ...(c.hint ? { hint: c.hint } : {}) } : {};
+  return c.rows ? { rows: dot(c.rows), ...(c.hint ? { hint: c.hint } : {}) } : {};
+};
+/** the colour of each mark: the role of the first shape drawn under its key (key or key:...: a funnel stage's bar, a histogram bin's rect, a calendar day) */
+const rolesOf = (prims: { key?: string; role?: string | null; tone?: string | null }[]): Map<string, string> => {
+  const out = new Map<string, string>();
+  for (const p of prims) {
+    const r = typeof p.role === "string" && p.role ? p.role : p.tone === "accent" ? "acc" : typeof p.tone === "string" ? p.tone : ""; // (a tone word is a role too: acc, good, warn, bad)
+    if (!p.key || !r) continue;
+    for (let k = p.key; k; ) { if (!out.has(k)) out.set(k, r); const i = k.lastIndexOf(":"); if (i < 1) break; k = k.slice(0, i); }
+  }
+  return out;
 };
 /** one real button over each mark: focus or hover opens its card, the arrow keys walk them (one tab stop), Esc closes (popover).
  *  A mark with a `hit` shape (a sunburst's arc) takes a tap only on that shape (clip-path), so a tap lands on the arc under the finger and not on the box of
  *  a neighbour; a mark with `help` (an arc too thin for a finger) also has a bigger shape under the others that passes a tap on to its button. */
-export function Marks({ marks, pop, onMark, hidden }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[] }) {
+export function Marks({ marks, pop, onMark, hidden, prims }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[]; prims?: { key?: string; role?: string | null; tone?: string | null }[] }) {
+  const roles = React.useMemo(() => rolesOf(prims ?? []), [prims]);
   if (!marks.length) return null;
   const keys = marks.filter((m) => m.kind === "key"), rest = marks.filter((m) => m.kind !== "key");
   return (
     <div className="chart-marks" data-dh-slot="chart-marks">
-      {keys.length > 0 && <Walk marks={keys} pop={pop} onMark={onMark} hidden={hidden} label="Legend" slot="chart-legend" />}
-      {rest.length > 0 && <Walk marks={rest} pop={pop} onMark={onMark} hidden={hidden} label="Chart" slot="chart-marks-data" />}
+      {keys.length > 0 && <Walk roles={roles} marks={keys} pop={pop} onMark={onMark} hidden={hidden} label="Legend" slot="chart-legend" />}
+      {rest.length > 0 && <Walk roles={roles} marks={rest} pop={pop} onMark={onMark} hidden={hidden} label="Chart" slot="chart-marks-data" />}
     </div>
   );
 }
 
-function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[]; label: string; slot: string }) {
+function Walk({ marks, pop, onMark, hidden, label, slot, roles }: { roles: Map<string, string>; marks: PMark[]; pop: Pop; onMark?: (m: PMark) => boolean | void; hidden?: number[]; label: string; slot: string }) {
   const [cur, setCur] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const anchors = useRef<(HTMLSpanElement | null)[]>([]);
@@ -88,7 +101,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot }: { marks: PMark[]; pop
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>
       {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...cardOf(m), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
+        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...cardOf(m, roles), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
         const ann = m.kind === "ann" && m.note !== undefined, words = [m.title, m.meta, m.text].filter(Boolean).join(". ");
         const bound0 = key || ann ? {} : pop.bind(m.key, data), bound = m.card && !key && !ann ? anchored(bound0, () => anchors.current[i], home(m)) : bound0;
         const pad = pads?.[i];

@@ -240,11 +240,11 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
 
   const card = (s: Span) => {
     const logs = s.logs.map((i) => spec.logs[i]);
-    const n = linked[s.id] ?? 0;
+    const n = linked[s.id] ?? 0, dot = colBase(s.colour ?? svcColour[s.service]);
     return {
       title: s.name,
       meta: `${svcLabel[s.service]} · ${fmtLen(lenOf(s), spec.unit)} · +${rel(s.start)} to +${rel(s.end)}${unit}`,
-      rows: [{ label: "Service", value: svcLabel[s.service] }, { label: "Length", value: fmtLen(lenOf(s), spec.unit) }, { label: w.self, value: fmtLen(s.self, spec.unit) }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "" }] : [])],
+      rows: [{ label: "Service", value: svcLabel[s.service], role: dot }, { label: "Length", value: fmtLen(lenOf(s), spec.unit), role: dot }, { label: w.self, value: fmtLen(s.self, spec.unit), role: dot }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "", role: dot }] : [])],
       text: (
         <div data-dh-slot="span-detail" className="tr-detail">
           {s.error !== null && <p className="tr-d-err"><b>{w.error}:</b> {s.error}</p>}
@@ -271,7 +271,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
   return (
     <div className={`trace dh-pop-host${phone ? " is-phone" : ""}`} ref={host} data-dh-static={still || undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
-      {!still && <div className="trace-bar">
+      {!still && <div className="trace-bar" data-pop-avoid="">
         <SelectorRow className="trace-seg" role="group" aria-label={w.view} data-dh-slot="view">
           <button type="button" aria-pressed={view === "waterfall"} onClick={() => setView("waterfall")}>{w.waterfall}</button>
           <button type="button" aria-pressed={view === "flame"} onClick={() => setView("flame")}>{w.flame}</button>
@@ -295,7 +295,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
       }
       {!still && view === "flame" && flameSpec ? <Flame spec={flameSpec} error={null} ui={ui} stage={{...stage, width}} static={stp} /> : (
         <>
-          {!still && <SelectorRow className="trace-legend" role="group" aria-label={w.services} data-dh-slot="service">
+          {!still && <SelectorRow className="trace-legend" data-pop-avoid="" role="group" aria-label={w.services} data-dh-slot="service">
             {spec.services.map((s) => (
               <button key={s.id} type="button" className="trace-chip" aria-pressed={svcOn === s.id} onClick={() => setSvcOn(svcOn === s.id ? null : s.id)} style={{ ["--trace-svc" as any]: colourVar(s.colour), ["--trace-svc-soft" as any]: colourVar(s.colour, "soft"), ["--trace-svc-ink" as any]: colourVar(s.colour, "ink") }}>
                 <span className="trace-dot" aria-hidden="true" />{s.label}<span className="trace-n">{s.spans}</span>

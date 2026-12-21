@@ -1253,7 +1253,12 @@ function endTags(ed: Edge, a: Box, b: Box, labels: Rect[], shapes: Rect[], lines
       const o = side * (Math.abs(u.y) * w / 2 + Math.abs(u.x) * h / 2 + 3 + far), p = bezOff(g, t, o);
       cands.push({ r: { x: p.x - w / 2, y: p.y - h / 2, w, h }, t, o });
     }
-    const best = pick(cands, labels, shapes, [], [...lines.values()]);
+    // pass 21g (wires2): a word at a line's end reads as that line's: it sits nearer its own line than any other, by more
+    // than 2 px (class on a phone: Order -> Customer's "0..*" sat 4 px from the dashed Order -> Clock line, 19 px from its own)
+    const own = lines.get(ed.key) ?? pts, rest = [...lines].filter(([k]) => k !== ed.key).map(([, v]) => v);
+    const near = (r: Rect, ln: Pt[]) => { let m = Infinity; for (let i = 0; i + 1 < ln.length; i++) m = Math.min(m, segRectGap(ln[i], ln[i + 1], r)); return m; };
+    const mine = (r: Rect) => { work(rest.length + 1); const d = near(r, own); return rest.some((ln) => near(r, ln) <= d + 2) ? 200 : 0; };
+    const best = pick(cands, labels, shapes, [], [...lines.values()], undefined, mine);
     labels.push(best.r);
     out.push({ end, text, t: best.t, o: best.o, r: best.r });
   }
@@ -2180,6 +2185,14 @@ export function frameLines(f: Frame): Line[] {
   return out;
 }
 // does a polyline run through a rectangle (shrunk by m, so a line that only grazes an edge does not count)?
+// the gap between a segment and a rectangle (0 when they touch or cross)
+export function segRectGap(p: Pt, q: Pt, r: Rect): number {
+  if (lineThrough([p, q], r, 0)) return 0;
+  const gp = (x: number, y: number) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+  const corners = [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x, y: r.y + r.h }, { x: r.x + r.w, y: r.y + r.h }];
+  const ds = (c: Pt) => { const dx = q.x - p.x, dy = q.y - p.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / L)) : 0; return Math.hypot(c.x - p.x - dx * t, c.y - p.y - dy * t); };
+  return Math.min(gp(p.x, p.y), gp(q.x, q.y), ...corners.map(ds));
+}
 export function lineThrough(pts: Pt[], r: Rect, m = 1.5): boolean {
   work(pts.length);
   const x0 = r.x + m, y0 = r.y + m, x1 = r.x + r.w - m, y1 = r.y + r.h - m;

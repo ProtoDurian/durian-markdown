@@ -34,7 +34,7 @@
 .am-flag.tone-c1 { color: var(--c1); } .am-flag.tone-c2 { color: var(--c2); } .am-flag.tone-c3 { color: var(--c3); } .am-flag.tone-c4 { color: var(--c4); } .am-flag.tone-c5 { color: var(--c5); } .am-flag.tone-c6 { color: var(--c6); } .am-flag.tone-c7 { color: var(--c7); } .am-flag.tone-c8 { color: var(--c8); }
 .am-flag svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
 .am-flag-tip { position: absolute; bottom: calc(100% + 8px); left: -6px; z-index: 5; box-sizing: border-box; padding: var(--tip-pad-s); border: 1px solid var(--tip-border); border-radius: var(--tip-radius-s); background: var(--tip-bg); color: var(--tip-ink); box-shadow: var(--tip-shadow); font-size: var(--tip-fs); line-height: var(--tip-lh); width: max-content; max-width: 14em; white-space: normal; opacity: 0; pointer-events: none; transform: translateY(3px); transition: opacity var(--tip-dur), transform var(--tip-dur); }
-.am-flag-tip { display: flex; flex-direction: column; font-weight: 400; } .am-tip-time { font-size: var(--tip-fs-s); font-weight: 500; color: var(--muted); letter-spacing: .01em; } .am-tip-name { color: var(--tip-ink); }
+.am-flag-tip { display: flex; flex-direction: column; font-weight: 400; text-align: left; } .am-flag-tip .dh-pop-title, .am-flag-tip .dh-pop-rows { display: block; } /* the same card as every card: the marker's name muted, a Time row */
 .am-flag.is-right .am-flag-tip { left: auto; right: -6px; } /* a tip in the right half opens to the left: it never widens the page */
 .am-flag .am-flag-tip::after { left: 14px; } .am-flag.is-right .am-flag-tip::after { left: calc(100% - 14px); } /* the tip arrow points at the flag (kit.css draws it) */
 .am-flag:hover .am-flag-tip, .am-flag:focus-visible .am-flag-tip { opacity: 1; transform: none; }

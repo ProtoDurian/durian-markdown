@@ -117,3 +117,16 @@ describe("the stylesheet", () => {
   test("values use tabular numbers and sit on the right", () => { expect(css).toMatch(/\.dh-pop-val \{[^}]*tabular-nums/); expect(css).toMatch(/\.dh-pop-val \{[^}]*text-align: right/); });
   test("no hex colours in the new rules (theme tokens only)", () => { expect(css.match(/\.dh-pop-(rows|row|dot|val|lbl) \{[^}]*#[0-9a-fA-F]{3,6}/)).toBeNull(); });
 });
+
+describe("round 3: the dot is the colour of the thing pointed at", () => {
+  test("a candle's four numbers take its up or down colour (good, bad), in both builders", () => {
+    // Mon closes up (10 to 11), Tue closes down (13 to 12)
+    const marks = built("kind: candlestick\nx: { values: [Mon, Tue] }\nseries:\n  - { name: Price, data: [[10, 12, 9, 11], [13, 14, 11, 12]] }\n").marks.filter((q) => q.key.startsWith("cat:"));
+    expect(marks[0].rows!.slice(0, 4).map((r) => r.role)).toEqual(["good", "good", "good", "good"]);
+    expect(marks[1].rows!.slice(0, 4).map((r) => r.role)).toEqual(["bad", "bad", "bad", "bad"]);
+  });
+  test("card-rows gives every row the mark's colour when it is asked to", () => {
+    const r = cardRows({ kind: "bin", title: "1 to 2", meta: "35 of 400 values · 8.8%" }, "c3").rows!;
+    expect(r.map((x) => x.role)).toEqual(["c3", "c3"]);
+  });
+});

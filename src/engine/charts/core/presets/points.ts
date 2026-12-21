@@ -105,7 +105,7 @@ function drawCandles({ layer: l, model: m, frame: f0, ctx }: LayerIn<CartesianFr
     ps.push({ k: "path", key: `w:${ck}`, d: `M${r2(x)} ${r2(f.val(ax, h))}L${r2(x)} ${r2(f.val(ax, lo))}`, role, width: "line", cls: `xy-wick ${up ? "xy-up" : "xy-down"}${litCls(ctx, m.x[i])}` });
     ps.push({ k: "rect", key: `c:${ck}`, rect: { x: r2(x - bw / 2), y: r2(top), w: r2(bw), h: r2(hh) }, fill: up ? "soft" : "role", role, edge: "role", r: 2, cls: `xy-candle ${up ? "xy-up" : "xy-down"}${litCls(ctx, m.x[i])}` });
     // the category's popover: open, high, low, close first (the candle series' index orders it before the lines on top)
-    cat.push(["open", "high", "low", "close"].map((w, j) => ({ z: 0, s: s!.i, v: `${m.words[w]}: ${valueText(m, c[j], ax)}` })));
+    cat.push(["open", "high", "low", "close"].map((w, j) => ({ z: 0, s: s!.i, role, v: `${m.words[w]}: ${valueText(m, c[j], ax)}` })));
   });
   return { data: [{ z: Z_CANDLES, s: s?.i ?? l.series[0] ?? 0, v: ps }], labels: [], marks: [], cat };
 }

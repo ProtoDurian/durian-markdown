@@ -139,6 +139,7 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
             const wd = vertical ? Math.max(1, colW[f.depth] - gap) : len, ht = vertical ? len : rowH, x0 = vertical ? colX[f.depth] : a0, y0 = vertical ? a0 : yOf(f.depth);
             const dim = ancestor(f.id) || (found.ids.size > 0 && !found.ids.has(f.id));
             const hit = found.ids.has(f.id);
+            const dot = spec.colour === "heat" ? "var(--acc)" : f.colour ? colBase(f.colour) : f.name.includes(".") ? colBase(familyOf(hash(f.name.split(".")[0]))) : "var(--acc)";
             const d = { title: f.name, meta: `${w.self} ${fmtNum(f.self)}${unit} · ${w.total} ${fmtNum(f.total)}${unit} · ${pct(f.total, total)}%`, text: f.parent >= 0 ? `${pct(f.total, spec.frames[f.parent].total)}% ${w.of} ${spec.frames[f.parent].name}` : "",
               rows: [{ label: w.self, value: `${fmtNum(f.self)}${unit}` }, { label: w.total, value: `${fmtNum(f.total)}${unit}` }, { label: w.share, value: `${pct(f.total, total)}%` }, ...(f.parent >= 0 ? [{ label: `${w.of} ${spec.frames[f.parent].name}`.replace(/^./, (c) => c.toUpperCase()), value: `${pct(f.total, spec.frames[f.parent].total)}%` }] : [])] };
             // across: the words run along the bar, which is wd long and ht (a row) tall. down: the bar is a column, wd wide and ht long, and the words turn

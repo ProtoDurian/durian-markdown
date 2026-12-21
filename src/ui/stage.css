@@ -205,3 +205,15 @@
 :root[data-theme="dark"] .stg-svg[data-fills~="c6"] { --c6-soft: var(--stg-f6-d); --c6-plane: var(--stg-f6-d); }
 :root[data-theme="dark"] .stg-svg[data-fills~="c7"] { --c7-soft: var(--stg-f7-d); --c7-plane: var(--stg-f7-d); }
 :root[data-theme="dark"] .stg-svg[data-fills~="c8"] { --c8-soft: var(--stg-f8-d); --c8-plane: var(--stg-f8-d); }
+
+/* pass 21g, 11a: the caption band. The caption sits at the foot of the picture, inside the frame (.stg), under .stg-box-wrap, so the
+   control row no longer stands between the picture and its words. It has its own room (the tallest caption, up to 3 lines: band.ts), so it
+   never covers the drawing. Past 3 lines the caption stays under the controls (data-band="below"). */
+.stg-band { border-top: 1px solid var(--stg-edge); margin-top: 6px; }
+.stg-band > .stg-cap { margin: 10px 14px 8px; color: var(--ink); font-weight: 500; line-height: 1.45; }
+.stg-band > .stg-cap .eng-step-title { font-weight: 600; }
+@media screen and (max-width: 560px) {
+  .stg-band { position: sticky; bottom: var(--stg-foot-h, 0px); z-index: 2; background: var(--stg-bg); }  /* over the sticky foot while a tall stage scrolls (p11) */
+  .stg-band > .stg-cap { font-size: 14px; }
+}
+@media print { .stg-band { position: static; } }

@@ -8,6 +8,7 @@
 //   cli --> dev: project written
 //   ```
 import { definePart } from "../types";
+import { longCaptionWarnings } from "../../core/band-warn";
 import { isSpace, scanLines, type Err, type StepInfo } from "../kit/text";
 import type { Budget } from "../../core/budget";
 
@@ -260,5 +261,5 @@ export default definePart<SeqSpec>({
     return s;
   },
   llm: (s) => seqLlm(s),
-  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg }))],
+  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg })), ...longCaptionWarnings(s.steps.map((x) => x.title), undefined)],
 });

@@ -130,7 +130,7 @@ function simple(a: Rect, b: Rect, sa: Side, sb: Side, gaps: { xs: number[]; ys: 
       // pass 21g (wires2): the same step with its start slid along the side, 8 or 16 px either way, so its first leg keeps
       // off a line that already leaves that side (orders -> order events ran 4 px beside orders -> orders database)
       const fa = fanOffset(a, sa, { x: cx(b), y: cy(b) });
-      for (const d of [8, -8, 16, -16]) {
+      for (const d of [8, -8, 16, -16, -fa]) {
         const p2 = port(a, sa, fa + d), jog = Math.abs(va ? pb.x - p2.x : pb.y - p2.y); if (Math.abs((va ? p2.x - pa.x : p2.y - pa.y)) < 4 || (jog > 0.5 && jog < JOG_MIN)) continue; // (never a jog under JOG_MIN: an S)
         out.push(va ? [p2, { x: p2.x, y: mid }, { x: pb.x, y: mid }, pb] : [p2, { x: mid, y: p2.y }, { x: mid, y: pb.y }, pb]);
       }
@@ -313,9 +313,13 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferH
   // pass 21g (wires2): a slid one-corner line costs a little for each px off its side's middle (it left from the corner of
   // port 2 to host B, the shortest, when the middle was as free)
   for (const s of slides(a, b)) { const sc = score(s.pts, obst, others, s.off * 0.2); if (!best || sc.score < best.score) best = { pts: s.pts, ...sc }; }
+  // pass 21g (wires2): on a side another line already leaves, a line leaves nearest the side's middle (0.2 per px off it):
+  // "publishes" left Orders' bottom near its corner while orders -> orders database left 8 px from the middle
+  const p0 = (pts: Pt[]) => pts[0], onSide = (e: Pt, q: Pt) => (Math.abs(q.y - (a.y + a.h + PORT_GAP)) < 0.5 || Math.abs(q.y - (a.y - PORT_GAP)) < 0.5 ? Math.abs(e.y - q.y) < 1.5 && e.x >= a.x - 0.5 && e.x <= a.x + a.w + 0.5 : Math.abs(e.x - q.x) < 1.5 && e.y >= a.y - 0.5 && e.y <= a.y + a.h + 0.5);
+  const offMid = (pts: Pt[]) => { const q = p0(pts), top = Math.abs(q.y - (a.y + a.h + PORT_GAP)) < 0.5 || Math.abs(q.y - (a.y - PORT_GAP)) < 0.5; if (!others.some((ln) => ln.length > 1 && (onSide(ln[0], q) || onSide(ln[ln.length - 1], q)))) return 0; return 0.2 * (top ? Math.abs(q.x - cx(a)) : Math.abs(q.y - cy(a))); };
   for (const [sa, sb] of sidePairs(a, b)) {
     for (const pts of simple(a, b, sa, sb, gaps)) {
-      const s = score(pts, obst, others);
+      const s = score(pts, obst, others, offMid(pts));
       if (!best || s.score < best.score) best = { pts, ...s };
     }
     if (best && best.hard === 0 && best.score < 400) break;
