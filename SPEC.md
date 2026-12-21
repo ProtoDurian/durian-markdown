@@ -891,6 +891,7 @@ cli --> dev: project written
 - **Participants:** `participant`, `actor`, `database`, `queue`, `service` (`<kind> <id> "label"`), in the order written; one used with no line is added at the end. An id is letters, digits, `-`, `_` and `.`. At most 12.
 - **Messages:** `a -> b: text` (a call), `a --> b: text` (a reply, dashed), `a ->> b: text` (async), `a -x b: text` (lost), `a -> a: text` (to itself). **Blocks:** `loop`, `alt` / `else`, `opt`, `par` / `and`, each closed by `end`, 3 deep at most. `note <id>: text`, `note <a> <b>: text`. An activation bar runs from a call to its reply.
 - **Steps:** `@step <caption>` groups the messages after it; step k shows the messages up to its end, its own draw themselves, the earlier ones fade. `steps=each` on the fence makes every message a step (with no `@step` lines). **Static:** `static=` on the fence draws one step whole. The step's caption sits in a band under the picture, inside the part's frame (up to 3 lines; a longer one stays under the control row); doccheck warns over 90 characters.
+- **Narration:** `narrate` (and `voice=bf_emma`) on the fence, or `narrate: true` in the front matter, reads each step's caption aloud; the audio is made at build time (SPEC 4.2).
 - **LLM view:** `Sequence: <title>. Participants: ...`, then the numbered messages, a block's messages indented under `loop <text>:`.
 - **Phone:** the heads stay at the top while the box scrolls; three or more participants scroll sideways in the part's own box.
 - **Caps:** `sequenceParticipants` (12), `sequenceItems` (200; 120 in UNTRUSTED_LIMITS) lines of participants, messages, blocks and notes together, and `sequenceDepth` (3).
@@ -1238,6 +1239,41 @@ A page or host static draws each part's finished state, unless the part's own fe
 **doccheck refuses** `static=<number>` outside 1 to the number of steps, and `static=<title>` that names no step, with the line, the steps there are, and the fix. It warns on `static=` with a value on a part with no steps (there is only one state).
 
 **For a renderer** (`src/parts/kit/static.ts`): one hook, `useStatic(prop, n, titles)`, gives `{ on, i }`: whether the part is static now and which step to draw. The part's props carry `static` when the fence, the page or the host asked (the fence through `staticOfAttr`, else `useDh().static`, which holds the host's prop or the page's front matter; so the server's HTML is already static); the reader's print and reduced-motion settings switch it on in the browser. A static part renders the state of step `i` with no `Controls`, no Play, no timers and no camera move, and puts `<StaticSteps>` under it.
+
+### 4.2 Narration: a voice reads each step (format version 13)
+
+A stepped part can be **read aloud**: the words of each step's caption, in a voice, one small audio file per step. The audio is made **at build time** (a host's build, or a dev box) with Kokoro, and shipped as files; a reader's browser only plays them. Nothing is made, loaded or fetched by a reader before they press the speaker button, and no model or phonemizer reaches a reader.
+
+**Which parts.** The three step players: **animation**, **state / class / ER** diagrams, and **sequence**. Another part with `narrate` is warned about by doccheck and ignored.
+
+**How an author asks (off by default).**
+
+| Where | Words | Meaning |
+| --- | --- | --- |
+| the fence | `narrate` | this part is read aloud |
+| the fence | `narrate=off` | this part is not (on a page whose front matter says `narrate: true`) |
+| the fence | `voice=bf_emma` | this part's voice |
+| the front matter | `narrate: true` | every stepped part of the page |
+| the front matter | `voice: af_heart` | the page's voice (default `af_heart`) |
+
+A fence reads `animation narrate voice=bf_emma`, `sequence narrate`, and so on; the front matter reads `narrate: true`. The same words work on every part above.
+
+**What is said.** The caption of the step, as written, with its marks (`code`, bold, italic) dropped; a step that has both a title and a caption says the title first ("Title. caption"). Nothing is added, and nothing new is written for the LLM view: an LLM already reads every caption. The same words in two places are one audio file. An edited caption is made again; an unchanged one never is.
+
+**The voices.** The 28 English voices of kokoro-js. American: `af_heart` (the default), `af_alloy`, `af_aoede`, `af_bella`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa`. British: `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis`.
+
+**In the player.**
+
+- A speaker button ("Read aloud", `aria-pressed`) sits in a thin strip under the caption, inside the frame, with the line that shows how far the voice is (a phone's control row has no room for one more button). It is **muted by default**; a reader's press turns it on and the line of the step on screen plays at once. The choice is **page-wide**, like the speed, and kept in this browser.
+- When it is on, each step change (Back, Next, the slider, Play) stops the old line and plays the new step's. The speed button sets the voice's rate too.
+- **Play waits** for the longer of the step's motion and its line, plus 400 ms, before the next step.
+- The line in that strip fills as the step's line plays.
+- **Static, print and reduced motion** draw no player and so play no audio; the text and "All steps" stay. With no JavaScript there is no button, and the caption is in the band as always.
+- The audio is `preload="none"`: a page makes no request for audio until the button is pressed, then one file (about 21 KB) per step played. Each step has an Opus file (32 kbps, Ogg) and an MP3 fallback (48 kbps); a browser that cannot play Opus asks for the MP3.
+
+**At build time** (`durian-markdown/narrate`, node only). `collectNarration(doc)` (pure; in the core) lists the narrated steps: part, step, words, voice. `narrate(doc, { outDir, urlBase })` makes the files that are missing from `outDir` (`<key>.ogg`, `<key>.mp3`, `<key>.json`) and returns the manifest the renderer takes as `DocumentView`'s `narration` prop. The key is the SHA-256 of the words, voice, model, precision, kokoro-js version and speed. `kokoro-js` is an **optional peer** of the package, used only by this entry, in a child node process: without it `narrate()` still returns every file already in `outDir` (so a CI build that holds the committed audio needs no model) and says once what is missing. `dh-narrate <pages> --out <dir>` does the same from a shell, and with `--check` makes nothing and fails when a narrated step has no file.
+
+**doccheck refuses** an unknown voice (and lists the voices), `narrate` on a page whose language is not English, and a `narrate` or `voice` that is not a word it knows. It **warns** about `narrate` on a part with no steps, on a static part, and on a part that does not read aloud. **The LLM view drops** `narrate` and `voice` from a part's info string, like other display options.
 
 ## 5. Callouts
 

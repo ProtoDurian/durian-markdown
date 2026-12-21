@@ -23,6 +23,7 @@ export type Ui = {
   // format version 9: the phone's line under the stage is one short line; the ? button beside it shows the whole of it
   // format version 10: candlestick key and table words
   marksKey?: string; candleUp?: string; candleDown?: string; candlePeriod?: string; candleWords?: Record<string, string>;
+  readAloud?: string; // the speaker button (SPEC 4.2); English when absent
   hintShort?: string; hintShortOn?: string; hintShort3d?: string; hintShortOn3d?: string; howTo?: string;
   // format version 10: the chip on a caption inside a scene of its own
   inScene?: string;

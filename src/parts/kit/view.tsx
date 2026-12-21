@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
 import { useStepLink } from "../../ui/step-link";
+import { useVoice, VoiceLine } from "../../ui/voice";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps } from "./static";
 import type { StaticProp } from "../types";
@@ -37,15 +38,22 @@ export function useSteps(n: number, stp: StaticProp, titles: string[] = []) {
   const go = (k: number) => { setPlaying(false); setI(Math.max(0, Math.min(n - 1, k))); };
   // 21g: on the diff page one shared row can drive this part (src/ui/step-link.ts); a kit part counts its steps from 0, as the link does
   const link = useStepLink(n, titles, (k) => { setPlaying(false); setI(k); }, () => 0);
+  // 21g 11b: narration made at build time (SPEC 4.2); Play stays on a step until its line has been heard (+400 ms)
+  const voice = useVoice(i, speed, n > 1 && !sx.on && !link.linked);
+  const dwell = Math.max(KIT_DWELL / speed, voice?.hold(i) ?? 0);
   useEffect(() => {
     if (!playing) return;
-    const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), KIT_DWELL / speed);
+    const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), dwell);
     return () => window.clearTimeout(id);
-  }, [playing, n, i, speed]);
-  const play = () => { if (playing) { setPlaying(false); return; } setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion()); };
-  const dwell = KIT_DWELL / speed;
-  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false };
-  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked };
+  }, [playing, n, i, speed, dwell]);
+  const play = () => {
+    if (playing) { setPlaying(false); voice?.stop(); return; }
+    // Play on the first step stays on it, so its line is read now; elsewhere the step changes and its line follows
+    if (i === 0 && n > 1) voice?.speak();
+    setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion());
+  };
+  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false, voice: null };
+  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked, voice };
 }
 export type Steps = ReturnType<typeof useSteps>;
 
@@ -59,7 +67,7 @@ export function StepTitle({ titles, index }: { titles: string[]; index: number }
  * draws the chosen step's caption here too (the list of all steps stays under the control row's place). */
 export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui; inFrame?: boolean }>(function StepCap({ n, titles, st, ui, inFrame }, ref) {
   if (n < 2) return null;
-  return <div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div>;
+  return <><div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div><VoiceLine voice={st.voice} label={ui.readAloud} /></>;
 });
 
 /** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.

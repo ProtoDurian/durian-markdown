@@ -265,7 +265,9 @@ function emptyPart(name: string, attrs: Attrs, line: number, endLine: number, so
 function fencedPart(lines: string[], open: number, close: number, base: number, name: string, rest: string): PartNode {
   const { attrs, words: allWords } = parseAttrs(rest);
   // static (SPEC 4.1): the bare word static on any part is static="" (the finished state); it is never an animation's kind
-  const words = allWords.filter((w) => w !== "static"); if (allWords.includes("static") && attrs.static === undefined) attrs.static = "";
+  const words = allWords.filter((w) => w !== "static" && w !== "narrate"); if (allWords.includes("static") && attrs.static === undefined) attrs.static = "";
+  // narration (SPEC 4.2): the bare word narrate is narrate="" (this part is read aloud); it is never an animation's kind
+  if (allWords.includes("narrate") && attrs.narrate === undefined) attrs.narrate = "";
   // a folder part reads a bare word as a flag (```video loop: loop is "true")
   if (folderPart(name)) for (const w of words) if (!Object.hasOwn(attrs, w)) attrs[w] = "true";
   // format version 11 (SPEC 6.14): the bare word zoom gives an animation the reader's camera (pan, zoom, show everything)
@@ -875,7 +877,7 @@ export const engineOf = (p: PartNode): EngineView | null => engineView(p, () => 
 
 // ---------- LLM view ----------
 const tok = (s: string) => Math.round(s.length / 4);
-const DISPLAY_ATTRS = ["id", "title"];
+const DISPLAY_ATTRS = ["id", "title", "narrate", "voice"]; // narrate and voice only change what a reader hears
 // the info string an LLM needs: the part name, its kind and the attributes that change meaning (repo=)
 function llmOpen(p: PartNode): string {
   const fence = p.open.match(FENCE_RE)![2];

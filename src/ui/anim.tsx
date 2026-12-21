@@ -18,6 +18,7 @@ import type { Compiled } from "../core/scene"; // (tokenIds' cache)
 import { cueAt, moreSides, rideHeads } from "../core/edge10";
 import { Controls, reducedMotion } from "./parts";
 import { useSpeed } from "./speed";
+import { useVoice, VoiceLine } from "./voice"; // 21g 11b: narration made at build time (SPEC 4.2)
 import { paceTime, PACE_MIN_MS, PACE_MAX_MS } from "../core/pace";
 import type { Ui } from "./ui";
 import type { Stage3, View3, Item3, Pick } from "./anim3d";
@@ -203,6 +204,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const [howOpen, setHowOpen] = useState(false); // the ? button under the stage: the whole "how to move" text
   const [playing, setPlaying] = useState(false);
   const [speed, cycleSpeed] = useSpeed(); // the page's step speed (owner feedback 17): divides the motion and the pause
+  const voice = useVoice(i, speed, n > 1 && !st.on && !link.linked); // a line is read per step; Play waits for it (+400 ms)
   const [user, setUser] = useState<Rect | null>(null);   // the reader's own camera; null follows the story
   const [sel, setSel] = useState<number | null>(null);    // the entity whose note is open
   const [ar, setAr] = useState(c.aspect);                  // the stage's real shape (it has a minimum height on phones)
@@ -341,9 +343,9 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   useEffect(() => {
     if (!playing || st.on) return;
     if (i >= n - 1) { setPlaying(false); return; }
-    const tm = setTimeout(() => go(i + 1), (stepOf(i - 1, i).ms + 1700) / speed);
+    const tm = setTimeout(() => go(i + 1), Math.max((stepOf(i - 1, i).ms + 1700) / speed, voice?.hold(i) ?? 0));
     return () => clearTimeout(tm);
-  }, [playing, i, st.on, speed]);
+  }, [playing, i, st.on, speed, voice?.on]);
   // the stage keeps its shape from the scene, but has a minimum height; read the real shape for the camera
   useEffect(() => {
     const el = stage.current; if (!el) return;
@@ -713,6 +715,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
       {/* format version 9: one line; on a phone a short one; the ? button shows the whole of it */}
       {!still && !capLong && n > 0 && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
         {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
+        <VoiceLine voice={voice} label={ui.readAloud} />
       </div>}
       {swipeW > 0 && <p className="table-more scn-swipe-more">{U.hintSwipe ?? "↔ Swipe to see all of it"}</p>}
       {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint"><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}
@@ -720,8 +723,9 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
       {st.on && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} />}
       {!still && !st.on && <>{capLong && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
         {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
+        <VoiceLine voice={voice} label={ui.readAloud} />
       </div>}
-      {!link.linked && <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={(stepOf(i - 1, i).ms + 1700) / speed} onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }} />}
+      {!link.linked && <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={Math.max((stepOf(i - 1, i).ms + 1700) / speed, voice?.hold(i) ?? 0)} onPlay={() => { if (playing) voice?.stop(); else if (i > 0) go(i === n - 1 ? 0 : i + 1); else voice?.speak(); setPlaying(!playing); }} />}
       <details className="scn-steps">
         <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
         {c.nest ? <StepList c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol>{src.steps.map((s, k) => <li key={k}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}

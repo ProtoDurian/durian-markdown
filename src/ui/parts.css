@@ -28,6 +28,14 @@
 @keyframes dh-ctl-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .ctl-tick { display: none; } }
 .btn-speed { min-width: 3.4em; padding-left: 10px; padding-right: 10px; font-variant-numeric: tabular-nums; }
+/* narration (SPEC 4.2): under a narrated step's words, a speaker button (muted until a reader presses it) and a thin line that shows how far the voice is */
+.dh-voice { display: flex; align-items: center; gap: 10px; padding: 0 14px 8px; }
+.btn-voice { flex: none; display: inline-grid; place-items: center; min-width: 36px; height: 30px; padding: 0 8px; }
+.btn-voice[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc); }
+.dh-voice-line { flex: 1; display: block; height: 3px; border-radius: 2px; overflow: hidden; background: var(--line-2); opacity: .7; }
+.dh-voice-line[data-playing] { opacity: 1; }
+.dh-voice-bar { display: block; width: 100%; height: 100%; background: var(--acc); transform-origin: left; transform: scaleX(0); }
+@media print { .dh-voice { display: none !important; } }
 .btn-s { padding: 5px 12px; }
 .btn-choice { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc-soft); }
 .cw-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--acc); color: var(--on-acc); font: 600 12px var(--font-mono); margin-right: 8px; flex: none; }

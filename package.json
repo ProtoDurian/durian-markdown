@@ -37,6 +37,11 @@
       "bun": "./src/node/files.ts",
       "import": "./dist/node/files.js"
     },
+    "./narrate": {
+      "types": "./src/node/narrate.ts",
+      "bun": "./src/node/narrate.ts",
+      "import": "./dist/node/narrate.js"
+    },
     "./diff": {
       "types": "./src/diff/index.ts",
       "bun": "./src/diff/index.ts",
@@ -172,7 +177,8 @@
     "react-dom": ">=18 <20",
     "leaflet": "1.9.4",
     "maplibre-gl": "6.19.0",
-    "@googlemaps/js-api-loader": "2.1.3"
+    "@googlemaps/js-api-loader": "2.1.3",
+    "kokoro-js": "1.2.1"
   },
   "dependencies": {
     "codehike": "1.1.0",
@@ -222,6 +228,12 @@
     },
     "@googlemaps/js-api-loader": {
       "optional": true
+    },
+    "kokoro-js": {
+      "optional": true
     }
+  },
+  "bin": {
+    "dh-narrate": "./src/node/narrate-cli.ts"
   }
 }

@@ -19,6 +19,8 @@ import { pageStatic } from "../parts/kit/static";
 import { useTableMore } from "./table-more";
 import { usePauseAway } from "./pause-away"; // hydrate
 import { SpeedScope } from "../ui/speed";
+import { NarrationScope } from "../ui/voice";
+import { partKey } from "../core/narration-part";
 
 
 export interface DocumentProps {
@@ -67,6 +69,8 @@ export interface DocumentProps {
   engine?: import("../engine/bridge").EngineMode;
   /** Offer 3D on animations, initially in 2D. WebGL loads only when opened; `3d only` keeps its default. */
   animation3d?: "available";
+  /** The narration the build made for this page (narrate() in durian-markdown/narrate): audio by part. A narrated stepped part then has a speaker button (muted until a reader presses it). Without it nothing is read aloud. */
+  narration?: import("../core/narration-part").NarrationManifest;
   className?: string;
 }
 
@@ -86,7 +90,7 @@ function Peek({ block }: { block: Block }) {
 }
 /** Draws a list of blocks with the components from context (containers use it for their content). */
 export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
-  const { components, slots } = useDh();
+  const { components, slots, narration } = useDh();
   return <>{blocks.map((b, i) => {
     if (b.type === "markdown") return <Md key={i} blocks={b.md} />;
     if (b.type === "error") return <slots.Error key={i} block={b} />;
@@ -95,7 +99,8 @@ export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
     if (b.type === "toc") return b.items.length ? <nav key={i} className={`toc-block toc-${b.scope}`} aria-label="Contents"><ol>{b.items.map((h, k) => <li key={k} className={`toc-${h.depth}`}><a href={`#${h.id}`}>{h.text}</a></li>)}</ol></nav> : null;
     if (b.type === "human") { const C = components.human; return C ? <C key={i} block={b} /> : <Fallback key={i} block={b} />; }
     const C = (b.type === "host" ? HostPart : components[b.type]) as React.ComponentType<{ block: Block }> | undefined;
-    const part = C ? <C block={b} /> : <Fallback block={b} />;
+    const said = narration?.[partKey(b as { id: string | null; type: string; line: number })];
+    const part = C ? (said ? <NarrationScope entries={said}><C block={b} /></NarrationScope> : <C block={b} />) : <Fallback block={b} />;
     return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
   })}</>;
 }
@@ -125,7 +130,8 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
     partOptions: p.partOptions,
     engine: p.engine,
     animation3d: p.animation3d,
-  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d]);
+    narration: p.narration,
+  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d, p.narration]);
 
   const { doc } = p;
   // a table wider than its box: its hidden side fades and a line under it says to swipe (0.7.0-rc.3)

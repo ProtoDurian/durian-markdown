@@ -108,6 +108,8 @@ export interface DhSettings {
   engine?: import("../engine/bridge").EngineMode;
   /** Offer a 3D button on animations, keeping 2D until the reader opens it (except 3d only). */
   animation3d?: "available";
+  /** the build's narration audio by part (src/node/narrate.ts); a part with no entry has no speaker button */
+  narration?: import("../core/narration-part").NarrationManifest;
 }
 export const DhContext = createContext<DhSettings | null>(null);
 export function useDh(): DhSettings {

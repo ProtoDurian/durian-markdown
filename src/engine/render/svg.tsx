@@ -19,6 +19,7 @@ import { Controls } from "../../ui/parts";
 import { useLinkedNotes } from "../../parts/kit/linked-notes";
 import { LabelMarks } from "./note-marks";
 import { useSpeed } from "../../ui/speed";
+import { useVoice, VoiceLine } from "../../ui/voice";
 import { bandTooLong, useBandTooLong } from "../../ui/band"; // 21g 11a: the caption band inside the frame
 import { useStepLink } from "../../ui/step-link"; // 21g: one outside row may drive this stage
 import { screenPlanWidth, PRINT_W, followBy } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
@@ -1018,6 +1019,8 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   // 21g: on the diff page one shared row drives this stage (step-link.ts). The link counts steps from 0, this stage from 1.
   const goRef = useRef<(k: number) => void>(() => {}), msRef = useRef<(k: number) => number>(() => 0);
   const link = useStepLink(n, titles, (k) => goRef.current(k + 1), (k) => msRef.current(k + 1));
+  // 21g 11b: narration made at build time (SPEC 4.2): the speaker button, the line under the caption; no player (static, a linked diff) no audio
+  const voice = useVoice(Math.max(0, kLive - 1), speed, n > 0 && !st.on && !link.linked);
   const capLong = useBandTooLong(capBox, bandTooLong(m.steps.map((s) => (s.caption ?? "") + (s.title ?? ""))), String(n));
   const raf = useRef(0);
   const camFrom = useRef<Rect | null>(null); // eng-sweep: where the camera was when the last step was asked for
@@ -1086,19 +1089,21 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
     });
     return () => cancelAnimationFrame(frame);
   }, [kLive, t, st.on]);
-  const dwell = ((mode3 ? stepMs(c, kLive) : stepTiming(c, plan, kLive - 1, kLive).ms) + PAUSE) / speed;
+  // narration: Play stays on a step until its line has been heard (+400 ms), when the line is longer than the motion
+  const dwell = Math.max(((mode3 ? stepMs(c, kLive) : stepTiming(c, plan, kLive - 1, kLive).ms) + PAUSE) / speed, voice?.hold(kLive - 1) ?? 0);
   useEffect(() => {
     if (!playing || st.on) return;
     if (kLive >= n) { setPlaying(false); return; }
     const tm = setTimeout(() => go(kLive + 1, true), dwell);
     return () => clearTimeout(tm);
-  }, [playing, kLive, st.on, speed]);
+  }, [playing, kLive, st.on, speed, voice?.on]);
   const onPlay = () => {
     wantFollow.current = false; // 0.8.1: pressing Play (or Pause) drops a pending reader-step follow
-    if (playing) { setPlaying(false); return; }
+    if (playing) { setPlaying(false); voice?.stop(); return; }
     // Play on step 1 stays there for one whole pause (owner point 17); at the end it starts again; elsewhere it moves on
     if (kLive >= n) { cancelAnimationFrame(raf.current); setFrom(1); setK(1); setT(1); }
     else if (kLive > 1) go(kLive + 1, true);
+    else voice?.speak(); // Play stays on step 1 for one whole pause: its line is read now
     setPlaying(true);
   };
 
@@ -1232,6 +1237,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
       {n > 0 && bandIn && <div className="stg-capbox stg-band" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"}>
         <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}`}>{" "}{marked(x.words)}</span>)}</p>
         {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
+        <VoiceLine voice={voice} label={ui.readAloud} />
             </div>}
       {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
       {noteTip.node}
@@ -1246,6 +1252,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
             {!bandIn && <div className="stg-capbox" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"}>
                 <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}`}>{" "}{marked(x.words)}</span>)}</p>
                 {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
+                <VoiceLine voice={voice} label={ui.readAloud} />
               </div>}
           </div>
           <details className="scn-steps">
