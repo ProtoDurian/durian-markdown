@@ -67,7 +67,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
               return (
                 <g key={l.i} className={`sk-flow${on ? "" : " is-hidden"}${lit && lit.has(l.i) ? " is-lit" : ""}${dim ? " is-dim" : ""}`} data-dh-slot="band" role="button" tabIndex={on ? 0 : -1} aria-hidden={on ? undefined : true}
                   aria-label={`${d.title}: ${d.meta}`} {...pop.bind(`f${l.i}`, d)}
-                  onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "flow", k: l.i }); }} onPointerLeave={() => setHover(null)} onFocus={(e) => { setHover({ kind: "flow", k: l.i }); pop.bind(`f${l.i}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`f${l.i}`, d).onBlur(e); }}>
+                  onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "flow", k: l.i }); pop.bind(`f${l.i}`, d).onPointerEnter(e); }} onPointerLeave={(e) => { setHover(null); pop.bind(`f${l.i}`, d).onPointerLeave(e); }} onFocus={(e) => { setHover({ kind: "flow", k: l.i }); pop.bind(`f${l.i}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`f${l.i}`, d).onBlur(e); }}>
                   <path d={l.d} fill="none" stroke={colBase(l.colour)} strokeWidth={l.width} pathLength={1} className="sk-band" />
                   <path d={l.d} fill="none" stroke="transparent" strokeWidth={Math.max(l.width, 24)} className="sk-hit" />
                 </g>
@@ -80,7 +80,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
               const d = { title: n.label, meta: `${W.inFlow} ${num(n.inV)}${unit} · ${W.outFlow} ${num(n.outV)}${unit}`, rows: [{ label: W.inFlow, value: `${num(n.inV)}${unit}`, role: colBase(n.colour) }, { label: W.outFlow, value: `${num(n.outV)}${unit}`, role: colBase(n.colour) }] };
               return (
                 <g key={n.id} className={`sk-node${on ? "" : " is-hidden"}${dim ? " is-dim" : ""}`} data-dh-slot="node" role="button" tabIndex={on ? 0 : -1} aria-hidden={on ? undefined : true} aria-label={`${d.title}: ${d.meta}`} {...pop.bind(`n${k}`, d)}
-                  onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "node", k }); }} onPointerLeave={() => setHover(null)} onFocus={(e) => { setHover({ kind: "node", k }); pop.bind(`n${k}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`n${k}`, d).onBlur(e); }}>
+                  onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ kind: "node", k }); pop.bind(`n${k}`, d).onPointerEnter(e); }} onPointerLeave={(e) => { setHover(null); pop.bind(`n${k}`, d).onPointerLeave(e); }} onFocus={(e) => { setHover({ kind: "node", k }); pop.bind(`n${k}`, d).onFocus(e); }} onBlur={(e) => { setHover(null); pop.bind(`n${k}`, d).onBlur(e); }}>
                   <rect x={n.x} y={n.y} width={Math.max(n.w, 2)} height={Math.max(n.h, 2)} rx={3} fill={colBase(n.colour)} className="sk-rect" />
                   <rect x={n.x - 6} y={n.y - 4} width={Math.max(24, n.w + 12)} height={Math.max(24, n.h + 8)} fill="transparent" />
                   {a.lead && <line x1={a.lead.x} x2={a.lead.x} y1={a.lead.y0} y2={a.lead.y1} className="sk-lead" />}
