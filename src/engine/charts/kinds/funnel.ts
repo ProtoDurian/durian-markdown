@@ -84,7 +84,7 @@ const BESIDE_BARS = 120, DROP_GAP = 10;
 function plan(v: F, w: number): Plan {
   const every = v.shown?.all ?? v.stages, est = estimate, fancy = v.style === "funnel";
   const total = Math.max(1, Math.min(w - 8, MAX_W));
-  const note = v.noted ? NOTE : 0, minName = Math.max(20, ...every.flatMap(s => graphemes(s.name).map(est)));
+  const note = v.noted ? NOTE : 0, minName = Math.max(20, ...every.map(s => Math.min(est(s.name), est(graphemes(s.name)[0] + "…")))); // p21g TYPE: a name needs its whole width, or at least its first letter and the ellipsis (never drawn outside the plot)
   const naturalValue = Math.max(0, ...every.map(s => valueWidth(fullOf(v.fmt, s.value)))) + 2;
   const naturalShare = Math.max(0, ...every.map(s => shareWidth(pct(s.ofFirst)))) + 2;
   // the drop-off percent is drawn in the Bars look only (the Funnel look has its drop-off shape between the bands), but both looks keep the same columns

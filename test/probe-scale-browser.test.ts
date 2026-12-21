@@ -22,11 +22,12 @@ beforeAll(async () => {
   writeFileSync(entry, `import {probeScale} from ${JSON.stringify(join(root, "src/engine/charts/data-type"))}; (window as any).probeScale = probeScale;`);
   const r = await Bun.build({ entrypoints: [entry], outdir: dir, target: "browser", naming: "[name].[ext]" });
   if (!r.success) throw new Error(r.logs.join("\n"));
-  const font = readFileSync(join(root, "example/fonts/inter-var-latin.woff2"));
+  const font = readFileSync(join(root, "example/fonts/inter-var-latin.woff2")), wide = readFileSync(join(root, "example/fonts/poppins-400-latin.woff2"));
   writeFileSync(join(dir, "index.html"), `<!doctype html><style>@font-face { font-family: "DMD Data"; font-style: normal; font-weight: 100 900; src: url("inter.woff2") format("woff2"); }
-    #a { font-family: "DMD Data", system-ui, sans-serif; } #b { font-family: serif; }</style>
+    @font-face { font-family: "Wide Test"; font-weight: 100 900; src: url("wide.woff2") format("woff2"); }
+    #a { font-family: "DMD Data", system-ui, sans-serif; } #b { font-family: "Wide Test", sans-serif; }</style>
     <p id="a">Opened the sign-up page Created an account 19,600</p><p id="b">Opened the sign-up page</p><script src="probe.js"></script>`);
-  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) { const n = new URL(req.url).pathname.slice(1) || "index.html"; if (n === "inter.woff2") return new Response(font, { headers: { "content-type": "font/woff2" } }); if (n === "index.html" || n === "probe.js") return new Response(Bun.file(join(dir, n))); return new Response("", { status: 404 }); } });
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) { const n = new URL(req.url).pathname.slice(1) || "index.html"; if (n === "inter.woff2") return new Response(font, { headers: { "content-type": "font/woff2" } }); if (n === "wide.woff2") return new Response(wide, { headers: { "content-type": "font/woff2" } }); if (n === "index.html" || n === "probe.js") return new Response(Bun.file(join(dir, n))); return new Response("", { status: 404 }); } });
   page = await launch();
 }, 90000);
 afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
@@ -34,10 +35,10 @@ afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(
 test.skipIf(!enabled)("with the data face loaded the probe reads exactly 1 (no layout shift when the font arrives); a face that is not the data face reads wider", async () => {
   await page!.viewport(900, 700, false);
   await page!.goto(`http://127.0.0.1:${server!.port}/`);
-  await page!.eval(`document.fonts.load('500 14px "DMD Data"')`); await page!.sleep(400);
+  await page!.eval(`Promise.all([document.fonts.load('500 14px "DMD Data"'), document.fonts.load('500 14px "Wide Test"')])`); await page!.sleep(400); // no system font is relied on: both faces are files the repo ships
   expect(await page!.eval<boolean>(`document.fonts.check('500 14px "DMD Data"')`)).toBe(true);
   expect(await page!.eval<number>(`window.probeScale(document.getElementById('a'))`)).toBe(1);
-  expect(await page!.eval<number>(`window.probeScale(document.getElementById('b'))`)).toBeGreaterThan(1.03); // a serif is wider than Inter: planned for
+  expect(await page!.eval<number>(`window.probeScale(document.getElementById('b'))`)).toBeGreaterThan(1.03); // Poppins (a shipped face, wider than Inter) is planned for
 }, 60000);
 
 test("the server render and the first client render are the same, whatever scale another chart probed", () => {
