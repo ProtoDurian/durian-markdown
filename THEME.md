@@ -100,38 +100,38 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--c0-ink` | family 0: its words on small tags; read by .cc-0 | `var(--muted)` | `var(--muted)` |
 | `--c0-plane` | motion; read by .cc-0 | `var(--c0-soft)` | `var(--c0-soft)` |
 | `--c0-soft` | family 0: its pale fill; read by .cc-0, :root | `var(--c0-fill)` | `var(--c0-fill)` |
-| `--c1` | family colour 1: borders, lines and dots of family 1 (animation, tier list, alignment grid, chart); read by .tone-c1, .tl, .cc-1 | `#0A73F6` | `#8A92FF` |
-| `--c1-ink` | family 1: its words on small tags; read by .tone-c1, .tl, .cc-1 | `#1E64C8` | `#B6BFFE` |
-| `--c1-plane` | motion; read by .cc-1 | `#D4EBFF` | `#29295E` |
-| `--c1-soft` | family 1: its pale fill; read by .tone-c1, .tl, .cc-1 | `#D4EBFF` | `#29295E` |
-| `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .kd-t-c2 | `#1E858D` | `#9DFAF1` |
-| `--c2-ink` | family 2: its words on small tags; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#007279` | `#19E1D5` |
-| `--c2-plane` | motion; read by .cc-2 | `#B2FFFF` | `#12534A` |
-| `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, stage (code) | `#B2FFFF` | `#12534A` |
-| `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .kd-t-c3 | `#AB6A04` | `#E5B104` |
+| `--c1` | family colour 1: borders, lines and dots of family 1 (animation, tier list, alignment grid, chart); read by .tone-c1, .tl, .cc-1 | `#076FF3` | `#8A92FF` |
+| `--c1-ink` | family 1: its words on small tags; read by .tone-c1, .tl, .cc-1 | `#2064C8` | `#B6BFFE` |
+| `--c1-plane` | motion; read by .cc-1 | `#D6EBFF` | `#29295E` |
+| `--c1-soft` | family 1: its pale fill; read by .tone-c1, .tl, .cc-1 | `#D6EBFF` | `#29295E` |
+| `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .kd-t-c2 | `#25858A` | `#9DFAF1` |
+| `--c2-ink` | family 2: its words on small tags; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#007276` | `#19E1D5` |
+| `--c2-plane` | motion; read by .cc-2 | `#B3FFFF` | `#12534A` |
+| `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, stage (code) | `#B3FFFF` | `#12534A` |
+| `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .kd-t-c3 | `#A76705` | `#E5B104` |
 | `--c3-ink` | family 3: its words on small tags; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#945500` | `#EBBE4A` |
-| `--c3-plane` | motion; read by .cc-3 | `#FFE1B3` | `#644402` |
-| `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, stage (code) | `#FFE1B3` | `#644402` |
-| `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .kd-t-c4 | `#CB1FCB` | `#E7A5FE` |
+| `--c3-plane` | motion; read by .cc-3 | `#FFE1B2` | `#644402` |
+| `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, stage (code) | `#FFE1B2` | `#644402` |
+| `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .kd-t-c4 | `#CA1FCB` | `#E7A5FE` |
 | `--c4-ink` | family 4: its words on small tags; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#943593` | `#E8A8FE` |
-| `--c4-plane` | motion; read by .cc-4 | `#F6CBF4` | `#553F75` |
-| `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, stage (code) | `#F6CBF4` | `#553F75` |
-| `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .kd-t-c5 | `#AF0E00` | `#FA6E21` |
-| `--c5-ink` | family 5: its words on small tags; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#AC281A` | `#FEAE8C` |
-| `--c5-plane` | motion; read by .cc-5 | `#FFCBC1` | `#3E1600` |
-| `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, stage (code) | `#FFCBC1` | `#3E1600` |
-| `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .kd-t-c6 | `#005084` | `#25A6BE` |
-| `--c6-ink` | family 6: its words on small tags; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#185F94` | `#20DBFB` |
-| `--c6-plane` | motion; read by .cc-6 | `#A5E4FA` | `#012930` |
-| `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, stage (code) | `#A5E4FA` | `#012930` |
-| `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .kd-t-c7 | `#E3286E` | `#FA61AC` |
-| `--c7-ink` | family 7: its words on small tags; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#B6335D` | `#FEA5CB` |
-| `--c7-plane` | motion; read by .cc-7 | `#FFE0E9` | `#4D3339` |
-| `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, stage (code) | `#FFE0E9` | `#4D3339` |
-| `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .kd-t-c8 | `#11602F` | `#AAEB6E` |
-| `--c8-ink` | family 8: its words on small tags; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#2A7442` | `#A2D774` |
-| `--c8-plane` | motion; read by .cc-8 | `#C4F6CE` | `#283C00` |
-| `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, stage (code) | `#C4F6CE` | `#283C00` |
+| `--c4-plane` | motion; read by .cc-4 | `#F7CBF4` | `#553F75` |
+| `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, stage (code) | `#F7CBF4` | `#553F75` |
+| `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .kd-t-c5 | `#AC0105` | `#FA6E21` |
+| `--c5-ink` | family 5: its words on small tags; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#AC2820` | `#FEAE8C` |
+| `--c5-plane` | motion; read by .cc-5 | `#FFCAC2` | `#3E1600` |
+| `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, stage (code) | `#FFCAC2` | `#3E1600` |
+| `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .kd-t-c6 | `#005182` | `#25A6BE` |
+| `--c6-ink` | family 6: its words on small tags; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#1D6295` | `#20DBFB` |
+| `--c6-plane` | motion; read by .cc-6 | `#ABE1FF` | `#012930` |
+| `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, stage (code) | `#ABE1FF` | `#012930` |
+| `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .kd-t-c7 | `#E02F6E` | `#FA61AC` |
+| `--c7-ink` | family 7: its words on small tags; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#B6335E` | `#FEA5CB` |
+| `--c7-plane` | motion; read by .cc-7 | `#FFE0E6` | `#4D3339` |
+| `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, stage (code) | `#FFE0E6` | `#4D3339` |
+| `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .kd-t-c8 | `#0C5D2C` | `#AAEB6E` |
+| `--c8-ink` | family 8: its words on small tags; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#2B7441` | `#A2D774` |
+| `--c8-plane` | motion; read by .cc-8 | `#C5F6CE` | `#283C00` |
+| `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, stage (code) | `#C5F6CE` | `#283C00` |
 | `--ch-5` | code colours (Code Hike theme github-from-css): function; read by .t-pr.t-root, .t-q | `#FF8DBA` | `#FF8DBA` |
 | `--ch-6` | code colours (Code Hike theme github-from-css): function; read by .t-pr | `#8FE3B0` | `#8FE3B0` |
 | `--ch-11` | code colours (Code Hike theme github-from-css): diff deleted bg; read by .ch-del | `rgba(249, 25, 116, .22)` | `rgba(249, 25, 116, .22)` |
@@ -245,8 +245,8 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--scn-muted-edge` | dark: same family, stepped for a navy page; read by .tone-muted .scn-shape | `#5B616C` | `#98A3C2` |
 | `--scn-paper` | read by .scn-conn .scn-end.is-paper, .scn-end-t, .scn3-wire.is-end | `-` | `-` |
 | `--scn-warn-edge` | dark: same family, stepped for a navy page; read by .tone-warn .scn-shape | `#A04600` | `#FF8F3A` |
-| `--series-1` | chart series 1; read by .chart .bar.s1, .chart .line.s1, .legend .sw.s1 | `#0A73F6` | `#6C74FF` |
-| `--series-2` | chart series 2; read by .chart .bar.s2, .chart .line.s2, .legend .sw.s2 | `#E3286E` | `#F0307E` |
+| `--series-1` | chart series 1; read by .chart .bar.s1, .chart .line.s1, .legend .sw.s1 | `#076FF3` | `#6C74FF` |
+| `--series-2` | chart series 2; read by .chart .bar.s2, .chart .line.s2, .legend .sw.s2 | `#E02F6E` | `#F0307E` |
 | `--state-bg` | read by [data-dh-part="state"] .k-box .scn-shape | `-` | `-` |
 | `--state-border` | read by [data-dh-part="state"] .k-box .scn-shape | `-` | `-` |
 | `--state-current` | read by [data-dh-part="state"] .tone-acc .scn-sh | `-` | `-` |

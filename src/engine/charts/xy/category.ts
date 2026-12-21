@@ -92,7 +92,8 @@ export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | 
   const dashed = s.line === "dashed";
   const cls = s.line === "dotted" ? "xy-line xy-dotted" : dashed ? "xy-line xy-dashed" : "xy-line";
   const k = keyOf(s.name) || `s${s.i}`;
-  const st = !!f.scale[s.axis]?.log; // a curve between points of a log axis would misstate the data
+  // a curve between points of a log axis would misstate the data; so would one on a stack: two edges smoothed on their own can cross (stack [2, 0, 2] on [7, 2, 0]: the upper edge dips below its base)
+  const st = !!f.scale[s.axis]?.log || !!base;
   if (area) {
     // the polygon: the top curve, then back along the base (0, or the series below when stacked)
     const bottom = f.val(s.axis, 0), floor = Math.max(f.plot.y, Math.min(f.plot.y + f.plot.h, Number.isFinite(bottom) ? bottom : f.plot.y + f.plot.h));
@@ -201,7 +202,7 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
   const guided = !horizontal && vis.some((s) => !s.pts && (s.kind === "line" || s.kind === "area")); // p21g: a thin guide line at the hovered x
   marks.push(...an.marks);
   for (let i = 0; i < n; i++) {
-    const lines: string[] = [];
+    const lines: string[] = [], entries: { s: number; v: string }[] = [];
     for (const s of vis) {
       if (s.pts) continue;
       const raw = s.y[i];
@@ -211,10 +212,10 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
       if (s.lo) t = `${valueText(m, s.lo[i], ax)} to ${valueText(m, raw, ax)}`;
       else if (m.stacked === "percent" && stackable(s)) t = `${Math.round((100 * raw / (total[i] || 1)) * 10) / 10}% (${valueText(m, raw, ax)})`;
       else t = valueText(m, raw, ax);
-      lines.push(`${s.name}: ${t}`);
+      lines.push(`${s.name}: ${t}`); entries.push({ s: s.i, v: `${s.name}: ${t}` });
     }
     const mid = f.mid(i), sz = f.size;
-    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(lines, m.sers), ...(guided ? { guide: mid } : {}),
+    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(entries, m.sers), ...(guided ? { guide: mid } : {}),
       rect: horizontal ? { x: f.plot.x, y: mid - sz / 2, w: f.plot.w, h: sz } : (() => { const x0 = Math.max(f.plot.x, mid - sz / 2), x1 = Math.min(f.plot.x + f.plot.w, mid + sz / 2); return { x: x0, y: f.plot.y, w: Math.max(1, x1 - x0), h: f.plot.h }; })() }); // eng-stagebars: a time axis's first and last points sit on the plot's edge: the hit area stays inside it
   }
   for (const s of vis) if (s.pts) s.pts.forEach((p, i) => { if (f.time && Number.isFinite(p.y)) marks.push({ key: `pt:${keyOf(s.name)}:${i}`, kind: "point", title: s.name, meta: String(p.x), text: valueText(m, p.y, s.axis), series: s.i, rect: { x: f.time(p.x) - 8, y: f.val(s.axis, p.y) - 8, w: 16, h: 16 } }); });

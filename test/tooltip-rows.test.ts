@@ -37,9 +37,48 @@ describe("the card of a category lists each series as a row", () => {
 });
 describe("rowsOfLines", () => {
   test("splits on the series name, so a name with a colon survives", () => {
-    expect(rowsOfLines(["Time: p95: 12 ms"], [{ name: "Time: p95", role: "c3" }])).toEqual([{ label: "Time: p95", value: "12 ms", role: "c3" }]);
+    expect(rowsOfLines([{ s: 0, v: "Time: p95: 12 ms" }], [{ i: 0, name: "Time: p95", role: "c3" }])).toEqual([{ label: "Time: p95", value: "12 ms", role: "c3" }]);
   });
+  test("a plain string (a candle's word) is a row with no dot", () => { expect(rowsOfLines(["open: 5"], [])).toEqual([{ label: "open", value: "5" }]); });
   test("words that are not name: value leave the card's text as it is", () => { expect(rowsOfLines(["just words"], [])).toBeUndefined(); expect(rowsOfLines([], [])).toBeUndefined(); });
+});
+describe("review 1, finding 7: the dot is the series' own, by its index", () => {
+  const TWO = `kind: bar
+x: { label: q, values: [Q1, Q2] }
+series:
+  - { name: Revenue, tone: good, data: [5, 6] }
+  - { name: Revenue, tone: bad, data: [3, 4] }
+`;
+  test("two series with one name keep their two tones", () => {
+    const m = built(TWO).marks.filter((q) => q.key.startsWith("cat:"));
+    expect(m[0].rows?.map((r) => r.role)).toEqual(["good", "bad"]);
+    expect(m[0].rows?.map((r) => r.value)).toEqual(["5", "3"]);
+  });
+  test("the old-syntax candle chart keeps its rows too", () => {
+    const m = built("kind: candlestick\nx: { values: [Mon, Tue] }\nseries:\n  - { name: Price, data: [[10, 12, 9, 11], [11, 13, 10, 12]] }\n").marks.find((q) => q.key.startsWith("cat:"))!;
+    expect(m.rows?.map((r) => r.label)).toContain("open");
+  });
+});
+describe("review 1, finding 8: no guide for a layer a step turned off", () => {
+  const LAYERS = `x: [Q1, Q2, Q3]
+layers:
+  - kind: bar
+    name: Revenue
+    data: [120, 150, 90]
+  - kind: line
+    name: Margin
+    axis: y2
+    data: [12, 18, 9]
+steps:
+  - title: both
+  - title: bars only
+    off: [2]
+`;
+  const at = (k: number) => { const lg = chartFrom(Bun.YAML.parse(LAYERS) as any, undefined, k)!; setPhoneFont(false); return buildChart(lg.spec, lg.values, { x: 0, y: 0, w: 800, h: 320 }, { phone: false, look: "stage", measure }).marks.filter((q) => q.key.startsWith("cat:")); };
+  test("with the line on, every category has a guide; with it off, none", () => {
+    expect(at(0).length).toBe(3); for (const m of at(0)) expect(m.guide).toBeDefined();
+    expect(at(1).length).toBeGreaterThan(0); for (const m of at(1)) expect(m.guide).toBeUndefined();
+  });
 });
 describe("a slice's card is one row led by its own colour", () => {
   test("the pie slice mark carries the row and no separate title", () => {

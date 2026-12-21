@@ -15,7 +15,7 @@ import { cartesianLegend, cartesianLegendRoom } from "./legend";
 import { cartesianAnnotations, wordBoxes } from "./annotations";
 import { chartOpts, keyPrefix, layersOf, ownLayers } from "./read";
 import { PRESETS } from "./presets/index";
-import { isOff } from "./presets/category";
+import { isOff, layerSers } from "./presets/category";
 import { buildPolar } from "./polar";
 import { buildPartition } from "./partition";
 import { buildCalendar } from "./calendar";
@@ -165,12 +165,13 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
   const prims: Prim[] = [...an.under, ...f.decor, ...data, ...an.over, ...labels, ...leg.prims];
   // one popover per category on a band (or time-category) axis: every layer's series there, in series order
   const cats: Mark[] = [];
-  const guided = !f.horizontal && m.sers.some((s) => !s.hidden && !s.pts && (s.kind === "line" || s.kind === "area")); // p21g: a thin guide line at the hovered x on a line or area chart
+  // p21g: a thin guide line at the hovered x on a chart with a line or area that is drawn (a layer a step turned off, or hidden series, do not count)
+  const guided = !f.horizontal && layers.some((x, k) => !isOff(x.l) && !!outs[k]?.cat && layerSers(x.l, m).some((s) => !s.hidden && !s.pts && (s.kind === "line" || s.kind === "area")));
   if (outs.some((o) => o.cat)) {
     for (let i = 0; i < m.x.length; i++) {
-      const lines = outs.flatMap((o) => o.cat?.[i] ?? []).map((t, n) => [t, n] as const).sort((a, b) => a[0].s - b[0].s || a[1] - b[1]).map(([t]) => t.v);
+      const tagged = outs.flatMap((o) => o.cat?.[i] ?? []).map((t, n) => [t, n] as const).sort((a, b) => a[0].s - b[0].s || a[1] - b[1]).map(([t]) => t), lines = tagged.map((t) => t.v);
       const mid = f.mid(i), sz = f.size;
-      cats.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(lines, m.sers), ...(guided ? { guide: mid } : {}),
+      cats.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "bar", title: catTitle(m, i), text: lines.join("\n"), rows: rowsOfLines(tagged, m.sers), ...(guided ? { guide: mid } : {}),
         rect: f.horizontal ? { x: f.plot.x, y: mid - sz / 2, w: f.plot.w, h: sz } : (() => { const x0 = Math.max(f.plot.x, mid - sz / 2), x1 = Math.min(f.plot.x + f.plot.w, mid + sz / 2); return { x: x0, y: f.plot.y, w: Math.max(1, x1 - x0), h: f.plot.h }; })() });
     }
   }

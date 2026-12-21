@@ -151,3 +151,14 @@ describe("review round (Mildred, 3:15 PM): clearer picked switch, one font size,
     expect(+c[1] - +c[2]).toBeGreaterThanOrEqual(19 + 0.75 + 2);
   });
 });
+
+describe("code review: Reset is a 44 px target on touch; the checked switch track is deep enough for its light knob", () => {
+  test("Reset", () => {
+    expect(css).toMatch(/pointer: coarse\)[^{]*\{[^}]*\.btn\.btn-quiet[^}]*min-height: 44px/);
+  });
+  test("the checked switch track is mixed with black, not the plain accent", () => {
+    const r = rulesFor('input[role="switch"]:checked').join(" ");
+    expect(r).toContain("color-mix(in oklab, var(--acc) 75%, black)");
+    expect(r).not.toMatch(/background: var\(--acc\)/);
+  });
+});

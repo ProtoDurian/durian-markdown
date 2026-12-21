@@ -26,7 +26,7 @@ describe("the label on a slice", () => {
   test("a pie paints each percentage with its slice's label token", () => {
     setPhoneFont(false);
     const spec: ChartSpec = { kind: "pie", title: "", unit: null, x: ["a", "b", "c", "d"], series: [{ name: "s", role: null, values: [40, 30, 20, 10] }], flags: [], opts: {} };
-    const prims = CHART.pie.draw(spec, [[40, 30, 20, 10]], { x: 0, y: 0, w: 640, h: 320 }, { phone: false, look: "stage" as const, measure, step: 0, prev: null, max: [], lit: [] }) as Prim[];
+    const prims = CHART.pie.draw(spec, [[40, 30, 20, 10]], { x: 0, y: 0, w: 640, h: 320 }, { phone: false, look: "stage" as const, measure } as never) as Prim[];
     const html = renderToStaticMarkup(<svg><Prims drawn={prims.map((p) => ({ p, o: 1, key: p.key }))} phone={false} /></svg>);
     for (let k = 1; k <= 4; k++) expect(html).toContain(`var(--c${k}-on, var(--surface))`);
   });

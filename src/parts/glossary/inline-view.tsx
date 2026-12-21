@@ -2,7 +2,7 @@
 // focus-and-Enter or a tap opens one card with the meaning, "All terms" (when the page has a glossary block) and Copy. Esc or a tap
 // outside closes it and gives the focus back; Tab goes into the card and back. On a phone the card is a sheet at the bottom.
 // The card is drawn into the document's own root (so its stylesheet reaches it), by a portal, only after a reader opened it.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect as useLayoutEffectDom, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { openDocumentPopover, forgetDocumentPopover, inOtherDocument } from "../../react/document-popover";
 import type { InlineViewProps } from "../inline";
@@ -16,10 +16,11 @@ const SHEET_W = 640;
 const HOVER_MS = 150, LEAVE_MS = 250;
 
 
+const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffectDom; // (no warning while a page renders on the server)
 export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>) {
   const mark = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), timer = useRef(0), leave = useRef(0);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number } | "sheet">("sheet");
+  const [pos, setPos] = useState<{ left: number; top: number } | "sheet" | null>(null); // null: not placed yet (the card is measured as it will be drawn, compact, not as the sheet)
   const [copy, setCopy] = useState<string>(W.copy);
   const id = useRef(`dh-term-${Math.random().toString(36).slice(2, 8)}`).current;
 
@@ -38,7 +39,7 @@ export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>)
     openDocumentPopover(mark.current, close);
     setOpen(true);
   }, [close]);
-  useEffect(() => { if (open) place(); }, [open, place]);
+  useLayoutEffect(() => { if (open) place(); }, [open, place]);
   useEffect(() => {
     if (!open) return;
     const owner = mark.current;
@@ -70,7 +71,7 @@ export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>)
         onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{text}</button>
       {host && createPortal(
         <div ref={card} id={id} className={`dh-pop glossary-card${pos === "sheet" ? " dh-pop-sheet" : ""}`} role="dialog" aria-label={W.meaning} data-dh-slot="popover"
-          style={pos === "sheet" ? { position: "fixed" } : { position: "fixed", left: pos.left, top: pos.top }}
+          style={pos === "sheet" ? { position: "fixed" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
           <div className="dh-pop-title">{data.label}</div>

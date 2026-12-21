@@ -84,3 +84,15 @@ describe("an area fades down from its line; a stacked band stays flat", () => {
     expect(p.find((q) => q.key.startsWith("a:"))?.cls).toBe("xy-area xy-stack"); expect(html).not.toContain("linearGradient"); expect(html).toContain('fill-opacity="0.22"');
   });
 });
+
+describe("a stack is drawn straight (review: smoothed edges of a stack cross)", () => {
+  test("stack [2, 0, 2] on [7, 2, 0]: no curve command in either band, so the upper edge never dips below its base", () => {
+    const x = ["a", "b", "c"], v = [[7, 2, 0], [2, 0, 2]];
+    const p = build(spec("area", x, v, {}, ["stacked"]), v);
+    for (const q of p.filter((r) => r.k === "path" && (r.key.startsWith("a:") || r.key.startsWith("l:")))) expect((q as Extract<Prim, { k: "path" }>).d, q.key).not.toContain("C");
+  });
+  test("a lone area and a plain line still curve", () => {
+    const x = ["a", "b", "c", "d"], v = [[1, 4, 2, 5]];
+    for (const k of ["area", "line"] as const) expect(build(spec(k, x, v), v).some((q) => q.k === "path" && /C/.test((q as Extract<Prim, { k: "path" }>).d))).toBe(true);
+  });
+});

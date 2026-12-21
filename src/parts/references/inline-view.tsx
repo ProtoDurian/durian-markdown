@@ -2,7 +2,7 @@
 // only), focus-and-Enter or a tap opens one card with the entry (title line, the formatted reference, "Open source" and Copy). Esc or a
 // tap outside closes it and gives the focus back; Tab goes into the card and back. On a phone the card is a sheet at the bottom.
 // The card is drawn into the document's own root (so its stylesheet reaches it), by a portal, only after a reader opened it.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect as useLayoutEffectDom, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { openDocumentPopover, forgetDocumentPopover, inOtherDocument } from "../../react/document-popover";
 import type { InlineViewProps } from "../inline";
@@ -18,7 +18,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const { urlPolicy } = useDh(), link = (h: string) => applyUrlPolicy(h, "link", urlPolicy);   // a reference's link goes through the host's urlPolicy like every other link
   const mark = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), timer = useRef(0), leave = useRef(0);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number } | "sheet">("sheet");
+  const [pos, setPos] = useState<{ left: number; top: number } | "sheet" | null>(null); // null: not placed yet (the card is measured as it will be drawn, compact, not as the sheet)
   const [copy, setCopy] = useState<string>(W.copy);
   const cardId = `${use.id}-card`;
   const skipFocus = useRef(false);
@@ -34,7 +34,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
     setPos({ left, top: below ? r.bottom + 8 : r.top - 8 - h });
   }, []);
   const show = useCallback(() => { clearTimeout(leave.current); openDocumentPopover(mark.current, close); setOpen(true); }, [close]);
-  useEffect(() => { if (open) place(); }, [open, place]);
+  useLayoutEffect(() => { if (open) place(); }, [open, place]);
   useEffect(() => {
     if (!open) return;
     const owner = mark.current;
@@ -68,7 +68,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
         onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{shown}</button>
       {host && createPortal(
         <div ref={card} id={cardId} className={`dh-pop cite-card${pos === "sheet" ? " dh-pop-sheet" : ""}`} role="dialog" aria-label={W.entry} data-dh-slot="popover"
-          style={pos === "sheet" ? { position: "fixed" } : { position: "fixed", left: pos.left, top: pos.top }}
+          style={pos === "sheet" ? { position: "fixed" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
           <div className="dh-pop-title">{shown}</div>
@@ -82,6 +82,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   );
 }
 
+const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffectDom; // (no warning while a page renders on the server)
 export default function ReferencesInline({ data, text }: InlineViewProps<CiteMark>) {
   if (!data.cites.length) return <>{text}</>;
   // numbered (the default): each mark is its own short button, "[1]", the brackets inside the button so the tap area is wider; apa and chicago keep the parentheses

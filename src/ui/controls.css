@@ -79,7 +79,7 @@
 /* the annotation switch is a real switch: a small track and a knob */
 .cc-toggle input[role="switch"] { width: 32px; height: 18px; border-radius: 999px; background: var(--surface-2); place-content: initial; }
 .cc-toggle input[role="switch"]::after { width: 10px; height: 10px; margin: 2px; border: 0; border-radius: 50%; background: var(--faint); transform: none; transition: transform .16s ease, background-color .14s ease; }
-.cc-toggle input[role="switch"]:checked { background: var(--acc); border-color: var(--acc); }
+.cc-toggle input[role="switch"]:checked { background: color-mix(in oklab, var(--acc) 75%, black); border-color: color-mix(in oklab, var(--acc) 75%, black); } /* a deeper track, so the light knob keeps 3:1 against it in dark mode too */
 .cc-toggle input[role="switch"]:checked::after { background: white; transform: translateX(14px); } /* the knob is light on the accent in both modes */
 
 /* ---- segmented switch (Linear/Log, Bars/Funnel): equal columns and one pill that slides to the pressed button ---- */
@@ -115,3 +115,5 @@
 .pc-num::-webkit-inner-spin-button, .pc-num::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
 .pc-f-toggle .pc-check { width: 100%; }
 @media (pointer: coarse) { .pc-check, .cc-toggle, .dx-column-options label { min-height: 44px; } .pc-check { align-items: center; } }
+/* review: Reset keeps a 44 px target on touch (the look stays quiet) */
+@media (pointer: coarse) { .btn.btn-quiet { min-height: 44px; } }

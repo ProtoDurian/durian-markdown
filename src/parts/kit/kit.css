@@ -64,7 +64,7 @@
 .dh-pop-act { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 500 var(--tip-fs-s) var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .dh-pop-act:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
 .dh-pop-sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-width: none; animation-name: dh-tip-sheet; }
-.dh-pop-sheet .dh-pop-act { min-height: 38px; font-size: var(--tip-fs); }
+.dh-pop-sheet .dh-pop-act, .glossary-card.dh-pop-sheet .dh-pop-act { min-height: 44px; font-size: var(--tip-fs); } /* a finger's target */
 .dh-pop-sheet.dh-pop-sheet-top { top: 8px; bottom: auto; } /* p21e: a slice's card keeps clear of the spot tapped in the lower half of the part */
 
 /* static: one state drawn whole, no motion of any kind inside it */

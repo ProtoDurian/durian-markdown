@@ -117,6 +117,16 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
     expect(path(prims, "stage:2:lost").cls).toContain("kd-ghost-off"); expect(text(prims, "stage:2:drop").lines).toEqual(["0%"]);
     expect(path(prims, "stage:3:lost").cls).not.toContain("kd-ghost-off"); expect(text(prims, "stage:3:drop").lines).toEqual(["\u221268%"]); expect(text(prims, "stage:3:drop").cls).not.toContain("kd-st-rise");
   });
+  test("a huge rise is drawn short (>+999%), and after hiding stages the column is measured from the percents drawn, so nothing runs past the picture", () => {
+    expect(dropText(100000)).toBe(">+999%"); expect(dropText(10.99)).toBe("+999%"); expect(dropText(11)).toBe(">+999%"); expect(dropText(11, 1)).toBe(">+999%"); expect(dropText(10.9)).toBe("+990%"); // 999% itself is as drawn, anything past it is short
+    const rows: [string, number][] = [["A", 100], ["B", 0.001], ["C", 0.1], ["D", 10], ["E", 100]], all = view(rows, "bars").stages;
+    const ids = [0, 1, 2, 4], stages = ids.map((id, k) => ({ ...all[id], ofPrev: k ? all[id].value / all[ids[k - 1]].value : null }));
+    for (const w of [296, 320, 360, 390, 1280]) {
+      const { prims } = draw(view(rows, "bars", { stages, shown: { ids, n: 5, first: 100, all } }), w);
+      for (const p of words(prims)) { const b = box(p); expect(b.x1, `${p.key} at ${w}`).toBeLessThanOrEqual(w + 0.5); }
+      expect(text(prims, "stage:4:drop").lines).toEqual([">+999%"]);
+    }
+  });
   test("hiding a stage (the legend): the ghost and the percent are against the stage shown before, and keep their keys", () => {
     const all = view(ROWS, "bars").stages;
     // Created an account (2) is hidden: Started a trial (3) now follows Opened a product page (1)

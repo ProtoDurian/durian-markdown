@@ -33,9 +33,12 @@ export const fixedPct = (x: number, dec: 0 | 1): string => (dec ? `${(Math.round
  *  The sign is the true minus (U+2212); the LLM view and the stage card say it in words. `dec`: the chart's one decimals rule (decimalsOf). */
 export const dropText = (ofPrev: number | null, dec: 0 | 1 = 0): string | null => {
   if (ofPrev === null) return null;
+  if (ofPrev - 1 > MAX_RISE) return `>+${MAX_RISE * 100}%`; // a huge rise (a stage thousands of times the one before) has a short form
   const d = fixedPct(Math.abs(ofPrev - 1), dec);
   return Math.round(Math.abs(ofPrev - 1) * 1000) === 0 ? fixedPct(0, dec) : ofPrev < 1 ? `\u2212${d}` : `+${d}`;
 };
+/** a rise past this (+999%) is drawn as ">+999%" */
+export const MAX_RISE = 9.99;
 /** a real drop (at least 0.1% lost) */
 export const isDrop = (ofPrev: number | null): boolean => ofPrev !== null && Math.round((1 - ofPrev) * 1000) >= 1;
 /** the least the ghost reaches past its filled bar when the stage really dropped, even where the bars sit at the minimum width (the width bends the scale; the percent says the truth) */
@@ -79,8 +82,8 @@ function plan(v: F, w: number): Plan {
   const naturalValue = Math.max(0, ...every.map(s => valueWidth(fullOf(v.fmt, s.value)))) + 2;
   const naturalShare = Math.max(0, ...every.map(s => shareWidth(fixedPct(s.ofFirst, dec)))) + 2;
   // the drop-off percent is drawn in the Bars look only (the Funnel look has its drop-off shape between the bands), but both looks keep the same columns
-  // (a switch moves no number), so the Funnel look reserves the room too
-  const naturalDrop = Math.max(0, ...every.map(s => { const t = dropText(s.ofPrev, dec); return t === null ? 0 : dropWidth(t); })) + 2;
+  // (a switch moves no number), so the Funnel look reserves the room too. Measured over what is drawn too: hiding a stage recomputes the shown stages' percents from the stage shown before.
+  const naturalDrop = Math.max(0, ...[...every, ...v.stages].map(s => { const t = dropText(s.ofPrev, dec); return t === null ? 0 : dropWidth(t); })) + 2;
   const desiredName = Math.min(Math.max(0, ...every.map(s => est(s.name))) + 4, NAME_MAX, total * 0.34);
   // Reserve every fixed piece first. Names wrap before a bar's floor can eat the number column or its note gutter.
   const badge = 0; // p21e (Kirin): the Funnel look has no percent circles; its percent sits in the Bars column

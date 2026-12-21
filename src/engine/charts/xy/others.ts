@@ -62,8 +62,9 @@ export function buildCandles(spec: ChartSpec, values: number[][], rect: Rect, ct
   m.x.forEach((_, i) => {
     const c = candles?.candles?.[i];
     const rows: string[] = c ? ["open", "high", "low", "close"].map((w, j) => `${m.words[w]}: ${valueText(m, c[j])}`) : [];
-    for (const s of lines) if (Number.isFinite(s.y[i])) rows.push(`${s.name}: ${valueText(m, s.y[i], s.axis)}`);
-    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rows: rowsOfLines(rows, m.sers), rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
+    const ent: (string | { s: number; v: string })[] = [...rows];
+    for (const s of lines) if (Number.isFinite(s.y[i])) { const v = `${s.name}: ${valueText(m, s.y[i], s.axis)}`; rows.push(v); ent.push({ s: s.i, v }); }
+    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rows: rowsOfLines(ent, m.sers), rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
   });
   return { prims, marks };
 }
