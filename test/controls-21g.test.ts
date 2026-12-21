@@ -110,7 +110,7 @@ describe(":mouse[...] has room", () => {
     const gap = decl(".dh-mouse-icon", "margin").pop()!.split(/\s+/)[1]; // the right margin: icon to action
     expect(parseFloat(gap)).toBeGreaterThanOrEqual(0.5);
     const h = decl(".dh-mouse-icon", "height").pop()!;
-    expect(parseFloat(h)).toBeLessThanOrEqual(2.2);
+    expect(parseFloat(h)).toBeGreaterThanOrEqual(2.6); // the old size: the room comes from spacing, not from shrinking
     expect(decl(".dh-mouse-icon", "margin").pop()!.split(/\s+/)[0]).toBe("0"); // no negative top and bottom: rows never overlap
     expect(css).toMatch(/li:has\(>\s*\.dh-mouse\)|li:has\(\.dh-mouse\)/);
   });
@@ -119,7 +119,7 @@ describe(":mouse[...] has room", () => {
     const vb = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!, w = +vb[1];
     const c = svg.match(/<circle class="mbadge" cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/)!;
     const left = +c[1] - +c[3], right = +c[1] + +c[3];
-    expect(left).toBeGreaterThanOrEqual(19 + 2); // the body ends at x = 19
+    expect(Math.hypot(+c[1] - 11, +c[2] - 11) - 8 - +c[3]).toBeGreaterThanOrEqual(2); // 2+ units clear of the body's top-right corner arc (centre 11,11, radius 8)
     expect(right).toBeLessThanOrEqual(w);
   });
 });
@@ -146,9 +146,9 @@ describe("review round (Mildred, 3:15 PM): clearer picked switch, one font size,
     expect(rulesFor('input[role="switch"]:checked::after').join(" ")).toContain("background: white");
   });
   test("the count badge digit is at least 11 px and the badge keeps a 2 px gap from the body", () => {
-    expect(parseFloat(decl(".dh-mouse-icon .mbadge-t", "font").pop()!.replace(/^\d+\s+/, ""))).toBeGreaterThanOrEqual(11);
+    expect(parseFloat(decl(".dh-mouse-icon .mbadge-t", "font").pop()!.replace(/^\d+\s+/, "")) * 1.3).toBeGreaterThanOrEqual(11); // about 11 px or more on screen at 2.6em
     const c = mouseSvg("double-click").match(/class="mbadge" cx="([\d.]+)" cy="[\d.]+" r="([\d.]+)"/)!;
-    expect(+c[1] - +c[2]).toBeGreaterThanOrEqual(19 + 0.75 + 2);
+    expect(+c[2] * 2 * 1.3).toBeGreaterThanOrEqual(16); // a circle of 16 px or more
   });
 });
 

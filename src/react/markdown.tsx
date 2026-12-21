@@ -21,7 +21,7 @@ function MouseIcon({ press, badge }: { press: string; badge: string }) {
       <path className="mb" d="M3 11a8 8 0 0 1 16 0v10a8 8 0 0 1-16 0z" />
       <line className="ml" x1="11" y1="3" x2="11" y2="13" /><line className="ml" x1="3" y1="13" x2="19" y2="13" />
       <rect className={press === "w" ? "mw mp" : "mw"} x="9.6" y="6" width="2.8" height="5.4" rx="1.4" />
-      {badge === "2" ? <><circle className="mbadge" cx="28.5" cy="7.5" r="6.5" /><text className="mbadge-t" x="28.5" y="11.3" textAnchor="middle">2</text></>
+      {badge === "2" ? <><circle className="mbadge" cx="27.2" cy="6.5" r="6.5" /><text className="mbadge-t" x="27.2" y="9.7" textAnchor="middle">2</text></>
         : badge === "scroll" ? <path className="ma" d="M25 2.5l3.5 4h-7zM25 23.5l3.5-4h-7z" />
         : badge === "drag" ? <path className="ma" d="M21.5 18h6M25.5 15l3 3-3 3" fill="none" />
         : badge === "drop" ? <path className="ma" d="M25 13v8M22 18l3 3 3-3" fill="none" />

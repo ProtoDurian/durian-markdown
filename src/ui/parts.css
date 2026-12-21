@@ -216,10 +216,10 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 /* mouse: one icon and the action */
 .dh-mouse { white-space: nowrap; display: inline-flex; align-items: center; gap: 0; vertical-align: middle; }
 .dh-mouse-act { font-weight: 600; color: var(--acc-ink); margin-right: .3em; }
-/* the icon is about 2.1em tall (was 2.6em); the pressed button is filled with the accent */
-.dh-mouse-icon { flex: none; width: auto; height: 2.2em; margin: 0 .6em 0 0; vertical-align: middle; overflow: visible; }
+/* the icon keeps its old size (2.6em); the room comes from spacing: the row padding below and the margin before the action */
+.dh-mouse-icon { flex: none; width: auto; height: 2.6em; margin: 0 .6em 0 0; vertical-align: middle; overflow: visible; }
 /* pass 21g: a list of mouse actions has room: each row gets its own space, so the icons never touch */
-li:has(.dh-mouse) { padding-block: .2em; }
+li:has(.dh-mouse) { padding-block: .45em; }
 .dh-mouse-icon .mb { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
 .dh-mouse-icon .ml { stroke: var(--ink-2); stroke-width: 1.2; }
 .dh-mouse-icon .mo { fill: var(--surface); }
@@ -227,7 +227,7 @@ li:has(.dh-mouse) { padding-block: .2em; }
 .dh-mouse-icon .mw { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.1; }
 .dh-mouse-icon .mw.mp { fill: var(--acc); stroke: var(--acc); }
 .dh-mouse-icon .mbadge { fill: var(--hot); }
-.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 11px var(--font-sans); }
+.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 9px var(--font-sans); }
 .dh-mouse-icon .ma { stroke: var(--acc); fill: var(--acc); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dh-mouse-icon path.ma[fill="none"] { fill: none; }
 

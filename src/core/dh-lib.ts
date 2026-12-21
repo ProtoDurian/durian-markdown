@@ -497,7 +497,7 @@ export function mouseSvg(act: string): string {
   const m = MOUSE_PRESS[act] ?? { press: "", badge: "" };
   const btn = (d: string, on: boolean) => `<path class="${on ? "mp" : "mo"}" d="${d}"/>`;
   const wheel = `<rect class="${m.press === "w" ? "mw mp" : "mw"}" x="9.6" y="6" width="2.8" height="5.4" rx="1.4"/>`;
-  const badge = m.badge === "2" ? `<circle class="mbadge" cx="28.5" cy="7.5" r="6.5"/><text class="mbadge-t" x="28.5" y="11.3" text-anchor="middle">2</text>`
+  const badge = m.badge === "2" ? `<circle class="mbadge" cx="27.2" cy="6.5" r="6.5"/><text class="mbadge-t" x="27.2" y="9.7" text-anchor="middle">2</text>`
     : m.badge === "scroll" ? `<path class="ma" d="M25 2.5l3.5 4h-7zM25 23.5l3.5-4h-7z"/>`
     : m.badge === "drag" ? `<path class="ma" d="M21.5 18h6M25.5 15l3 3-3 3" fill="none"/>`
     : m.badge === "drop" ? `<path class="ma" d="M25 13v8M22 18l3 3 3-3" fill="none"/>`
