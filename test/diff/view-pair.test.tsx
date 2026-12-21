@@ -35,7 +35,7 @@ describe("diff pair view", () => {
   });
   test("unified stays stacked: no pair, no shared row", () => {
     const h = renderDiffHtmlSync(m, { mode: "unified", collapse: false, modeToggle: false });
-    expect(h).not.toContain("dh-pair");
+    expect(h).not.toContain("dh-pair-ctl"); expect(h).not.toMatch(/dh-stacked dh-pair"/); expect(h).toContain("dh-pair-side");
   });
   test("partStatic gives two stills with no shared row", () => {
     const h = renderDiffHtmlSync(m, { mode: "split", collapse: false, modeToggle: false, partStatic: "1" });

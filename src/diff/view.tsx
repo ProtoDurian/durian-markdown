@@ -286,8 +286,9 @@ function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "sta
     };
     check();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
-    stages.current.forEach((e) => e && ro?.observe(e));
-    return () => ro?.disconnect();
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(check);
+    stages.current.forEach((e) => { if (!e) return; ro?.observe(e); mo?.observe(e, { childList: true, subtree: true }); });
+    return () => { ro?.disconnect(); mo?.disconnect(); };
   }, [onFlat]);
   const n = rows.length;
   const go = (k: number) => setAt(Math.max(0, Math.min(n - 1, k)));
@@ -351,7 +352,8 @@ function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "sta
 function PairOrStack({ cls, idp, r, ob, nb, stacked }: { cls: string; idp: Record<string, string>; r: Extract<Row, { op: "stacked" }>; ob: DiffBlock; nb: DiffBlock; stacked: React.ReactNode }) {
   const { wide } = useC();
   const [flat, setFlat] = useState(false);
-  useEffect(() => { setFlat(false); }, [wide]);
+  const was = useRef(wide);   // not on mount: the child's first check (a child effect runs before this one) must not be undone
+  useEffect(() => { if (was.current !== wide) { was.current = wide; setFlat(false); } }, [wide]);
   const onFlat = React.useCallback(() => setFlat(true), []);
   if (flat) return <div className={cls} {...idp}>{stacked}</div>;
   return <div className={cx(cls, "dh-pair")} {...idp}><PartPair r={r} ob={ob} nb={nb} cellProps={{ old: ob, new: nb }} onFlat={onFlat} /></div>;
@@ -372,6 +374,12 @@ function RowView({ r }: { r: Row }) {
   const neu = (tint: Tint, marks?: Mark[], children?: React.ReactNode) =>
     <Cell b={nb!} tint={tint} extra={pair}>{children ?? <Draw b={nb!} marks={marks ? { marks, kind: "ins" } : undefined} />}</Cell>;
 
+  // a changed part stacked (a phone, Unified, under 1024 px): each side says Old or New in words, not only by its accent
+  const side = (w: string) => <div className="dh-pair-head"><span className="dh-pair-side">{w}</span></div>;
+  const stackedCells = () => <>
+    {old("del", undefined, <>{ob!.kind === "part" && side(words.oldSide)}<Draw b={ob!} /></>)}
+    {neu("ins", undefined, <>{nb!.kind === "part" && side(words.newSide)}<Draw b={nb!} /></>)}
+  </>;
   switch (r.op) {
     case "same":
       return <div className={cls} {...idp}>{split ? <>{old(null)}{neu(null)}</> : neu(null)}</div>;
@@ -388,8 +396,8 @@ function RowView({ r }: { r: Row }) {
     case "stacked": {
       // a changed part in split on a wide view: side by side with one control row (a still picture, a toc or a narrow view stays stacked)
       const pair = split && wide && ob!.kind === "part" && nb!.kind === "part" && typeof opts.partStatic !== "string";
-      if (pair) return <PairOrStack cls={cls} idp={idp} r={r} ob={ob!} nb={nb!} stacked={<>{old("del")}{neu("ins")}</>} />;
-      return <div className={cls} {...idp}>{old("del")}{neu("ins")}</div>;
+      if (pair) return <PairOrStack cls={cls} idp={idp} r={r} ob={ob!} nb={nb!} stacked={stackedCells()} />;
+      return <div className={cls} {...idp}>{stackedCells()}</div>;
     }
     case "changed": {
       const d = r.detail;
