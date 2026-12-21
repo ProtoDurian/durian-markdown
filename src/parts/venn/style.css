@@ -23,3 +23,5 @@
 .venn-legend li { margin: 3px 0; }
 @media (prefers-reduced-motion: reduce) { .venn-set { transition: none; } }
 [data-dh-motion="off"] .venn-set { transition: none; }
+
+.dh-venn .dh-pop-slot { margin: 6px 16px 0; } /* the same side margins as the other cards (a venn has no padding of its own) */

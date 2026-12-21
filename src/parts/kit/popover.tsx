@@ -7,9 +7,17 @@ import { inOtherDocument } from "../../react/document-popover";
 
 /** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
 export type PopRow = { label: string; value: string; role?: string };
-const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+\)$/.test(r) ? r : /^c[1-8]$/.test(r) || r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
+const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+\)$/.test(r) ? r : /^c[1-8]$/.test(r) ? `var(--${r}-mark, var(--${r}))` : r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
 export type PopData = { title: string; /** rows replace the text: the numbers of this place, each a dot, a name and a value (a series at this place, a slice's share, a node's size) */ rows?: PopRow[]; /** a muted line under the rows (a hint: "click to open") */ hint?: string; lead?: boolean; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
   /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
+/** a phone: a narrow screen or a touch screen. The stylesheet shows the readout slot under the same words (kit.css) */
+const PHONE_MEDIA = "(max-width: 559px), (pointer: coarse)";
+/** the height of a card, worked out from its words (the server has no layout): a title and 21.2 px a row (measured: one row 57, four rows 121, seven rows 184), 18.2 px a line of words, 40 characters a line */
+export const estimateCard = (d: PopData): number => {
+  const lines = (t: string) => Math.max(1, Math.ceil(t.length / 40));
+  const body = d.rows?.length ? d.rows.length * 21.2 : (d.meta ? 17 : 0) + (typeof d.text === "string" ? lines(d.text) * 18.2 + 4 : d.text ? 100 : 0);
+  return Math.ceil(36.1 + body + (d.hint ? 21 : 0) + (d.actions?.length ? 44 : 0) + (d.rows?.length && typeof d.text !== "string" && d.text ? 100 : 0));
+};
 const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffectDom; // (no warning while a page renders on the server)
 /** the card's spot, all in the part's box (host) coordinates: `k` the mark it opened from (the card keeps clear of it), `ax, ay` the point it points at (the pointer on a big mark),
  *  `ht` the part's top in the window, `w, h` the part's size */
@@ -76,18 +84,19 @@ const watchTouches = (): void => {
 export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel = "Close") {
   const [open, setOpen] = useState<Open>(null);
   // a phone (a part under 560 px, or a coarse pointer) reads a card in a slot in the part's own flow, under its drawing (PopSlot); the part that has no slot docks it in its box
-  const [narrow, setNarrow] = useState(false), slotEl = useRef<HTMLElement | null>(null), [hasSlot, setHasSlot] = useState(false);
+  const [narrow, setNarrow] = useState(false), [ready, setReady] = useState(false), slotEl = useRef<HTMLElement | null>(null), [hasSlot, setHasSlot] = useState(false);
   // the slot keeps the height of the tallest card this part can show (zero jumps): each mark's data is noted as it is bound, the likeliest tallest few are drawn out of sight at the slot's width
   // (never painted: measured in the same pass and dropped) and the biggest height is the slot's minimum
   const known = useRef(new Map<string, PopData>()), planned = useRef(""), ghostBox = useRef<HTMLDivElement>(null);
   const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0);
+  const estimate = () => estimateOf(known.current);
   const slot = useCallback((el: HTMLElement | null) => { slotEl.current = el; setHasSlot(!!el); }, []);
   useLayoutEffect(() => {
-    const el = host.current; if (!el || typeof window === "undefined") return;
-    const check = () => setNarrow(el.clientWidth < 560 || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches));
-    check(); window.addEventListener("resize", check);
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(check) : null; ro?.observe(el);
-    return () => { window.removeEventListener("resize", check); ro?.disconnect(); };
+    // the one test of "a phone": the same media the stylesheet shows the slot for (the server's markup already holds the slot, hidden above this width)
+    if (typeof window === "undefined" || typeof matchMedia !== "function") return;
+    const mq = matchMedia(PHONE_MEDIA), check = () => setNarrow(mq.matches);
+    check(); setReady(true); mq.addEventListener?.("change", check);
+    return () => mq.removeEventListener?.("change", check);
   }, [host]);
   useLayoutEffect(() => {
     if (!narrow || !hasSlot || !slotEl.current) return;
@@ -100,7 +109,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   useLayoutEffect(() => {
     if (!ghosts.length) return;
     let h = 0; for (const c of Array.from(ghostBox.current?.children ?? [])) h = Math.max(h, c.getBoundingClientRect().height);
-    if (h > 0) setSlotH(Math.ceil(h));
+    if (h > 0) { const est = estimateOf(known.current); setSlotH(Math.abs(h - est) <= 4 ? est : Math.ceil(h)); }
     setGhosts([]);
   }, [ghosts]);
   const [chh, setChh] = useState(0); // the card's own height, for the choice of the side that has room
@@ -180,7 +189,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   ) : null;
   const shown = cardNode && slotted ? createPortal(cardNode, slotEl.current!) : cardNode;
   const node = ghostNode ? <>{shown}{ghostNode}</> : shown;
-  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH };
+  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH, estimate, ready, slotNode: () => slotEl.current };
 }
 /** what is in a card: the title (with a close button on a phone), the words or rows, the hint, the actions. One piece for the open card and for the ghosts that size a phone's slot. */
 function CardBody({ d, head, body, closeLabel, hide }: { d: PopData; head: boolean; body: boolean; closeLabel: string; hide: () => void }) {
@@ -200,6 +209,7 @@ function CardBody({ d, head, body, closeLabel, hide }: { d: PopData; head: boole
     </>
   );
 }
+const estimateOf = (m: Map<string, PopData>): number => { let h = 0; for (const d of m.values()) h = Math.max(h, estimateCard(d)); return h; };
 /** the rows of a card: dot, name, value (one grid, so the values line up on the right) */
 /** one case style for the names of the rows: a lower-case first letter is raised ("hours" is "Hours"); a name with a capital inside ("iOS", "eBay") stays as written */
 const cap1 = (t: string): string => (/^[a-z]/.test(t) && !/[A-Z]/.test(t) ? t[0].toUpperCase() + t.slice(1) : t);
@@ -240,6 +250,13 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
   };
   const hitAvoid = (p: { left: number; top: number }) => (o.avoid ?? []).reduce((a, v) => a + (p.left < v.r && p.left + w > v.l && p.top < v.b && p.top + h > v.t ? 1000 : 0), 0);
   const over = (p: { left: number; top: number }) => hitAvoid(p) + Math.max(0, 8 - p.left) + Math.max(0, p.left + w - (o.w - 8)) + Math.max(0, 8 - (o.ht + p.top)) + Math.max(0, o.ht + p.top + h - (innerHeight - 8));
+  // above or below the mark but a control, legend or tick label sits in the way: slide the card along the mark's side, to the nearest place clear of it (the arrow keeps pointing at the mark)
+  for (const side of ["above", "below"] as const) {
+    if (over(c[side]) === 0) continue;
+    const xs = [8, o.w - w - 8, ...(o.avoid ?? []).flatMap((v) => [v.l - w - 8, v.r + 8])].map(clampX).filter((x) => Math.abs(x + w / 2 - o.ax) <= w * 2).sort((p, q) => Math.abs(p + w / 2 - o.ax) - Math.abs(q + w / 2 - o.ax));
+    const alt = xs.map((x) => ({ left: x, top: c[side].top })).find((p) => over(p) === 0);
+    if (alt) c[side] = alt;
+  }
   // a wide row: the empty stretch beside its bar and words, if the card fits in it (the widest stretch first, the card centred on the row)
   for (const z of (o.free ?? []).slice().sort((a, b) => b.r - b.l - (a.r - a.l))) {
     if (z.r - z.l < w + 16) continue;
@@ -254,6 +271,7 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
 
 /** the readout slot of a phone (p21g round 4): an empty box in the part's own flow, right under its drawing, with its height kept, so a card opens in it without moving anything and
  *  never covers a mark, a label, a legend, a control or the text. A part puts it under its plot: <PopSlot pop={pop} />. Rendered only where the card reads in a slot (a narrow part or a touch screen). */
-export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotOn: boolean; slotH: number }; hint?: string }) {
-  return pop.slotOn ? <div className="dh-pop-slot" data-dh-slot="readout" data-hint={hint} ref={pop.slot} style={pop.slotH ? { minHeight: pop.slotH } : undefined} /> : null;
+export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotH: number; estimate: () => number; ready: boolean }; hint?: string }) {
+  const h = pop.slotH || pop.estimate();
+  return <div className="dh-pop-slot" data-dh-slot="readout" data-hint={pop.ready ? hint : undefined} data-est={pop.estimate() || undefined} ref={pop.slot} style={h ? { minHeight: h } : undefined} />;
 }

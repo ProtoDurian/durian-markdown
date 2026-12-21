@@ -90,7 +90,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
     for (const s of data.steps) numbersOf(s.view).forEach((row, i) => row.forEach((x, j) => { out[i] ??= []; if (Number.isFinite(x) && !(out[i][j] >= x)) out[i][j] = x; }));
     return out;
   }, [data]);
-  const noteTip = useLinkedNotes(host, drawn, !st.sx.on || (stp === undefined && !st.sx.print));
+  const noteTip = useLinkedNotes(host, drawn, !st.sx.on || (stp === undefined && !st.sx.print), false, "", pop);
   if (data.errors.length || !cur || !v || !drawn) return <div className="ck"><div className="cw-error">{W.cannot} {data.errors[0]?.msg ?? "it has no data"}</div></div>;
   const t = tableOf(v), tree = v.kind === "treemap" || v.kind === "sunburst";
   const path = tree ? crumbs(v, zoom) : [];

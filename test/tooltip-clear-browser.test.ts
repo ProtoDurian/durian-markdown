@@ -20,7 +20,10 @@ const CHARTS: Record<string, unknown> = {
 };
 const NAMES = Object.keys(CHARTS);
 // the fences are JSON (valid YAML); the document is parsed here (the browser bundle has no Bun YAML) and travels as data
-const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n");
+const TRACE = "```trace title=\"POST /checkout\" unit=ms\nweb        POST /checkout        0 842\n  gateway  route /checkout       3 838\n    auth   verify.token          6  44\n    cart   cart.load            47 205\n      db   SELECT prices       126 198\n    payment charge.card        208 812\n      payment provider.call    258 804\n```\n";
+const CAL = "```chart\nkind: calendar\ntitle: Commits\nfrom: 2026-07-01\nto: 2026-10-31\ndata: [[\"2026-07-01\", 7], [\"2026-07-02\", 6], [\"2026-08-03\", 5], [\"2026-09-07\", 4]]\n```\n";
+const FLAME = "```flame title=\"Request, traced\"\n0 120 request\n  2 14 auth.check\n  15 95 handler.order\n    16 70 db.query\n```\n";
+const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n") + "\n" + FLAME + "\n" + TRACE + "\n" + CAL;
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
   if (!enabled) return;
@@ -61,7 +64,7 @@ const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; ba
   out.push({key,box:rect(m),words,names,bars,chart:rect(svg.closest('.chart, .ck')||svg.parentElement),avoid:[...(svg.closest('.chart, .ck')||svg.parentElement).querySelectorAll('.chart-mark-key, svg [data-key^="key:"], svg text[data-key^="t:"], button:not(.chart-mark), input, select, summary')].filter((e)=>!e.closest('.dh-pop, .dh-pop-slot')).map(rect).filter((r)=>r.r>r.l&&r.b>r.t),slot:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?rect(e):null;})(),plot:rect(svg),slotH:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})(),others:[...document.querySelectorAll('.chart')].filter((c)=>c!==(svg.closest('.chart, .ck')||svg.parentElement)).map(rect),pts});}
  return out;})()`);
 /** the dots of the open card: how many, and how many have a colour of their own (an inline background) */
-const dots = () => q<{ n: number; coloured: number }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')];return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length};})()`);
+const dots = (n: number) => q<{ n: number; coloured: number; off: string[] }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')],paint=new Set();for(const e of document.querySelectorAll('svg.chart-svg')[${n}].querySelectorAll('rect,path,circle,polygon')){const cs=getComputedStyle(e);paint.add(cs.fill);paint.add(cs.stroke);}return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length,off:d.map((e)=>getComputedStyle(e).backgroundColor).filter((c)=>!paint.has(c))};})()`);
 const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
 const hits = (a: R, b: R, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 const pick = <T,>(a: T[]): T[] => (a.length <= 3 ? a : [a[0], a[Math.floor(a.length / 2)], a[a.length - 1]]);
@@ -91,7 +94,9 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         // round 3: every row's dot is the colour of what is pointed at; a phone's card sits in or against the chart's own box (never over the page's controls far from it)
         // never over another chart (Kirin's typography pictures: a phone's funnel card sat on the next chart's controls, a line card 2000 px below its chart)
         for (const o of m.others) expect(hits(card, o), `${name} ${m.key}: the card is over another chart ${JSON.stringify(o)}`).toBe(false);
-        const d = await dots(); expect(d.coloured, `${name} ${m.key}: ${d.coloured} of ${d.n} dots have a colour`).toBe(d.n);
+        const d = await dots(n); expect(d.coloured, `${name} ${m.key}: ${d.coloured} of ${d.n} dots have a colour`).toBe(d.n);
+        // round 5: a dot is the colour the chart paints its series with (the mark colour token, not the family colour: a darker teal read as another series)
+        if (name !== "funnel") expect(d.off, `${name} ${m.key}: dot colours that no mark of the chart has`).toEqual([]);
         tallest = Math.max(tallest, card.b - card.t);
         // round 4 rule A: on a phone the card is in the readout slot, in the chart's flow, directly under its plot, inside the chart box; the slot's height does not change when the card opens
         if (mobile) {
@@ -110,6 +115,46 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
       }
       // the slot keeps the height of the chart's own tallest card, so a card opens with nothing moving (within 4 px)
       if (mobile) { const h = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})()`); expect(Math.abs(h - tallest), `${name}: the slot is ${h} px, the tallest card ${tallest} px`).toBeLessThanOrEqual(4); }
+      // round 5: the server's markup already holds the slot at (about) that height, so the script starting moves the page by a few px at most
+      if (mobile) { const est = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return +(e.getAttribute('data-est')||0);})()`); const h2 = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e.getBoundingClientRect().height;})()`); expect(Math.abs(h2 - est), `${name}: the server reserved ${est} px, the slot is ${h2} px`).toBeLessThanOrEqual(12); }
     }, 120000);
   }
 }
+
+// round 4: a tall plot's card is never out of sight and the page never moves on a tap. The slot of a plot taller than the screen is stuck to the screen's bottom while the chart is on screen;
+// a mark near the top is tapped, the card is wholly on the screen, the page has not scrolled and the card is not over the mark.
+describe("a card in the readout slot of a tall plot", () => {
+  for (const [what, sel] of [["trace", '[data-dh-slot="span"]'], ["calendar", '.ck-calendar .chart-mark-day']] as const) {
+    test.skipIf(!enabled)(`at 390 by 844, the ${what}'s card is on the screen after a tap near the top, and the page has not moved`, async () => {
+      await load(390, true);
+      const target = await q<{ x: number; y: number; r: R; sy: number; h: number } | null>(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'start'});window.scrollBy(0,-120);const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,r:{l:r.left,t:r.top,r:r.right,b:r.bottom},sy:window.scrollY,h:innerHeight};})()`);
+      expect(target, `a ${what} mark`).not.toBeNull();
+      await page!.sleep(300);
+      await page!.touch("touchStart", [{ x: target!.x, y: target!.y }]); await page!.touch("touchEnd", []); await page!.sleep(700);
+      const c = await popup();
+      expect(c, "a card opened").not.toBeNull();
+      expect(c!.t >= 0 && c!.b <= target!.h, `the card is wholly on the screen ${JSON.stringify(c)} of ${target!.h}`).toBe(true);
+      expect(await q<number>("window.scrollY"), "the page has not moved").toBe(target!.sy);
+      expect(hits(c!, target!.r), "the card is not over the tapped mark").toBe(false);
+    }, 90000);
+  }
+
+// round 5: a flame's card (a mouse hover) is never over the hovered frame, the search box or a button of the part
+describe("a flame's card on a laptop", () => {
+  test.skipIf(!enabled)("the card keeps clear of the hovered frame, the search box and the buttons", async () => {
+    await load(1378, false);
+    const frames = await q<{ x: number; y: number }[]>(`(()=>{const f=[...document.querySelectorAll('.flame [data-pop-id]')];f[0].scrollIntoView({block:'center'});return f.map((e)=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});})()`);
+    expect(frames.length).toBeGreaterThan(2);
+    for (let k = 0; k < frames.length; k++) {
+      const at = await q<{ x: number; y: number }>(`(()=>{const e=document.querySelectorAll('.flame [data-pop-id]')[${k}];e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+      await page!.sleep(200);
+      await page!.mouse("mouseMoved", at.x - 6, at.y - 6, "none", 0); await page!.mouse("mouseMoved", at.x, at.y, "none", 0); await page!.sleep(700);
+      const c = await popup(); expect(c, "frame " + k + " opens a card").not.toBeNull();
+      const boxes = await q<{ frame: R; controls: R[] }>(`(()=>{const rc=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};};const e=document.querySelectorAll('.flame [data-pop-id]')[${k}];const host=e.closest('.flame');return {frame:rc(e),controls:[...host.querySelectorAll('button:not([data-pop-id]),input,select')].map(rc)};})()`);
+      expect(hits(c!, boxes.frame), "the card is over frame " + k).toBe(false);
+      for (const b of boxes.controls) expect(hits(c!, b), "the card is over a control or the search box, frame " + k + " " + JSON.stringify(b)).toBe(false);
+      await page!.mouse("mouseMoved", 5, 5, "none", 0); await page!.sleep(400);
+    }
+  }, 90000);
+});
+});

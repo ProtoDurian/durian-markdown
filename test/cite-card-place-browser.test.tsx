@@ -47,4 +47,16 @@ describe.skipIf(!enabled)("the citation card in a browser", () => {
     expect(r.sheet).toBe(true);
     for (const h of r.btn) expect(h).toBeGreaterThanOrEqual(44);
   });
+  test("phone 390: the sheet covers neither the tapped mark nor the reference entry it points to (round 5)", async () => {
+    const p = page!; await p.viewport(390, 844, true); await p.goto(`http://127.0.0.1:${server!.port}/`);
+    await p.eval("new Promise((res,rej)=>{const s=Date.now();const t=()=>document.querySelector('.cite-mark')?res(true):Date.now()-s>10000?rej(new Error('no mark')):setTimeout(t,50);t();})");
+    // the entry is near the bottom of the screen, where a bottom sheet would land on it
+    const r = await p.eval<any>(`(async()=>{const wait=(t)=>new Promise(r=>setTimeout(r,t));document.body.style.paddingBottom='150vh';const m=document.querySelector('.cite-mark'),e=document.querySelector('[data-note-id="'+m.dataset.noteId+'"]:not([data-note-mark])');
+      window.scrollBy(0,e.getBoundingClientRect().bottom-(innerHeight-70));await wait(300);m.focus();m.click();await wait(500);
+      const rc=(x)=>{const r=x.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},c=document.querySelector('.cite-card');return {card:rc(c),mark:rc(m),entry:rc(e),vh:innerHeight};})()`);
+    const hit = (a: any, b: any) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    expect(hit(r.card, r.mark), "the sheet is over the tapped mark " + JSON.stringify(r)).toBe(false);
+    expect(hit(r.card, r.entry), "the sheet is over the entry it points to " + JSON.stringify(r)).toBe(false);
+    expect(r.card.t >= 0 && r.card.b <= r.vh, "the sheet is on the screen").toBe(true);
+  });
 });

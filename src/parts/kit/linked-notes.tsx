@@ -22,7 +22,10 @@ function visibleMark(mark: HTMLElement) {
   }
   return true;
 }
-export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset: unknown, enabled = true, doc = false, prefix = "") {
+/** a part's popover, when a phone reads the numbers of a mark in a slot: a note then reads there too (the slot says what is open; nothing floats over the plot) */
+export type NoteSlot = { slotOn: boolean; slotNode: () => HTMLElement | null; hide: () => void };
+export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset: unknown, enabled = true, doc = false, prefix = "", pop?: NoteSlot) {
+  const slotEl = () => (pop?.slotOn ? pop.slotNode() : null);
   const tipId = useId();
   const [open, setOpen] = useState<Open | null>(null);
   const [position, setPosition] = useState<React.CSSProperties>({ visibility: "hidden" });
@@ -45,6 +48,7 @@ export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset:
     const mark = [...root.querySelectorAll<HTMLElement>("[data-note-id]")].find((m) => m.dataset.noteId === id && m.hasAttribute("data-note-mark") && m.getBoundingClientRect().width);
     const anchor = mark && visibleMark(mark) ? mark : el;
     const next = { id, ...noteWords(el), anchor, passive: el.hasAttribute("data-note-passive") };
+    if (slotEl()) pop!.hide(); // one card in the slot
     current.current = next; setOpen(next);
   };
   const enter = (e: { pointerType: string; target: EventTarget | null }) => { if (e.pointerType === "mouse") { const el = note(e.target); if (el) show(el); } };
@@ -99,7 +103,7 @@ export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset:
     };
   }, [open, tipId, host, doc]);
   usePlaceEffect(() => {
-    if (!open || open.passive) return;
+    if (!open || open.passive || slotEl()) return;
     const place = () => {
       const r = open.anchor.getBoundingClientRect(), t = tip.current;
       if (!t || !open.anchor.isConnected || !r.width) { hide(); return; }
@@ -113,9 +117,10 @@ export function useLinkedNotes(host: React.RefObject<HTMLElement | null>, reset:
     place(); window.addEventListener("scroll", place, true); window.addEventListener("resize", place);
     return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
   }, [open]);
-  const portal = typeof document === "undefined" ? null : host.current?.closest(".dh-doc");
+  const inSlot = typeof document === "undefined" ? null : slotEl();
+  const portal = typeof document === "undefined" ? null : inSlot ?? host.current?.closest(".dh-doc");
   const node = portal && open && !open.passive ? createPortal(
-    <div ref={tip} id={tipId} role="tooltip" className="dh-pop dh-note-tip" data-dh-slot="note-tooltip" style={position}
+    <div ref={tip} id={tipId} role="tooltip" className={`dh-pop dh-note-tip${inSlot ? " dh-pop-slotted" : ""}`} data-dh-slot="note-tooltip" style={inSlot ? undefined : position}
       onPointerEnter={clear} onPointerLeave={(e) => { if (e.pointerType === "mouse") { clear(); leave.current = setTimeout(hide, 160); } }}>{open.title && <div className="dh-note-tip-title">{open.title}<span className="dh-note-sep">. </span></div>}<div className="dh-note-tip-words">{open.words}</div></div>, portal) : null;
   return { bind, node };
 }

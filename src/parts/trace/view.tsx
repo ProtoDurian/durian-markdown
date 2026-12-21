@@ -245,7 +245,8 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
     return {
       title: s.name,
       meta: `${svcLabel[s.service]} · ${fmtLen(lenOf(s), spec.unit)} · +${rel(s.start)} to +${rel(s.end)}${unit}`,
-      rows: [{ label: "Service", value: svcLabel[s.service], role: dot }, { label: "Length", value: fmtLen(lenOf(s), spec.unit), role: dot }, { label: w.self, value: fmtLen(s.self, spec.unit), role: dot }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "", role: dot }] : [])].map((r) => ({ ...r, role: dot })),
+      rows: [{ label: "Service", value: svcLabel[s.service], role: dot }, { label: "Length", value: fmtLen(lenOf(s), spec.unit), role: dot }, { label: w.self, value: fmtLen(s.self, spec.unit), role: dot }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ].map((r) => ({ ...r, role: dot })),
+      ...(s.critical && crit ? { hint: w.onPath } : {}), // a sentence is a muted line under the rows, never a row
       text: (
         <div data-dh-slot="span-detail" className="tr-detail">
           {s.error !== null && <p className="tr-d-err"><b>{w.error}:</b> {s.error}</p>}

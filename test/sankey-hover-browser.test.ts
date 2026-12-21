@@ -11,7 +11,7 @@ import { launch, type Page } from "../scripts/cdp";
 import { parse } from "../src/index";
 const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
 const root = join(import.meta.dir, "..");
-const MD = "# Flow\n\n```sankey title=\"Where a request's time goes\" unit=ms\nrequest -> auth: 12\nrequest -> handler: 80\nhandler -> db: 55\nnode db \"Postgres\" [c3]\n```\n";
+const MD = "# Flow\n\n```sankey title=\"Where a request's time goes\" unit=ms\nrequest -> auth: 12\nrequest -> handler: 80\nhandler -> db: 55\nnode db \"Postgres\" [c3]\n```\n\n```sankey title=\"Where 100,000 requests end up\" unit=requests\nrequests -> cache: 55000\nrequests -> app: 45000\napp -> answered: 33000\napp -> timeout: 7000\napp -> failed: 5000\nnode cache \"Served from cache\"\nnode timeout \"Timed out\"\nnode failed \"Failed\"\nnode answered \"Answered\"\n```\n";
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
   if (!enabled) return;
@@ -46,4 +46,26 @@ describe("a sankey's card opens on a mouse hover", () => {
     await move(at);
     expect(await card(), "a flow's card").toContain("→");
   }, 60000);
+
+// round 5: on a phone the names of one row ("Served from cache", "Answered", "Timed out") never touch: each name sits inside its own plate and the plates never touch
+describe("a sankey's names on a phone", () => {
+  test.skipIf(!enabled)("the plates of one row never touch, and each name is inside its plate, at the common phone widths", async () => {
+    for (const vw of [360, 375, 390, 412]) {
+    await page!.viewport(vw, 844, true);
+    await page!.goto(`http://127.0.0.1:${server!.port}/`);
+    for (let i = 0; i < 100; i++) { if (await q<number>(`document.querySelectorAll(".sankey").length`) > 1) break; await page!.sleep(50); }
+    await page!.sleep(800);
+    const items = await q<{ name: string; plate: number[]; text: number[] }[]>(`[...document.querySelectorAll(".sankey")[1].querySelectorAll(".sk-node")].map((n)=>{const rc=(e)=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};return {name:n.querySelector(".sk-label").textContent,plate:rc(n.querySelector(".sk-plate")),text:rc(n.querySelector(".sk-label"))};})`);
+    expect(items.length).toBeGreaterThan(3);
+    for (const a of items) {
+      expect(a.text[0] >= a.plate[0] - 0.5 && a.text[2] <= a.plate[2] + 0.5, `${vw}: ${a.name}: the name is inside its plate`).toBe(true);
+      for (const b of items) {
+        if (a === b) continue;
+        const sameRow = a.plate[1] < b.plate[3] && a.plate[3] > b.plate[1];
+        if (sameRow) { const gap = a.plate[0] < b.plate[0] ? b.plate[0] - a.plate[2] : a.plate[0] - b.plate[2]; expect(gap, `${vw}: ${a.name} and ${b.name}: ${gap} px between the plates`).toBeGreaterThanOrEqual(3.5); }
+      }
+    }
+    }
+  }, 90000);
+});
 });

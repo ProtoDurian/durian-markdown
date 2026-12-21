@@ -224,7 +224,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const host = useRef<HTMLDivElement>(null);
   useBreakout(host, !!calc);
   const pop = usePopover(host, ui.close);
-  const noteTip = useLinkedNotes(host, cspec, !sx.on || (stp === undefined && !sx.print));
+  const noteTip = useLinkedNotes(host, cspec, !sx.on || (stp === undefined && !sx.print), false, "", pop);
   const [anim, setAnim] = useState(true);
   useEffect(() => { setAnim(!reduced()); }, []);
   useEffect(() => {
