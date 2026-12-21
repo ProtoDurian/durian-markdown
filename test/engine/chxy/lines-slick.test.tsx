@@ -23,7 +23,7 @@ describe("the line's CSS", () => {
     expect(XY_CSS).toContain(".xy-line.xy-dashed{stroke-width:1.5px;stroke-dasharray:5 4}");
     expect(XY_CSS).toContain(".xy-line.xy-dotted{stroke-width:2px}");
     expect(XY_CSS).toContain(".xy-ann{stroke-width:1.25px;");
-    expect(XY_CSS).toContain("path.xy-key{stroke-width:2px;");
+    expect(XY_CSS).toContain("path.xy-key{stroke-width:2px;"); expect(XY_CSS).toContain("circle.xy-marker{stroke-width:1px}");
   });
   test("a dashed series carries xy-dashed, a dotted one xy-dotted, a solid one neither", () => {
     const x = ["a", "b", "c", "d"], v = [[1, 3, 2, 4], [2, 2, 3, 3], [4, 3, 3, 1]];
@@ -56,14 +56,14 @@ describe("the curve is a monotone cubic", () => {
 describe("markers are small, and a long line keeps only its last dot", () => {
   const x6 = ["a", "b", "c", "d", "e", "f"], v6 = [[1, 3, 2, 4, 3, 5]];
   const dots = (p: Prim[]) => p.filter((q) => q.k === "dot" && q.key.startsWith("m:")) as Extract<Prim, { k: "dot" }>[];
-  test("six points: six dots of radius 2", () => { const d = dots(build(spec("line", x6, v6), v6)); expect(d.length).toBe(6); expect(d.every((q) => q.r === 2)).toBe(true); });
+  test("six points: six dots of radius 3 (6 px across)", () => { const d = dots(build(spec("line", x6, v6), v6)); expect(d.length).toBe(6); expect(d.every((q) => q.r === 3)).toBe(true); });
   test("a marker the writer names is radius 3", () => {
     const p = build(spec("line", x6, v6, { "s0.marker": "triangle" }), v6), m = p.filter((q) => q.key.startsWith("m:"));
     expect(m.length).toBe(6);
   });
   test("20 points: one dot, on the last point", () => {
     const x = Array.from({ length: 20 }, (_, i) => `p${i}`), v = [x.map((_, i) => 5 + Math.sin(i / 3) * 3)];
-    const d = dots(build(spec("line", x, v), v)); expect(d.length).toBe(1); expect(d[0].r).toBe(2);
+    const d = dots(build(spec("line", x, v), v)); expect(d.length).toBe(1); expect(d[0].r).toBe(3);
     const path = build(spec("line", x, v), v).find((q) => q.key === "l:s1")!; expect(path.k).toBe("path");
   });
 });
@@ -79,9 +79,9 @@ describe("an area fades down from its line; a stacked band stays flat", () => {
     const html = draw(build(spec("area", x, v), v)), ids = [...html.matchAll(/<linearGradient id="(ag[A-Za-z0-9]+)"/g)].map((m) => m[1]);
     expect(ids.length).toBe(2); expect(new Set(ids).size).toBe(2);
   });
-  test("a stacked band is the series colour at a flat 22% (no gradient)", () => {
+  test("a stacked band keeps the flat soft fill of its key swatch (no gradient)", () => {
     const p = build(spec("area", x, v, {}, ["stacked"]), v), html = draw(p);
-    expect(p.find((q) => q.key.startsWith("a:"))?.cls).toBe("xy-area xy-stack"); expect(html).not.toContain("linearGradient"); expect(html).toContain('fill-opacity="0.22"');
+    expect(p.find((q) => q.key.startsWith("a:"))?.cls).toBe("xy-area xy-stack"); expect(html).not.toContain("linearGradient"); expect(html).toContain('fill-opacity="0.5"');
   });
 });
 
@@ -94,5 +94,15 @@ describe("a stack is drawn straight (review: smoothed edges of a stack cross)", 
   test("a lone area and a plain line still curve", () => {
     const x = ["a", "b", "c", "d"], v = [[1, 4, 2, 5]];
     for (const k of ["area", "line"] as const) expect(build(spec(k, x, v), v).some((q) => q.k === "path" && /C/.test((q as Extract<Prim, { k: "path" }>).d))).toBe(true);
+  });
+});
+
+describe("a bar-and-area chart: the area's fill lies under the bars", () => {
+  test("the fill is drawn before the bars, its line and dots after them", () => {
+    const x = ["Mon", "Tue", "Wed", "Thu"], v = [[5, 6, 4, 7], [4, 5, 5, 6]];
+    const p = build(spec("bar", x, v, { "s1.kind": "area" }), v), at = (re: RegExp) => p.findIndex((q) => re.test(q.key));
+    const fill = at(/^a:/), bar = at(/^b:/), line = at(/^l:/);
+    expect(fill).toBeGreaterThanOrEqual(0); expect(bar).toBeGreaterThanOrEqual(0); expect(line).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeLessThan(bar); expect(bar).toBeLessThan(line);
   });
 });

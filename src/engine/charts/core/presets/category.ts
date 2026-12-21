@@ -143,7 +143,11 @@ function drawLines({ layer: l, model: m, frame: f0 }: LayerIn<CartesianFrame, Xy
     const floor = f.val(s.axis, 0);
     const base = stacked ? (bot[s.i] ?? []).map((v) => f.val(s.axis, v)) : area && s.lo ? s.lo.map((v) => (Number.isFinite(v) ? f.val(s.axis, v) : floor)) : null;
     // a line over candles has no markers (0.10.0: a moving average is a plain line)
-    data.push({ z: 20, s: s.i, v: linePrims(f, { ...s, marker: s.marker }, pts, base, area, m.kind !== "candlestick") });
+    const drawn = linePrims(f, { ...s, marker: s.marker }, pts, base, area, m.kind !== "candlestick");
+    // pass 21g: the fill of an area lies under the bars of a bar-and-area chart (z 5, bars are 10); its line and dots stay above (z 20)
+    const fill = drawn.filter((p) => p.key.startsWith("a:"));
+    if (fill.length) data.push({ z: 5, s: s.i, v: fill });
+    data.push({ z: 20, s: s.i, v: fill.length ? drawn.filter((p) => !p.key.startsWith("a:")) : drawn });
   }
   for (const s of vis) if (s.pts) s.pts.forEach((p, i) => {
     if (!Number.isFinite(p.y)) return;

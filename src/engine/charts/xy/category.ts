@@ -107,9 +107,9 @@ export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | 
   }
   out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => clipped(r, true, st, f.plot)).join("") || "M0 0", role: s.role, dashed, width: "line", cls });
   if (withMarkers && s.marker !== "none") {
-    // pass 21g (Kirin: "thinner, more slick"): small marks. A mark the writer asked for is 2.5 px, the plain dot 2 px; a line of many points
+    // pass 21g (Kirin: "thinner, more slick"): small marks. Every dot is 6 px across (a series-coloured disc with a thin page-coloured ring); a line of many points
     // (more than 12) carries a dot on its last point only (the shape of the line says the rest, the card and the table give the numbers)
-    const r = s.marker ? 2.5 : 2, dense = pts.filter(Boolean).length > 12 && !s.marker, lastOf = new Set(rs.map((run) => run[run.length - 1]));
+    const r = 3, dense = pts.filter(Boolean).length > 12 && !s.marker, lastOf = new Set(rs.map((run) => run[run.length - 1]));
     const shown = (p: P) => p[0] >= f.plot.x - 0.5 && p[0] <= f.plot.x + f.plot.w + 0.5 && p[1] >= f.plot.y - 0.5 && p[1] <= f.plot.y + f.plot.h + 0.5; // a value past the axis range has no marker
     pts.forEach((p, i) => { if (p && shown(p) && (!dense || lastOf.has(p))) out.push(...markerPrims(`m:${k}:${s.pts ? i : keyOf(f.n ? String(i) : "")}`, s.marker || "circle", p[0], p[1], s.role, r)); });
   }
@@ -184,17 +184,16 @@ export function buildCategory(spec: ChartSpec, values: number[][], rect: Rect, c
       }
     }
   }
-  prims.push(...barPrims);
-
-  // ---- areas, lines and their markers
-  const withMarkers = true;
+  // ---- areas, lines and their markers (pass 21g: the fill of an area lies under the bars, its line and dots over them)
+  const withMarkers = true, fills: Prim[] = [], overBars: Prim[] = [];
   for (const s of vis.filter((x) => x.kind === "area" || x.kind === "line")) {
     const area = s.kind === "area";
     const stacked = !!m.stacked && stackable(s);
     const pts = linePoints(m, f, s, stacked ? top[s.i] : undefined);
     const base = stacked ? (bot[s.i] ?? []).map((v) => f.val(s.axis, v)) : null;
-    prims.push(...linePrims(f, { ...s, marker: s.marker }, pts, base, area, withMarkers));
+    for (const p of linePrims(f, { ...s, marker: s.marker }, pts, base, area, withMarkers)) (p.key.startsWith("a:") ? fills : overBars).push(p);
   }
+  prims.push(...fills, ...barPrims, ...overBars);
   tagsOffData(m, f, ctx, an, [...prims, ...labelPrims]); // B1: a goal's tag keeps off the data drawn
   prims.push(...an.over, ...labelPrims, ...kp.prims);
 

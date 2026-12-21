@@ -33,11 +33,10 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
     }
     case "path": {
       const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role);
-      // pass 21g: the fill of a lone area fades down from its line (a soft vertical gradient in the series colour); a stacked band is the series colour at a flat 22%; every other closed shape keeps the flat soft fill
+      // pass 21g: the fill of a lone area fades down from its line (a soft vertical gradient in the series colour); a stacked band and every other closed shape keep the flat soft fill (the key's swatch is the same, and dark is as before)
       const grad = p.fill === "soft" && c !== null && /(^| )xy-area( |$)/.test(p.cls ?? "") && !/(^| )xy-stack( |$)/.test(p.cls ?? "");
-      const band = p.fill === "soft" && c !== null && /(^| )xy-stack( |$)/.test(p.cls ?? "");
-      const fill = grad ? `url(#${gid})` : band ? c! : p.fill === "soft" ? soft(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
-      const path = <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={band ? 0.22 : p.fill === "soft" && !grad ? 0.5 : undefined} stroke={c ?? "var(--line)"} strokeWidth={sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
+      const fill = grad ? `url(#${gid})` : p.fill === "soft" ? soft(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
+      const path = <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={p.fill === "soft" && !grad ? 0.5 : undefined} stroke={c ?? "var(--line)"} strokeWidth={sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
       return grad ? <><defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: c!, stopOpacity: 0.3 }} /><stop offset="1" style={{ stopColor: c!, stopOpacity: 0.03 }} /></linearGradient></defs>{path}</> : path;
     }
     case "dot": {
