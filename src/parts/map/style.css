@@ -185,3 +185,5 @@
 
 /* A pin's label on the globe sits on its own solid halo (the label's fill plus 2 px of the same colour), so the line round the sphere never runs under a label: a label keeps 2 px of clear ground from the limb like any line */
 .map-globe-wrap .map-pin-label { background: var(--surface); box-shadow: 0 0 0 2px var(--surface); }
+
+.map .dh-pop-slot { margin: 8px 16px; } /* the same side margins as the other cards */

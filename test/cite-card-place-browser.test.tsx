@@ -51,12 +51,13 @@ describe.skipIf(!enabled)("the citation card in a browser", () => {
     const p = page!; await p.viewport(390, 844, true); await p.goto(`http://127.0.0.1:${server!.port}/`);
     await p.eval("new Promise((res,rej)=>{const s=Date.now();const t=()=>document.querySelector('.cite-mark')?res(true):Date.now()-s>10000?rej(new Error('no mark')):setTimeout(t,50);t();})");
     // the entry is near the bottom of the screen, where a bottom sheet would land on it
-    const r = await p.eval<any>(`(async()=>{const wait=(t)=>new Promise(r=>setTimeout(r,t));document.body.style.paddingBottom='150vh';const m=document.querySelector('.cite-mark'),e=document.querySelector('[data-note-id="'+m.dataset.noteId+'"]:not([data-note-mark])');
+    const r = await p.eval<any>(`(async()=>{const wait=(t)=>new Promise(r=>setTimeout(r,t));document.body.style.paddingBottom='150vh';const hd=document.createElement('nav');hd.id='fake-nav';hd.style.cssText='position:fixed;top:0;left:0;right:0;height:56px;z-index:5;background:#fff';document.body.appendChild(hd);const m=document.querySelector('.cite-mark'),e=document.querySelector('[data-note-id="'+m.dataset.noteId+'"]:not([data-note-mark])');
       window.scrollBy(0,e.getBoundingClientRect().bottom-(innerHeight-70));await wait(300);m.focus();m.click();await wait(500);
-      const rc=(x)=>{const r=x.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},c=document.querySelector('.cite-card');return {card:rc(c),mark:rc(m),entry:rc(e),vh:innerHeight};})()`);
+      const rc=(x)=>{const r=x.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},c=document.querySelector('.cite-card');return {card:rc(c),mark:rc(m),entry:rc(e),nav:rc(hd),vh:innerHeight};})()`);
     const hit = (a: any, b: any) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
     expect(hit(r.card, r.mark), "the sheet is over the tapped mark " + JSON.stringify(r)).toBe(false);
     expect(hit(r.card, r.entry), "the sheet is over the entry it points to " + JSON.stringify(r)).toBe(false);
+    expect(hit(r.card, r.nav), "the sheet is over the page's fixed header or nav " + JSON.stringify(r)).toBe(false);
     expect(r.card.t >= 0 && r.card.b <= r.vh, "the sheet is on the screen").toBe(true);
   });
 });

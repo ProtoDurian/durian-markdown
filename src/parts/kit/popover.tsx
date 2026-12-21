@@ -88,7 +88,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   // the slot keeps the height of the tallest card this part can show (zero jumps): each mark's data is noted as it is bound, the likeliest tallest few are drawn out of sight at the slot's width
   // (never painted: measured in the same pass and dropped) and the biggest height is the slot's minimum
   const known = useRef(new Map<string, PopData>()), planned = useRef(""), ghostBox = useRef<HTMLDivElement>(null);
-  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0);
+  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0), [tall, setTall] = useState(false);
   const estimate = () => estimateOf(known.current);
   const slot = useCallback((el: HTMLElement | null) => { slotEl.current = el; setHasSlot(!!el); }, []);
   useLayoutEffect(() => {
@@ -98,6 +98,15 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     check(); setReady(true); mq.addEventListener?.("change", check);
     return () => mq.removeEventListener?.("change", check);
   }, [host]);
+  // a plot taller than most of the screen: only then does the slot stick to the screen's bottom (a short plot's slot stays under the plot, never over its legend)
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!narrow || !hasSlot || !el) { setTall(false); return; }
+    const calc = () => { if (!slotEl.current) return; setTall(slotEl.current.getBoundingClientRect().top - el.getBoundingClientRect().top + (slotH || estimateOf(known.current)) + 24 > innerHeight * 0.8); };
+    calc();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(calc) : null; ro?.observe(el); // (a deferred chart is drawn after the first render)
+    return () => ro?.disconnect();
+  }, [narrow, hasSlot, slotH, host]);
   useLayoutEffect(() => {
     if (!narrow || !hasSlot || !slotEl.current) return;
     const w = Math.round(slotEl.current.clientWidth), all = [...known.current.values()];
@@ -189,7 +198,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   ) : null;
   const shown = cardNode && slotted ? createPortal(cardNode, slotEl.current!) : cardNode;
   const node = ghostNode ? <>{shown}{ghostNode}</> : shown;
-  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH, estimate, ready, slotNode: () => slotEl.current };
+  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH, estimate, ready, slotNode: () => slotEl.current, tall };
 }
 /** what is in a card: the title (with a close button on a phone), the words or rows, the hint, the actions. One piece for the open card and for the ghosts that size a phone's slot. */
 function CardBody({ d, head, body, closeLabel, hide }: { d: PopData; head: boolean; body: boolean; closeLabel: string; hide: () => void }) {
@@ -271,7 +280,7 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
 
 /** the readout slot of a phone (p21g round 4): an empty box in the part's own flow, right under its drawing, with its height kept, so a card opens in it without moving anything and
  *  never covers a mark, a label, a legend, a control or the text. A part puts it under its plot: <PopSlot pop={pop} />. Rendered only where the card reads in a slot (a narrow part or a touch screen). */
-export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotH: number; estimate: () => number; ready: boolean }; hint?: string }) {
+export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotH: number; estimate: () => number; ready: boolean; tall: boolean }; hint?: string }) {
   const h = pop.slotH || pop.estimate();
-  return <div className="dh-pop-slot" data-dh-slot="readout" data-hint={pop.ready ? hint : undefined} data-est={pop.estimate() || undefined} ref={pop.slot} style={h ? { minHeight: h } : undefined} />;
+  return <div className="dh-pop-slot" data-dh-slot="readout" data-hint={pop.ready ? hint : undefined} data-est={pop.estimate() || undefined} data-tall={pop.tall || undefined} ref={pop.slot} style={h ? { minHeight: h } : undefined} />;
 }

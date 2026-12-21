@@ -223,6 +223,6 @@
 .dh-pop-slot { display: none; box-sizing: border-box; position: relative; flex-direction: column; margin: 6px 0 0; }
 @media (max-width: 559px), (pointer: coarse) { .dh-pop-slot { display: flex; } } /* where a card reads in a slot: the markup always holds it, so the page is the same height before and after the script starts */
 /* a plot taller than the screen: while a card is open the slot is stuck to the bottom of the screen (solid, a soft edge on top) as long as the chart is on screen, and rests in its place under the plot once the plot's end is in view; the page never moves on a tap */
-.dh-pop-slot:not(:empty) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
+.dh-pop-slot[data-tall]:not(:empty) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
 .dh-pop-slot:empty::before { content: attr(data-hint); color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; } /* only a quiet line until a card opens in it; its height is the tallest card's (popover.tsx) */
 .dh-pop-slot > .dh-pop.dh-pop-slotted, .dh-pop.dh-pop-ghost { position: static; width: auto; max-width: none; margin: 0; max-height: 50dvh; overflow: auto; animation: none; }

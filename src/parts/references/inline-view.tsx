@@ -13,12 +13,31 @@ import { applyUrlPolicy } from "../../safety";
 /** the part's own words */
 const W = { open: "Open source", copy: "Copy", copied: "Copied", failed: "Copy failed", entry: "Reference" };
 const SHEET_W = 640, HOVER_MS = 150, LEAVE_MS = 250;
+/** the page's own bars that stay on screen (a fixed or sticky header or nav at the top, a bar at the bottom): a sheet keeps clear of them like of a control */
+function chromeInsets(): { top: number; bottom: number } {
+  let top = 0, bottom = 0;
+  const seen = (e: Element, depth: number) => {
+    if (depth > 3 || e.closest(".dh-pop")) return;
+    const cs = getComputedStyle(e);
+    if (cs.position === "fixed" || cs.position === "sticky") {
+      const r = e.getBoundingClientRect();
+      if (r.width >= window.innerWidth * 0.5 && r.height > 0 && r.height < window.innerHeight * 0.3 && cs.display !== "none" && cs.visibility !== "hidden") {
+        if (r.top < window.innerHeight * 0.25 && r.bottom > 0) top = Math.max(top, r.bottom);
+        else if (r.bottom > window.innerHeight * 0.75 && r.top < window.innerHeight) bottom = Math.max(bottom, window.innerHeight - r.top);
+      }
+    }
+    for (const c of Array.from(e.children)) seen(c, depth + 1);
+  };
+  for (const c of Array.from(document.body.children)) seen(c, 1);
+  return { top, bottom };
+}
 
 function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const { urlPolicy } = useDh(), link = (h: string) => applyUrlPolicy(h, "link", urlPolicy);   // a reference's link goes through the host's urlPolicy like every other link
   const mark = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), timer = useRef(0), leave = useRef(0);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number } | "sheet" | "sheet-top" | null>(null); // null: not placed yet (the card is measured as it will be drawn, compact, not as the sheet)
+  const [pos, setPos] = useState<{ left: number; top: number } | "sheet" | "sheet-top" | null>(null);
+  const [inset, setInset] = useState({ top: 0, bottom: 0 }); // the page's own bars (a header, a nav) the sheet stays clear of // null: not placed yet (the card is measured as it will be drawn, compact, not as the sheet)
   const [copy, setCopy] = useState<string>(W.copy);
   const cardId = `${use.id}-card`;
   const skipFocus = useRef(false);
@@ -31,7 +50,10 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
       // a phone's sheet goes to the side of the screen that covers neither the tapped mark nor the entry it points to (that entry's words are what the card says)
       const h = c?.offsetHeight ?? 160, boxes = [m, document.querySelector<HTMLElement>(`[data-note-id="${noteId}"]:not([data-note-mark])`)].filter(Boolean).map((e) => e!.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < window.innerHeight);
       const over = (top: number) => boxes.reduce((a, r) => a + Math.max(0, Math.min(top + h, r.bottom) - Math.max(top, r.top)), 0);
-      setPos((p) => p === "sheet" || p === "sheet-top" ? p : over(8) < over(window.innerHeight - 8 - h) ? "sheet-top" : "sheet"); return; // chosen once, when it opens (a scroll never flips it)
+      const ci = chromeInsets(), topAt = ci.top + 8, bottomAt = window.innerHeight - 8 - ci.bottom - h;
+      setInset((p) => (p.top === ci.top && p.bottom === ci.bottom ? p : ci));
+      // the top is the second choice: the bottom, unless the mark or its entry is there (a top sheet starts under the page's header and nav)
+      setPos((p) => p === "sheet" || p === "sheet-top" ? p : over(bottomAt) > 0 && over(topAt) < over(bottomAt) ? "sheet-top" : "sheet"); return; // chosen once, when it opens (a scroll never flips it)
     }
     const r = m.getBoundingClientRect(), w = c?.offsetWidth ?? 320, h = c?.offsetHeight ?? 120;
     const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
@@ -73,7 +95,7 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
         onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && open) { const first = card.current?.querySelector<HTMLElement>("a, button"); if (first) { e.preventDefault(); first.focus(); } } }}>{shown}</button>
       {host && createPortal(
         <div ref={card} id={cardId} className={`dh-pop cite-card${pos === "sheet" || pos === "sheet-top" ? " dh-pop-sheet" : ""}`} role="dialog" aria-label={W.entry} data-dh-slot="popover"
-          style={pos === "sheet" ? { position: "fixed" } : pos === "sheet-top" ? { position: "fixed", top: 8, bottom: "auto" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
+          style={pos === "sheet" ? { position: "fixed", bottom: `max(${inset.bottom + 8}px, env(safe-area-inset-bottom))` } : pos === "sheet-top" ? { position: "fixed", top: inset.top + 8, bottom: "auto" } : pos ? { position: "fixed", left: pos.left, top: pos.top } : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={cardKeys} onPointerEnter={() => clearTimeout(leave.current)}
           onPointerLeave={(e) => { if (e.pointerType !== "touch") leave.current = window.setTimeout(close, LEAVE_MS); }}>
           <div className="dh-pop-title is-muted">{shown}</div>
