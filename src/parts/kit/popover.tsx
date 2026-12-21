@@ -14,6 +14,19 @@ const useLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEff
  *  `ht` the part's top in the window, `w, h` the part's size */
 type Box = { l: number; t: number; r: number; b: number };
 type Open = { id: string; data: PopData; k: Box; /** the empty stretches of a wide row, beside the bar and its words (a funnel stage): the card goes there first */ free?: Box[]; /** things the card keeps clear of (a part's controls: data-pop-avoid) */ avoid?: Box[]; ax: number; ay: number; ht: number; w: number; h: number } | null;
+/** a wide mark's box grown to everything drawn under its key (a funnel stage's dashed outline of what was lost reaches past the row's box): the card keeps clear of all of it */
+function withInk(host: HTMLElement, id: string, m: DOMRect): DOMRect {
+  if (m.width < 300 || m.height > 140) return m;
+  let l = m.left, t = m.top, r = m.right, b = m.bottom;
+  for (const e of host.querySelectorAll("[data-key]")) {
+    const k = e.getAttribute("data-key") ?? "";
+    if (k !== id && !k.startsWith(id + ":")) continue;
+    const q = e.getBoundingClientRect();
+    if (q.width <= 0 && q.height <= 0) continue;
+    l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+  }
+  return new DOMRect(l, t, r - l, b - t);
+}
 /** what a card keeps clear of: the part's own controls (filter chips, fold buttons: data-pop-avoid) and every other chart or part on the page */
 function avoidOf(host: HTMLElement, hb: DOMRect): Box[] | undefined {
   const out: Box[] = [];
@@ -71,7 +84,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     if (!hb) return;
     openedAt.current = Date.now();
     // the mark it opened from (a chart's button, a flame's frame) is what the card keeps clear of; a card pointed at a spot inside it (a slice's middle) still clears the whole mark
-    const el = host.current!.querySelector(`[data-pop-id="${id.replace(/["\\]/g, "\\$&")}"]`), mr = el && el !== anchor ? el.getBoundingClientRect() : null, m = mr && mr.width > 0 && mr.height > 0 ? mr : ab;
+    const el = host.current!.querySelector(`[data-pop-id="${id.replace(/["\\]/g, "\\$&")}"]`), mr = el && el !== anchor ? el.getBoundingClientRect() : null, m0 = mr && mr.width > 0 && mr.height > 0 ? mr : ab, m = withInk(host.current!, id, m0);
     const p = ptr.current, onIt = !!p && p.x >= m.left && p.x <= m.right && p.y >= m.top && p.y <= m.bottom;
     const ax = (onIt && m.width > 300 ? p!.x : ab.left + ab.width / 2) - hb.left, ay = (onIt && m.height > 120 ? p!.y : ab.top + ab.height / 2) - hb.top;
     setOpen({ id, data, k: { l: m.left - hb.left, t: m.top - hb.top, r: m.right - hb.left, b: m.bottom - hb.top }, free: freeOf(host.current!, id, m, hb), avoid: avoidOf(host.current!, hb), ax, ay, ht: hb.top, w: hb.width, h: hb.height });

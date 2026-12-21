@@ -63,7 +63,7 @@ const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; ba
 /** the dots of the open card: how many, and how many have a colour of their own (an inline background) */
 const dots = () => q<{ n: number; coloured: number }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')];return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length};})()`);
 const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
-const hits = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+const hits = (a: R, b: R, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 const pick = <T,>(a: T[]): T[] => (a.length <= 3 ? a : [a[0], a[Math.floor(a.length / 2)], a[a.length - 1]]);
 for (const [w, mobile] of [[1378, false], [390, true]] as const) {
   for (const [n, name] of NAMES.entries()) {
@@ -82,7 +82,7 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         expect(card.l >= 0 && card.t >= 0 && card.r <= vw && card.b <= vh, `${name} ${m.key}: on screen ${JSON.stringify(card)}`).toBe(true);
         if (m.pts.length) { const hit = m.pts.filter((p) => p.x >= card.l && p.x <= card.r && p.y >= card.t && p.y <= card.b).length; expect(hit, `${name} ${m.key}: ${hit} of ${m.pts.length} slice points under the card`).toBe(0); }
         // a funnel's mark is its whole row (the bar, its name, its numbers and the empty track between): the card may take the empty track, so the parts drawn are checked
-        else if (name === "funnel") for (const t of m.bars) expect(hits(card, t), `funnel ${m.key}: card meets a drawn part (bar or leader) ${JSON.stringify(t)}`).toBe(false);
+        else if (name === "funnel") for (const t of m.bars) expect(hits(card, t, 8), `funnel ${m.key}: card is closer than 8 px to a drawn part (bar, outline or leader) ${JSON.stringify(t)}`).toBe(false);
         else expect(hits(card, m.box), `${name} ${m.key}: card ${JSON.stringify(card)} meets the mark ${JSON.stringify(m.box)}`).toBe(false);
         // Kirin's picture (a funnel's stage 2): at a laptop's width the empty stretch beside the bar takes the card, so no stage's name is under it
         if (name === "funnel" && !mobile) for (const t of m.names) expect(hits(card, t), `funnel ${m.key}: card meets a stage name ${JSON.stringify(t)}`).toBe(false);
