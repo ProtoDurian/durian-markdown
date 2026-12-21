@@ -127,6 +127,13 @@ function simple(a: Rect, b: Rect, sa: Side, sb: Side, gaps: { xs: number[]; ys: 
       const mids = va ? gaps.ys.filter((g) => g > Math.min(pa.y, pb.y) + LEAD && g < Math.max(pa.y, pb.y) - LEAD) : gaps.xs.filter((g) => g > Math.min(pa.x, pb.x) + LEAD && g < Math.max(pa.x, pb.x) - LEAD);
       const mid = va ? (pa.y + pb.y) / 2 : (pa.x + pb.x) / 2;
       for (const m of [mid, ...mids.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))].slice(0, 7)) out.push(va ? [pa, { x: pa.x, y: m }, { x: pb.x, y: m }, pb] : [pa, { x: m, y: pa.y }, { x: m, y: pb.y }, pb]);
+      // pass 21g (wires2): the same step with its start slid along the side, 8 or 16 px either way, so its first leg keeps
+      // off a line that already leaves that side (orders -> order events ran 4 px beside orders -> orders database)
+      const fa = fanOffset(a, sa, { x: cx(b), y: cy(b) });
+      for (const d of [8, -8, 16, -16]) {
+        const p2 = port(a, sa, fa + d), jog = Math.abs(va ? pb.x - p2.x : pb.y - p2.y); if (Math.abs((va ? p2.x - pa.x : p2.y - pa.y)) < 4 || (jog > 0.5 && jog < JOG_MIN)) continue; // (never a jog under JOG_MIN: an S)
+        out.push(va ? [p2, { x: p2.x, y: mid }, { x: pb.x, y: mid }, pb] : [p2, { x: mid, y: p2.y }, { x: mid, y: pb.y }, pb]);
+      }
     } else {
       // U: both out the same way, around
       const ea = lead(pa, sa, 18), eb = lead(pb, sb, 18);
@@ -272,7 +279,7 @@ export function curvePoints(d: string): Pt[] {
 }
 
 /** A line from a to b around the other rects. Contract: render lane (ENGINE.md section 3). */
-export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferHead = false): string {
+export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferHead = false, words: Word[] = []): string {
   let others = framed.get(obstacles); if (!others) { others = []; framed.set(obstacles, others); }
   // the things in the way: not its ends, not what holds them (or is held by them), not a token's copy of an end
   const obst = obstacles.filter((o) => o !== a && o !== b && o.w > 2 && o.h > 2 && !inside(o, a) && !inside(o, b) && !inside(a, o) && !inside(b, o));
@@ -288,13 +295,24 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferH
     return roundedPath(deferHead ? pts : extendHead(pts, [...obst, a], others));
   }
   const gaps = gapsBetween(a, b, obst);
+  // pass 21g (wires2): the words on the stage that are not its ends' own (a container's heading, a note): a line keeps
+  // off them (host A -> the router's queue came down through the word "router", its head against the last letter)
+  // (a thing's words only: a band's name lies across every gap between its rows, as page decor)
+  const wds = words.filter((w) => w.id && w.id !== rel.from && w.id !== rel.to && !inside(a, w) && !inside(b, w));
   // pass 21 (mesh): a way that runs through one of its own ends is blocked (kube-proxy's conntrack -> veth, once its row had
   // room under it, went down, along and up through veth to the port on its top: its ends were never in the way)
-  const score = (pts: Pt[], o: Rect[], ln: Pt[][]) => { const sc = scoreOf(pts, o, ln); return pts.slice(1).some((q, i) => segHits(pts[i], q, a, -1) || segHits(pts[i], q, b, -1)) ? { score: sc.score + 1000, hard: sc.hard + 1 } : sc; };
+  const score = (pts: Pt[], o: Rect[], ln: Pt[][], extra = 0) => {
+    const sc = scoreOf(pts, o, ln), own = pts.slice(1).some((q, i) => segHits(pts[i], q, a, -1) || segHits(pts[i], q, b, -1)) ? 1 : 0;
+    const head = headBox(pts), said = wds.filter((w) => pts.slice(1).some((q, i) => segHits(pts[i], q, w, 2)) || overlap(head, { x: w.x - 3, y: w.y - 3, w: w.w + 6, h: w.h + 6 })).length;
+    return { score: sc.score + (own + said) * 1000 + extra, hard: sc.hard + own + said };
+  };
   let best: { pts: Pt[]; score: number; hard: number } | null = null;
   // two things one above the other (or side by side) that share a span: a straight line in that span, clear of the lines
   // already there (a pair of lines both ways between two things runs as two parallel lines, never a crossing jog)
-  for (const pts of [...parallels(a, b, others), ...beside(a, b, others), ...slides(a, b)]) { const sc = score(pts, obst, others); if (!best || sc.score < best.score) best = { pts, ...sc }; }
+  for (const pts of [...parallels(a, b, others), ...beside(a, b, others)]) { const sc = score(pts, obst, others); if (!best || sc.score < best.score) best = { pts, ...sc }; }
+  // pass 21g (wires2): a slid one-corner line costs a little for each px off its side's middle (it left from the corner of
+  // port 2 to host B, the shortest, when the middle was as free)
+  for (const s of slides(a, b)) { const sc = score(s.pts, obst, others, s.off * 0.2); if (!best || sc.score < best.score) best = { pts: s.pts, ...sc }; }
   for (const [sa, sb] of sidePairs(a, b)) {
     for (const pts of simple(a, b, sa, sb, gaps)) {
       const s = score(pts, obst, others);
@@ -315,6 +333,12 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferH
   return roundedPath(pts);
 }
 
+/** the box the arrowhead at the end of pts covers (render/svg.tsx headAt: 10 long, 6 either side of the line) */
+function headBox(pts: Pt[]): Rect {
+  const q = pts[pts.length - 1], p = pts[pts.length - 2] ?? q, L = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / L, uy = (q.y - p.y) / L;
+  const xs = [q.x, q.x - ux * 10 - uy * 6, q.x - ux * 10 + uy * 6], ys = [q.y, q.y - uy * 10 + ux * 6, q.y - uy * 10 - ux * 6];
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
 function headRun(p: Pt[]): number {
   const n = p.length, q = p[n - 1], c = p[n - 2];
   if (n < 3) return Math.hypot(q.x - c.x, q.y - c.y);
@@ -356,13 +380,19 @@ function extendHead(pts: Pt[], shapes: Rect[], others: Pt[][], find = false, sta
 
 /** Extend only after every route has chosen its ports: an earlier line's longer tail must not make a later line
  * choose a different port. All the frame's paths and words are now available to the same obstacle checks. */
-export function finishHeads(prims: Prim[], routes: { key: string; a: Rect; b: Rect }[], phone: boolean): void {
-  const paths = prims.filter((p): p is Extract<Prim, { k: "path" }> => p.k === "path" && (!p.fill || p.fill === "none") && !p.cls?.includes("eng-shared"));
-  const words = prims.flatMap(p => {
+/** a word on the stage: its box, and the thing it belongs to */
+export type Word = Rect & { id?: string };
+/** the boxes of a frame's words (text prims), as drawn */
+export function wordsOf(prims: Prim[], phone: boolean): Word[] {
+  return prims.flatMap(p => {
     if (p.k !== "text") return [];
     const w = Math.max(0, ...p.lines.map(s => measureAt(s, p.font, phone))), pitch = LINE_H[p.font] ?? 16;
-    return [{ x: p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y: p.y - pitch + 4, w, h: p.lines.length * pitch }];
+    return [{ x: p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y: p.y - pitch + 4, w, h: p.lines.length * pitch, ...(p.id ? { id: p.id } : {}) }];
   });
+}
+export function finishHeads(prims: Prim[], routes: { key: string; a: Rect; b: Rect }[], phone: boolean): void {
+  const paths = prims.filter((p): p is Extract<Prim, { k: "path" }> => p.k === "path" && (!p.fill || p.fill === "none") && !p.cls?.includes("eng-shared"));
+  const words = wordsOf(prims, phone);
   const shapes = prims.flatMap(p => p.k === "box" && !p.container ? [p.rect] : []);
   for (const r of routes) {
     const p = paths.find(p => p.key === r.key); if (!p?.arrow) continue;
@@ -388,7 +418,7 @@ function parallels(a: Rect, b: Rect, others: Pt[][]): Pt[][] {
   const mid = (lo + hi) / 2, at: number[] = [];
   for (let v = lo; v <= hi + 0.01; v += 4) if (taken.every((t) => Math.abs(t - v) >= 8)) at.push(v);
   at.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid));
-  for (const v of at.slice(0, 3)) {
+  for (const v of at.slice(0, 12)) {
     if (vertical) { const down = b.y >= a.y + a.h; out.push([{ x: v, y: down ? a.y + a.h + PORT_GAP : a.y - PORT_GAP }, { x: v, y: down ? b.y - PORT_GAP : b.y + b.h + PORT_GAP }]); }
     else { const right = b.x >= a.x + a.w; out.push([{ x: right ? a.x + a.w + PORT_GAP : a.x - PORT_GAP, y: v }, { x: right ? b.x - PORT_GAP : b.x + b.w + PORT_GAP, y: v }]); }
   }
@@ -396,21 +426,21 @@ function parallels(a: Rect, b: Rect, others: Pt[][]): Pt[][] {
 }
 /** one-corner lines that leave a's side facing b from any point along it (every 8 px) and enter b from the side: when the
  * fanned port's way is blocked (a heading in the way) a point further along the side is often free */
-function slides(a: Rect, b: Rect): Pt[][] {
-  const out: Pt[][] = [], g = PORT_GAP;
+function slides(a: Rect, b: Rect): { pts: Pt[]; off: number }[] {
+  const out: { pts: Pt[]; off: number }[] = [], g = PORT_GAP;
   const below = b.y >= a.y + a.h, above = b.y + b.h <= a.y, right = b.x >= a.x + a.w, left = b.x + b.w <= a.x;
   if (below || above) {
     const y0 = below ? a.y + a.h + g : a.y - g, y = cy(b);
-    for (let x = a.x + 8; x <= a.x + a.w - 8; x += 8) {
-      if (x < b.x - 6) out.push([{ x, y: y0 }, { x, y }, { x: b.x - g, y }]);
-      else if (x > b.x + b.w + 6) out.push([{ x, y: y0 }, { x, y }, { x: b.x + b.w + g, y }]);
+    for (const x of [cx(a), ...Array.from({ length: Math.max(0, Math.floor((a.w - 16) / 8) + 1) }, (_, i) => a.x + 8 + i * 8)]) {
+      if (x < b.x - 6) out.push({ pts: [{ x, y: y0 }, { x, y }, { x: b.x - g, y }], off: Math.abs(x - cx(a)) });
+      else if (x > b.x + b.w + 6) out.push({ pts: [{ x, y: y0 }, { x, y }, { x: b.x + b.w + g, y }], off: Math.abs(x - cx(a)) });
     }
   }
   if (right || left) {
     const x0 = right ? a.x + a.w + g : a.x - g, x = cx(b);
-    for (let y = a.y + 8; y <= a.y + a.h - 8; y += 8) {
-      if (y < b.y - 6) out.push([{ x: x0, y }, { x, y }, { x, y: b.y - g }]);
-      else if (y > b.y + b.h + 6) out.push([{ x: x0, y }, { x, y }, { x, y: b.y + b.h + g }]);
+    for (const y of [cy(a), ...Array.from({ length: Math.max(0, Math.floor((a.h - 16) / 8) + 1) }, (_, i) => a.y + 8 + i * 8)]) {
+      if (y < b.y - 6) out.push({ pts: [{ x: x0, y }, { x, y }, { x, y: b.y - g }], off: Math.abs(y - cy(a)) });
+      else if (y > b.y + b.h + 6) out.push({ pts: [{ x: x0, y }, { x, y }, { x, y: b.y + b.h + g }], off: Math.abs(y - cy(a)) });
     }
   }
   return out;

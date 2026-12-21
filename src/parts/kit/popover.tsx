@@ -22,7 +22,7 @@ function freeOf(host: HTMLElement, id: string, m: DOMRect, hb: DOMRect): Box[] |
     const k = e.getAttribute("data-key") ?? "";
     if (k !== id && !k.startsWith(id + ":")) continue;
     const r = e.getBoundingClientRect();
-    if (r.width > 0 && r.height >= 4 && r.bottom > m.top && r.top < m.bottom) ink.push([r.left, r.right]);
+    if (r.width > 0 && r.bottom >= m.top && r.top <= m.bottom) ink.push([r.left, r.right]); // (a thin leader line from the bar to its numbers counts: a card over it cuts the bar off from its number)
   }
   if (!ink.length) return undefined;
   ink.sort((a, b) => a[0] - b[0]);

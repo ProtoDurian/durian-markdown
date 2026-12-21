@@ -12,7 +12,7 @@ import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
 import { TITLE_RANK, withTitleFloor } from "./render/prims/fit"; // render2
-import { route, routeTaken, finishHeads } from "./render/route";
+import { route, routeTaken, finishHeads, wordsOf } from "./render/route";
 import { focusRect } from "./render/camera";
 import { CHART } from "./charts";
 import type { ThingState, Thing } from "./types";
@@ -179,9 +179,10 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     // eng-lanes2: a layout may route two relations along one line (the lanes stage draws one line for a pair and its
     // reverse); the second is drawn as `eng-shared` (engine.css: no stroke), so the line is drawn once, while its prim
     // stays for its arrowhead and for the dot of what it carries
+    const words = wordsOf(prims, phone);
     const ownEnds = new Set<string>();
     for (const { rel, a, b, owner, own, closed } of shown) {
-      const d = own ?? route(rel, a, b, obstacles, true);
+      const d = own ?? route(rel, a, b, obstacles, true, words);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
       const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");

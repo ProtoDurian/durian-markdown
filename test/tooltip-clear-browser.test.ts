@@ -50,14 +50,15 @@ async function load(w: number, mobile: boolean) {
 }
 /** the marks of chart n (not keys or notes): key, box and the boxes of the words that belong to it (a funnel stage's name and numbers), the chart scrolled to the middle */
 const diag = () => q<string>(`JSON.stringify({svgs:[...document.querySelectorAll('svg.chart-svg')].map(s=>s.getAttribute('aria-label')),charts:[...document.querySelectorAll('[data-dh-slot]')].map(e=>e.getAttribute('data-dh-slot')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,30),text:document.querySelector('main').innerText.slice(0,300),h:document.body.scrollHeight})`);
-const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
+const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; bars: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
  const host=svg.parentElement,rect=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},sr=svg.getBoundingClientRect(),pt=svg.createSVGPoint(),out=[];
  for(const m of host.querySelectorAll('.chart-mark[data-hit]')){if(/chart-mark-(key|ann)/.test(m.className))continue;const key=m.getAttribute('data-hit');
   const words=[...svg.querySelectorAll('text')].filter((t)=>(t.getAttribute('data-key')||'').startsWith(key+':')).map(rect);
+  const bars=[...svg.querySelectorAll('[data-key]')].filter((e)=>{const k=e.getAttribute('data-key')||'';return (k===key||k.startsWith(key+':'))&&e.tagName!=='text';}).map(rect); // the bar, its leader line to the numbers and any other shape drawn for the stage
   const names=[...svg.querySelectorAll('text')].filter((t)=>/:name$/.test(t.getAttribute('data-key')||'')).map(rect);
   const p=svg.querySelector('path[data-key="'+key+'"]'),pts=[];
   if(p&&key.startsWith('slice:')){const b=p.getBBox();for(let i=0;i<12;i++)for(let j=0;j<12;j++){const x=b.x+b.width*(i+.5)/12,y=b.y+b.height*(j+.5)/12;pt.x=x;pt.y=y;if(p.isPointInFill(pt))pts.push({x:sr.left+x,y:sr.top+y});}}
-  out.push({key,box:rect(m),words,names,pts});}
+  out.push({key,box:rect(m),words,names,bars,pts});}
  return out;})()`);
 const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
 const hits = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
@@ -78,6 +79,8 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         const card = c!, vw = w, vh = 900;
         expect(card.l >= 0 && card.t >= 0 && card.r <= vw && card.b <= vh, `${name} ${m.key}: on screen ${JSON.stringify(card)}`).toBe(true);
         if (m.pts.length) { const hit = m.pts.filter((p) => p.x >= card.l && p.x <= card.r && p.y >= card.t && p.y <= card.b).length; expect(hit, `${name} ${m.key}: ${hit} of ${m.pts.length} slice points under the card`).toBe(0); }
+        // a funnel's mark is its whole row (the bar, its name, its numbers and the empty track between): the card may take the empty track, so the parts drawn are checked
+        else if (name === "funnel") for (const t of m.bars) expect(hits(card, t), `funnel ${m.key}: card meets a drawn part (bar or leader) ${JSON.stringify(t)}`).toBe(false);
         else expect(hits(card, m.box), `${name} ${m.key}: card ${JSON.stringify(card)} meets the mark ${JSON.stringify(m.box)}`).toBe(false);
         // Kirin's picture (a funnel's stage 2): at a laptop's width the empty stretch beside the bar takes the card, so no stage's name is under it
         if (name === "funnel" && !mobile) for (const t of m.names) expect(hits(card, t), `funnel ${m.key}: card meets a stage name ${JSON.stringify(t)}`).toBe(false);

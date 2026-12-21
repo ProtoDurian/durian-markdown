@@ -144,7 +144,10 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
       if (!edge.rt || edge.implicit) continue;
       const a = byKey.get(edge.from), b = byKey.get(edge.to); if (!a || !b) continue;
       const others = frame.edges.flatMap(e => { const g = gs.get(e.key); return e !== edge && g ? [placedLine(routeLine(g), [e.from, e.to])] : []; });
-      gs.set(edge.key, headRoute({ id: edge.key, a, b, back: edge.style === "<->", words, shapes: boxes.filter(o => !o.container && o.key !== a.key && o.key !== b.key) }, edge.rt, others));
+      // pass 21g (wires2): the containers that hold neither end, so a lengthened head stays out of them (router -> shard 3)
+      const holds = (o: { x: number; y: number; w: number; h: number }, x: { x: number; y: number; w: number; h: number }) => o.x <= x.x + 0.5 && o.y <= x.y + 0.5 && o.x + o.w >= x.x + x.w - 0.5 && o.y + o.h >= x.y + x.h - 0.5;
+      const away = boxes.filter(o => o.container && o.kind !== "layer" && o.key !== a.key && o.key !== b.key && !holds(o, a) && !holds(o, b));
+      gs.set(edge.key, headRoute({ id: edge.key, a, b, back: edge.style === "<->", words, shapes: boxes.filter(o => !o.container && o.key !== a.key && o.key !== b.key), away }, edge.rt, others));
     }
     headGeoms.set(step, gs); return gs;
   };
@@ -161,10 +164,18 @@ export function legacyGraph(input: LayoutInput, ctx: LayoutCtx): Placed | null {
         ? { ...p, x: rect.x + box.lbl!.x - box.x, y: rect.y + box.lbl!.y - box.y + LINE_H.lane - 5 }
         : p);
     },
-    routes(step, rel, from) {
+    routes(step, rel, from, to) {
       const frame = frames[step]; if (!frame) return null;
       const a = frame.boxes.find((b) => b.id === rel.from), b = frame.boxes.find((b) => b.id === rel.to);
       if (!a || !b) return null;
+      // pass 21g (wires2): a line owned by a group's layout can end at a thing this layout does not place (orders, in the
+      // services group, -> order events, a queue the root draws taller). Its drawn rect is the truth: when it is not where
+      // and how big the old graph put it, the engine routes the line against the drawn rects (it ran 3 px beside orders
+      // database with three turns, into a side of the queue's old outline)
+      if (to && !placed[step]?.some((p) => p.id === b.id)) {
+        const gb0 = grown(step, b), ga0 = grown(step, a), ox = from.x - ga0.x, oy = from.y - ga0.y;
+        if (Math.abs(to.x - (gb0.x + ox)) > 0.5 || Math.abs(to.y - (gb0.y + oy)) > 0.5 || Math.abs(to.w - gb0.w) > 0.5 || Math.abs(to.h - gb0.h) > 0.5) return null;
+      }
       // Data layouts draw full frames and reserve room for every arriving item. Their grown outlines no longer
       // match the old graph's open queue walls or its ports. Route those relations against the actual plan rects:
       // keeping the old ports made stacked send/receive buffers hook around their sides and bent the app arrow.

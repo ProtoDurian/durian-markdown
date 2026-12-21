@@ -1,6 +1,11 @@
 // A 10 px arrowhead has another 10 px of straight line behind it, measured on the drawn curve.
 // The baseline stores collision pairs from 455a57f and ports and attainable short ends re-pinned in pass 21g (square connectors:
 // grown outlines route afresh, near-straight ports snap; 0 new hits or crossings; the eight colours s1->q1 phone end 17 -> 16 px), deduplicated across steps/widths. It stores no picture.
+// Pass 21g second routing pass (wires2), ports re-pinned on purpose, 0 new hits, crossings or short ends: the router scene's
+// ha->q (its head clear of the word "router") and p2->hb (from the middle of port 2's facing side); sharding's router->s3
+// (down and into shard 3's side, out of shard 2) and router->s1 (from the middle of the router's side); and, by the same
+// "leave the middle of the side" rule, colour families' c1->v1 and c2->v2 (four turns -> one) and the hash table's
+// apple->grape (straight from apple's side, 3 px off it).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { compile } from "../../../src/engine/pipeline";

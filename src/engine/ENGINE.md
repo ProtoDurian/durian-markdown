@@ -114,6 +114,21 @@ share; without such a span it keeps a proper orthogonal jog. State, class and ER
 A send's travelling dot disappears when it reaches an arrowhead, in static and reduced-motion output as well.
 Headless sends may retain a dot when it is clear of words. Camera framing and event timing are unchanged.
 
+Second pass (pass 21g, wires2):
+- A line routed by a group's layout whose far end that layout does not place (orders, in the services group, -> the
+  order events queue the root draws taller) is routed by the engine when the far end is not drawn where the old graph
+  put it (`layouts/graph/legacy.ts` `routes`, its `to` rect).
+- The engine router (`render/route.ts`) keeps a line and its arrowhead off the frame's words that are not its ends'
+  own (`wordsOf`; a container's heading: host A -> the router's queue ran into the word "router"). A one-corner line
+  slid along its side pays 0.2 per px off the side's middle, so it leaves the middle when that is as free. A step
+  between facing sides also tries its start 8 and 16 px either way along the side, so its first leg keeps off a line
+  that already leaves there. Every free straight spot of a shared span is tried, not the first three.
+- The core router (`core/route.ts`): a line that went round (both ends on one side), or found no clean simple way, first
+  tries a step between the facing sides whose first leg runs in a free gap between the things in its way
+  (`gapCandidates`: class Order -> Clock on a phone). Lengthening a short head never moves a line into, or within 6 px
+  of, a container that holds neither end; when no lengthened head is clean and the head has no room, the first clean
+  simple way whose last leg holds the head is taken (router -> shard 3: down and into shard 3's side).
+
 ## 3. Lane contracts (one owner per folder; nobody edits another lane's files)
 
 | Folder / file | Lane | Must export |

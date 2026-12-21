@@ -15,7 +15,7 @@ import type { Val } from "../../core/expr";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps, type StaticProp } from "../../parts/kit/static";
 import { toggleOf, applyScale, caseValues } from "../../core/pagecharts";
-import { dataMeasure } from "./data-type";
+import { dataMeasure, probeScale, setFaceScale } from "./data-type";
 import { atSizes } from "../render/font";
 import { evalChart11 } from "../../core/chart11";
 import { flattenLayers } from "../../core/chart-layers";
@@ -101,23 +101,35 @@ export function ChartCanvas(p: CanvasProps) {
     return () => ro.disconnect();
   }, []);
   const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
+  // the face really drawn is probed once the page is up and again when its fonts are in: with the data face loaded the scale is exactly 1 (the table is its widths), so
+  // nothing moves; a host that has not loaded it draws a wider system face and the words are planned for it. Hydration-safe: the state starts at 1 (the server's measure), the
+  // probe only runs in an effect after hydration, and a probe that reads 1 again is no state change (no re-render, no layout shift). The module's scale is this chart's own at
+  // every render (charts on one page share a family, but each chart plans its words from its own state).
+  const [faces, setFaces] = useState(1);
+  setFaceScale(faces);
+  useEffect(() => {
+    let dead = false;
+    const probe = () => { if (!dead) setFaces(probeScale(box.current?.querySelector(".chart-svg") ?? box.current)); };
+    probe(); (document.fonts?.ready ?? Promise.resolve()).then(probe);
+    return () => { dead = true; };
+  }, []);
   const meas = dataMeasure;
   const h = p.height ?? (kinds ? kindHeight(p.spec, w) : heightOf(p.spec, p.legacy, phone));
   const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
   // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
-  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy]);
+  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy, faces]);
   const keepH = extra === undefined ? undefined : h + extra;
   const built = useMemo(() => {
     try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
     catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
-  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH]);
+  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH, faces]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
   const H = chartH(h, built);
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
-  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
+  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);

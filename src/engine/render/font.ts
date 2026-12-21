@@ -2,7 +2,7 @@
 // The renderer never leaves that flag changed: every measure here says which sizes it wants and puts the flag back.
 import { FONT, fontSize, measure, poppinsW, setPhoneFont, type Font } from "../../core/stage-core";
 import { dataW } from "../../core/data-face";
-import { DATA_SLACK } from "../charts/data-type";
+import { DATA_SLACK, getFaceScale } from "../charts/data-type";
 
 /** whether the flag is set now (the phone's title size differs from the stage's) */
 export const phoneNow = (): boolean => fontSize("title") !== FONT.title.size;
@@ -26,7 +26,7 @@ export function funnelTextMetrics(cls = ""): { size: number; pitch: number; weig
 /** The width of a funnel word in the data face at its size and weight (tabular figures: every digit is as wide as the widest, the table is built that way). */
 export function funnelMeasure(s: string, cls: string): number {
   const f = funnelTextMetrics(cls)!;
-  return dataW(s, f.size, f.weight) * DATA_SLACK;
+  return dataW(s, f.size, f.weight) * DATA_SLACK * getFaceScale(); // (a host that has not loaded the data face: the page's probe widens it)
 }
 /** The same font-aware box for animation clearance and annotation placement. */
 export function funnelWordBox(p: { cls?: string; lines: string[]; x: number; y: number; anchor: "start" | "middle" | "end" }): { x: number; y: number; w: number; h: number } | null {
