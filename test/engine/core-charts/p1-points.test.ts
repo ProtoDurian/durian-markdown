@@ -60,7 +60,9 @@ describe("old syntax through the core draws exactly as 0.10.0", () => {
       // better on purpose: a hidden line on a candlestick chart leaves the category popover too (0.10.0 still listed it; bar charts do not)
       if (hide && how === "candles") for (const m of old.marks) if (m.text) m.text = m.text.split("\n").filter((l) => !l.startsWith(`${sp.series[1].name}: `)).join("\n");
       const drop = (b: { prims: { key: string }[]; marks: { key: string }[] }) => ({ prims: b.prims.filter((x) => !x.key.startsWith("key:all")), marks: b.marks.filter((x) => !x.key.startsWith("key:all")) });
-      if (!hide) { expect(JSON.stringify(r2(core))).toBe(JSON.stringify(normal(old))); return; }
+      // 0.12.0, on purpose (pass 21g, Kirin's look review): a chart with a drawn line or area gives each category card a guide x (the thin hover line); 0.10.0 had none
+      const unguided = { ...core, marks: core.marks.map(({ guide: _g, ...mk }: { guide?: number }) => mk) };
+      if (!hide) { expect(JSON.stringify(r2(unguided))).toBe(JSON.stringify(normal(old))); return; }
       // 0.11.0, hidden: the legend adds "Show all" (P6), and the scales stay still (design 3: the hidden series still counts for them;
       // 0.10.0 refitted the axis). The same things are drawn as 0.10.0 drew; the value ticks are those of the chart with nothing hidden.
       expect(core!.marks.some((m) => m.key === "key:all")).toBe(true);
