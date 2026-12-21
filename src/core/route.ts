@@ -619,12 +619,17 @@ function straightHeadEnd(req: Req, choice: Choice | null, others: Placed[], off 
   }
   if (found && foundRun >= 12) return found;
   // pass 21g (wires2): no lengthened head is clean and the head has no room (its last leg shorter than the head): the first
-  // clean simple way whose last leg holds the head (20 or more), if there is one (router -> shard 3: down from the router,
-  // one corner, into shard 3's side)
+  // clean straight or one-corner way whose last leg holds the head (20 or more), if there is one among the first 40 such
+  // (router -> shard 3: down from the router, one corner, into shard 3's side). Capped: a story twice as long stays about
+  // twice the work (test/anim-budget.test.ts)
   if (oldRun < 12 && !req.back && !rt.way) {
     const ends: [number, number] = [req.a.key, req.b.key];
+    let tried = 0;
     for (const c of candidates(req.a, req.b, rt, req.ga, req.gb, req.shapes, req.conts ?? []).slice(0, 220)) {
-      work(12);
+      work(2);
+      const sh = routeShape(req.a, req.b, c.rt); if (sh !== "straight" && sh !== "l") continue;
+      if (++tried > 40) break;
+      work(10);
       const g = routeGeom(req.a, req.b, c.rt, off), last = (g.segs ?? [g]).at(-1)!;
       if (Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y) < 20 - 0.05) continue;
       const pts = routeLine(g), s = scoreRoute(pts, req, others, ends);
