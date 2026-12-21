@@ -148,7 +148,8 @@ describe("the editor on a phone", () => {
 describe("Play starts at once", () => {
   test("the animation's Play steps at once (to the next step, or back to the first from the last); on the first step it plays that step first (owner feedback 17)", () => {
     const s = read("src/ui/anim.tsx");
-    expect(s).toContain("onPlay={() => { if (!playing && i > 0) go(i === n - 1 ? 0 : i + 1); setPlaying(!playing); }}");
+    // 21g 11b: Play also stops or starts the step's narration; the stepping is unchanged
+    expect(s).toContain("onPlay={() => { if (playing) voice?.stop(); else if (i > 0) go(i === n - 1 ? 0 : i + 1); else voice?.speak(); setPlaying(!playing); }}");
     expect(s).not.toContain("if (!playing && i === n - 1) go(0)");
   });
   test("the terminal's Play types the first key now and moves on at once from a finished step", () => {

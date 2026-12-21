@@ -109,6 +109,8 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
           expect(sl.slot!.t >= m.chart.t && sl.slot!.b <= m.chart.b + 1, `${name} ${m.key}: the slot is inside the chart's box`).toBe(true);
           expect(Math.abs(sl.h - m.slotH), `${name} ${m.key}: the slot's height kept (${m.slotH} before, ${sl.h} open)`).toBeLessThan(1.5);
           for (const a of m.avoid) expect(hits(card, a), `${name} ${m.key}: the card is over a legend, label or control ${JSON.stringify(a)}`).toBe(false);
+          // pass 21g: 10 px of air between a legend or control above the slot and the card (it read as touching at 6)
+          for (const a2 of m.avoid) if (a2.b <= card.t + 1 && a2.r > card.l && a2.l < card.r) expect(card.t - a2.b, `${name} ${m.key}: the card is ${card.t - a2.b} px under a legend or control`).toBeGreaterThanOrEqual(9);
         }
         // round 4 rule B: a floating card keeps off the legend, the axis tick labels and every control
         for (const a of m.avoid) expect(hits(card, a), `${name} ${m.key}: the card is over a legend, tick label or control ${JSON.stringify(a)}`).toBe(false);
@@ -140,6 +142,7 @@ describe("a card in the readout slot of a tall plot", () => {
       const info = await q<string>(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}),h=e.closest('.ck, .trace, .dh-pop-host'),sl=h.querySelector('.dh-pop-slot'),r=(x)=>{const b=x.getBoundingClientRect();return [Math.round(b.top),Math.round(b.bottom)];};return JSON.stringify({tall:sl.getAttribute('data-tall'),est:sl.getAttribute('data-est'),host:r(h),slot:r(sl),pos:getComputedStyle(sl).position});})()`);
       expect(c!.t >= 0 && c!.b <= target!.h, `the card is wholly on the screen ${JSON.stringify(c)} of ${target!.h} ${info}`).toBe(true);
       expect(await q<number>("window.scrollY"), "the page has not moved").toBe(target!.sy);
+      if (what === "calendar") expect(await q<string>(`(()=>{const e=document.querySelector('.ck-calendar [aria-expanded="true"]');if(!e)return 'none';const cs=getComputedStyle(e);return cs.outlineStyle+' '+cs.outlineWidth;})()`), "the tapped day keeps a ring while its card is open").toBe("solid 2px");
       expect(hits(c!, target!.r), "the card is not over the tapped mark").toBe(false);
     }, 90000);
   }

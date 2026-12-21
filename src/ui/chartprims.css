@@ -198,6 +198,7 @@ circle.xy-marker{stroke-width:1px}
 .chart-mark-guide[aria-expanded="true"] { background: transparent; }
 .chart-mark-guide[aria-expanded="true"]::after, .chart-mark-guide:focus-visible::after { opacity: .7; }
 @media print { .chart-mark-guide::after { display: none; } }
+.chart-mark-day[aria-expanded="true"] { background: transparent; outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 3px; } /* the tapped day keeps a ring while its card is open (pass 21g) */
 /* ---- kinds/axis-kinds.css ---- */
 /* Histogram, boxplot, violin, funnel, waterfall as engine primitives. Page tokens only (var(--...)), light and dark follow them.
    The renderer paints roles and tones; these classes add what a role cannot say: the soft fills of a box, a violin and a funnel

@@ -18,12 +18,4 @@
 .spark-card .dh-pop-title { display: block; }
 .spark-card .dh-pop-rows { display: grid; }
 .spark-card .dh-pop-row { display: grid; }
-/* on a phone the card is the smallest it can be (three rows, no list of values): it covers as little of the text round the line as it can */
-@media (max-width: 560px) {
-  /* one short line (last, low, high) just under the line: it covers one line of the text under it and never the sparkline */
-  .spark-card { flex-direction: row; align-items: center; max-width: none; padding: 5px 9px; }
-  .spark-card .dh-pop-title, .spark-card .dh-pop-hint { display: none; }
-  .spark-card .dh-pop-rows { display: flex; gap: 12px; margin: 0; }
-  .spark-card .dh-pop-row { display: flex; align-items: center; gap: 5px; }
-  .spark-card .dh-pop-val { margin-left: 1px; }
-}
+/* the same card on a phone as on a laptop: the muted title, then a row each for last, low and high (it opens under the line, to the side that fits) */

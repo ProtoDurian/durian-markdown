@@ -34,3 +34,4 @@
 .chart-mark-guide[aria-expanded="true"] { background: transparent; }
 .chart-mark-guide[aria-expanded="true"]::after, .chart-mark-guide:focus-visible::after { opacity: .7; }
 @media print { .chart-mark-guide::after { display: none; } }
+.chart-mark-day[aria-expanded="true"] { background: transparent; outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 3px; } /* the tapped day keeps a ring while its card is open (pass 21g) */
