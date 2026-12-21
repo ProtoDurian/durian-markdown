@@ -5,6 +5,7 @@
 // (a step glides to the next), a tree opened by a click with its path above. Static draws one step whole.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Stepper, stepKeys, useSteps, usePopover } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import { reducedMotion } from "../../ui/parts";
 import type { PartViewProps } from "../types";
 import { fmtValue } from "./fmt";
@@ -104,6 +105,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       <div className="ck-box">
         <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} />
       </div>
+      <PopSlot pop={pop} />
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
       <Stepper n={n} titles={titles} st={st} ui={ui} />
       {v.kind === "funnel" && (!st.sx.on || (stp === undefined && !st.sx.print)) && (

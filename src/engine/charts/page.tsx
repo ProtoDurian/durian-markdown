@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartSpec, Rect } from "../types";
 import { chartMeta, type ChartControl } from "../../core/chart";
 import { fmtValue, EMPTY_EXT } from "../../core/chart11";
-import { usePopover } from "../../parts/kit/popover";
+import { PopSlot, usePopover } from "../../parts/kit/popover";
 import { Controls } from "../../ui/parts";
 import { useBreakout, Calculator, ScaleToggle, PW, ResetIco, rangePct } from "../../ui/pagecharts";
 import type { Val } from "../../core/expr";
@@ -247,6 +247,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {ok && (!calc || calc.hasChart) && (
         <div data-dh-scale={tg ? (logNow ? "log" : "linear") : undefined}>
           <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} />
+          <PopSlot pop={pop} />
         </div>
       )}
       {tg && !sx.on && !data.error && <ScaleToggle log={logNow} onChange={setLogOn} w={pw} />}

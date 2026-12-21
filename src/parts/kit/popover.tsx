@@ -2,6 +2,7 @@
 // text, at most two actions. It opens on hover (after a short wait), on focus, and on tap or Enter; Esc or a tap outside
 // closes it. In a narrow part it is a sheet at the bottom of the part. Tokens --pop-*; slot data-dh-slot="popover".
 import React, { useCallback, useEffect, useLayoutEffect as useLayoutEffectDom, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { inOtherDocument } from "../../react/document-popover";
 
 /** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
@@ -28,11 +29,21 @@ function withInk(host: HTMLElement, id: string, m: DOMRect): DOMRect {
   return new DOMRect(l, t, r - l, b - t);
 }
 /** what a card keeps clear of: the part's own controls (filter chips, fold buttons: data-pop-avoid) and every other chart or part on the page */
-function avoidOf(host: HTMLElement, hb: DOMRect): Box[] | undefined {
+/** the things a floating card keeps off, besides the mark it came from: a part's marked controls, its legend, its axis tick labels, a sankey's node plates, the map pins, and every control
+ *  (a button, field or summary that is not itself a mark: the marks are what the card is about) */
+const AVOID = '[data-pop-avoid], .chart-mark-key, svg [data-key^="key:"], svg text[data-key^="t:"], .sk-plate, .map-pin, button, input, select, textarea, summary, [role="slider"]';
+function avoidOf(host: HTMLElement, hb: DOMRect, id: string): Box[] | undefined {
   const out: Box[] = [];
+  for (const e of host.querySelectorAll(AVOID)) {
+    if (e.closest(".dh-pop, .dh-pop-slot")) continue;
+    const pid = e.getAttribute("data-pop-id") ?? e.closest("[data-pop-id]")?.getAttribute("data-pop-id");
+    if (pid === id) continue; // the mark it came from (the card keeps clear of that already)
+    if ((e.matches("button.chart-mark, .chart-mark") && !e.matches(".chart-mark-key")) || (pid && !e.matches(".map-pin"))) continue; // a mark is what the card is about, not a thing to keep off
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ l: r.left - hb.left, t: r.top - hb.top, r: r.right - hb.left, b: r.bottom - hb.top });
+  }
   // another chart or part on the page is kept clear too (a card never lands on the next chart's words or controls)
   for (const e of document.querySelectorAll(".chart, .dh-pop-host")) { if (e === host || host.contains(e) || e.contains(host)) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ l: r.left - hb.left, t: r.top - hb.top, r: r.right - hb.left, b: r.bottom - hb.top }); }
-  for (const e of host.querySelectorAll("[data-pop-avoid]")) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ l: r.left - hb.left, t: r.top - hb.top, r: r.right - hb.left, b: r.bottom - hb.top }); }
   return out.length ? out : undefined;
 }
 /** a wide mark (a row) is mostly empty beside its own drawn parts: the stretches (60 px or more) left between the shapes and words drawn under the mark's key (data-key id or id:...) */
@@ -64,6 +75,34 @@ const watchTouches = (): void => {
 /** `host` is the part's own box (position: relative); the card sits inside it */
 export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel = "Close") {
   const [open, setOpen] = useState<Open>(null);
+  // a phone (a part under 560 px, or a coarse pointer) reads a card in a slot in the part's own flow, under its drawing (PopSlot); the part that has no slot docks it in its box
+  const [narrow, setNarrow] = useState(false), slotEl = useRef<HTMLElement | null>(null), [hasSlot, setHasSlot] = useState(false);
+  // the slot keeps the height of the tallest card this part can show (zero jumps): each mark's data is noted as it is bound, the likeliest tallest few are drawn out of sight at the slot's width
+  // (never painted: measured in the same pass and dropped) and the biggest height is the slot's minimum
+  const known = useRef(new Map<string, PopData>()), planned = useRef(""), ghostBox = useRef<HTMLDivElement>(null);
+  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0);
+  const slot = useCallback((el: HTMLElement | null) => { slotEl.current = el; setHasSlot(!!el); }, []);
+  useLayoutEffect(() => {
+    const el = host.current; if (!el || typeof window === "undefined") return;
+    const check = () => setNarrow(el.clientWidth < 560 || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches));
+    check(); window.addEventListener("resize", check);
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(check) : null; ro?.observe(el);
+    return () => { window.removeEventListener("resize", check); ro?.disconnect(); };
+  }, [host]);
+  useLayoutEffect(() => {
+    if (!narrow || !hasSlot || !slotEl.current) return;
+    const w = Math.round(slotEl.current.clientWidth), all = [...known.current.values()];
+    const score = (d: PopData) => (d.rows?.length ?? 0) * 2 + (d.meta && !d.rows?.length ? 1 : 0) + (typeof d.text === "string" ? Math.ceil(d.text.length / 36) : d.text ? 6 : 0) + (d.hint ? 1 : 0) + (d.actions?.length ? 2 : 0) + Math.ceil(d.title.length / 36);
+    const top = all.sort((a, b) => score(b) - score(a)).slice(0, 8), key = `${all.length}|${w}|${top.map(score).join(",")}|${top.map((d) => d.title).join("/")}`;
+    if (planned.current === key) return;
+    planned.current = key; setGhosts(top);
+  });
+  useLayoutEffect(() => {
+    if (!ghosts.length) return;
+    let h = 0; for (const c of Array.from(ghostBox.current?.children ?? [])) h = Math.max(h, c.getBoundingClientRect().height);
+    if (h > 0) setSlotH(Math.ceil(h));
+    setGhosts([]);
+  }, [ghosts]);
   const [chh, setChh] = useState(0); // the card's own height, for the choice of the side that has room
   const [cw, setCw] = useState(0); // the card's own width (it is as wide as its words, up to --tip-max-w): the spot is worked out from it before the first paint
   const timer = useRef<number>(0);
@@ -87,7 +126,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     const el = host.current!.querySelector(`[data-pop-id="${id.replace(/["\\]/g, "\\$&")}"]`), mr = el && el !== anchor ? el.getBoundingClientRect() : null, m0 = mr && mr.width > 0 && mr.height > 0 ? mr : ab, m = withInk(host.current!, id, m0);
     const p = ptr.current, onIt = !!p && p.x >= m.left && p.x <= m.right && p.y >= m.top && p.y <= m.bottom;
     const ax = (onIt && m.width > 300 ? p!.x : ab.left + ab.width / 2) - hb.left, ay = (onIt && m.height > 120 ? p!.y : ab.top + ab.height / 2) - hb.top;
-    setOpen({ id, data, k: { l: m.left - hb.left, t: m.top - hb.top, r: m.right - hb.left, b: m.bottom - hb.top }, free: freeOf(host.current!, id, m, hb), avoid: avoidOf(host.current!, hb), ax, ay, ht: hb.top, w: hb.width, h: hb.height });
+    setOpen({ id, data, k: { l: m.left - hb.left, t: m.top - hb.top, r: m.right - hb.left, b: m.bottom - hb.top }, free: freeOf(host.current!, id, m, hb), avoid: avoidOf(host.current!, hb, id), ax, ay, ht: hb.top, w: hb.width, h: hb.height });
   }, [host]);
   const showAt = useCallback((id: string, data: PopData, at: {x:number;y:number}) => {
     const box = host.current?.getBoundingClientRect(); if (!box) return;
@@ -104,7 +143,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   useEffect(() => () => clear(), []);
   useLayoutEffect(() => { const w = card.current?.offsetWidth ?? 0, h = card.current?.offsetHeight ?? 0; if (open && w && w !== cw) setCw(w); if (open && h && h !== chh) setChh(h); });
   /** props for the thing that opens the card */
-  const bind = (id: string, data: PopData, at?: {x:number;y:number}) => ({
+  const bind = (id: string, data: PopData, at?: {x:number;y:number}) => (known.current.set(id, data), {
     "data-pop-id": id,
     "aria-expanded": open?.id === id,
     onPointerEnter: (e: React.PointerEvent) => { ptr.current = { x: e.clientX, y: e.clientY }; if (!hovering(e)) return; clear(); const el = e.currentTarget; timer.current = window.setTimeout(() => at ? showAt(id,data,at) : show(id, data, el), 150); },
@@ -125,26 +164,41 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
       if (at) showAt(id, data, at); else show(id, data, e.currentTarget);
     },
   });
-  const phone = typeof window !== "undefined" && open ? open.w < 560 : false;
+  const phone = typeof window !== "undefined" && open ? narrow : false, slotted = phone && hasSlot && !!slotEl.current;
   const body = !!(open && (open.data.rows?.length || open.data.meta || open.data.text)); // a card with words under its title has the title muted (one look for every card); a title alone keeps the ink
-  const node = open ? (
-    <div ref={card} className={`dh-pop${phone ? " dh-pop-sheet dh-pop-dock" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
-      data-side={phone ? undefined : spot(open, cw, chh).side} style={phone ? (() => { const d = dockAt(open, cw, chh); return { top: d.top, left: d.left, right: "auto", margin: 0 }; })() : spot(open, cw, chh).css}
+  const cardNode = open ? (
+    <div ref={card} className={`dh-pop${slotted ? " dh-pop-slotted" : phone ? " dh-pop-sheet dh-pop-dock" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
+      data-side={phone ? undefined : spot(open, cw, chh).side} style={slotted ? undefined : phone ? (() => { const d = dockAt(open, cw, chh); return { top: d.top, left: d.left, right: "auto", margin: 0 }; })() : spot(open, cw, chh).css}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (hovering(e)) { clear(); timer.current = window.setTimeout(hide, 160); } }}>
-      {phone ? <div className="dh-pop-head"><div className={`dh-pop-title${body ? " is-muted" : ""}`}>{open.data.title}</div><button type="button" className="dh-pop-x" aria-label={closeLabel} onClick={hide}>×</button></div>
-        : <div className={`dh-pop-title${body ? " is-muted" : ""}`}>{open.data.title}</div>}
-      {open.data.meta && !open.data.rows?.length && <div className="dh-pop-meta">{open.data.meta}</div>}
-      {open.data.rows?.length ? <PopRows rows={open.data.rows} /> : null}
-      {open.data.text && (!open.data.rows?.length || typeof open.data.text !== "string") && <div className="dh-pop-text">{open.data.text}</div>}
-      {open.data.hint && <div className="dh-pop-hint">{open.data.hint}</div>}
-      {open.data.actions?.length ? (
-        <div className="dh-pop-actions">
-          {open.data.actions?.slice(0, 2).map((a, k) => a.href ? <a key={k} className="dh-pop-act" href={a.href}>{a.label}</a> : <button key={k} type="button" className="dh-pop-act" onClick={() => { if (a.run) { a.run(); return; } try { navigator.clipboard?.writeText(a.copy ?? a.label); } catch {} }}>{a.label}</button>)}
-        </div>
-      ) : null}
+      <CardBody d={open.data} head={phone} body={body} closeLabel={closeLabel} hide={hide} />
     </div>
   ) : null;
-  return { bind, node, hide, showAt, openId: open?.id ?? null };
+  const ghostNode = ghosts.length && slotEl.current ? (
+    <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
+      {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={g} head body={!!(g.rows?.length || g.meta || g.text)} closeLabel={closeLabel} hide={hide} /></div>)}
+    </div>
+  ) : null;
+  const shown = cardNode && slotted ? createPortal(cardNode, slotEl.current!) : cardNode;
+  const node = ghostNode ? <>{shown}{ghostNode}</> : shown;
+  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH };
+}
+/** what is in a card: the title (with a close button on a phone), the words or rows, the hint, the actions. One piece for the open card and for the ghosts that size a phone's slot. */
+function CardBody({ d, head, body, closeLabel, hide }: { d: PopData; head: boolean; body: boolean; closeLabel: string; hide: () => void }) {
+  return (
+    <>
+      {head ? <div className="dh-pop-head"><div className={`dh-pop-title${body ? " is-muted" : ""}`}>{d.title}</div><button type="button" className="dh-pop-x" aria-label={closeLabel} onClick={hide}>×</button></div>
+        : <div className={`dh-pop-title${body ? " is-muted" : ""}`}>{d.title}</div>}
+      {d.meta && !d.rows?.length && <div className="dh-pop-meta">{d.meta}</div>}
+      {d.rows?.length ? <PopRows rows={d.rows} /> : null}
+      {d.text && (!d.rows?.length || typeof d.text !== "string") && <div className="dh-pop-text">{d.text}</div>}
+      {d.hint && <div className="dh-pop-hint">{d.hint}</div>}
+      {d.actions?.length ? (
+        <div className="dh-pop-actions">
+          {d.actions?.slice(0, 2).map((a, k) => a.href ? <a key={k} className="dh-pop-act" href={a.href}>{a.label}</a> : <button key={k} type="button" className="dh-pop-act" onClick={() => { if (a.run) { a.run(); return; } try { navigator.clipboard?.writeText(a.copy ?? a.label); } catch {} }}>{a.label}</button>)}
+        </div>
+      ) : null}
+    </>
+  );
 }
 /** the rows of a card: dot, name, value (one grid, so the values line up on the right) */
 /** one case style for the names of the rows: a lower-case first letter is raised ("hours" is "Hours"); a name with a capital inside ("iOS", "eBay") stays as written */
@@ -196,4 +250,10 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
   const side = order.find((x) => over(c[x]) === 0) ?? order.slice().sort((a, b) => over(c[a]) - over(c[b]))[0], p = c[side];
   const css = { left: p.left, top: p.top, ...(side === "above" || side === "below" ? { "--tip-arrow-x": `${Math.max(16, Math.min(w - 16, o.ax - p.left))}px` } : {}) } as React.CSSProperties;
   return { side, css };
+}
+
+/** the readout slot of a phone (p21g round 4): an empty box in the part's own flow, right under its drawing, with its height kept, so a card opens in it without moving anything and
+ *  never covers a mark, a label, a legend, a control or the text. A part puts it under its plot: <PopSlot pop={pop} />. Rendered only where the card reads in a slot (a narrow part or a touch screen). */
+export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotOn: boolean; slotH: number }; hint?: string }) {
+  return pop.slotOn ? <div className="dh-pop-slot" data-dh-slot="readout" data-hint={hint} ref={pop.slot} style={pop.slotH ? { minHeight: pop.slotH } : undefined} /> : null;
 }

@@ -9,6 +9,7 @@ import { familyOf } from "../kit/text";
 import { colBase, colSoft, colInk, useSteps } from "../kit/view";
 const colourVar = (c: string, variant?: string) => variant === "soft" ? colSoft(c) : variant === "ink" ? colInk(c) : colBase(c);
 import { usePopover } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import { numberOrder } from "./order";
 import { W11 } from "./words";
 import type { Ui } from "../../ui/ui";
@@ -141,7 +142,7 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
             const hit = found.ids.has(f.id);
             const dot = spec.colour === "heat" ? "var(--acc)" : f.colour ? colBase(f.colour) : f.name.includes(".") ? colBase(familyOf(hash(f.name.split(".")[0]))) : "var(--acc)";
             const d = { title: f.name, meta: `${w.self} ${fmtNum(f.self)}${unit} · ${w.total} ${fmtNum(f.total)}${unit} · ${pct(f.total, total)}%`, text: f.parent >= 0 ? `${pct(f.total, spec.frames[f.parent].total)}% ${w.of} ${spec.frames[f.parent].name}` : "",
-              rows: [{ label: w.self, value: `${fmtNum(f.self)}${unit}` }, { label: w.total, value: `${fmtNum(f.total)}${unit}` }, { label: w.share, value: `${pct(f.total, total)}%` }, ...(f.parent >= 0 ? [{ label: `${w.of} ${spec.frames[f.parent].name}`.replace(/^./, (c) => c.toUpperCase()), value: `${pct(f.total, spec.frames[f.parent].total)}%` }] : [])] };
+              rows: [{ label: w.self, value: `${fmtNum(f.self)}${unit}` }, { label: w.total, value: `${fmtNum(f.total)}${unit}` }, { label: w.share, value: `${pct(f.total, total)}%` }, ...(f.parent >= 0 ? [{ label: `${w.of} ${spec.frames[f.parent].name}`.replace(/^./, (c) => c.toUpperCase()), value: `${pct(f.total, spec.frames[f.parent].total)}%` }] : [])].map((r) => ({ ...r, role: dot })) };
             // across: the words run along the bar, which is wd long and ht (a row) tall. down: the bar is a column, wd wide and ht long, and the words turn
             // with it (read top to bottom), so they run along its length instead of being cut at the column's width
             const run = vertical ? ht : wd, thick = vertical ? wd : ht;
@@ -163,6 +164,7 @@ export function Flame({ spec, error, ui, stage, static: stp }: { spec: FlameSpec
           })}
         </svg>
       </div>
+      {!still && <PopSlot pop={pop} />}
       {!still && <p className="part-hint">{w.flameHint}</p>}
       <details className="chart-table"><summary>{ui.table}</summary>
         <div className="table-wrap"><table><thead><tr><th>Frame</th><th>{w.self}</th><th>{w.total}</th><th>{w.share}</th></tr></thead>

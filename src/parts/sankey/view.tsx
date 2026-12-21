@@ -5,6 +5,7 @@
 // the columns really sit). Full labels wrap on backing plates, with their positions planned across every step.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Stepper, colBase, stepKeys, useSteps, usePopover } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import type { PartViewProps } from "../types";
 import { flowShare, nodeLabel, type SankeySpec } from "./part";
 import { pathOf, LABEL_PX, innerWidth } from "./layout";
@@ -94,6 +95,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
       </div>
       );
       })}
+      <PopSlot pop={pop} />
       <Stepper n={nSteps} titles={spec.steps} st={st} ui={ui} />
       {!st.sx.on && <p className="sankey-hint">{W.hint}</p>}
       <details className="chart-table"><summary>{ui.table}</summary>

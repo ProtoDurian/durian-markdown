@@ -12,6 +12,7 @@ import type { PartViewProps, PartStage } from "../types";
 import { colBase, colSoft, colInk, useSteps } from "../kit/view";
 const colourVar = (c: string, variant?: string) => variant === "soft" ? colSoft(c) : variant === "ink" ? colInk(c) : colBase(c);
 import { usePopover } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import { Flame } from "../flame/view";
 import { W11 } from "../flame/words";
 import type { Ui } from "../../ui/ui";
@@ -240,11 +241,11 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
 
   const card = (s: Span) => {
     const logs = s.logs.map((i) => spec.logs[i]);
-    const n = linked[s.id] ?? 0, dot = colBase(s.colour ?? svcColour[s.service]);
+    const n = linked[s.id] ?? 0, dot = s.error !== null ? "var(--trace-error)" : colBase(s.colour ?? svcColour[s.service]);
     return {
       title: s.name,
       meta: `${svcLabel[s.service]} · ${fmtLen(lenOf(s), spec.unit)} · +${rel(s.start)} to +${rel(s.end)}${unit}`,
-      rows: [{ label: "Service", value: svcLabel[s.service], role: dot }, { label: "Length", value: fmtLen(lenOf(s), spec.unit), role: dot }, { label: w.self, value: fmtLen(s.self, spec.unit), role: dot }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "", role: dot }] : [])],
+      rows: [{ label: "Service", value: svcLabel[s.service], role: dot }, { label: "Length", value: fmtLen(lenOf(s), spec.unit), role: dot }, { label: w.self, value: fmtLen(s.self, spec.unit), role: dot }, { label: w.of.replace(/^./, (c: string) => c.toUpperCase()), value: `${pct(lenOf(s), spec.length)}%` }, { label: "Runs", value: `+${rel(s.start)} to +${rel(s.end)}${unit}` }, ...(s.critical && crit ? [{ label: w.onPath, value: "", role: dot }] : [])].map((r) => ({ ...r, role: dot })),
       text: (
         <div data-dh-slot="span-detail" className="tr-detail">
           {s.error !== null && <p className="tr-d-err"><b>{w.error}:</b> {s.error}</p>}
@@ -369,6 +370,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
               })}
             </svg>
           </div>
+          {!still && <PopSlot pop={pop} />}
           {!still && <p className="part-hint">{w.hint}</p>}
           <details className="chart-table"><summary>{ui.table}</summary>
             <div className="table-wrap"><table><thead><tr><th>{w.trace}</th><th>{w11.length}</th><th>{w.self}</th><th>{w.error}</th></tr></thead>

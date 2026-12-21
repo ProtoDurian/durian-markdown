@@ -219,3 +219,7 @@
 .dh-band { font-weight: 500; font-size: 15px; line-height: 1.45; padding: 10px 14px 8px; }
 @media (max-width: 560px) { .dh-band { font-size: 14px; } }
 @media print { .dh-band { break-before: avoid; } }
+/* a phone's readout slot (popover.tsx: PopSlot): in the part's flow under its drawing, its height kept; the card in it is in flow, full width */
+.dh-pop-slot { box-sizing: border-box; position: relative; display: flex; flex-direction: column; margin: 6px 0 0; }
+.dh-pop-slot:empty::before { content: attr(data-hint); color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; } /* only a quiet line until a card opens in it; its height is the tallest card's (popover.tsx) */
+.dh-pop-slot > .dh-pop.dh-pop-slotted, .dh-pop.dh-pop-ghost { position: static; width: auto; max-width: none; margin: 0; max-height: 50dvh; overflow: auto; animation: none; }

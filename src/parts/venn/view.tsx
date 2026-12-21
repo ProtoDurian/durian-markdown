@@ -5,6 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, newAt, shownAt, stepKeys, usePopover, useSteps } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import type { PartViewProps } from "../types";
 import { bits, regionText, regionWords, type VennSpec } from "./part";
 import { VENN, clearSetLabel, fitSetLabel, layoutVenn, regionDraw, type RegionDraw } from "./layout";
@@ -73,6 +74,7 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
           </svg>
         </div>
       </div>
+      <PopSlot pop={pop} />
       <ul className="venn-legend" data-dh-slot="legend">
         {spec.regions.filter(r => !st.sx.on || shownAt(r.step, i, n)).sort((a, b) => bits(a.mask) - bits(b.mask)).map(r => {
           const visible = shownAt(r.step, i, n);

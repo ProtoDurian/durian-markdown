@@ -6,6 +6,7 @@ import { SelectorRow } from "../kit/selector";
 import React, { useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, stepKeys, useSteps, usePopover } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import { familyOf, textW } from "../kit/text";
 import type { PartViewProps } from "../types";
 import { scheduleGantt, spanText, type GanttSpec, type Sched } from "./part";
@@ -127,6 +128,7 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
           </svg>
         </div>
       </div>
+      {!st.sx.on && <PopSlot pop={pop} />}
       {!st.sx.on && <p className="gantt-hint">{phone ? W.hintPhone : W.hint}</p>}
       <Stepper n={nSteps} titles={spec.steps} st={st} ui={ui} />
       <details className="chart-table"><summary>{ui.table}</summary>

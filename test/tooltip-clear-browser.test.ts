@@ -50,7 +50,7 @@ async function load(w: number, mobile: boolean) {
 }
 /** the marks of chart n (not keys or notes): key, box and the boxes of the words that belong to it (a funnel stage's name and numbers), the chart scrolled to the middle */
 const diag = () => q<string>(`JSON.stringify({svgs:[...document.querySelectorAll('svg.chart-svg')].map(s=>s.getAttribute('aria-label')),charts:[...document.querySelectorAll('[data-dh-slot]')].map(e=>e.getAttribute('data-dh-slot')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,30),text:document.querySelector('main').innerText.slice(0,300),h:document.body.scrollHeight})`);
-const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; bars: R[]; chart: R; others: R[]; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
+const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; bars: R[]; chart: R; others: R[]; avoid: R[]; slot: R | null; plot: R; slotH: number; pts: { x: number; y: number }[] }[]>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];svg.scrollIntoView({block:'center'});
  const host=svg.parentElement,rect=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};},sr=svg.getBoundingClientRect(),pt=svg.createSVGPoint(),out=[];
  for(const m of host.querySelectorAll('.chart-mark[data-hit]')){if(/chart-mark-(key|ann)/.test(m.className))continue;const key=m.getAttribute('data-hit');
   const words=[...svg.querySelectorAll('text')].filter((t)=>(t.getAttribute('data-key')||'').startsWith(key+':')).map(rect);
@@ -58,7 +58,7 @@ const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; ba
   const names=[...svg.querySelectorAll('text')].filter((t)=>/:name$/.test(t.getAttribute('data-key')||'')).map(rect);
   const p=svg.querySelector('path[data-key="'+key+'"]'),pts=[];
   if(p&&key.startsWith('slice:')){const b=p.getBBox();for(let i=0;i<12;i++)for(let j=0;j<12;j++){const x=b.x+b.width*(i+.5)/12,y=b.y+b.height*(j+.5)/12;pt.x=x;pt.y=y;if(p.isPointInFill(pt))pts.push({x:sr.left+x,y:sr.top+y});}}
-  out.push({key,box:rect(m),words,names,bars,chart:rect(svg.closest('.chart')||svg.parentElement),others:[...document.querySelectorAll('.chart')].filter((c)=>c!==(svg.closest('.chart')||svg.parentElement)).map(rect),pts});}
+  out.push({key,box:rect(m),words,names,bars,chart:rect(svg.closest('.chart, .ck')||svg.parentElement),avoid:[...(svg.closest('.chart, .ck')||svg.parentElement).querySelectorAll('.chart-mark-key, svg [data-key^="key:"], svg text[data-key^="t:"], button:not(.chart-mark), input, select, summary')].filter((e)=>!e.closest('.dh-pop, .dh-pop-slot')).map(rect).filter((r)=>r.r>r.l&&r.b>r.t),slot:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?rect(e):null;})(),plot:rect(svg),slotH:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})(),others:[...document.querySelectorAll('.chart')].filter((c)=>c!==(svg.closest('.chart, .ck')||svg.parentElement)).map(rect),pts});}
  return out;})()`);
 /** the dots of the open card: how many, and how many have a colour of their own (an inline background) */
 const dots = () => q<{ n: number; coloured: number }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')];return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length};})()`);
@@ -70,8 +70,9 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
     test.skipIf(!enabled)(`at ${w}, the ${name} card never covers its mark or the mark's words, and fits on the screen`, async () => {
       await load(w, mobile);
       if ((await q<number>(`document.querySelectorAll("svg.chart-svg").length`)) <= n) throw new Error("no chart " + name + ": " + await diag());
-      const all = (await marks(n)).filter((m) => m.box.r - m.box.l > 4 && m.box.b - m.box.t > 4), ms = name === "funnel" ? all : pick(all); // (a funnel: every stage, stage 2 is Kirin's picture)
+      const all = (await marks(n)).filter((m) => m.box.r - m.box.l > 4 && m.box.b - m.box.t > 4), ms = name === "funnel" || mobile ? all : pick(all); // (a funnel: every stage, stage 2 is Kirin's picture)
       expect(ms.length).toBeGreaterThan(0);
+      let tallest = 0;
       for (const m of ms) {
         const x = m.pts.length ? m.pts[Math.floor(m.pts.length / 2)].x : (m.box.l + m.box.r) / 2, y = m.pts.length ? m.pts[Math.floor(m.pts.length / 2)].y : (m.box.t + m.box.b) / 2;
         if (mobile) { await page!.touch("touchStart", [{ x, y }]); await page!.touch("touchEnd", []); await page!.sleep(500); }
@@ -91,10 +92,24 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         // never over another chart (Kirin's typography pictures: a phone's funnel card sat on the next chart's controls, a line card 2000 px below its chart)
         for (const o of m.others) expect(hits(card, o), `${name} ${m.key}: the card is over another chart ${JSON.stringify(o)}`).toBe(false);
         const d = await dots(); expect(d.coloured, `${name} ${m.key}: ${d.coloured} of ${d.n} dots have a colour`).toBe(d.n);
+        tallest = Math.max(tallest, card.b - card.t);
+        // round 4 rule A: on a phone the card is in the readout slot, in the chart's flow, directly under its plot, inside the chart box; the slot's height does not change when the card opens
+        if (mobile) {
+          const sl = await q<{ inSlot: boolean; slot: R | null; h: number }>(`(()=>{const c=document.querySelector('.dh-pop');const s=c&&c.closest('.dh-pop-slot');return {inSlot:!!s,slot:s?(()=>{const r=s.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})():null,h:s?s.getBoundingClientRect().height:0};})()`);
+          expect(sl.inSlot, `${name} ${m.key}: the card is in the readout slot`).toBe(true);
+          expect(sl.slot!.t >= m.plot.b - 1, `${name} ${m.key}: the slot (top ${sl.slot!.t}) is under the plot (bottom ${m.plot.b})`).toBe(true);
+          expect(sl.slot!.t >= m.chart.t && sl.slot!.b <= m.chart.b + 1, `${name} ${m.key}: the slot is inside the chart's box`).toBe(true);
+          expect(Math.abs(sl.h - m.slotH), `${name} ${m.key}: the slot's height kept (${m.slotH} before, ${sl.h} open)`).toBeLessThan(1.5);
+          for (const a of m.avoid) expect(hits(card, a), `${name} ${m.key}: the card is over a legend, label or control ${JSON.stringify(a)}`).toBe(false);
+        }
+        // round 4 rule B: a floating card keeps off the legend, the axis tick labels and every control
+        if (!mobile) for (const a of m.avoid) expect(hits(card, a), `${name} ${m.key}: the card is over a legend, tick label or control ${JSON.stringify(a)}`).toBe(false);
         if (mobile) { const gap = Math.max(0, m.chart.t - card.b, card.t - m.chart.b); expect(gap, `${name} ${m.key}: phone card ${gap}px from the chart's box`).toBeLessThanOrEqual(16); }
         await page!.key("Escape", "Escape", 27); await page!.sleep(200);
         if (mobile) { await page!.touch("touchStart", [{ x: 2, y: 2 }]); await page!.touch("touchEnd", []); await page!.sleep(300); }
       }
+      // the slot keeps the height of the chart's own tallest card, so a card opens with nothing moving (within 4 px)
+      if (mobile) { const h = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})()`); expect(Math.abs(h - tallest), `${name}: the slot is ${h} px, the tallest card ${tallest} px`).toBeLessThanOrEqual(4); }
     }, 120000);
   }
 }
