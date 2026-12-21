@@ -14,6 +14,7 @@ import type { Basemap, MapHost } from "./host";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { StepTitle } from "../kit/view";
 import { usePop } from "../kit/places-pop";
+import { PopSlot } from "../kit/popover";
 import { useStatic, StaticSteps, type StaticProp } from "../kit/static"; 
 import type { Ui } from "../../ui/ui";
 const barWords = (m: number): string => (m >= 1000 ? `${m / 1000} km` : `${m} m`);
@@ -495,6 +496,7 @@ function MapRenderer({ spec, host, ui, static: stp, motionOff }: { motionOff:boo
         {pop.node}
       </div>
       )}
+      {!sx.on && <PopSlot pop={pop.base} />}
       {!sx.on && <p className="map-hint">{mode === "globe" ? "A mouse drags to turn · two fingers turn and pinch · Ctrl + scroll zooms · arrows and + − on the keyboard" : "A mouse drags · two fingers move and pinch · Ctrl + scroll zooms · arrows and + − on the keyboard"}</p>}
       {note ? <p className="map-note" role="status">{note}</p> : null}
       {hasRegions ? <ScaleLegend spec={spec} range={range} lowIsNone={lowIsNone} globe={mode === "globe"} /> : null}

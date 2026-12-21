@@ -23,7 +23,8 @@ const NAMES = Object.keys(CHARTS);
 const TRACE = "```trace title=\"POST /checkout\" unit=ms\nweb        POST /checkout        0 842\n  gateway  route /checkout       3 838\n    auth   verify.token          6  44\n    cart   cart.load            47 205\n      db   SELECT prices       126 198\n    payment charge.card        208 812\n      payment provider.call    258 804\n```\n";
 const CAL = "```chart\nkind: calendar\ntitle: Commits\nfrom: 2026-07-01\nto: 2026-10-31\ndata: [[\"2026-07-01\", 7], [\"2026-07-02\", 6], [\"2026-08-03\", 5], [\"2026-09-07\", 4]]\n```\n";
 const FLAME = "```flame title=\"Request, traced\"\n0 120 request\n  2 14 auth.check\n  15 95 handler.order\n    16 70 db.query\n```\n";
-const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n") + "\n" + FLAME + "\n" + TRACE + "\n" + CAL;
+const MAP = "```map title=\"Lunch\"\nplace office \"Office\" 37.7897, -122.3972\nplace cafe \"Blue Cafe\" 37.7880, -122.4010 [c3]\n```\n";
+const MD = "# Cards\n\n" + NAMES.map((k) => "```chart\n" + (typeof CHARTS[k] === "string" ? CHARTS[k] : JSON.stringify(CHARTS[k])) + "\n```\n").join("\n") + "\n" + FLAME + "\n" + MAP + "\n" + TRACE + "\n" + CAL;
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
   if (!enabled) return;
@@ -156,5 +157,20 @@ describe("a flame's card on a laptop", () => {
       await page!.mouse("mouseMoved", 5, 5, "none", 0); await page!.sleep(400);
     }
   }, 90000);
+});
+
+// round 5: on a phone a map's card reads in the slot under the map, never over a pin
+describe("a map's card on a phone", () => {
+  test.skipIf(!enabled)("the card is in the map's slot and covers no pin", async () => {
+    await load(390, true);
+    const at = await q<{ x: number; y: number } | null>(`(()=>{const e=document.querySelector('.map-pin');if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+    expect(at, "a pin").not.toBeNull();
+    await page!.sleep(300);
+    await page!.touch("touchStart", [at!]); await page!.touch("touchEnd", []); await page!.sleep(700);
+    const r = await q<{ inSlot: boolean; card: R | null; pins: R[] }>(`(()=>{const rc=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};};const c=document.querySelector('.dh-pop');return {inSlot:!!c&&!!c.closest('.dh-pop-slot'),card:c?rc(c):null,pins:[...document.querySelectorAll('.map-pin')].map(rc)};})()`);
+    expect(r.card, "a card opened").not.toBeNull();
+    expect(r.inSlot, "the card is in the slot").toBe(true);
+    for (const p of r.pins) expect(hits(r.card!, p), "the card is over a pin " + JSON.stringify(p)).toBe(false);
+  }, 60000);
 });
 });
