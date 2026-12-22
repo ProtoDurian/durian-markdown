@@ -15,7 +15,7 @@ jobs:
   suite:
     name: suite (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # shard 1 reached 19-20 min in Dec 2026 (all tests passing); room until the shards are rebalanced
     strategy:
       fail-fast: false
       matrix:
