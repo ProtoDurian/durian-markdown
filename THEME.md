@@ -103,56 +103,56 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--c1` | family colour 1: borders, lines and dots of family 1 (animation, tier list, alignment grid, chart); read by .tone-c1, .tl, .cc-1 | `#076FF3` | `#8A92FF` |
 | `--c1-ink` | family 1: its words on small tags; read by .tone-c1, .tl, .cc-1 | `#2064C8` | `#B6BFFE` |
 | `--c1-mark` | status; read by .kd-t-c1, :root, :root:not([data-theme="light"]) | `#36A2EB` | `var(--c1)` |
-| `--c1-mark-edge` | status; read by .kd-t-c1 | `#3399DE` | `var(--c1-mark)` |
+| `--c1-mark-edge` | status; read by .kd-t-c1, :root | `#3399DE` | `var(--c1-mark)` |
 | `--c1-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c1-plane` | motion; read by .cc-1, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#D6EBFF` | `#29295E` |
 | `--c1-soft` | family 1: its pale fill; read by .tone-c1, .tl, .cc-1 | `#D6EBFF` | `#29295E` |
 | `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .pc-calc .tone-c2 | `#08868C` | `#9DFAF1` |
 | `--c2-ink` | family 2: its words on small tags; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#007379` | `#19E1D5` |
 | `--c2-mark` | status; read by .kd-t-c2, :root, :root:not([data-theme="light"]) | `#FF6384` | `var(--c2)` |
-| `--c2-mark-edge` | status; read by .kd-t-c2 | `#F25E7D` | `var(--c2-mark)` |
+| `--c2-mark-edge` | status; read by .kd-t-c2, :root | `#F25E7D` | `var(--c2-mark)` |
 | `--c2-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c2-plane` | motion; read by .cc-2, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#B3FFFF` | `#12534A` |
 | `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#B3FFFF` | `#12534A` |
 | `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .pc-calc .tone-c3 | `#AD690A` | `#E5B104` |
 | `--c3-ink` | family 3: its words on small tags; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#965300` | `#EBBE4A` |
 | `--c3-mark` | status; read by .kd-t-c3, :root, :root:not([data-theme="light"]) | `#FF9F40` | `var(--c3)` |
-| `--c3-mark-edge` | status; read by .kd-t-c3 | `#CD8034` | `var(--c3-mark)` |
+| `--c3-mark-edge` | status; read by .kd-t-c3, :root | `#CD8034` | `var(--c3-mark)` |
 | `--c3-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c3-plane` | motion; read by .cc-3, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFE0B4` | `#644402` |
 | `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#FFE0B4` | `#644402` |
 | `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .pc-calc .tone-c4 | `#CA1FCB` | `#E7A5FE` |
 | `--c4-ink` | family 4: its words on small tags; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#933593` | `#E8A8FE` |
 | `--c4-mark` | status; read by .kd-t-c4, :root, :root:not([data-theme="light"]) | `#FFCD56` | `var(--c4)` |
-| `--c4-mark-edge` | status; read by .kd-t-c4 | `#B08D3B` | `var(--c4-mark)` |
+| `--c4-mark-edge` | status; read by .kd-t-c4, :root | `#B08D3B` | `var(--c4-mark)` |
 | `--c4-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c4-plane` | motion; read by .cc-4, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#F7CBF5` | `#553F75` |
 | `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#F7CBF5` | `#553F75` |
 | `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .pc-calc .tone-c5 | `#AC0105` | `#FA6E21` |
 | `--c5-ink` | family 5: its words on small tags; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#AC2820` | `#FEAE8C` |
 | `--c5-mark` | status; read by .kd-t-c5, :root, :root:not([data-theme="light"]) | `#4BC0C0` | `var(--c5)` |
-| `--c5-mark-edge` | status; read by .kd-t-c5 | `#3FA0A0` | `var(--c5-mark)` |
+| `--c5-mark-edge` | status; read by .kd-t-c5, :root | `#3FA0A0` | `var(--c5-mark)` |
 | `--c5-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c5-plane` | motion; read by .cc-5, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFCAC2` | `#3E1600` |
 | `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#FFCAC2` | `#3E1600` |
 | `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .pc-calc .tone-c6 | `#005182` | `#25A6BE` |
 | `--c6-ink` | family 6: its words on small tags; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#1C6294` | `#20DBFB` |
 | `--c6-mark` | status; read by .kd-t-c6, :root, :root:not([data-theme="light"]) | `#9966FF` | `var(--c6)` |
-| `--c6-mark-edge` | status; read by .kd-t-c6 | `#8452F5` | `var(--c6-mark)` |
+| `--c6-mark-edge` | status; read by .kd-t-c6, :root | `#8452F5` | `var(--c6-mark)` |
 | `--c6-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c6-plane` | motion; read by .cc-6, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#ABE1FF` | `#012930` |
 | `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#ABE1FF` | `#012930` |
 | `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .pc-calc .tone-c7 | `#DE3270` | `#FA61AC` |
 | `--c7-ink` | family 7: its words on small tags; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#B6335F` | `#FEA5CB` |
 | `--c7-mark` | status; read by .kd-t-c7, :root, :root:not([data-theme="light"]) | `#C9CBCF` | `var(--c7)` |
-| `--c7-mark-edge` | status; read by .kd-t-c7 | `#919295` | `var(--c7-mark)` |
+| `--c7-mark-edge` | status; read by .kd-t-c7, :root | `#919295` | `var(--c7-mark)` |
 | `--c7-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c7-plane` | motion; read by .cc-7, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFE0E6` | `#4D3339` |
 | `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#FFE0E6` | `#4D3339` |
 | `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .pc-calc .tone-c8 | `#0C5D2C` | `#AAEB6E` |
 | `--c8-ink` | family 8: its words on small tags; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#2B7441` | `#A2D774` |
 | `--c8-mark` | status; read by .kd-t-c8, :root, :root:not([data-theme="light"]) | `#4DBD74` | `var(--c8)` |
-| `--c8-mark-edge` | status; read by .kd-t-c8 | `#43A465` | `var(--c8-mark)` |
+| `--c8-mark-edge` | status; read by .kd-t-c8, :root | `#43A465` | `var(--c8-mark)` |
 | `--c8-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
 | `--c8-plane` | motion; read by .cc-8, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#C3F7CE` | `#283C00` |
 | `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#C3F7CE` | `#283C00` |

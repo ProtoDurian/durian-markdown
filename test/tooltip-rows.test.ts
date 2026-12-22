@@ -22,9 +22,9 @@ series:
 `;
 describe("the card of a category lists each series as a row", () => {
   const cats = built(LINES).marks.filter((m) => m.key.startsWith("cat:"));
-  test("one row per series: name, value, a colour role", () => {
+  test("one row per series: name, value, a colour role (a line's dot is its edge colour, pass 21h)", () => {
     expect(cats.length).toBe(4);
-    expect(cats[1].rows).toEqual([{ label: "This year", value: "860", role: "c1" }, { label: "Last year", value: "790", role: "c2" }]);
+    expect(cats[1].rows).toEqual([{ label: "This year", value: "860", role: "var(--c1-mark-edge)" }, { label: "Last year", value: "790", role: "var(--c2-mark-edge)" }]);
   });
   test("the text stays (the accessible words and the table)", () => { expect(cats[1].text).toBe("This year: 860\nLast year: 790"); });
   test("a line chart has a guide at the category's x, a bar chart has none", () => {

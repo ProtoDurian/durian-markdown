@@ -22,7 +22,7 @@ describe("dark chart colours are exactly what they were", () => {
       expect(hex(tok(`--c${k}-bar`, DARK))).toBe(base.resolved[`--c${k}-plane`]);
       expect(hex(tok(`--c${k}-band`, DARK))).toBe(base.resolved[`--c${k}-soft`]);
     }
-    expect(DARK["--mark-edge-w"]).toBe("0px"); expect(DARK["--slice-line"]).toBe("initial"); expect(DARK["--slice-gap"]).toBe("2px"); expect(DARK["--xy-dot-w"]).toBe("2px");
+    expect(DARK["--mark-edge-w"]).toBe("0px"); for (let k = 1; k <= 8; k++) expect(DARK[`--c${k}-bar-line`]).toBe("none"); expect(DARK["--slice-line"]).toBe("initial"); expect(DARK["--slice-gap"]).toBe("2px"); expect(DARK["--xy-dot-w"]).toBe("2px");
   });
   test("the media dark block and the data-theme dark block set the same chart tokens", () => {
     const a = block(':root:not([data-theme="light"])'), b = block(':root[data-theme="dark"]');

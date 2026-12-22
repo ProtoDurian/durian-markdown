@@ -22,3 +22,12 @@ describe("lines of one chart take colours that are clearly apart", () => {
     const bars = [ser(0, "c1", "bar"), ser(1, "c5", "bar")]; apartLines(bars, () => true); expect(bars.map((s) => s.role)).toEqual(["c1", "c5"]);
   });
 });
+
+import { rowsOfLines } from "../../src/engine/charts/xy/shared";
+describe("a card's dot matches the drawn mark", () => {
+  test("a line, area or point series' dot is its edge colour; a bar's is the fill (its family)", () => {
+    const sers = [{ i: 0, name: "A", role: "c1", kind: "line" }, { i: 1, name: "B", role: "c2", kind: "bar" }, { i: 2, name: "C", role: "c3", kind: "area" }];
+    const rows = rowsOfLines([{ s: 0, v: "A: 1" }, { s: 1, v: "B: 2" }, { s: 2, v: "C: 3" }], sers)!;
+    expect(rows.map((r) => r.role)).toEqual(["var(--c1-mark-edge)", "c2", "var(--c3-mark-edge)"]);
+  });
+});

@@ -33,7 +33,7 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
       const keyArea = /(^| )xy-key-area( |$)/.test(p.cls ?? ""), fill = p.fill === "none" ? "none" : p.fill === "role" ? col(r) ?? "var(--surface-2)" : p.fill === "soft" ? (keyArea ? band(r) : soft(r)) : "var(--surface-2)";
       // pass 21h: a solid mark in a family colour (a bar, a column, a legend swatch) has the 1 px line round it in the edge colour (width 0 in dark); a heat ramp is not a series colour
       const solid = p.fill === "role" && (!p.edge || p.edge === "none") && fam(r) !== null && /^c[1-8]$/.test(fam(r)!) && !/(^| )(xy-heat|xy-gap|kd-ibox)( |$)/.test(p.cls ?? "");
-      const stroke = solid ? edgeOf(r)! : !p.edge || p.edge === "none" ? "none" : p.edge === "role" ? edgeOf(r) ?? "var(--line)" : "var(--line)";
+      const stroke = solid ? `var(--${fam(r)}-bar-line, none)` : !p.edge || p.edge === "none" ? "none" : p.edge === "role" ? edgeOf(r) ?? "var(--line)" : "var(--line)";
       return <rect data-key={p.key} className={cls} x={f1(p.rect.x)} y={f1(p.rect.y)} width={f1(Math.max(0, p.rect.w))} height={f1(Math.max(0, p.rect.h))} rx={p.r ?? 0} fill={fill} stroke={stroke} strokeWidth={solid ? "var(--mark-edge-w, 0px)" : 1.2} opacity={op} strokeOpacity={p.edge === "faint" ? 0.5 : undefined} />;
     }
     case "box": {

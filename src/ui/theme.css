@@ -91,6 +91,7 @@
   --c8-mark: #4DBD74; --c8-mark-edge: #43A465;
   --c1-bar: var(--c1-mark); --c2-bar: var(--c2-mark); --c3-bar: var(--c3-mark); --c4-bar: var(--c4-mark); --c5-bar: var(--c5-mark); --c6-bar: var(--c6-mark); --c7-bar: var(--c7-mark); --c8-bar: var(--c8-mark); /* a bar's fill in a chart that is a thing in an animation: the full colour (dark: the family's plane, as before) */
   --c1-band: var(--c1-mark); --c2-band: var(--c2-mark); --c3-band: var(--c3-mark); --c4-band: var(--c4-mark); --c5-band: var(--c5-mark); --c6-band: var(--c6-mark); --c7-band: var(--c7-mark); --c8-band: var(--c8-mark); --mark-edge-w: 1px; /* a stacked band, a radar area and an area's key: the series colour (shown at the chart's own soft opacity); dark: the family's soft fill, as before. --mark-edge-w: the 1 px line round a solid mark (dark: none, as before) */
+  --c1-bar-line: var(--c1-mark-edge); --c2-bar-line: var(--c2-mark-edge); --c3-bar-line: var(--c3-mark-edge); --c4-bar-line: var(--c4-mark-edge); --c5-bar-line: var(--c5-mark-edge); --c6-bar-line: var(--c6-mark-edge); --c7-bar-line: var(--c7-mark-edge); --c8-bar-line: var(--c8-mark-edge); /* the 1 px line round a solid bar (dark: none, as before) */
   --xy-dot-w: 2.6px; /* a dotted line is a little heavier in light so its dots read */
   --slice-gap: 2px; --slice-line: var(--surface); /* the white gap between pie, doughnut and sunburst slices (dark: the slice's own colour, as before) */
   /* a meter's fill and track (format version 8): a colour of its own, never a family's, so a progress bar stands
@@ -232,7 +233,7 @@
     --c1-mark-edge: var(--c1-mark); --c2-mark-edge: var(--c2-mark); --c3-mark-edge: var(--c3-mark); --c4-mark-edge: var(--c4-mark); --c5-mark-edge: var(--c5-mark); --c6-mark-edge: var(--c6-mark); --c7-mark-edge: var(--c7-mark); --c8-mark-edge: var(--c8-mark);
     --c1-bar: var(--c1-plane); --c2-bar: var(--c2-plane); --c3-bar: var(--c3-plane); --c4-bar: var(--c4-plane); --c5-bar: var(--c5-plane); --c6-bar: var(--c6-plane); --c7-bar: var(--c7-plane); --c8-bar: var(--c8-plane);
     --c1-band: var(--c1-soft); --c2-band: var(--c2-soft); --c3-band: var(--c3-soft); --c4-band: var(--c4-soft); --c5-band: var(--c5-soft); --c6-band: var(--c6-soft); --c7-band: var(--c7-soft); --c8-band: var(--c8-soft); --mark-edge-w: 0px;
-    --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px;
+    --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px; --c1-bar-line: none; --c2-bar-line: none; --c3-bar-line: none; --c4-bar-line: none; --c5-bar-line: none; --c6-bar-line: none; --c7-bar-line: none; --c8-bar-line: none;
     --meter: #8E8E94; --meter-track: #36415F;
     --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
     --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;
@@ -283,7 +284,7 @@
   --c1-mark-edge: var(--c1-mark); --c2-mark-edge: var(--c2-mark); --c3-mark-edge: var(--c3-mark); --c4-mark-edge: var(--c4-mark); --c5-mark-edge: var(--c5-mark); --c6-mark-edge: var(--c6-mark); --c7-mark-edge: var(--c7-mark); --c8-mark-edge: var(--c8-mark);
   --c1-bar: var(--c1-plane); --c2-bar: var(--c2-plane); --c3-bar: var(--c3-plane); --c4-bar: var(--c4-plane); --c5-bar: var(--c5-plane); --c6-bar: var(--c6-plane); --c7-bar: var(--c7-plane); --c8-bar: var(--c8-plane);
   --c1-band: var(--c1-soft); --c2-band: var(--c2-soft); --c3-band: var(--c3-soft); --c4-band: var(--c4-soft); --c5-band: var(--c5-soft); --c6-band: var(--c6-soft); --c7-band: var(--c7-soft); --c8-band: var(--c8-soft); --mark-edge-w: 0px;
-  --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px;
+  --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px; --c1-bar-line: none; --c2-bar-line: none; --c3-bar-line: none; --c4-bar-line: none; --c5-bar-line: none; --c6-bar-line: none; --c7-bar-line: none; --c8-bar-line: none;
   --meter: #8E8E94; --meter-track: #36415F;
   --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
   --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;

@@ -558,7 +558,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
       // pass 21h: a bar of a chart that is a thing (xy-sb-bar) is the FULL series colour with the edge colour round it (`--cN-bar`, `--cN-mark-edge`: dark is the family's plane and colour, as before); the animation's own boxes keep the family tints
       const chartBar = n > 0 && !tone && p.fill === "role" && has(p.cls, /(^|\s)(xy|ch|kd)-/);
       const fill = p.fill === "none" ? "none" : chartBar ? `var(--c${n}-bar, ${softOf(n, null, true)})` : tone ? softOf(0, tone) : p.fill === "role" || (p.fill === "soft" && p.role) ? softOf(n, null, true) : p.fill === "band" ? "var(--lk-fill-band, var(--surface-2))" : "var(--lk-fill-faint, var(--surface-2))";
-      const noEdge = !p.edge || p.edge === "none", stroke = noEdge && chartBar ? `var(--c${n}-mark-edge, var(--c${n}))` : noEdge ? "none" : tone ? lineOf(0, tone) : p.edge === "role" ? (chartBar ? `var(--c${n}-mark-edge, ${lineOf(n)})` : lineOf(n)) : "var(--lk-hairline, var(--line))";
+      const noEdge = !p.edge || p.edge === "none", stroke = noEdge && chartBar ? `var(--c${n}-bar-line, none)` : noEdge ? "none" : tone ? lineOf(0, tone) : p.edge === "role" ? (chartBar ? `var(--c${n}-mark-edge, ${lineOf(n)})` : lineOf(n)) : "var(--lk-hairline, var(--line))";
       return <rect data-key={p.key} x={q2(p.rect.x)} y={q2(p.rect.y)} width={Math.max(0, q2(p.rect.w))} height={Math.max(0, q2(p.rect.h))} rx={p.r ?? 10} {...atomsOf({ ...paint(fill, stroke, { fo: p.fill === "faint" ? 0.5 : 1, so: p.edge === "faint" ? 0.5 : 1 }), ...(has(p.cls, OWN_W) ? {} : { strokeWidth: noEdge && chartBar ? "var(--mark-edge-w, 0px)" : 1 }), opacity: op }, join("eng-p", p.cls))} />;
     }
     case "text": {
