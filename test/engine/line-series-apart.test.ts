@@ -49,3 +49,19 @@ describe("a line light moves to another family keeps its own colour in dark (c08
     expect(html).not.toContain(">c2");
   });
 });
+
+describe("a band or range annotation is the fill colour at a low opacity, no darker edge (pass 21h)", () => {
+  const h = renderToStaticMarkup(React.createElement("svg", null, React.createElement(Prims, { phone: false, drawn: [
+    { key: "r", o: 1, p: { k: "rect", key: "r", rect: { x: 0, y: 0, w: 10, h: 10 }, fill: "soft", role: "c4", edge: "none", cls: "xy-ann-fill" } },
+    { key: "l", o: 1, p: { k: "path", key: "l", d: "M0 0L10 0", role: "c4", dashed: true, width: "line", cls: "xy-ann" } },
+  ] as any })));
+  test("the band reads --cN-band (light: the mark; dark: soft) and its dashed line the mark, not the edge", () => {
+    expect(h).toContain('fill="var(--c4-band, var(--c4-soft))"');
+    expect(h).toMatch(/class="xy-ann"[^>]*stroke="var\(--c4-mark, var\(--c4\)\)"|stroke="var\(--c4-mark, var\(--c4\)\)"[^>]*class="xy-ann"/);
+    expect(h).not.toContain("--c4-mark-edge");
+  });
+  test("the opacity is a token: .2 in light, .45 in dark", async () => {
+    const { XY_CSS } = await import("../../src/engine/charts/xy/css");
+    expect(XY_CSS).toContain(".xy-ann-fill{fill-opacity:var(--ann-fill-o,.45)}");
+  });
+});

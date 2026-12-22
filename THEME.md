@@ -490,10 +490,11 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--w-head` | type; read by h1.title | `600` | `600` |
 | `--w-strong` | bold = the ONE key point; read by .scn .scn-cap strong, .scn-ttl, .dh-xref-card .dh-xref-label | `600` | `600` |
 
-## Other tokens (11)
+## Other tokens (12)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
+| `--ann-fill-o` | a band or range annotation: the series colour at Chart.js's 0.2 (dark: its soft fill at .45, as before); read by .xy-ann-fill | `.2` | `.45` |
 | `--chart-ann-marker` | dark: same family, stepped for a navy page; read by .ann-event i | `10px` | `10px` |
 | `--col-skew` | animation, format version 4: one stage, a camera, entities drawn with page tokens only; read by .scn | `10.5px` | `10.5px` |
 | `--kd-edge` | status; read by .kd-tile.kd-l1, .kd-tile.kd-l2, .kd-tile.kd-l3 | `100%` | `0%` |

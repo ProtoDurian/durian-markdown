@@ -1202,6 +1202,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   const step = n ? m.steps[k - 1] : null;
   // the colour legend (SPEC 6.10): a swatch and the words of each role that has a label
   const legend = Object.entries(m.roles).filter(([, r]) => r.label);
+  // pass 21h: a role a chart (a thing with `[chart ...]`) is painted in has a key that matches its bars: the full colour and its edge (`--cN-bar`, `--cN-mark-edge`; dark: the plane and the family colour, as before)
+  const chartRoles = new Set(Object.values(m.things).filter((t) => t.chart && t.role).map((t) => t.role as string));
+  const keyPaint = (id: string, n: number) => chartRoles.has(id) && n > 0 ? { fill: `var(--c${n}-bar, ${softOf(n)})`, line: `var(--c${n}-mark-edge, ${lineOf(n)})` } : { fill: softOf(n), line: lineOf(n) };
   // fmt12: each key entry shows its role as its boxes look (soft fill, 2 px edge) and as its lines look (a short stroke in the
   // line colour): in light the yellow role's lines are a dark amber-grey (the palette keeps them apart from green for colour-blind
   // readers), so a key of the fill alone read yellow beside lines that are not
@@ -1220,7 +1223,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
       <div className="stg-bar">
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
-        {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: softOf(r.colour), border: `2px solid ${lineOf(r.colour)}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: lineOf(r.colour) }} />{r.label}</span>)}</span>}
+        {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: keyPaint(id, r.colour).fill, border: `2px solid ${keyPaint(id, r.colour).line}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: keyPaint(id, r.colour).line }} />{r.label}</span>)}</span>}
         {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (

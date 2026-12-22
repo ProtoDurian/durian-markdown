@@ -16,9 +16,9 @@ const fam = (r: string | null | undefined): string | null => (r ? (/^c[1-8]$/.te
 // a chart mark in a family colour reads the family's mark token (`--cN-mark`, the family colour unless the theme brightens it: light turquoise and amber, jaeda's decision of 20 Dec 2026), its soft fill and ink the family's own
 const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? (part === "" && /^c[1-8]$/.test(f) ? (altOf(r) ? `var(--${altOf(r)}-mark-x, var(--${f}-mark, var(--${f})))` : `var(--${f}-mark, var(--${f}))`) : `var(--${f}${part})`) : null; };
 // pass 21h: the line round a solid mark and the colour of a thin line or a small dot: the family's `--cN-mark-edge` (a deeper same-hue colour that is 3:1 on the white card; dark: the mark itself, so nothing changes there)
-const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${altOf(r) ? altOf(r) + "-mark-edge-x" : f + "-mark-edge"}, var(--${f}-mark-edge, var(--${f}-mark, var(--${f}))))` : col(r); };
+const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `${altOf(r) ? `var(--${altOf(r)}-mark-edge-x, ` : ""}var(--${f}-mark-edge, var(--${f}-mark, var(--${f}))))${altOf(r) ? ")" : ""}` : col(r); };
 // a stacked band, a radar area and an area's key: the series colour at the soft opacity (`--cN-band`: the mark in light, the family's soft fill in dark)
-const band = (r: string | null | undefined): string => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${altOf(r) ? altOf(r) + "-band-x" : f + "-band"}, var(--${f}-band, var(--${f}-soft)))` : soft(r); };
+const band = (r: string | null | undefined): string => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `${altOf(r) ? `var(--${altOf(r)}-band-x, ` : ""}var(--${f}-band, var(--${f}-soft))${altOf(r) ? ")" : ""}` : soft(r); };
 const SLICE = /(^| )(ch-slice|kd-arc)( |$)/;
 const soft = (r: string | null | undefined): string => col(r, "-soft") ?? "var(--surface-2)";
 const inkOf = (r: string | null | undefined): string => col(r, "-ink") ?? col(r) ?? "var(--ink)";
@@ -32,7 +32,7 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
   switch (p.k) {
     case "rect": {
       const tone = p.tone && p.tone !== "off" ? p.tone : null, r = tone ?? p.role;
-      const keyArea = /(^| )xy-key-area( |$)/.test(p.cls ?? ""), fill = p.fill === "none" ? "none" : p.fill === "role" ? col(r) ?? "var(--surface-2)" : p.fill === "soft" ? (keyArea ? band(r) : soft(r)) : "var(--surface-2)";
+      const keyArea = /(^| )(xy-key-area|xy-ann-fill)( |$)/.test(p.cls ?? ""), fill = p.fill === "none" ? "none" : p.fill === "role" ? col(r) ?? "var(--surface-2)" : p.fill === "soft" ? (keyArea ? band(r) : soft(r)) : "var(--surface-2)";
       // pass 21h: a solid mark in a family colour (a bar, a column, a legend swatch) has the 1 px line round it in the edge colour (width 0 in dark); a heat ramp is not a series colour
       const solid = p.fill === "role" && (!p.edge || p.edge === "none") && fam(r) !== null && /^c[1-8]$/.test(fam(r)!) && !/(^| )(xy-heat|xy-gap|kd-ibox)( |$)/.test(p.cls ?? "");
       const stroke = solid ? `var(--${fam(r)}-bar-line, none)` : !p.edge || p.edge === "none" ? "none" : p.edge === "role" ? edgeOf(r) ?? "var(--line)" : "var(--line)";
@@ -44,7 +44,7 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
       return <rect data-key={p.key} className={cls} x={f1(x)} y={f1(y)} width={f1(Math.max(0, w))} height={f1(Math.max(0, h))} rx={1} fill={col(r) ?? "var(--ink-2)"} stroke="var(--surface)" opacity={op} />;
     }
     case "path": {
-      const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role), slice = p.fill === "role" && SLICE.test(p.cls ?? ""), line = slice ? `var(--slice-line, ${c ?? "var(--line)"})` : edgeOf(p.role);
+      const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role), slice = p.fill === "role" && SLICE.test(p.cls ?? ""), line = slice ? `var(--slice-line, ${c ?? "var(--line)"})` : /(^| )xy-ann( |$)/.test(p.cls ?? "") ? c : edgeOf(p.role); // an annotation's dashed line is the fill colour (Chart.js has no darker edge for a band or a threshold)
       // pass 21g: the fill of a lone area fades down from its line (a soft vertical gradient in the series colour); a stacked band and every other closed shape keep the flat soft fill (the key's swatch is the same, and dark is as before)
       const grad = p.fill === "soft" && c !== null && /(^| )xy-area( |$)/.test(p.cls ?? "") && !/(^| )xy-stack( |$)/.test(p.cls ?? "");
       const fill = grad ? `url(#${gid})` : p.fill === "soft" ? band(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
