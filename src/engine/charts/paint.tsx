@@ -35,7 +35,7 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
       const keyArea = /(^| )(xy-key-area|xy-ann-fill)( |$)/.test(p.cls ?? ""), fill = p.fill === "none" ? "none" : p.fill === "role" ? col(r) ?? "var(--surface-2)" : p.fill === "soft" ? (keyArea ? band(r) : soft(r)) : "var(--surface-2)";
       // pass 21h: a solid mark in a family colour (a bar, a column, a legend swatch) has the 1 px line round it in the edge colour (width 0 in dark); a heat ramp is not a series colour
       const solid = p.fill === "role" && (!p.edge || p.edge === "none") && fam(r) !== null && /^c[1-8]$/.test(fam(r)!) && !/(^| )(xy-heat|xy-gap|kd-ibox)( |$)/.test(p.cls ?? "");
-      const stroke = solid ? `var(--${fam(r)}-bar-line, none)` : !p.edge || p.edge === "none" ? "none" : p.edge === "role" ? edgeOf(r) ?? "var(--line)" : "var(--line)";
+      const stroke = solid ? `var(--${fam(r)}-bar-line, none)` : !p.edge || p.edge === "none" ? "none" : p.edge === "role" ? (keyArea ? col(r) : edgeOf(r)) ?? "var(--line)" : "var(--line)";
       return <rect data-key={p.key} className={cls} x={f1(p.rect.x)} y={f1(p.rect.y)} width={f1(Math.max(0, p.rect.w))} height={f1(Math.max(0, p.rect.h))} rx={p.r ?? 0} fill={fill} stroke={stroke} strokeWidth={solid ? "var(--mark-edge-w, 0px)" : 1.2} opacity={op} strokeOpacity={p.edge === "faint" ? 0.5 : undefined} />;
     }
     case "box": {
@@ -44,11 +44,11 @@ function El({ p, o, phone, lit }: { p: Prim; o: number; phone: boolean; lit?: bo
       return <rect data-key={p.key} className={cls} x={f1(x)} y={f1(y)} width={f1(Math.max(0, w))} height={f1(Math.max(0, h))} rx={1} fill={col(r) ?? "var(--ink-2)"} stroke="var(--surface)" opacity={op} />;
     }
     case "path": {
-      const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role), slice = p.fill === "role" && SLICE.test(p.cls ?? ""), line = slice ? `var(--slice-line, ${c ?? "var(--line)"})` : /(^| )xy-ann( |$)/.test(p.cls ?? "") ? c : edgeOf(p.role); // an annotation's dashed line is the fill colour (Chart.js has no darker edge for a band or a threshold)
+      const sw = p.width === "thin" ? 1 : p.width === "hot" ? 3.5 : p.width === "line" ? 2.5 : 2, c = col(p.role), slice = p.fill === "role" && SLICE.test(p.cls ?? ""), line = slice ? `var(--slice-line, ${c ?? "var(--line)"})` : /(^| )(xy-ann|xy-stack|xy-band-line)( |$)/.test(p.cls ?? "") ? c : edgeOf(p.role); // an annotation's dashed line and the edge of a stacked band / range are the fill colour (Chart.js has no darker edge for a band; the band is faint, so no olive line)
       // pass 21g: the fill of a lone area fades down from its line (a soft vertical gradient in the series colour); a stacked band and every other closed shape keep the flat soft fill (the key's swatch is the same, and dark is as before)
       const grad = p.fill === "soft" && c !== null && /(^| )xy-area( |$)/.test(p.cls ?? "") && !/(^| )xy-stack( |$)/.test(p.cls ?? "");
       const fill = grad ? `url(#${gid})` : p.fill === "soft" ? band(p.role) : p.fill === "role" ? c ?? "var(--surface-2)" : "none";
-      const path = <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={p.fill === "soft" && !grad ? 0.5 : undefined} stroke={line ?? "var(--line)"} strokeWidth={slice ? "var(--slice-gap, 2px)" : sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
+      const path = <path data-key={p.key} className={cls} d={p.d} fill={fill} fillOpacity={p.fill === "soft" && !grad ? "var(--band-o, 0.5)" : undefined} stroke={line ?? "var(--line)"} strokeWidth={slice ? "var(--slice-gap, 2px)" : sw} strokeDasharray={p.dashed ? "6 4" : undefined} strokeLinejoin="round" opacity={op} />;
       return grad ? <><defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: c!, stopOpacity: 0.3 }} /><stop offset="1" style={{ stopColor: c!, stopOpacity: 0.03 }} /></linearGradient></defs>{path}</> : path;
     }
     case "dot": {

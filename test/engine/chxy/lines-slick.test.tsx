@@ -81,7 +81,7 @@ describe("an area fades down from its line; a stacked band stays flat", () => {
   });
   test("a stacked band keeps the flat soft fill of its key swatch (no gradient)", () => {
     const p = build(spec("area", x, v, {}, ["stacked"]), v), html = draw(p);
-    expect(p.find((q) => q.key.startsWith("a:"))?.cls).toBe("xy-area xy-stack"); expect(html).not.toContain("linearGradient"); expect(html).toContain('fill-opacity="0.5"');
+    expect(p.find((q) => q.key.startsWith("a:"))?.cls).toBe("xy-area xy-stack"); expect(html).not.toContain("linearGradient"); expect(html).toContain('fill-opacity="var(--band-o, 0.5)"');
   });
 });
 

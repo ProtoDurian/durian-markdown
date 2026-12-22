@@ -105,7 +105,7 @@ export function linePrims(f: Frame, s: Ser, pts: (P | null)[], base: number[] | 
     }
     out.push({ k: "path", key: `a:${k}`, d: d || "M0 0", role: s.role, width: "thin", fill: "soft", cls: base ? "xy-area xy-stack" : "xy-area" });
   }
-  out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => clipped(r, true, st, f.plot)).join("") || "M0 0", role: s.role, dashed, width: "line", cls });
+  out.push({ k: "path", key: `l:${k}`, d: rs.map((r) => clipped(r, true, st, f.plot)).join("") || "M0 0", role: s.role, dashed, width: "line", cls: area && base ? `${cls} xy-band-line` : cls }); // a stacked band or range: its top line is the fill colour, no darker edge
   if (withMarkers && s.marker !== "none") {
     // pass 21g (Kirin: "thinner, more slick"): small marks. Every dot is 6 px across (a series-coloured disc with a thin page-coloured ring); a line of many points
     // (more than 12) carries a dot on its last point only (the shape of the line says the rest, the card and the table give the numbers)

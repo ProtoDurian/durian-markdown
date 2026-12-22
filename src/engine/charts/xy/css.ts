@@ -14,7 +14,7 @@ export function xyCss(): string {
     `.xy-dim{opacity:.35}`,
     `.xy-bubble{fill-opacity:.55;stroke-width:1.5}`,
     `.xy-ann-fill{fill-opacity:var(--ann-fill-o,.45)}`,
-    `.xy-key-area{fill-opacity:.5}`, // charts2: an area key swatch is as faint as the area (paint.tsx draws an area at 0.5)
+    `.xy-key-area{fill-opacity:var(--band-o,.5)}`, // charts2: an area key swatch is as faint as the area (paint.tsx draws an area at 0.5)
     `.xy-gap{opacity:0}`,
     `.xy-heat.xy-empty{fill:none;stroke:var(--grid);stroke-dasharray:2 3}`,
     `.xy-num.xy-on-hi{fill:var(--heat-num-mid,var(--heat-lo))}`,

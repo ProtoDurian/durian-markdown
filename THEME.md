@@ -446,10 +446,11 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--wh1184` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 | `--wh1200` | read by .scn[data-wq]:not(.is-swipe):not(.is-tal | `-` | `-` |
 
-## Shape, type, space and motion (39 tokens)
+## Shape, type, space and motion (40 tokens)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
+| `--band-o` | a stacked band / range (and its key): Chart.js's faint fill (dark: .5, as before); read by .xy-key-area | `.25` | `.5` |
 | `--col` | animation tones: one colour per role, the same on every page; read by .page, .page.has-side | `46rem` | `46rem` |
 | `--dur` | motion; read by .st-panel.is-active.is-fresh | `320ms` | `320ms` |
 | `--dur-fast` | motion; read by .st-dot::after, .card | `160ms` | `160ms` |
@@ -494,7 +495,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
-| `--ann-fill-o` | a band or range annotation: the series colour at Chart.js's 0.2 (dark: its soft fill at .45, as before); read by .xy-ann-fill | `.2` | `.45` |
+| `--ann-fill-o` | a stacked band / range (and its key): Chart.js's faint fill (dark: .5, as before); read by .xy-ann-fill | `.2` | `.45` |
 | `--chart-ann-marker` | dark: same family, stepped for a navy page; read by .ann-event i | `10px` | `10px` |
 | `--col-skew` | animation, format version 4: one stage, a camera, entities drawn with page tokens only; read by .scn | `10.5px` | `10.5px` |
 | `--kd-edge` | status; read by .kd-tile.kd-l1, .kd-tile.kd-l2, .kd-tile.kd-l3 | `100%` | `0%` |
