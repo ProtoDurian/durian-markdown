@@ -10,13 +10,15 @@ import { DATA_PX, DATA_WEIGHT, DATA_FAMILY, dataMeasure } from "./data-type";
 import { tweenFrames } from "../render/svg";
 
 const NAMED: Record<string, string> = { accent: "acc", acc: "acc", muted: "faint", good: "good", bad: "bad", warn: "warn" };
-const fam = (r: string | null | undefined): string | null => (r ? (/^c[1-8]$/.test(r) ? r : NAMED[r] ?? null) : null);
+// a role "c5>c2" is c5 in dark and c2 in light (xy/model.ts apartLines): the `-x` tokens are set in light only, so dark reads the fallback, the base family
+const altOf = (r: string | null | undefined): string | null => { const m = r ? /^c[1-8]>(c[1-8])$/.exec(r) : null; return m ? m[1] : null; };
+const fam = (r: string | null | undefined): string | null => (r ? (/^c[1-8]$/.test(r) ? r : /^c[1-8]>c[1-8]$/.test(r) ? r.slice(0, 2) : NAMED[r] ?? null) : null);
 // a chart mark in a family colour reads the family's mark token (`--cN-mark`, the family colour unless the theme brightens it: light turquoise and amber, jaeda's decision of 20 Dec 2026), its soft fill and ink the family's own
-const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? (part === "" && /^c[1-8]$/.test(f) ? `var(--${f}-mark, var(--${f}))` : `var(--${f}${part})`) : null; };
+const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? (part === "" && /^c[1-8]$/.test(f) ? (altOf(r) ? `var(--${altOf(r)}-mark-x, var(--${f}-mark, var(--${f})))` : `var(--${f}-mark, var(--${f}))`) : `var(--${f}${part})`) : null; };
 // pass 21h: the line round a solid mark and the colour of a thin line or a small dot: the family's `--cN-mark-edge` (a deeper same-hue colour that is 3:1 on the white card; dark: the mark itself, so nothing changes there)
-const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${f}-mark-edge, var(--${f}-mark, var(--${f})))` : col(r); };
+const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${altOf(r) ? altOf(r) + "-mark-edge-x" : f + "-mark-edge"}, var(--${f}-mark-edge, var(--${f}-mark, var(--${f}))))` : col(r); };
 // a stacked band, a radar area and an area's key: the series colour at the soft opacity (`--cN-band`: the mark in light, the family's soft fill in dark)
-const band = (r: string | null | undefined): string => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${f}-band, var(--${f}-soft))` : soft(r); };
+const band = (r: string | null | undefined): string => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `var(--${altOf(r) ? altOf(r) + "-band-x" : f + "-band"}, var(--${f}-band, var(--${f}-soft)))` : soft(r); };
 const SLICE = /(^| )(ch-slice|kd-arc)( |$)/;
 const soft = (r: string | null | undefined): string => col(r, "-soft") ?? "var(--surface-2)";
 const inkOf = (r: string | null | undefined): string => col(r, "-ink") ?? col(r) ?? "var(--ink)";

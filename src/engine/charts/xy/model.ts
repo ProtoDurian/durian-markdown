@@ -80,6 +80,8 @@ export const defaultRole = (k: number): string => `c${(k % 8) + 1}`;
 const MARK_HUE: Record<string, number | null> = { c1: 204, c2: 348, c3: 31, c4: 43, c5: 180, c6: 258, c7: null, c8: 140 };
 const hueGap = (a: string, b: string): number => { const x = MARK_HUE[a], y = MARK_HUE[b]; if (x == null || y == null) return a === b ? 0 : 180; const d = Math.abs(x - y) % 360; return Math.min(d, 360 - d); };
 export const LINE_CLASH = 50;
+/** a role that light mode paints in another family: "c5>c2" is c5 in dark (and everywhere that reads the family) and c2 in light (the `--cN-mark-x` tokens, theme.css: dark leaves them unset, so dark is exactly what it was) */
+export const baseOf = (role: string): string => role.split(">")[0];
 /** Neighbouring lines of one chart must be easy to tell apart (a thin line has no fill to help). A line or area series that took a family by name (`tone: 5`) and whose colour is within LINE_CLASH degrees of hue of an earlier line's takes the first family (in Chart.js's order) that is clear of all the earlier lines' families. A series with no tone keeps the palette order, which Chart.js already spaces. */
 export function apartLines(sers: Ser[], named: (i: number) => boolean): void {
   const used: string[] = [];
@@ -87,9 +89,9 @@ export function apartLines(sers: Ser[], named: (i: number) => boolean): void {
     if (s.kind !== "line" && s.kind !== "area") continue;
     if (named(s.i) && /^c[1-8]$/.test(s.role) && used.some((u) => hueGap(u, s.role) < LINE_CLASH)) {
       const pick = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"].find((c) => !used.includes(c) && used.every((u) => hueGap(u, c) >= LINE_CLASH));
-      if (pick) s.role = pick;
+      if (pick) { s.role = `${s.role}>${pick}`; used.push(pick); continue; }
     }
-    used.push(s.role);
+    used.push(baseOf(s.role));
   }
 }
 

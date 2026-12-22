@@ -664,7 +664,7 @@ function showWords(c: Compiled, plan: Plan, k: number, cam: Rect): Rect {
 type DrawProps = { c: Compiled; plan: Plan; from: number; to: number; t: number; cam: Rect; still: boolean; camA?: Rect; camB?: Rect; active?: boolean; svgRef?: React.Ref<SVGSVGElement>; handlers?: Record<string, unknown> };
 export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svgRef, handlers }: DrawProps) {
   const m = modelAt(c, to), P = planAt(c, plan, to);
-  const pal: Pal = (role) => (role ? m.roles[role]?.colour ?? (/^c[0-8]$/.test(role) ? +role.slice(1) : 0) : 0);
+  const pal: Pal = (role) => (role ? m.roles[role]?.colour ?? (/^c[0-8](>c[1-8])?$/.test(role) ? +role.slice(1, 2) : 0) : 0);
   const roleOf = (id?: Id) => (id && m.things[id] ? m.things[id].role : null);
   const A = sceneOf(c, from) === sceneOf(c, to) ? frameOf(plan, from) : [], B = frameOf(plan, to);
   const mo = c.motions[to], forward = to === from + 1 && !still;

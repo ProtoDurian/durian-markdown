@@ -7,7 +7,7 @@ import { inOtherDocument } from "../../react/document-popover";
 
 /** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
 export type PopRow = { label: string; value: string; role?: string };
-const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+\)$/.test(r) ? r : /^c[1-8]$/.test(r) ? `var(--${r}-mark, var(--${r}))` : r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
+const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+(, ?var\(--[\w-]+\))?\)$/.test(r) ? r : /^c[1-8]$/.test(r) ? `var(--${r}-mark, var(--${r}))` : r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
 export type PopData = { title: string; /** rows replace the text: the numbers of this place, each a dot, a name and a value (a series at this place, a slice's share, a node's size) */ rows?: PopRow[]; /** a muted line under the rows (a hint: "click to open") */ hint?: string; lead?: boolean; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
   /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
 /** a phone: a narrow screen or a touch screen. The stylesheet shows the readout slot under the same words (kit.css) */

@@ -653,7 +653,7 @@ export const litCls = (ctx: { lit?: string[] }, cat: string): string => (ctx.lit
  *  `{ s, v }` (the series index and "Name: value": the dot is that series' own, so two series with one name keep their tones) or a plain
  *  "name: value" string (a candle's words, no dot). A line that is not "name: value" (or no lines) leaves the card's text as it was (undefined). */
 /** pass 21h: a line, an area or a point series is drawn in the family's edge colour (a thin line needs 3:1), so its card's dot is the edge colour too; a bar's is the fill */
-const dotRole = (ser: { role: string; kind?: string }): string => (/^c[1-8]$/.test(ser.role) && (ser.kind === "line" || ser.kind === "area" || ser.kind === "scatter" || ser.kind === "bubble") ? `var(--${ser.role}-mark-edge)` : ser.role);
+const dotRole = (ser: { role: string; kind?: string }): string => { const m = /^(c[1-8])(?:>(c[1-8]))?$/.exec(ser.role); return m && (ser.kind === "line" || ser.kind === "area" || ser.kind === "scatter" || ser.kind === "bubble") ? (m[2] ? `var(--${m[2]}-mark-edge-x, var(--${m[1]}-mark-edge))` : `var(--${m[1]}-mark-edge)`) : ser.role; };
 export function rowsOfLines(lines: (string | { s: number; v: string; role?: string })[], sers: { i: number; name: string; role: string; kind?: string }[]): { label: string; value: string; role?: string }[] | undefined {
   if (!lines.length) return undefined;
   const out: { label: string; value: string; role?: string }[] = [];
