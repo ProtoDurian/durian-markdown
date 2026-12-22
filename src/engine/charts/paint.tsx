@@ -16,7 +16,7 @@ const fam = (r: string | null | undefined): string | null => (r ? (/^c[1-8]$/.te
 // a chart mark in a family colour reads the family's mark token (`--cN-mark`, the family colour unless the theme brightens it: light turquoise and amber, jaeda's decision of 20 Dec 2026), its soft fill and ink the family's own
 const col = (r: string | null | undefined, part = ""): string | null => { const f = fam(r); return f ? (part === "" && /^c[1-8]$/.test(f) ? (altOf(r) ? `var(--${altOf(r)}-mark-x, var(--${f}-mark, var(--${f})))` : `var(--${f}-mark, var(--${f}))`) : `var(--${f}${part})`) : null; };
 // pass 21h: the line round a solid mark and the colour of a thin line or a small dot: the family's `--cN-mark-edge` (a deeper same-hue colour that is 3:1 on the white card; dark: the mark itself, so nothing changes there)
-const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `${altOf(r) ? `var(--${altOf(r)}-mark-edge-x, ` : ""}var(--${f}-mark-edge, var(--${f}-mark, var(--${f}))))${altOf(r) ? ")" : ""}` : col(r); };
+const edgeOf = (r: string | null | undefined): string | null => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `${altOf(r) ? `var(--${altOf(r)}-mark-edge-x, ` : ""}var(--${f}-mark-edge, var(--${f}-mark, var(--${f})))${altOf(r) ? ")" : ""}` : col(r); };
 // a stacked band, a radar area and an area's key: the series colour at the soft opacity (`--cN-band`: the mark in light, the family's soft fill in dark)
 const band = (r: string | null | undefined): string => { const f = fam(r); return f && /^c[1-8]$/.test(f) ? `${altOf(r) ? `var(--${altOf(r)}-band-x, ` : ""}var(--${f}-band, var(--${f}-soft))${altOf(r) ? ")" : ""}` : soft(r); };
 const SLICE = /(^| )(ch-slice|kd-arc)( |$)/;

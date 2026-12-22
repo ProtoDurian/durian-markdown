@@ -65,3 +65,12 @@ describe("a band or range annotation is the fill colour at a low opacity, no dar
     expect(XY_CSS).toContain(".xy-ann-fill{fill-opacity:var(--ann-fill-o,.45)}");
   });
 });
+
+describe("every colour a chart paints is a well-formed var() (balanced parentheses)", () => {
+  test("a plain line, an apart line and a band", () => {
+    const h = renderToStaticMarkup(React.createElement("svg", null, React.createElement(Prims, { phone: false, drawn: ["c1", "c5>c2"].map((role, i) => ({ key: "l" + i, o: 1, p: { k: "path", key: "l" + i, d: "M0 0L10 10", role, width: "line", fill: "none", cls: "xy-line" } })) as any })));
+    for (const v of h.match(/(?:stroke|fill)="(var\([^"]*)"/g) ?? []) { const s = v.slice(v.indexOf('"') + 1, -1); expect([s.split("(").length, s.split(")").length]).toEqual([s.split("(").length, s.split("(").length]); }
+    expect(h).toContain('stroke="var(--c1-mark-edge, var(--c1-mark, var(--c1)))"');
+    expect(h).toContain('stroke="var(--c2-mark-edge-x, var(--c5-mark-edge, var(--c5-mark, var(--c5))))"');
+  });
+});
