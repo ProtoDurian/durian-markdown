@@ -138,34 +138,30 @@ describe("Sankey bands: a hovered band keeps 3:1; an idle band is never fainter 
   });
 });
 
-describe("treemap tiles and sunburst rings (fills with no border of their own)", () => {
+describe("treemap tiles and sunburst rings (pass 21h: the full Chart.js colour, a few percent lighter each level, a white gap)", () => {
   const css = read("src/ui/chartprims.css");
-  // the 0.11.0 preview's light colours (families c1 to c8): a group header must not be fainter against the page than it was
-  const OLD = ["#4D42FB", "#324F44", "#7E7361", "#6919A3", "#821E00", "#016C9F", "#A61972", "#007716"].map(parseHex);
-  const TONES = [...FAM, "--acc", "--good", "--warn", "--bad", "--faint"];
-  const surface = tok("--surface"), k = num("--kd-k"), kh = num("--kd-kh"), kr = num("--kd-kr");
-  const rules = (sel: RegExp, kk: number) => [...css.matchAll(sel)].map((m) => ({ name: m[1], pct: Math.min(100, +m[2] * kk) / 100, raw: +m[2] / 100 }));
-  const tiles = rules(/\.kd-tile\.kd-(l\d)\{fill:color-mix\(in oklab,var\(--kd-tone\) calc\(([\d.]+)% \* var\(--kd-k,1\)\)/g, k);
-  const head = rules(/\.kd-tile\.kd-(head)\{fill:color-mix\(in oklab,var\(--kd-tone\) calc\(([\d.]+)% \* var\(--kd-kh,1\)\)/g, kh);
-  const rings = rules(/\.kd-arc\.kd-(r\d)\{fill:color-mix\(in oklab,var\(--kd-tone\) calc\(([\d.]+)% \* var\(--kd-kr,1\)\)/g, kr);
+  const TONES = FAM.map((c) => c + "-mark"), EDGES = FAM.map((c) => c + "-mark-edge"); // the eight series colours go solid; acc, good, warn, bad and muted keep their tints (--kd-solid: 0 on their class)
+  const surface = tok("--surface");
+  // a rule is `calc((<dark percent> * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (<light target>) * var(--kd-solid,0))`: light (solid 1) paints the target
+  const rules = (sel: string, kk: string) => [...css.matchAll(new RegExp(sel + "\\{fill:color-mix\\(in oklab,var\\(--kd-tone\\) calc\\(\\(([\\d.]+)% \\* var\\(--" + kk + ",1\\)\\) \\* \\(1 - var\\(--kd-solid,0\\)\\) \\+ \\(([\\d.]+)%\\) \\* var\\(--kd-solid,0\\)\\)", "g"))].map((m) => ({ name: m[1], dark: +m[2], pct: +m[3] / 100 }));
+  const tiles = rules("\\.kd-tile\\.kd-(l\\d)", "kd-k"), head = rules("\\.kd-tile\\.kd-(head)", "kd-kh"), rings = rules("\\.kd-arc\\.kd-(r\\d)", "kd-kr");
   test("the rules are read (5 tile steps, 1 header, 5 ring steps)", () => { expect(tiles.length).toBe(5); expect(head.length).toBe(1); expect(rings.length).toBe(5); });
+  test("light paints the full colour at the first level and steps down a few percent; the dark percents are the old ones", () => {
+    expect(tiles.map((t) => t.pct)).toEqual([1, 0.95, 0.9, 0.85, 0.8]); expect(rings.map((t) => t.pct)).toEqual([1, 0.94, 0.88, 0.82, 0.76]); expect(head[0].pct).toBe(0.88);
+    expect(tiles.map((t) => t.dark)).toEqual([23, 32, 41, 50, 59]); expect(rings.map((t) => t.dark)).toEqual([71, 56, 41, 26, 11]); expect(head[0].dark).toBe(26);
+    expect(css).toContain(":root { --kd-box-fill: 100%"); expect(css).toContain("--kd-solid: 0; } }"); expect(css).toContain(".kd-t-acc{--kd-tone:var(--acc);--kd-te:var(--acc);--kd-solid:0}");
+  });
   check("words on every tile: the name (page ink) and the value (--kd-value-ink) are 4.5:1 on every tone at every depth, and on the group header", () => {
     const vi = tok("--kd-value-ink"), ni = tok("--ink");
     for (const t of [...tiles, ...head]) for (const c of TONES) { const f = mixOklab(tok(c), surface, t.pct); need(`name on ${c} ${t.name}`, ni, f, 4.5); need(`value on ${c} ${t.name}`, vi, f, 4.5); }
   });
-  check("a group header is at least as strong against the page as the preview's was, for every family", () => {
-    for (const t of head) FAM.forEach((c, i) => { const was = contrast(mixOklab(OLD[i], surface, t.raw), surface), now = contrast(mixOklab(tok(c), surface, t.pct), surface); if (now < was) bad.push(`${c} header: ${now.toFixed(2)}:1, was ${was.toFixed(2)}:1`); });
+  check("a tile has a border in its tone's edge (3:1 on the white card a chart sits on), so neighbours are told apart by an edge too", () => {
+    expect(TOK["--kd-edge"]).toBe("100%"); expect(css).toContain("stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important");
+    for (const c of EDGES) for (const b of ["--surface"]) need(`${c} tile edge on ${b}`, tok(c), tok(b), 3);
   });
-  check("a ring is within 3% of the preview's strength against the page", () => {
-    for (const t of rings) FAM.forEach((c, i) => { const was = contrast(mixOklab(OLD[i], surface, t.raw), surface), now = contrast(mixOklab(tok(c), surface, t.pct), surface); if (now < was * 0.97) bad.push(`${c} ${t.name}: ${now.toFixed(2)}:1, was ${was.toFixed(2)}:1`); });
-  });
-  check("a tile has a border in its tone (3:1 on the page, the surface and the stage), so neighbours are told apart by an edge, not by fill alone", () => {
-    expect(TOK["--kd-edge"]).toBe("100%"); expect(css).toContain("stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important");
-    for (const c of TONES) for (const b of PAGE_BACKS) need(`${c} tile edge on ${b}`, tok(c), tok(b), 3);
-  });
-  check("sunburst: neighbours of one family share a fill, so the line between them is 3:1 against it, for every tone at every ring (ring 1 stays white)", () => {
-    const TONES2 = [...TONES, "--faint"];
-    for (const t of rings) { const n = +t.name.slice(1); for (const c of TONES2) { const fill = mixOklab(tok(c), surface, t.pct); const sep = n === 1 ? surface : tok(`--kd-sep${n}`); need(`ring ${n} separator vs ${c} fill`, sep, fill, 3); } }
+  test("sunburst: the rings are told apart by a 2 px white gap (the separators are the page colour in light as in dark; stroke 1 px + 1 px of --kd-solid)", () => {
+    for (const n of [2, 3, 4, 5]) expect(TOK[`--kd-sep${n}`]).toBe("var(--surface)");
+    expect(css).toContain("stroke-width:calc(1px + 1px * var(--kd-solid,0))!important");
   });
   const darkTheme = read("src/ui/theme.css").slice(read("src/ui/theme.css").indexOf("@media (prefers-color-scheme: dark)"));
   test("the rings 2 to 5 are stroked with their separator, and dark sets them back to the page colour (its old stroke, in both dark blocks)", () => {

@@ -76,6 +76,22 @@ function layerKinds(json: string | undefined): Map<number, SerKind> {
 
 /** the colour role of series k when it names none: c1..c8 (a ninth starts again) */
 export const defaultRole = (k: number): string => `c${(k % 8) + 1}`;
+/** pass 21h: the hue (degrees) of each family's chart colour (Chart.js's: blue, red, orange, yellow, teal, purple, grey, green); grey has none */
+const MARK_HUE: Record<string, number | null> = { c1: 204, c2: 348, c3: 31, c4: 43, c5: 180, c6: 258, c7: null, c8: 140 };
+const hueGap = (a: string, b: string): number => { const x = MARK_HUE[a], y = MARK_HUE[b]; if (x == null || y == null) return a === b ? 0 : 180; const d = Math.abs(x - y) % 360; return Math.min(d, 360 - d); };
+export const LINE_CLASH = 50;
+/** Neighbouring lines of one chart must be easy to tell apart (a thin line has no fill to help). A line or area series that took a family by name (`tone: 5`) and whose colour is within LINE_CLASH degrees of hue of an earlier line's takes the first family (in Chart.js's order) that is clear of all the earlier lines' families. A series with no tone keeps the palette order, which Chart.js already spaces. */
+export function apartLines(sers: Ser[], named: (i: number) => boolean): void {
+  const used: string[] = [];
+  for (const s of sers) {
+    if (s.kind !== "line" && s.kind !== "area") continue;
+    if (named(s.i) && /^c[1-8]$/.test(s.role) && used.some((u) => hueGap(u, s.role) < LINE_CLASH)) {
+      const pick = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"].find((c) => !used.includes(c) && used.every((u) => hueGap(u, c) >= LINE_CLASH));
+      if (pick) s.role = pick;
+    }
+    used.push(s.role);
+  }
+}
 
 /** the annotations of `opts.ann` (the fence reader's JSON); a bad list draws none (the parse lane reports it) */
 export function readAnnOpts(o: Record<string, string>): Ann[] {
@@ -127,6 +143,7 @@ export function readXy(spec: ChartSpec, values: number[][]): XyModel {
   });
   // a candlestick chart's lines on top take the palette from c1 (the candles are good and bad, not a palette colour)
   if (kind === "candlestick") sers.filter((s) => s.kind === "line").forEach((s, k) => { if (!spec.series[s.i]?.role && !o[`s${s.i}.tone`]) s.role = defaultRole(k); });
+  apartLines(sers, (i) => !!spec.series[i]?.role || !!o[`s${i}.tone`]);
   // a time axis: the categories are times; a series of (time, value) points carries its own
   let xt: number[] | null = null;
   if (ax.x.time && category) {

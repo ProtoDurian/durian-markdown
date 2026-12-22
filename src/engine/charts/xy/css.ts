@@ -40,7 +40,7 @@ export function xyCss(): string {
     // band line (xy-ann) 1.25 px, a key's line 2 px, a marker's ring 1 px. The attribute width the painter writes (2.5) loses to these rules.
     `.xy-line{stroke-width:1.75px;stroke-linecap:round;stroke-linejoin:round}`,
     `.xy-line.xy-dashed{stroke-width:1.5px;stroke-dasharray:5 4}`,
-    `.xy-line.xy-dotted{stroke-width:2px}`,
+    `.xy-line.xy-dotted{stroke-width:var(--xy-dot-w,2px)}`,
     `.xy-ann{stroke-width:1.25px;stroke-dasharray:4 4;stroke-linecap:round}`,
     `path.xy-key{stroke-width:2px;stroke-linecap:round}`,
     `circle.xy-marker{stroke-width:1px}`,

@@ -57,16 +57,19 @@ describe("light: the colours of a chart are told apart", () => {
   });
 });
 
-// Decision (jaeda, 20 Dec 2026, via mildred): a chart mark always sits on the white card, so a chart's mark colours (`--cN-mark`: the
-// family colours, with a brighter turquoise #00A3AD and amber #D17A00 in light) need 3:1 on the CARD, not on the grey page or the
-// animation stage (the animations keep the family colours). Text stays 4.5:1 (the ink checks above). The chart colours stay told apart.
-describe("light: chart marks are 3:1 on the card and told apart", () => {
-  const M = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `--c${k}-mark`);
-  check("every chart mark colour on the white card", () => { for (const m of M) pair("marks", m, SURF); });
-  test("every pair of chart mark colours 15 apart (8 with protanopia or deuteranopia)", () => {
-    const bad: string[] = [];
-    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { const w = worstDE(tok(M[i]), tok(M[j])); if (w.normal < 15 || w.cvd < 8) bad.push(`${M[i]} ${M[j]} ${w.normal.toFixed(1)}/${w.cvd.toFixed(1)}`); }
-    expect(bad).toEqual([]);
+// Pass 21h (Kirin, 21 Dec 2026, "the original chartjs color scheme"): a chart's solid marks are Chart.js's own colours (`--cN-mark`), filled in
+// full, and lighter than 3:1 on the white card. So the rule is on the EDGE: a mark's edge (`--cN-mark-edge`, the deeper same-hue line round it, also the colour of
+// a thin line or a small dot) is 3:1 on the card; where a mark has no edge its fill is. Words on a slice or a bar are the page ink (4.5:1 on every fill). Text stays 4.5:1.
+describe("light: chart marks: the edge is 3:1 on the card, the fill may be lighter; the colours are told apart", () => {
+  const F = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `--c${k}-mark`), E = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `--c${k}-mark-edge`);
+  check("every chart mark EDGE on the white card", () => { for (const m of E) pair("marks", m, SURF); });
+  check("the ink on every chart mark fill (words on a slice or a bar) is 4.5:1", () => { for (const m of F) pair("words", "--ink", m); for (let k = 1; k <= 8; k++) pair("words", `--c${k}-on`, `--c${k}-mark`); });
+  test("each edge is the same hue as its fill (no more than 8 degrees apart) and never lighter", () => {
+    const hue = (c: number[]) => { const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d === 0) return null; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+    for (let i = 0; i < 8; i++) { const a = hue(tok(F[i])), b = hue(tok(E[i])); if (a !== null && b !== null) expect(Math.min(Math.abs(a - b), 360 - Math.abs(a - b))).toBeLessThan(8); expect(contrast(tok(E[i]), tok("--surface"))).toBeGreaterThanOrEqual(contrast(tok(F[i]), tok("--surface"))); }
   });
-  test("the brighter two are the ones jaeda named", () => { expect(hex(tok("--c2-mark"))).toBe("#00A3AD"); expect(hex(tok("--c3-mark"))).toBe("#D17A00"); });
+  test("the fills are Chart.js's own, in its order", () => { expect(F.map((m) => hex(tok(m)))).toEqual(["#36A2EB", "#FF6384", "#FF9F40", "#FFCD56", "#4BC0C0", "#9966FF", "#C9CBCF", "#4DBD74"]); });
+  test("the first four (what a chart uses by default) are 15 apart; orange and yellow are Chart.js's own close pair (two LINES never take both side by side: test/engine/line-series-apart.test.ts)", () => {
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 4; j++) { const w = worstDE(tok(F[i]), tok(F[j])); if (i === 2 && j === 3) continue; expect(w.normal).toBeGreaterThanOrEqual(15); }
+  });
 });

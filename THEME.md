@@ -16,14 +16,14 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 - The 3D stage and the charts read the tokens from their own element when they draw and again when `data-theme` changes on
   `<html>`; after changing tokens any other way, toggle `data-theme` or re-mount.
 
-## Colours (403 tokens)
+## Colours (417 tokens)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
 | `--acc` | primary accent: links, focus, "the answer"; read by button.dh-chip:focus-visible, .btn:hover:not(:disabled), .btn-go | `#5964EA` | `#8D94FF` |
 | `--acc-2` | accents; read by .coderef | `#7F87FF` | `#6C74FF` |
-| `--acc-ink` | accent as text (>= 7:1 on surface); read by .btn:hover:not(:disabled), .btn-choice, .seg button[aria-pressed="true"] | `#2E36C5` | `#B9BEFF` |
-| `--acc-soft` | accents; read by .btn-choice, .seg button[aria-pressed="true"], .tone-acc .scn-shape | `#DEE0FF` | `#272D5C` |
+| `--acc-ink` | accent as text (>= 7:1 on surface); read by .btn:hover:not(:disabled), .btn-voice[aria-pressed="true"], .btn-choice | `#2E36C5` | `#B9BEFF` |
+| `--acc-soft` | accents; read by .btn-voice[aria-pressed="true"], .btn-choice, .seg button[aria-pressed="true"] | `#DEE0FF` | `#272D5C` |
 | `--acc-softer` | accents; read by .callout-important, .scn-arrow-l rect, .scn-where | `#EEEFFF` | `#1A1F42` |
 | `--acc-text` | words in the accent and good tones: their inks (4.5:1 on every surface); dark keeps the mark colours; read by .scn-only3d li.is-cur, a:hover | `var(--acc-ink)` | `var(--acc)` |
 | `--ar240` | read by .scn[data-wa] > .scn-stage | `-` | `-` |
@@ -102,52 +102,60 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--c0-soft` | family 0: its pale fill; read by .cc-0, :root | `var(--c0-fill)` | `var(--c0-fill)` |
 | `--c1` | family colour 1: borders, lines and dots of family 1 (animation, tier list, alignment grid, chart); read by .tone-c1, .tl, .cc-1 | `#076FF3` | `#8A92FF` |
 | `--c1-ink` | family 1: its words on small tags; read by .tone-c1, .tl, .cc-1 | `#2064C8` | `#B6BFFE` |
-| `--c1-mark` | status; read by stage (code) | `var(--c1)` | `var(--c1)` |
-| `--c1-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
-| `--c1-plane` | motion; read by .cc-1 | `#D6EBFF` | `#29295E` |
+| `--c1-mark` | status; read by .kd-t-c1, :root, :root:not([data-theme="light"]) | `#36A2EB` | `var(--c1)` |
+| `--c1-mark-edge` | status; read by .kd-t-c1 | `#3399DE` | `var(--c1-mark)` |
+| `--c1-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c1-plane` | motion; read by .cc-1, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#D6EBFF` | `#29295E` |
 | `--c1-soft` | family 1: its pale fill; read by .tone-c1, .tl, .cc-1 | `#D6EBFF` | `#29295E` |
-| `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .kd-t-c2 | `#08868C` | `#9DFAF1` |
+| `--c2` | family colour 2: borders, lines and dots of family 2 (animation, tier list, alignment grid, chart); read by .tone-c2, .cc-2, .pc-calc .tone-c2 | `#08868C` | `#9DFAF1` |
 | `--c2-ink` | family 2: its words on small tags; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#007379` | `#19E1D5` |
-| `--c2-mark` | status; read by stage (code) | `#00A3AD` | `var(--c2)` |
-| `--c2-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
-| `--c2-plane` | motion; read by .cc-2 | `#B3FFFF` | `#12534A` |
-| `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, stage (code) | `#B3FFFF` | `#12534A` |
-| `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .kd-t-c3 | `#AD690A` | `#E5B104` |
+| `--c2-mark` | status; read by .kd-t-c2, :root, :root:not([data-theme="light"]) | `#FF6384` | `var(--c2)` |
+| `--c2-mark-edge` | status; read by .kd-t-c2 | `#F25E7D` | `var(--c2-mark)` |
+| `--c2-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c2-plane` | motion; read by .cc-2, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#B3FFFF` | `#12534A` |
+| `--c2-soft` | family 2: its pale fill; read by .tone-c2, .cc-2, :root:not([data-theme="light"]) | `#B3FFFF` | `#12534A` |
+| `--c3` | family colour 3: borders, lines and dots of family 3 (animation, tier list, alignment grid, chart); read by .tone-c3, .cc-3, .pc-calc .tone-c3 | `#AD690A` | `#E5B104` |
 | `--c3-ink` | family 3: its words on small tags; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#965300` | `#EBBE4A` |
-| `--c3-mark` | status; read by stage (code) | `#D17A00` | `var(--c3)` |
-| `--c3-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
-| `--c3-plane` | motion; read by .cc-3 | `#FFE0B4` | `#644402` |
-| `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, stage (code) | `#FFE0B4` | `#644402` |
-| `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .kd-t-c4 | `#CA1FCB` | `#E7A5FE` |
+| `--c3-mark` | status; read by .kd-t-c3, :root, :root:not([data-theme="light"]) | `#FF9F40` | `var(--c3)` |
+| `--c3-mark-edge` | status; read by .kd-t-c3 | `#CD8034` | `var(--c3-mark)` |
+| `--c3-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c3-plane` | motion; read by .cc-3, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFE0B4` | `#644402` |
+| `--c3-soft` | family 3: its pale fill; read by .tone-c3, .cc-3, :root:not([data-theme="light"]) | `#FFE0B4` | `#644402` |
+| `--c4` | family colour 4: borders, lines and dots of family 4 (animation, tier list, alignment grid, chart); read by .tone-c4, .cc-4, .pc-calc .tone-c4 | `#CA1FCB` | `#E7A5FE` |
 | `--c4-ink` | family 4: its words on small tags; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#933593` | `#E8A8FE` |
-| `--c4-mark` | status; read by stage (code) | `var(--c4)` | `var(--c4)` |
-| `--c4-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
-| `--c4-plane` | motion; read by .cc-4 | `#F7CBF5` | `#553F75` |
-| `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, stage (code) | `#F7CBF5` | `#553F75` |
-| `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .kd-t-c5 | `#AC0105` | `#FA6E21` |
+| `--c4-mark` | status; read by .kd-t-c4, :root, :root:not([data-theme="light"]) | `#FFCD56` | `var(--c4)` |
+| `--c4-mark-edge` | status; read by .kd-t-c4 | `#B08D3B` | `var(--c4-mark)` |
+| `--c4-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c4-plane` | motion; read by .cc-4, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#F7CBF5` | `#553F75` |
+| `--c4-soft` | family 4: its pale fill; read by .tone-c4, .cc-4, :root:not([data-theme="light"]) | `#F7CBF5` | `#553F75` |
+| `--c5` | family colour 5: borders, lines and dots of family 5 (animation, tier list, alignment grid, chart); read by .tone-c5, .cc-5, .pc-calc .tone-c5 | `#AC0105` | `#FA6E21` |
 | `--c5-ink` | family 5: its words on small tags; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#AC2820` | `#FEAE8C` |
-| `--c5-mark` | status; read by stage (code) | `var(--c5)` | `var(--c5)` |
-| `--c5-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
-| `--c5-plane` | motion; read by .cc-5 | `#FFCAC2` | `#3E1600` |
-| `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, stage (code) | `#FFCAC2` | `#3E1600` |
-| `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .kd-t-c6 | `#005182` | `#25A6BE` |
+| `--c5-mark` | status; read by .kd-t-c5, :root, :root:not([data-theme="light"]) | `#4BC0C0` | `var(--c5)` |
+| `--c5-mark-edge` | status; read by .kd-t-c5 | `#3FA0A0` | `var(--c5-mark)` |
+| `--c5-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c5-plane` | motion; read by .cc-5, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFCAC2` | `#3E1600` |
+| `--c5-soft` | family 5: its pale fill; read by .tone-c5, .cc-5, :root:not([data-theme="light"]) | `#FFCAC2` | `#3E1600` |
+| `--c6` | family colour 6: borders, lines and dots of family 6 (animation, tier list, alignment grid, chart); read by .tone-c6, .cc-6, .pc-calc .tone-c6 | `#005182` | `#25A6BE` |
 | `--c6-ink` | family 6: its words on small tags; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#1C6294` | `#20DBFB` |
-| `--c6-mark` | status; read by stage (code) | `var(--c6)` | `var(--c6)` |
-| `--c6-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
-| `--c6-plane` | motion; read by .cc-6 | `#ABE1FF` | `#012930` |
-| `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, stage (code) | `#ABE1FF` | `#012930` |
-| `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .kd-t-c7 | `#DE3270` | `#FA61AC` |
+| `--c6-mark` | status; read by .kd-t-c6, :root, :root:not([data-theme="light"]) | `#9966FF` | `var(--c6)` |
+| `--c6-mark-edge` | status; read by .kd-t-c6 | `#8452F5` | `var(--c6-mark)` |
+| `--c6-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c6-plane` | motion; read by .cc-6, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#ABE1FF` | `#012930` |
+| `--c6-soft` | family 6: its pale fill; read by .tone-c6, .cc-6, :root:not([data-theme="light"]) | `#ABE1FF` | `#012930` |
+| `--c7` | family colour 7: borders, lines and dots of family 7 (animation, tier list, alignment grid, chart); read by .tone-c7, .cc-7, .pc-calc .tone-c7 | `#DE3270` | `#FA61AC` |
 | `--c7-ink` | family 7: its words on small tags; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#B6335F` | `#FEA5CB` |
-| `--c7-mark` | status; read by stage (code) | `var(--c7)` | `var(--c7)` |
-| `--c7-on` | status; read by stage (code) | `var(--ink)` | `var(--surface)` |
-| `--c7-plane` | motion; read by .cc-7 | `#FFE0E6` | `#4D3339` |
-| `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, stage (code) | `#FFE0E6` | `#4D3339` |
-| `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .kd-t-c8 | `#0C5D2C` | `#AAEB6E` |
+| `--c7-mark` | status; read by .kd-t-c7, :root, :root:not([data-theme="light"]) | `#C9CBCF` | `var(--c7)` |
+| `--c7-mark-edge` | status; read by .kd-t-c7 | `#919295` | `var(--c7-mark)` |
+| `--c7-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c7-plane` | motion; read by .cc-7, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#FFE0E6` | `#4D3339` |
+| `--c7-soft` | family 7: its pale fill; read by .tone-c7, .cc-7, :root:not([data-theme="light"]) | `#FFE0E6` | `#4D3339` |
+| `--c8` | family colour 8: borders, lines and dots of family 8 (animation, tier list, alignment grid, chart); read by .tone-c8, .cc-8, .pc-calc .tone-c8 | `#0C5D2C` | `#AAEB6E` |
 | `--c8-ink` | family 8: its words on small tags; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#2B7441` | `#A2D774` |
-| `--c8-mark` | status; read by stage (code) | `var(--c8)` | `var(--c8)` |
-| `--c8-on` | status; read by stage (code) | `var(--surface)` | `var(--surface)` |
-| `--c8-plane` | motion; read by .cc-8 | `#C3F7CE` | `#283C00` |
-| `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, stage (code) | `#C3F7CE` | `#283C00` |
+| `--c8-mark` | status; read by .kd-t-c8, :root, :root:not([data-theme="light"]) | `#4DBD74` | `var(--c8)` |
+| `--c8-mark-edge` | status; read by .kd-t-c8 | `#43A465` | `var(--c8-mark)` |
+| `--c8-on` | pass 21h: the page ink on every Chart.js colour (5.4:1 or more); read by stage (code) | `var(--ink)` | `var(--surface)` |
+| `--c8-plane` | motion; read by .cc-8, :root:not([data-theme="light"]), :root[data-theme="dark"] | `#C3F7CE` | `#283C00` |
+| `--c8-soft` | family 8: its pale fill; read by .tone-c8, .cc-8, :root:not([data-theme="light"]) | `#C3F7CE` | `#283C00` |
 | `--ch-5` | code colours (Code Hike theme github-from-css): function; read by .t-pr.t-root, .t-q | `#FF8DBA` | `#FF8DBA` |
 | `--ch-6` | code colours (Code Hike theme github-from-css): function; read by .t-pr | `#8FE3B0` | `#8FE3B0` |
 | `--ch-11` | code colours (Code Hike theme github-from-css): diff deleted bg; read by .ch-del | `rgba(249, 25, 116, .22)` | `rgba(249, 25, 116, .22)` |
@@ -206,18 +214,23 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--kd-bar-mix` | read by .kd-bar | `-` | `-` |
 | `--kd-box-fill` | read by .kd-boxr | `-` | `-` |
 | `--kd-empty` | read by .kd-day.kd-empty | `-` | `-` |
+| `--kd-fun-mix` | read by .kd-fun.kd-b86, .kd-fun.kd-b87, .kd-fun.kd-b88 | `-` | `-` |
 | `--kd-heat-lo` | read by .kd-c0, .kd-c1, .kd-c2 | `-` | `-` |
 | `--kd-mark` | read by .kd-mark, .kd-chip rect | `-` | `-` |
-| `--kd-sep2` | status; read by .kd-arc.kd-r2 | `color-mix(in oklab, var(--ink) 88%, var(--surface))` | `var(--surface)` |
-| `--kd-sep3` | status; read by .kd-arc.kd-r3 | `color-mix(in oklab, var(--ink) 72%, var(--surface))` | `var(--surface)` |
-| `--kd-sep4` | status; read by .kd-arc.kd-r4 | `color-mix(in oklab, var(--ink) 62%, var(--surface))` | `var(--surface)` |
-| `--kd-sep5` | status; read by .kd-arc.kd-r5 | `color-mix(in oklab, var(--ink) 52%, var(--surface))` | `var(--surface)` |
-| `--kd-shape` | read by .kd-fun, .kd-fun.kd-st-badge, .kd-fun.kd-lost | `-` | `-` |
+| `--kd-se` | read by .kd-fun, .kd-fun.kd-st-badge, .kd-fun.kd-lost | `-` | `-` |
+| `--kd-sep2` | pass 21h: the 2 px white gap between rings (--kd-solid, tree-kinds.css); read by .kd-arc.kd-r2 | `var(--surface)` | `var(--surface)` |
+| `--kd-sep3` | pass 21h: the 2 px white gap between rings (--kd-solid, tree-kinds.css); read by .kd-arc.kd-r3 | `var(--surface)` | `var(--surface)` |
+| `--kd-sep4` | pass 21h: the 2 px white gap between rings (--kd-solid, tree-kinds.css); read by .kd-arc.kd-r4 | `var(--surface)` | `var(--surface)` |
+| `--kd-sep5` | pass 21h: the 2 px white gap between rings (--kd-solid, tree-kinds.css); read by .kd-arc.kd-r5 | `var(--surface)` | `var(--surface)` |
+| `--kd-shape` | read by .kd-fun.kd-t-good, .kd-fun.kd-t-warn, .kd-fun.kd-lost | `-` | `-` |
+| `--kd-solid` | read by .kd-tile.kd-l1, .kd-tile.kd-l2, .kd-tile.kd-l3 | `-` | `-` |
+| `--kd-te` | read by .kd-whisker, .kd-boxr, .kd-mean | `-` | `-` |
 | `--kd-tone` | read by .kd-key, .kd-bar, .kd-whisker | `-` | `-` |
 | `--kd-value-ink` | status; read by .kd-tv | `var(--ink)` | `var(--muted)` |
 | `--kd-violin-fill` | read by .kd-violin | `-` | `-` |
+| `--kd-wf-mix` | read by .kd-wfbar | `-` | `-` |
 | `--line` | hairline borders; read by .tl, .tl-row, .al-cell | `#D0D6E3` | `#232B44` |
-| `--line-2` | stronger borders, axes; read by .btn, .seg, .scn-stage | `#B6BFD3` | `#36415F` |
+| `--line-2` | stronger borders, axes; read by .btn, .dh-voice-line, .seg | `#B6BFD3` | `#36415F` |
 | `--lk-hairline-2` | read by .xy-sb-ref | `-` | `-` |
 | `--mark-bg` | highlight marker; read by .st-state tr.is-changed td | `#FFF0A8` | `#5B4A00` |
 | `--mark-ink` | text techniques; read by .st-state tr.is-changed td | `#00081C` | `#FFF6CC` |
@@ -280,7 +293,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--stg-cross-w` | read by .stg-cross-line | `-` | `-` |
 | `--stg-dash` | read by .stg-edge.stg-dash .stg-line | `-` | `-` |
 | `--stg-dim` | read by .stg-dim | `-` | `-` |
-| `--stg-edge` | read by .stg, .stg-foot | `-` | `-` |
+| `--stg-edge` | read by .stg, .stg-foot, .stg-band | `-` | `-` |
 | `--stg-f0-d` | read by :root:not([data-theme="light"]) .stg-svg, :root[data-theme="dark"] .stg-svg[data-f | `-` | `-` |
 | `--stg-f0-l` | read by .stg-svg[data-fills~="c0"] | `-` | `-` |
 | `--stg-f1-d` | read by :root:not([data-theme="light"]) .stg-svg, :root[data-theme="dark"] .stg-svg[data-f | `-` | `-` |
@@ -302,6 +315,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--stg-fade` | read by .stg-i | `-` | `-` |
 | `--stg-flow` | read by .stg-dot | `-` | `-` |
 | `--stg-font` | read by .stg-t | `-` | `-` |
+| `--stg-foot-h` | read by .stg-band, band (code) | `-` | `-` |
 | `--stg-fs-big` | read by .stg-f-big | `-` | `-` |
 | `--stg-fs-body` | read by .stg-f-body | `-` | `-` |
 | `--stg-fs-chip` | read by .stg-f-chip | `-` | `-` |
@@ -468,7 +482,7 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--w-head` | type; read by h1.title | `600` | `600` |
 | `--w-strong` | bold = the ONE key point; read by .scn .scn-cap strong, .scn-ttl, .dh-xref-card .dh-xref-label | `600` | `600` |
 
-## Other tokens (10)
+## Other tokens (11)
 
 | Token | What it is for | Light default | Dark default |
 | --- | --- | --- | --- |
@@ -482,9 +496,10 @@ by a variant (below). This file is made from the stylesheets by `bun scripts/the
 | `--pc-input-h` | dark: same family, stepped for a navy page; read by .pc-num, .pc-check, .pc-select | `40px` | `40px` |
 | `--pc-key-h` | dark: same family, stepped for a navy page; read by button.pc-key-b | `32px` | `32px` |
 | `--pc-tile` | dark: same family, stepped for a navy page; read by .pc-tile, .pc-tiles[data-per-row] | `14px` | `14px` |
+| `--xy-dot-w` | a dotted line is a little heavier in light so its dots read; read by .xy-line.xy-dotted | `2.6px` | `2px` |
 
 
-Tokens read with no default in the package (a host may set them): `--ar240`, `--ar256`, `--ar272`, `--ar288`, `--ar304`, `--ar320`, `--ar336`, `--ar352`, `--ar368`, `--ar384`, `--ar400`, `--ar416`, `--ar432`, `--ar448`, `--ar464`, `--ar480`, `--ar496`, `--ar512`, `--ar528`, `--ar544`, `--ar560`, `--ar576`, `--ar592`, `--ar608`, `--ar624`, `--ar640`, `--ar656`, `--ar672`, `--ar688`, `--ar704`, `--ar720`, `--ar736`, `--ar752`, `--ar768`, `--ar784`, `--ar800`, `--ar816`, `--ar832`, `--ar848`, `--ar864`, `--ar880`, `--ar896`, `--ar912`, `--ar928`, `--ar944`, `--ar960`, `--ar976`, `--ar992`, `--ar1008`, `--ar1024`, `--ar1040`, `--ar1056`, `--ar1072`, `--ar1088`, `--ar1104`, `--ar1120`, `--ar1136`, `--ar1152`, `--ar1168`, `--ar1184`, `--ar1200`, `--bleed-l`, `--chart-ann-ink`, `--chart-ann-line`, `--chart-ann-pin`, `--class-head-bg`, `--class-member`, `--class-static`, `--code-bg`, `--colmin`, `--ctl-fs`, `--dg-edge-w`, `--dg-node-bg`, `--dg-node-border`, `--dh-table-max`, `--er-head-bg`, `--er-key-ink`, `--es`, `--focus-offset`, `--focus-ring`, `--guide-x`, `--ix-frame-border`, `--ix-frame-radius`, `--ix-off-chip`, `--ix-off-ink`, `--kd-bar-mix`, `--kd-box-fill`, `--kd-empty`, `--kd-heat-lo`, `--kd-mark`, `--kd-shape`, `--kd-tone`, `--kd-violin-fill`, `--lk-hairline-2`, `--nx`, `--ny`, `--pc-fig-ml`, `--pc-fig-w`, `--pc-per-row`, `--pc-tone`, `--ref-card-pad`, `--ref-card-radius`, `--ref-chip-bg`, `--ref-chip-border`, `--ref-chip-ink`, `--ref-failed-bg`, `--ref-failed-border`, `--ref-failed-ink`, `--ref-pending-bg`, `--ref-pending-border`, `--ref-pending-ink`, `--ref-radius`, `--ref-refused-bg`, `--ref-refused-border`, `--ref-refused-ink`, `--ref-type-ink`, `--scn-paper`, `--seg-i`, `--seg-n`, `--state-bg`, `--state-border`, `--state-current`, `--state-dot`, `--state-event`, `--stg-ar`, `--stg-bg`, `--stg-boxmin`, `--stg-btn-bg`, `--stg-btn-edge`, `--stg-corner-w`, `--stg-cross-fade`, `--stg-cross-w`, `--stg-dash`, `--stg-dim`, `--stg-edge`, `--stg-f0-d`, `--stg-f0-l`, `--stg-f1-d`, `--stg-f1-l`, `--stg-f2-d`, `--stg-f2-l`, `--stg-f3-d`, `--stg-f3-l`, `--stg-f4-d`, `--stg-f4-l`, `--stg-f5-d`, `--stg-f5-l`, `--stg-f6-d`, `--stg-f6-l`, `--stg-f7-d`, `--stg-f7-l`, `--stg-f8-d`, `--stg-f8-l`, `--stg-fade`, `--stg-flow`, `--stg-font`, `--stg-fs-big`, `--stg-fs-body`, `--stg-fs-chip`, `--stg-fs-lane`, `--stg-fs-mono`, `--stg-fs-small-b`, `--stg-fs-sub`, `--stg-fs-title`, `--stg-gap`, `--stg-halo`, `--stg-hint`, `--stg-hot-w`, `--stg-line-hot-w`, `--stg-line-w`, `--stg-max`, `--stg-need`, `--stg-note-w`, `--stg-off-line`, `--stg-phone-body`, `--stg-phone-chip`, `--stg-phone-sub`, `--stg-phone-title`, `--stg-radius`, `--stg-step-on`, `--stg-step-on-bg`, `--stg-struck-fade`, `--stg-struck-line`, `--stg-struck-w`, `--stg-thick`, `--stg-title-weight`, `--stg-z`, `--svg-max-h`, `--swipe-w`, `--tap-down`, `--tap-up`, `--tip-bg`, `--tip-border`, `--tip-fs`, `--tip-ink`, `--tip-lh`, `--tip-pad-s`, `--tip-radius-s`, `--tip-shadow`, `--trk`, `--wh`, `--wh240`, `--wh256`, `--wh272`, `--wh288`, `--wh304`, `--wh320`, `--wh336`, `--wh352`, `--wh368`, `--wh384`, `--wh400`, `--wh416`, `--wh432`, `--wh448`, `--wh464`, `--wh480`, `--wh496`, `--wh512`, `--wh528`, `--wh544`, `--wh560`, `--wh576`, `--wh592`, `--wh608`, `--wh624`, `--wh640`, `--wh656`, `--wh672`, `--wh688`, `--wh704`, `--wh720`, `--wh736`, `--wh752`, `--wh768`, `--wh784`, `--wh800`, `--wh816`, `--wh832`, `--wh848`, `--wh864`, `--wh880`, `--wh896`, `--wh912`, `--wh928`, `--wh944`, `--wh960`, `--wh976`, `--wh992`, `--wh1008`, `--wh1024`, `--wh1040`, `--wh1056`, `--wh1072`, `--wh1088`, `--wh1104`, `--wh1120`, `--wh1136`, `--wh1152`, `--wh1168`, `--wh1184`, `--wh1200`.
+Tokens read with no default in the package (a host may set them): `--ar240`, `--ar256`, `--ar272`, `--ar288`, `--ar304`, `--ar320`, `--ar336`, `--ar352`, `--ar368`, `--ar384`, `--ar400`, `--ar416`, `--ar432`, `--ar448`, `--ar464`, `--ar480`, `--ar496`, `--ar512`, `--ar528`, `--ar544`, `--ar560`, `--ar576`, `--ar592`, `--ar608`, `--ar624`, `--ar640`, `--ar656`, `--ar672`, `--ar688`, `--ar704`, `--ar720`, `--ar736`, `--ar752`, `--ar768`, `--ar784`, `--ar800`, `--ar816`, `--ar832`, `--ar848`, `--ar864`, `--ar880`, `--ar896`, `--ar912`, `--ar928`, `--ar944`, `--ar960`, `--ar976`, `--ar992`, `--ar1008`, `--ar1024`, `--ar1040`, `--ar1056`, `--ar1072`, `--ar1088`, `--ar1104`, `--ar1120`, `--ar1136`, `--ar1152`, `--ar1168`, `--ar1184`, `--ar1200`, `--bleed-l`, `--chart-ann-ink`, `--chart-ann-line`, `--chart-ann-pin`, `--class-head-bg`, `--class-member`, `--class-static`, `--code-bg`, `--colmin`, `--ctl-fs`, `--dg-edge-w`, `--dg-node-bg`, `--dg-node-border`, `--dh-table-max`, `--er-head-bg`, `--er-key-ink`, `--es`, `--focus-offset`, `--focus-ring`, `--guide-x`, `--ix-frame-border`, `--ix-frame-radius`, `--ix-off-chip`, `--ix-off-ink`, `--kd-bar-mix`, `--kd-box-fill`, `--kd-empty`, `--kd-fun-mix`, `--kd-heat-lo`, `--kd-mark`, `--kd-se`, `--kd-shape`, `--kd-solid`, `--kd-te`, `--kd-tone`, `--kd-violin-fill`, `--kd-wf-mix`, `--lk-hairline-2`, `--nx`, `--ny`, `--pc-fig-ml`, `--pc-fig-w`, `--pc-per-row`, `--pc-tone`, `--ref-card-pad`, `--ref-card-radius`, `--ref-chip-bg`, `--ref-chip-border`, `--ref-chip-ink`, `--ref-failed-bg`, `--ref-failed-border`, `--ref-failed-ink`, `--ref-pending-bg`, `--ref-pending-border`, `--ref-pending-ink`, `--ref-radius`, `--ref-refused-bg`, `--ref-refused-border`, `--ref-refused-ink`, `--ref-type-ink`, `--scn-paper`, `--seg-i`, `--seg-n`, `--state-bg`, `--state-border`, `--state-current`, `--state-dot`, `--state-event`, `--stg-ar`, `--stg-bg`, `--stg-boxmin`, `--stg-btn-bg`, `--stg-btn-edge`, `--stg-corner-w`, `--stg-cross-fade`, `--stg-cross-w`, `--stg-dash`, `--stg-dim`, `--stg-edge`, `--stg-f0-d`, `--stg-f0-l`, `--stg-f1-d`, `--stg-f1-l`, `--stg-f2-d`, `--stg-f2-l`, `--stg-f3-d`, `--stg-f3-l`, `--stg-f4-d`, `--stg-f4-l`, `--stg-f5-d`, `--stg-f5-l`, `--stg-f6-d`, `--stg-f6-l`, `--stg-f7-d`, `--stg-f7-l`, `--stg-f8-d`, `--stg-f8-l`, `--stg-fade`, `--stg-flow`, `--stg-font`, `--stg-foot-h`, `--stg-fs-big`, `--stg-fs-body`, `--stg-fs-chip`, `--stg-fs-lane`, `--stg-fs-mono`, `--stg-fs-small-b`, `--stg-fs-sub`, `--stg-fs-title`, `--stg-gap`, `--stg-halo`, `--stg-hint`, `--stg-hot-w`, `--stg-line-hot-w`, `--stg-line-w`, `--stg-max`, `--stg-need`, `--stg-note-w`, `--stg-off-line`, `--stg-phone-body`, `--stg-phone-chip`, `--stg-phone-sub`, `--stg-phone-title`, `--stg-radius`, `--stg-step-on`, `--stg-step-on-bg`, `--stg-struck-fade`, `--stg-struck-line`, `--stg-struck-w`, `--stg-thick`, `--stg-title-weight`, `--stg-z`, `--svg-max-h`, `--swipe-w`, `--tap-down`, `--tap-up`, `--tip-bg`, `--tip-border`, `--tip-fs`, `--tip-ink`, `--tip-lh`, `--tip-pad-s`, `--tip-radius-s`, `--tip-shadow`, `--trk`, `--wh`, `--wh240`, `--wh256`, `--wh272`, `--wh288`, `--wh304`, `--wh320`, `--wh336`, `--wh352`, `--wh368`, `--wh384`, `--wh400`, `--wh416`, `--wh432`, `--wh448`, `--wh464`, `--wh480`, `--wh496`, `--wh512`, `--wh528`, `--wh544`, `--wh560`, `--wh576`, `--wh592`, `--wh608`, `--wh624`, `--wh640`, `--wh656`, `--wh672`, `--wh688`, `--wh704`, `--wh720`, `--wh736`, `--wh752`, `--wh768`, `--wh784`, `--wh800`, `--wh816`, `--wh832`, `--wh848`, `--wh864`, `--wh880`, `--wh896`, `--wh912`, `--wh928`, `--wh944`, `--wh960`, `--wh976`, `--wh992`, `--wh1008`, `--wh1024`, `--wh1040`, `--wh1056`, `--wh1072`, `--wh1088`, `--wh1104`, `--wh1120`, `--wh1136`, `--wh1152`, `--wh1168`, `--wh1184`, `--wh1200`.
 
 Not theme tokens: `--ar`, `--d`, `--i`, `--lw`, `--pct`, `--rows`, `--t`, `--t-ink`, `--t-soft` are set by the components on their own elements (sizes, positions, a tier's colour).
 

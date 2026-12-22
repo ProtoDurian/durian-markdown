@@ -555,9 +555,11 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     }
     case "rect": {
       const n = pal(p.role), tone = p.tone && p.tone !== "off" ? p.tone : null;
-      const fill = p.fill === "none" ? "none" : tone ? softOf(0, tone) : p.fill === "role" || (p.fill === "soft" && p.role) ? softOf(n, null, true) : p.fill === "band" ? "var(--lk-fill-band, var(--surface-2))" : "var(--lk-fill-faint, var(--surface-2))";
-      const stroke = !p.edge || p.edge === "none" ? "none" : tone ? lineOf(0, tone) : p.edge === "role" ? lineOf(n) : "var(--lk-hairline, var(--line))";
-      return <rect data-key={p.key} x={q2(p.rect.x)} y={q2(p.rect.y)} width={Math.max(0, q2(p.rect.w))} height={Math.max(0, q2(p.rect.h))} rx={p.r ?? 10} {...atomsOf({ ...paint(fill, stroke, { fo: p.fill === "faint" ? 0.5 : 1, so: p.edge === "faint" ? 0.5 : 1 }), ...(has(p.cls, OWN_W) ? {} : { strokeWidth: 1 }), opacity: op }, join("eng-p", p.cls))} />;
+      // pass 21h: a bar of a chart that is a thing (xy-sb-bar) is the FULL series colour with the edge colour round it (`--cN-bar`, `--cN-mark-edge`: dark is the family's plane and colour, as before); the animation's own boxes keep the family tints
+      const chartBar = n > 0 && !tone && p.fill === "role" && has(p.cls, /(^|\s)(xy|ch|kd)-/);
+      const fill = p.fill === "none" ? "none" : chartBar ? `var(--c${n}-bar, ${softOf(n, null, true)})` : tone ? softOf(0, tone) : p.fill === "role" || (p.fill === "soft" && p.role) ? softOf(n, null, true) : p.fill === "band" ? "var(--lk-fill-band, var(--surface-2))" : "var(--lk-fill-faint, var(--surface-2))";
+      const noEdge = !p.edge || p.edge === "none", stroke = noEdge && chartBar ? `var(--c${n}-mark-edge, var(--c${n}))` : noEdge ? "none" : tone ? lineOf(0, tone) : p.edge === "role" ? (chartBar ? `var(--c${n}-mark-edge, ${lineOf(n)})` : lineOf(n)) : "var(--lk-hairline, var(--line))";
+      return <rect data-key={p.key} x={q2(p.rect.x)} y={q2(p.rect.y)} width={Math.max(0, q2(p.rect.w))} height={Math.max(0, q2(p.rect.h))} rx={p.r ?? 10} {...atomsOf({ ...paint(fill, stroke, { fo: p.fill === "faint" ? 0.5 : 1, so: p.edge === "faint" ? 0.5 : 1 }), ...(has(p.cls, OWN_W) ? {} : { strokeWidth: noEdge && chartBar ? "var(--mark-edge-w, 0px)" : 1 }), opacity: op }, join("eng-p", p.cls))} />;
     }
     case "text": {
       const n = pal(p.role ?? roleOf(p.id)), strong = has(p.cls, /(^|\s)(stg-ink-strong|pi-strong)/) && n > 0;
@@ -576,8 +578,9 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     }
     case "path": {
       // the paints sit on the group (a class there wins and the line inherits it); the width on the line itself
-      const n = pal(p.role), col = wireOf(n), sw = p.width === "thin" ? "var(--lk-line-thin-w, 1.2px)" : p.width === "hot" || lit ? "var(--lk-line-hot-w, 2.2px)" : "var(--lk-line-w, 1.6px)";
-      const pfill = p.fill === "soft" ? softOf(n) : p.fill === "role" ? lineOf(n) : "none";
+      // pass 21h: the lines and areas of a chart that is a thing: the edge colour for a line, the full colour for a solid shape, the band colour for a soft one (dark resolves to the family colours, as before)
+      const n = pal(p.role), chartP = n > 0 && has(p.cls, /(^|\s)(xy|ch|kd)-/), col = chartP ? `var(--c${n}-mark-edge, ${wireOf(n)})` : wireOf(n), sw = p.width === "thin" ? "var(--lk-line-thin-w, 1.2px)" : p.width === "hot" || lit ? "var(--lk-line-hot-w, 2.2px)" : "var(--lk-line-w, 1.6px)";
+      const pfill = p.fill === "soft" ? (chartP ? `var(--c${n}-band, ${softOf(n)})` : softOf(n)) : p.fill === "role" ? (chartP ? `var(--c${n}-mark, ${lineOf(n)})` : lineOf(n)) : "none";
       const pts = p.arrow ? curvePoints(p.d) : [];
       return (
         <g data-key={p.key} data-id={p.id} {...atomsOf({ ...paint(pfill, col, { dash: p.dashed ? "var(--lk-dash, 6 4)" : undefined, so: lit || p.width === "hot" ? 1 : "var(--lk-line-quiet, .92)" }), color: col, opacity: op }, join("eng-p", "stg-edge", p.cls))}>

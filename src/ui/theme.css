@@ -78,9 +78,21 @@
   --c7: #DE3270; --c7-soft: #FFE0E6; --c7-ink: #B6335F;
   --c8: #0C5D2C; --c8-soft: #C3F7CE; --c8-ink: #2B7441;
   /* the words on a full-strength slice (a pie's or doughnut's percentage): 4.5:1 on the family's colour. White on the deep families, the page ink on the lighter ones (pass 21g: the livelier light colours are too light for white at 4.5:1). Dark keeps the page colour on its pale slices. */
-  --c1-on: var(--surface); --c2-on: var(--ink); --c3-on: var(--ink); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--ink); --c8-on: var(--surface);
+  --c1-on: var(--ink); --c2-on: var(--ink); --c3-on: var(--ink); --c4-on: var(--ink); --c5-on: var(--ink); --c6-on: var(--ink); --c7-on: var(--ink); --c8-on: var(--ink); /* pass 21h: the page ink on every Chart.js colour (5.4:1 or more) */
   /* the colour of a chart's marks (bars, lines, slices, dots): the family colour, except two that light mode brightens. Decision (jaeda, 20 Dec 2026): a chart mark always sits on the white card, so it needs 3:1 on the card (test/stage/light-contrast.test.ts, "chart marks"), not on the grey page or the animation stage; the animations keep the family colours c2 and c3 (their borders must be 3:1 on every fill). Text stays 4.5:1. */
-  --c1-mark: var(--c1); --c2-mark: #00A3AD; --c3-mark: #D17A00; --c4-mark: var(--c4); --c5-mark: var(--c5); --c6-mark: var(--c6); --c7-mark: var(--c7); --c8-mark: var(--c8);
+  /* pass 21h (Kirin, 21 Dec 2026: "color too light ... the original chartjs color scheme"): a chart's marks are Chart.js's own colours in its own order (blue, red, orange, yellow, teal, purple, grey; c8 green is ours). Solid marks (bars, slices, tiles) are filled with the FULL colour, never a tint. Light colours are under 3:1 on white, so a solid mark also carries `--cN-mark-edge`, a deeper same-hue line that is 3:1 (test/stage/light-contrast.test.ts, "chart marks"); thin lines and small dots are drawn in the edge colour. The animations keep the family colours c1..c8 above. THE CHART.JS SWITCH: set every --cN-mark-edge to its --cN-mark and --slice-gap to 0px and the look is plain Chart.js. Dark: the edge is the mark, the mark is the family colour, every new token resolves to what dark painted before. */
+  --c1-mark: #36A2EB; --c1-mark-edge: #3399DE;
+  --c2-mark: #FF6384; --c2-mark-edge: #F25E7D;
+  --c3-mark: #FF9F40; --c3-mark-edge: #CD8034;
+  --c4-mark: #FFCD56; --c4-mark-edge: #B08D3B;
+  --c5-mark: #4BC0C0; --c5-mark-edge: #3FA0A0;
+  --c6-mark: #9966FF; --c6-mark-edge: #8452F5;
+  --c7-mark: #C9CBCF; --c7-mark-edge: #919295;
+  --c8-mark: #4DBD74; --c8-mark-edge: #43A465;
+  --c1-bar: var(--c1-mark); --c2-bar: var(--c2-mark); --c3-bar: var(--c3-mark); --c4-bar: var(--c4-mark); --c5-bar: var(--c5-mark); --c6-bar: var(--c6-mark); --c7-bar: var(--c7-mark); --c8-bar: var(--c8-mark); /* a bar's fill in a chart that is a thing in an animation: the full colour (dark: the family's plane, as before) */
+  --c1-band: var(--c1-mark); --c2-band: var(--c2-mark); --c3-band: var(--c3-mark); --c4-band: var(--c4-mark); --c5-band: var(--c5-mark); --c6-band: var(--c6-mark); --c7-band: var(--c7-mark); --c8-band: var(--c8-mark); --mark-edge-w: 1px; /* a stacked band, a radar area and an area's key: the series colour (shown at the chart's own soft opacity); dark: the family's soft fill, as before. --mark-edge-w: the 1 px line round a solid mark (dark: none, as before) */
+  --xy-dot-w: 2.6px; /* a dotted line is a little heavier in light so its dots read */
+  --slice-gap: 2px; --slice-line: var(--surface); /* the white gap between pie, doughnut and sunburst slices (dark: the slice's own colour, as before) */
   /* a meter's fill and track (format version 8): a colour of its own, never a family's, so a progress bar stands
      apart from the border of the box it sits in; a tone (warn, good, hot) still recolours the fill */
   --meter: #2E3C5D; --meter-track: #D5DAE6;
@@ -91,7 +103,7 @@
   --term-hot: #FF6B8E; --heat-num-mid: var(--ink); --heat-num-top: #FFFFFF;
   --kd-k: 1; --kd-kh: 1.5; --kd-kr: 1.4; --kd-edge: 100%; --kd-value-ink: var(--ink);
   /* a sunburst ring's separator: neighbours of one family share a fill, so the line between them is dark enough to be 3:1 against it (rings 2 to 5; ring 1 is told apart by white, 4.2:1) */
-  --kd-sep2: color-mix(in oklab, var(--ink) 88%, var(--surface)); --kd-sep3: color-mix(in oklab, var(--ink) 72%, var(--surface)); --kd-sep4: color-mix(in oklab, var(--ink) 62%, var(--surface)); --kd-sep5: color-mix(in oklab, var(--ink) 52%, var(--surface));
+  --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); /* pass 21h: the 2 px white gap between rings (--kd-solid, tree-kinds.css) */
   --info: #5964EA;   --info-ink: #3039C8;  --info-soft: #EEEFFF;
   --untested: #56627C; --untested-ink: #3A4560; --untested-soft: #E3E7F0;
 
@@ -216,7 +228,11 @@
     --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
     --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
     --c1-on: var(--surface); --c2-on: var(--surface); --c3-on: var(--surface); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--surface); --c8-on: var(--surface);
-    --c2-mark: var(--c2); --c3-mark: var(--c3);
+    --c1-mark: var(--c1); --c2-mark: var(--c2); --c3-mark: var(--c3); --c4-mark: var(--c4); --c5-mark: var(--c5); --c6-mark: var(--c6); --c7-mark: var(--c7); --c8-mark: var(--c8);
+    --c1-mark-edge: var(--c1-mark); --c2-mark-edge: var(--c2-mark); --c3-mark-edge: var(--c3-mark); --c4-mark-edge: var(--c4-mark); --c5-mark-edge: var(--c5-mark); --c6-mark-edge: var(--c6-mark); --c7-mark-edge: var(--c7-mark); --c8-mark-edge: var(--c8-mark);
+    --c1-bar: var(--c1-plane); --c2-bar: var(--c2-plane); --c3-bar: var(--c3-plane); --c4-bar: var(--c4-plane); --c5-bar: var(--c5-plane); --c6-bar: var(--c6-plane); --c7-bar: var(--c7-plane); --c8-bar: var(--c8-plane);
+    --c1-band: var(--c1-soft); --c2-band: var(--c2-soft); --c3-band: var(--c3-soft); --c4-band: var(--c4-soft); --c5-band: var(--c5-soft); --c6-band: var(--c6-soft); --c7-band: var(--c7-soft); --c8-band: var(--c8-soft); --mark-edge-w: 0px;
+    --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px;
     --meter: #8E8E94; --meter-track: #36415F;
     --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
     --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;
@@ -263,7 +279,11 @@
   --c7: #FA61AC; --c7-soft: #4D3339; --c7-ink: #FEA5CB;
   --c8: #AAEB6E; --c8-soft: #283C00; --c8-ink: #A2D774;
   --c1-on: var(--surface); --c2-on: var(--surface); --c3-on: var(--surface); --c4-on: var(--surface); --c5-on: var(--surface); --c6-on: var(--surface); --c7-on: var(--surface); --c8-on: var(--surface);
-  --c2-mark: var(--c2); --c3-mark: var(--c3);
+  --c1-mark: var(--c1); --c2-mark: var(--c2); --c3-mark: var(--c3); --c4-mark: var(--c4); --c5-mark: var(--c5); --c6-mark: var(--c6); --c7-mark: var(--c7); --c8-mark: var(--c8);
+  --c1-mark-edge: var(--c1-mark); --c2-mark-edge: var(--c2-mark); --c3-mark-edge: var(--c3-mark); --c4-mark-edge: var(--c4-mark); --c5-mark-edge: var(--c5-mark); --c6-mark-edge: var(--c6-mark); --c7-mark-edge: var(--c7-mark); --c8-mark-edge: var(--c8-mark);
+  --c1-bar: var(--c1-plane); --c2-bar: var(--c2-plane); --c3-bar: var(--c3-plane); --c4-bar: var(--c4-plane); --c5-bar: var(--c5-plane); --c6-bar: var(--c6-plane); --c7-bar: var(--c7-plane); --c8-bar: var(--c8-plane);
+  --c1-band: var(--c1-soft); --c2-band: var(--c2-soft); --c3-band: var(--c3-soft); --c4-band: var(--c4-soft); --c5-band: var(--c5-soft); --c6-band: var(--c6-soft); --c7-band: var(--c7-soft); --c8-band: var(--c8-soft); --mark-edge-w: 0px;
+  --slice-gap: 2px; --slice-line: initial; --xy-dot-w: 2px;
   --meter: #8E8E94; --meter-track: #36415F;
   --kd-sep2: var(--surface); --kd-sep3: var(--surface); --kd-sep4: var(--surface); --kd-sep5: var(--surface); --acc-text: var(--acc); --good-text: var(--good); --term-good: var(--good); --err-ink: var(--bad); --term-hot: #FF4F96; --heat-num-mid: var(--heat-lo); --heat-num-top: var(--heat-lo); --kd-k: 1; --kd-kh: 1; --kd-kr: 1; --kd-edge: 0%; --kd-value-ink: var(--muted);
   --info: #8D94FF; --info-ink: #B9BEFF; --info-soft: #1A1F42;

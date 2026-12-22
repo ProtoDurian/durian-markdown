@@ -18,10 +18,10 @@ const draw = (prims: Prim[]) => renderToStaticMarkup(<svg>{<Prims drawn={prims.m
 const nums = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 
 describe("the line's CSS", () => {
-  test("a series line is 1.75 px with round ends; dashed 1.5 px; dotted 2 px; a reference line 1.25 px", () => {
+  test("a series line is 1.75 px with round ends; dashed 1.5 px; dotted 2 px (2.6 px in light: --xy-dot-w); a reference line 1.25 px", () => {
     expect(XY_CSS).toContain(".xy-line{stroke-width:1.75px;stroke-linecap:round;stroke-linejoin:round}");
     expect(XY_CSS).toContain(".xy-line.xy-dashed{stroke-width:1.5px;stroke-dasharray:5 4}");
-    expect(XY_CSS).toContain(".xy-line.xy-dotted{stroke-width:2px}");
+    expect(XY_CSS).toContain(".xy-line.xy-dotted{stroke-width:var(--xy-dot-w,2px)}");
     expect(XY_CSS).toContain(".xy-ann{stroke-width:1.25px;");
     expect(XY_CSS).toContain("path.xy-key{stroke-width:2px;"); expect(XY_CSS).toContain("circle.xy-marker{stroke-width:1px}");
   });

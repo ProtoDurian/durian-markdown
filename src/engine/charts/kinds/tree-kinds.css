@@ -1,32 +1,33 @@
 /* tree and calendar chart kinds (treemap, sunburst, calendar): the looks a role cannot say. Page tokens only (var(--...)); every rule of fill and stroke carries !important so it also wins over a painter that sets them inline. */
 :root{--kd-empty:var(--surface-2);--kd-heat-lo:var(--surface-2)}
-.kd-t-c1{--kd-tone:var(--c1)}
-.kd-t-c2{--kd-tone:var(--c2)}
-.kd-t-c3{--kd-tone:var(--c3)}
-.kd-t-c4{--kd-tone:var(--c4)}
-.kd-t-c5{--kd-tone:var(--c5)}
-.kd-t-c6{--kd-tone:var(--c6)}
-.kd-t-c7{--kd-tone:var(--c7)}
-.kd-t-c8{--kd-tone:var(--c8)}
-.kd-t-acc{--kd-tone:var(--acc)}
-.kd-t-good{--kd-tone:var(--good)}
-.kd-t-warn{--kd-tone:var(--warn)}
-.kd-t-bad{--kd-tone:var(--bad)}
-.kd-t-muted{--kd-tone:var(--faint)}
+/* pass 21h: --kd-solid (axis-kinds.css: 1 in light, 0 in dark) swaps a tile's or ring's tint for the full series colour, a few percent lighter each level (the tint percent below is dark's, unchanged). Only the eight series colours go solid; acc, good, warn, bad and muted stay tinted (their ink pairs are 4.5:1 only on the tint) */
+.kd-t-c1{--kd-tone:var(--c1-mark);--kd-te:var(--c1-mark-edge)}
+.kd-t-c2{--kd-tone:var(--c2-mark);--kd-te:var(--c2-mark-edge)}
+.kd-t-c3{--kd-tone:var(--c3-mark);--kd-te:var(--c3-mark-edge)}
+.kd-t-c4{--kd-tone:var(--c4-mark);--kd-te:var(--c4-mark-edge)}
+.kd-t-c5{--kd-tone:var(--c5-mark);--kd-te:var(--c5-mark-edge)}
+.kd-t-c6{--kd-tone:var(--c6-mark);--kd-te:var(--c6-mark-edge)}
+.kd-t-c7{--kd-tone:var(--c7-mark);--kd-te:var(--c7-mark-edge)}
+.kd-t-c8{--kd-tone:var(--c8-mark);--kd-te:var(--c8-mark-edge)}
+.kd-t-acc{--kd-tone:var(--acc);--kd-te:var(--acc);--kd-solid:0}
+.kd-t-good{--kd-tone:var(--good);--kd-te:var(--good);--kd-solid:0}
+.kd-t-warn{--kd-tone:var(--warn);--kd-te:var(--warn);--kd-solid:0}
+.kd-t-bad{--kd-tone:var(--bad);--kd-te:var(--bad);--kd-solid:0}
+.kd-t-muted{--kd-tone:var(--faint);--kd-te:var(--faint);--kd-solid:0}
 /* treemap: a block's colour deepens one step a level; a branch with a header is a little stronger */
-.kd-tile.kd-l1{fill:color-mix(in oklab,var(--kd-tone) calc(23% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
-.kd-tile.kd-l2{fill:color-mix(in oklab,var(--kd-tone) calc(32% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
-.kd-tile.kd-l3{fill:color-mix(in oklab,var(--kd-tone) calc(41% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
-.kd-tile.kd-l4{fill:color-mix(in oklab,var(--kd-tone) calc(50% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
-.kd-tile.kd-l5{fill:color-mix(in oklab,var(--kd-tone) calc(59% * var(--kd-k,1)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-tone) var(--kd-edge,0%),transparent)!important}
-.kd-tile.kd-head{fill:color-mix(in oklab,var(--kd-tone) calc(26% * var(--kd-kh,1)),var(--surface))!important}
+.kd-tile.kd-l1{fill:color-mix(in oklab,var(--kd-tone) calc((23% * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (100%) * var(--kd-solid,0)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l2{fill:color-mix(in oklab,var(--kd-tone) calc((32% * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (95%) * var(--kd-solid,0)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l3{fill:color-mix(in oklab,var(--kd-tone) calc((41% * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (90%) * var(--kd-solid,0)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l4{fill:color-mix(in oklab,var(--kd-tone) calc((50% * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (85%) * var(--kd-solid,0)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-l5{fill:color-mix(in oklab,var(--kd-tone) calc((59% * var(--kd-k,1)) * (1 - var(--kd-solid,0)) + (80%) * var(--kd-solid,0)),var(--surface))!important;stroke:color-mix(in oklab,var(--kd-te,var(--kd-tone)) var(--kd-edge,0%),transparent)!important}
+.kd-tile.kd-head{fill:color-mix(in oklab,var(--kd-tone) calc((26% * var(--kd-kh,1)) * (1 - var(--kd-solid,0)) + (88%) * var(--kd-solid,0)),var(--surface))!important}
 .kd-tn{font-weight:600;pointer-events:none}.kd-tv{fill:var(--kd-value-ink,var(--muted))!important;font-variant-numeric:tabular-nums;pointer-events:none}
 /* sunburst: a ring gets lighter the further out it is; words keep a halo of the page colour */
-.kd-arc.kd-r1{fill:color-mix(in oklab,var(--kd-tone) calc(71% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--surface)!important;stroke-width:1px!important}
-.kd-arc.kd-r2{fill:color-mix(in oklab,var(--kd-tone) calc(56% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep2,var(--surface))!important;stroke-width:1px!important}
-.kd-arc.kd-r3{fill:color-mix(in oklab,var(--kd-tone) calc(41% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep3,var(--surface))!important;stroke-width:1px!important}
-.kd-arc.kd-r4{fill:color-mix(in oklab,var(--kd-tone) calc(26% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep4,var(--surface))!important;stroke-width:1px!important}
-.kd-arc.kd-r5{fill:color-mix(in oklab,var(--kd-tone) calc(11% * var(--kd-kr,1)),var(--surface))!important;stroke:var(--kd-sep5,var(--surface))!important;stroke-width:1px!important}
+.kd-arc.kd-r1{fill:color-mix(in oklab,var(--kd-tone) calc((71% * var(--kd-kr,1)) * (1 - var(--kd-solid,0)) + (100%) * var(--kd-solid,0)),var(--surface))!important;stroke:var(--surface)!important;stroke-width:calc(1px + 1px * var(--kd-solid,0))!important}
+.kd-arc.kd-r2{fill:color-mix(in oklab,var(--kd-tone) calc((56% * var(--kd-kr,1)) * (1 - var(--kd-solid,0)) + (94%) * var(--kd-solid,0)),var(--surface))!important;stroke:var(--kd-sep2,var(--surface))!important;stroke-width:calc(1px + 1px * var(--kd-solid,0))!important}
+.kd-arc.kd-r3{fill:color-mix(in oklab,var(--kd-tone) calc((41% * var(--kd-kr,1)) * (1 - var(--kd-solid,0)) + (88%) * var(--kd-solid,0)),var(--surface))!important;stroke:var(--kd-sep3,var(--surface))!important;stroke-width:calc(1px + 1px * var(--kd-solid,0))!important}
+.kd-arc.kd-r4{fill:color-mix(in oklab,var(--kd-tone) calc((26% * var(--kd-kr,1)) * (1 - var(--kd-solid,0)) + (82%) * var(--kd-solid,0)),var(--surface))!important;stroke:var(--kd-sep4,var(--surface))!important;stroke-width:calc(1px + 1px * var(--kd-solid,0))!important}
+.kd-arc.kd-r5{fill:color-mix(in oklab,var(--kd-tone) calc((11% * var(--kd-kr,1)) * (1 - var(--kd-solid,0)) + (76%) * var(--kd-solid,0)),var(--surface))!important;stroke:var(--kd-sep5,var(--surface))!important;stroke-width:calc(1px + 1px * var(--kd-solid,0))!important}
 .kd-an,.kd-cn{pointer-events:none}.chart-svg text.kd-an{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round} /* charts2: a solid halo that wins over `.chart-svg text { stroke: none }` (it never showed: light words on light rings read at about 2.3:1 in dark) */
 .kd-core{fill:var(--surface-2)!important;stroke:var(--line-2)!important;stroke-width:1px!important}.kd-cv{font-variant-numeric:tabular-nums;pointer-events:none}
 /* calendar: 20 steps of the tone mixed into the low colour; a day without data is dashed and empty */
