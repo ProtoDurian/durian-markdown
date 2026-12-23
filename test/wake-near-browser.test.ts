@@ -3,7 +3,8 @@
 // (touch) and 1280 (mouse), on every sample of the format:
 //   1. at load the parts near the window wake up and the far ones do not;
 //   2. a reader who scrolls finds every part on the screen awake, and the page does not jump under them, on the way down or up;
-//   3. a part far away still prints whole, answers a "Show span" from a log, and wakes when the page asks for all of them.
+//   3. a tap on a part that sleeps wakes it and is not lost, even in the same instant as the jump to it (a link, then a quick finger);
+//   4. a part far away still prints whole, answers a "Show span" from a log, and wakes when the page asks for all of them.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { which } from "bun";
 import { readdirSync, readFileSync } from "node:fs";
@@ -71,6 +72,32 @@ describe.skipIf(!enabled)("parts wake up near the reader", () => {
     const held = await p.eval<number[]>("__held"); console.log(`no scroll anchoring: ${woke} parts woke, corrections in px:`, JSON.stringify(held));
     expect(moved).toEqual([]); expect(woke).toBeGreaterThan(5); expect(held.length).toBeGreaterThan(0);
   }, 240000);
+
+  // Everything here is one task of the browser: no timer, frame or observer can wake a part between the jump and the tap. The same taps on
+  // the same page with every part awake say what each tap should do.
+  for (const [how, query] of [["one order for the page", "?only=every-part"], ["an order for each document (hydrateDocument)", "?only=every-part&own"]] as const) test(`a tap on a sleeping part does what it does on a live one: ${how}`, async () => {
+    const p = page!; await p.viewport(1280, 800);
+    const TAPS = `(async () => {
+      const list = [...document.querySelectorAll("figure.part")].filter((f) => f.querySelector(":scope > .dh-turn")).map((f) => {
+        const b = [...f.querySelectorAll('button[aria-pressed="false"], button[aria-expanded="false"]')].find((x) => !x.disabled && x.getClientRects().length && x.closest("figure.part") === f); return b && { f, b }; }).filter(Boolean);
+      const out = []; for (const { f, b } of list) {
+        const asleep = f.querySelector(":scope > .dh-turn").hasAttribute("data-wait"), was = b.getAttribute("aria-pressed") + b.getAttribute("aria-expanded"); b.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = b.getBoundingClientRect(), at = { bubbles: true, cancelable: true, composed: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, view: window };
+        const ptr = { ...at, pointerId: 1, isPrimary: true, pointerType: "mouse" };
+        b.dispatchEvent(new PointerEvent("pointerdown", { ...ptr, buttons: 1 })); b.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 1, detail: 1 }));
+        b.dispatchEvent(new PointerEvent("pointerup", ptr)); b.dispatchEvent(new MouseEvent("mouseup", { ...at, detail: 1 })); b.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+        for (let k = 0; k < 20; k++) await null; // (React draws the answer to a tap in a microtask)
+        out.push({ part: f.dataset.dhPart, what: (b.getAttribute("aria-label") || b.textContent).slice(0, 30), asleep, worked: b.isConnected && b.getAttribute("aria-pressed") + b.getAttribute("aria-expanded") !== was });
+      } return out; })()`;
+    type Tap = { part: string; what: string; asleep: boolean; worked: boolean }; const dead = (l: Tap[]) => l.filter((t) => !t.worked).map((t) => `${t.part} "${t.what}"`);
+    await p.goto(site!.url + query); await p.eval(QUIET); const asleep = await p.eval<Tap[]>(TAPS);
+    await p.goto(site!.url + query); await p.eval(QUIET); await p.eval(`dispatchEvent(new Event("dh-wake-all"))`);
+    for (let k = 0; k < 90 && await p.eval<number>(`document.querySelectorAll(".dh-turn[data-wait]").length`); k++) await p.sleep(1000);
+    const live = await p.eval<Tap[]>(TAPS); console.log(`${how}: ${asleep.length} parts tapped, ${asleep.filter((t) => t.asleep).length} asleep, ${asleep.filter((t) => t.asleep && t.worked).length} of them answer; of ${live.length} live ones ${live.filter((t) => t.worked).length}; no answer:`, JSON.stringify({ asleep: dead(asleep), live: dead(live) }));
+    expect(live.some((t) => t.asleep)).toBe(false); expect(asleep.filter((t) => t.asleep).length).toBeGreaterThan(10); expect(asleep.length).toBe(live.length);
+    // (a page remembers some choices, so the two loads may offer another button of the same part: what counts is that no tap is lost only because the part slept)
+    expect(dead(asleep).filter((t) => !dead(live).includes(t))).toEqual([]); expect(asleep.filter((t) => t.asleep && t.worked).length).toBeGreaterThan(30); expect(await p.eval<string[]>("__errs")).toEqual([]);
+  }, 200000);
 
   test("a part far from the reader prints whole, hears a log's Show span, and wakes when the page asks for all", async () => {
     const p = page!; await p.viewport(1280, 800); await p.goto(site!.url); await p.eval(QUIET);

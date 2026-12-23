@@ -3,7 +3,7 @@
 import React, { useLayoutEffect, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { DhDocument } from "../../src/react/index";
-import { HydrationOrder, TurnContext } from "../../src/react/hydrate";
+import { HydrationOrder, TurnContext, hydrateDocument } from "../../src/react/hydrate";
 
 /** an effect that sets state for ever: what the caption band did (React error 185) */
 export function Loops() {
@@ -20,6 +20,7 @@ if (typeof document !== "undefined") {
   const order = new HydrationOrder();
   document.querySelectorAll<HTMLElement>("[data-document]").forEach((el) => {
     const doc = JSON.parse(document.getElementById(el.dataset.document!)!.textContent!);
+    if (q.has("own")) { hydrateDocument(el, doc, {}, { identifierPrefix: `${el.dataset.document}-` }); return; } // ?own: each document with an order of its own
     const components = el.dataset.throws ? { terminal: Loops } as any : undefined;
     hydrateRoot(el, <TurnContext.Provider value={order}><DhDocument doc={doc} components={components} /></TurnContext.Provider>, { identifierPrefix: `${el.dataset.document}-`, onRecoverableError: () => {} });
   });

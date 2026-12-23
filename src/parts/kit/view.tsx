@@ -73,9 +73,9 @@ export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: str
 
 /** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.
  * inFrame: the part draws its caption itself, in a band under its picture (StepCap), so only the control row (or the list) is here. */
-export function Stepper({ n, titles, st, ui, label, inFrame }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean }) {
+export function Stepper({ n, titles, st, ui, label, inFrame, plain }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean; plain?: boolean }) {
   if (n < 2) return null;
-  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} />;
+  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} plain={plain} />;
   return (
     <>
       {!inFrame && <StepCap n={n} titles={titles} st={st} ui={ui} />}

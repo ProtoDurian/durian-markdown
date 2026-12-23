@@ -231,7 +231,14 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
       } finally { await closeViewer(); await page!.viewport(1280, 900); }
     }, 20000);
   }
+  // a double click: its two clicks carry their own times, 120 ms apart (on a machine under load the test's calls alone can take longer than a double click may)
+  const twice = async (x: number, y: number, between?: string) => {
+    const t = Date.now() / 1000; await page!.mouse("mouseMoved", x, y);
+    await page!.mouse("mousePressed", x, y, "left", 1, 0, t); await page!.mouse("mouseReleased", x, y, "left", 0, 0, t + 0.03); if (between) await page!.eval(between);
+    await page!.mouse("mousePressed", x, y, "left", 1, 0, t + 0.12); await page!.mouse("mouseReleased", x, y, "left", 0, 0, t + 0.15); await page!.sleep(900);
+  };
   test("a click zooms where it was clicked; a drag pans and is not a click; a double click zooms once; the right button and the space beside the picture do nothing", async () => {
+    try { // (a failure here must not leave the viewer open over the next tests' page)
     await click(".gl-car .gl-view");
     const fit = await shown(), px = fit.x + fit.w * 0.3, py = fit.y + fit.h * 0.4;
     await press(px, py);
@@ -240,20 +247,17 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
     await page!.drag(px, py, px - 120, py - 60); await page!.sleep(300);
     const panned = await shown(); expect(panned.w).toBe(one.w); expect(Math.round(panned.x - one.x)).toBe(-120); expect(Math.round(panned.y - one.y)).toBe(-60);
     await press(px, py); expect(await shown()).toEqual(fit);
-    await press(px, py, "left", 40); await press(px, py); expect((await shown()).w).toBe(one.w);   // a double click
+    await twice(px, py); expect((await shown()).w).toBe(one.w);   // a double click
     await press(px, py); expect(await shown()).toEqual(fit);
     // and on a busy page: the second click reaches the viewer 700 ms late, and is still the second half of a double click
-    await page!.mouse("mouseMoved", px, py); await page!.mouse("mousePressed", px, py, "left", 1); await page!.mouse("mouseReleased", px, py, "left", 0);
-    await page!.eval(`void setTimeout(() => { const t = performance.now(); while (performance.now() - t < 700); }, 0)`);
-    await page!.mouse("mousePressed", px, py, "left", 1); await page!.mouse("mouseReleased", px, py, "left", 0); await page!.sleep(900);
-    expect((await shown()).w).toBe(one.w);
+    await twice(px, py, `void setTimeout(() => { const t = performance.now(); while (performance.now() - t < 700); }, 0)`); expect((await shown()).w).toBe(one.w);
     await press(px, py); expect(await shown()).toEqual(fit);
     await press(px, py, "right"); expect(await shown()).toEqual(fit);
     await closeViewer();
     await click(".gl-one .gl-img");
     const small = await shown();
     await press(small.x - 60, small.y + small.h / 2); expect(await shown()).toEqual(small);
-    await closeViewer();
+    } finally { await closeViewer(); }
   }, 20000);
   test("B6: a speed picked before Play is the speed that plays", async () => {
     await click(".am .mu-btn");

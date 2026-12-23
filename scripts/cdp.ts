@@ -30,7 +30,7 @@ export type Page = {
   shot: (file: string, clip?: { x: number; y: number; width: number; height: number }) => Promise<void>;
   viewport: (w: number, h: number, mobile?: boolean) => Promise<void>;
   dark: (on: boolean) => Promise<void>;
-  mouse: (type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, button?: "left" | "right" | "none", buttons?: number, modifiers?: number) => Promise<void>;
+  mouse: (type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, button?: "left" | "right" | "none", buttons?: number, modifiers?: number, /** when the hand did it, in seconds since 1970; without it, now */ timestamp?: number) => Promise<void>;
   drag: (x0: number, y0: number, x1: number, y1: number, opts?: { button?: "left" | "right"; modifiers?: number; steps?: number }) => Promise<void>;
   wheel: (x: number, y: number, dx: number, dy: number, modifiers?: number) => Promise<void>;
   key: (key: string, code?: string, keyCode?: number, modifiers?: number) => Promise<void>;
@@ -195,8 +195,8 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
       async dark(on) {
         await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: on ? "dark" : "light" }] });
       },
-      async mouse(type, x, y, button = "none", buttons, modifiers = 0) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: buttons ?? buttonsDown, clickCount: type === "mouseMoved" ? 0 : 1, modifiers });
+      async mouse(type, x, y, button = "none", buttons, modifiers = 0, timestamp) {
+        await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: buttons ?? buttonsDown, clickCount: type === "mouseMoved" ? 0 : 1, modifiers, ...(timestamp ? { timestamp } : {}) });
       },
       async drag(x0, y0, x1, y1, opts = {}) {
         const button = opts.button ?? "left";

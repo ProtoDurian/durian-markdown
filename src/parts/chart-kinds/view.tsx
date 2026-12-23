@@ -112,7 +112,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       </div>
       <PopSlot pop={pop} />
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
-      <Stepper n={n} titles={titles} st={st} ui={ui} />
+      <Stepper n={n} titles={titles} st={st} ui={ui} plain={pins} />
       {v.kind === "funnel" && (!st.sx.on || (stp === undefined && !st.sx.print)) && (
         <SelectorRow className="ck-style" role="group" aria-label={W.style} data-dh-slot="funnel-style">
           <span className="ck-style-label" aria-hidden="true">{W.style}</span>

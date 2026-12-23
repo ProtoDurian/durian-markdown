@@ -194,3 +194,13 @@ describe("round 3: off the curve, outside the arc, a step is words", () => {
     expect(laptop).toContain('<p class="dh-static-cap"><span class="cw-num">2</span> After the shorter sign-up form.</p>');
   });
 });
+
+describe("the Stepper (every stepping part, the chart kinds too) passes the plain step words on", () => {
+  test("static + plain: 'Step 2 of 2: ...' without the numbered badge; not plain: the badge", async () => {
+    const { Stepper } = await import("../../../src/parts/kit/view");
+    const st = { sx: { on: true, print: false }, i: 1 } as any, titles = ["Before", "After the shorter sign-up form."];
+    const phone = renderToStaticMarkup(React.createElement(Stepper, { n: 2, titles, st, ui: {} as any, plain: true })), laptop = renderToStaticMarkup(React.createElement(Stepper, { n: 2, titles, st, ui: {} as any }));
+    expect(phone).toContain("Step 2 of 2: After the shorter sign-up form."); expect(phone).not.toContain("cw-num");
+    expect(laptop).toContain('<span class="cw-num">2</span>'); expect(laptop).not.toContain("Step 2 of 2");
+  });
+});
