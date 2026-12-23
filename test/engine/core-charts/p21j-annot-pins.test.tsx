@@ -154,14 +154,15 @@ describe("a note on a day or a heatmap cell: the cell is outlined and the pin do
 
 describe("round 3: off the curve, outside the arc, a step is words", () => {
   const polys = (d: ReturnType<typeof draw>) => d.prims.filter((p: any) => p.k === "path" && !String(p.key).startsWith("ann:") && /^l:/.test(String(p.key)));
-  test("visitors per day: no pin sits on the curve (at least 11 px from its line) at 312 to 360", async () => {
+  test("visitors per day: no pin sits on the curve (at least 12 px from its line, the Weekend target pin at least 18) and none touches the plot's right edge, at 312 to 360", async () => {
     const { polysOf } = await import("../../../src/engine/charts/xy/shared");
     const f = FENCES.find((x) => /title: Visitors per day/.test(x))!;
     for (const w of [312, 328, 344, 360]) {
-      const d = draw(f, w, true);
+      const d = draw(f, w, true), right = Math.max(...d.prims.filter((q: any) => q.k === "path" && /xy-grid/.test(q.cls ?? "")).flatMap((q: any) => polysOf(q.d).flat().map((pt: number[]) => pt[0])));
+      for (const p of pinsOf(d)) expect(p.x + 9, `pin ${p.key} clear of the plot's right edge at ${w}`).toBeLessThanOrEqual(right - 2);
       for (const p of pinsOf(d)) for (const q of polys(d)) for (const pts of polysOf((q as any).d)) for (let j = 1; j < pts.length; j++) {
         const [ax, ay] = pts[j - 1], [bx, by] = pts[j], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l));
-        expect(Math.hypot(p.x - ax - u * dx, p.y - ay - u * dy), `pin ${p.key} at ${w}`).toBeGreaterThanOrEqual(11);
+        expect(Math.hypot(p.x - ax - u * dx, p.y - ay - u * dy), `pin ${p.key} at ${w}`).toBeGreaterThanOrEqual(p.key === "ann:2:pin" ? 18 : 12);
       }
     }
   });

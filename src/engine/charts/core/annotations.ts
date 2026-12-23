@@ -120,14 +120,14 @@ function markOf(a: Annotation, k: string, box: Rect, cx: number, cy: number, roo
 /** the chart is narrower than ANN_PIN_W (the page's drawing asks for it: ctx.pins): no tag, no leader; each annotation is its line, band or
  *  point and one small pin with its number (its place in the list: the key under the chart says the same number and the words) */
 export const pinsOn = (ctx: unknown): boolean => !!(ctx as { pins?: boolean }).pins;
-const PIN_R = 9, PIN_GAP = 2 * PIN_R + 6; // pins keep 6 px apart (never touch)
+const PIN_R = 9, PIN_GAP = 2 * PIN_R + 6, AIR = 20; // pins keep 6 px apart (never touch); a pin that may slide along its line looks for a place AIR px off the curves
 /** what a pin keeps off, besides words: the chart's box (a pin is always whole inside it) and the data drawn (boxes, bars, dots, curves) */
 export interface PinEnv { box: Rect; boxes: Rect[]; lines: Line[]; words: Rect[] }
 const sameBox = (a: Rect, b: Rect): boolean => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < 2 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) < 2 && Math.abs(a.w - b.w) < 4 && Math.abs(a.h - b.h) < 4;
 /** a pin keeps whole inside `bounds`, 6 px from the pins already placed, off the words (`avoid`) and off the data drawn (`env`, but not the mark it is for: `own`).
  *  Of the places a caller lists it takes the first that is best: clear of all that, else only touching data, else only touching words, else only apart from the pins;
  *  with none inside the box the first place is nudged inward. */
-function pinPlacer(bounds: Rect, avoid: Rect[], env?: PinEnv): (cands: [number, number][], own?: Rect) => { x: number; y: number } {
+function pinPlacer(bounds: Rect, avoid: Rect[], env?: PinEnv): (cands: [number, number][], own?: Rect, roomy?: boolean) => { x: number; y: number } {
   const placed: { x: number; y: number }[] = [];
   const inB = (x: number, y: number): boolean => x - PIN_R >= bounds.x - 0.01 && x + PIN_R <= bounds.x + bounds.w + 0.01 && y - PIN_R >= bounds.y - 0.01 && y + PIN_R <= bounds.y + bounds.h + 0.01;
   const apart = (x: number, y: number): boolean => placed.every((q) => Math.hypot(q.x - x, q.y - y) >= PIN_GAP - 0.01);
@@ -143,12 +143,26 @@ function pinPlacer(bounds: Rect, avoid: Rect[], env?: PinEnv): (cands: [number, 
     const sq = { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
     return env.lines.some((l) => !(own && sameBox(l.box, own)) && lineHits(l, sq, 2)); // (2 px of air: a pin beside a curve does not touch it)
   };
-  return (cands, own) => {
-    let best = -1, bt = 9;
+  /** how far (px, centre to line) the nearest drawn line is, up to AIR */
+  const air = (x: number, y: number, own?: Rect): number => {
+    let m = AIR;
+    for (const l of env?.lines ?? []) {
+      if (own && sameBox(l.box, own)) continue;
+      for (let j = 1; j < l.pts.length; j++) {
+        const [ax, ay] = l.pts[j - 1], [bx, by] = l.pts[j], dx = bx - ax, dy = by - ay, k = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / k));
+        m = Math.min(m, Math.hypot(x - ax - u * dx, y - ay - u * dy));
+      }
+    }
+    return m;
+  };
+  return (cands, own, roomy) => {
+    let best = -1, bt = 9, ba = -1;
     cands.forEach(([x, y], j) => {
       if (!inB(x, y)) return;
       const t = !apart(x, y) ? 4 : (() => { const w = hits(x, y, PIN_R, avoid), d = onData(x, y, own); return !w && !d ? 0 : !d ? 1 : !w ? 2 : 3; })();
-      if (t < bt) { bt = t; best = j; }
+      // (roomy: along a line the pin may slide on, of the places that are as good, the first with AIR px to the curves, else the one with most)
+      if (t < bt) { bt = t; best = j; ba = roomy && t < 4 ? air(x, y, own) : -1; }
+      else if (roomy && t === bt && t < 4 && ba < AIR) { const a = air(x, y, own); if (a > ba) { best = j; ba = a; } }
     });
     let c: [number, number];
     if (best < 0) c = [Math.max(bounds.x + PIN_R, Math.min(bounds.x + bounds.w - PIN_R, cands[0][0])), Math.max(bounds.y + PIN_R, Math.min(bounds.y + bounds.h - PIN_R, cands[0][1]))];
@@ -271,7 +285,7 @@ function cartesianPins(m: XyModel, f: CartesianFrame, ctx: Ctx, avoid: Rect[], e
       const seg = (v: number): [number, number][] => (H ? [[v, c0], [v, c1]] : [[c0, v], [c1, v]]);
       to[i] = a.y2 !== undefined ? { lines: [seg(v1), seg(v2)], box: rect(lo, hi) } : { lines: [seg(v1)] };
       if (H) pin(place([[(lo + hi) / 2, topY], ...slide([(lo + hi) / 2, c0 + R], [0, 1], c1 - c0 - 2 * R)]), said);
-      else { const y0 = hi - lo >= 2 * R ? lo + R : (lo + hi) / 2; pin(place(slide([c1 - R, y0], [-1, 0], c1 - c0 - 2 * R)), said); }
+      else { const y0 = hi - lo >= 2 * R + 4 ? lo + R + 2 : (lo + hi) / 2; pin(place(slide([c1 - R - 3, y0], [-1, 0], c1 - c0 - 2 * R - 3), undefined, true), said); } // (3 px in from the plot's edge, 2 px under the band's top line)
     }
   });
   void ctx;
