@@ -9,6 +9,7 @@ import { fmtValue } from "../core/chart11";
 import { UNIT_TILES, formulaText, type CalcRow, type PcExt } from "../core/pagecharts";
 import type { Val } from "../core/expr";
 import type { Ui } from "./ui";
+import { roomOf, FRAME_INSET } from "./frame-box"; // pass 21i: grow only inside a framed box
 
 // English for every language for now, like words11.ts: the rest of the page's words are in ui.ts per language
 const en = {
@@ -175,7 +176,8 @@ export function Calculator({ calc, controls, vals, set, reset, vars, isStatic, w
 }
 
 /** A phone only (the window under 768 px): the figure of a calculator takes the page's width less the gutters, centred on the page, as it did before pass 21c.
- *  From 768 px up it keeps its column, so it stays inside the card that holds the section and never lies over a side nav (pass 21c, round 2). */
+ *  From 768 px up it keeps its column, so it stays inside the card that holds the section and never lies over a side nav (pass 21c, round 2).
+ *  Inside a framed box (a bordered ancestor: a host's card, the Format page's panes) it grows only to the frame's inner edge (pass 21i, fold sizes 412 to 740). */
 export const PHONE_MAX = 767;
 export function useBreakout(ref: React.RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
@@ -186,9 +188,10 @@ export function useBreakout(ref: React.RefObject<HTMLElement | null>, on: boolea
       const page = document.documentElement.clientWidth;
       if (page > PHONE_MAX) return;
       const gut = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gutter")) || 16, col = fig.getBoundingClientRect();
-      const want = page - 2 * Math.min(gut, 24);
+      const room = roomOf(fig), inset = room.framed ? FRAME_INSET : Math.min(gut, 24);
+      const want = Math.floor(room.right - room.left - 2 * inset);
       if (want <= col.width + 1) return;
-      fig.style.setProperty("--pc-fig-w", `${want}px`); fig.style.setProperty("--pc-fig-ml", `${(page - want) / 2 - col.left}px`);
+      fig.style.setProperty("--pc-fig-w", `${want}px`); fig.style.setProperty("--pc-fig-ml", `${room.left + inset - col.left}px`);
     };
     place();
     addEventListener("resize", place);

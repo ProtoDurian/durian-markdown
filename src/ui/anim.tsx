@@ -18,6 +18,7 @@ import type { Compiled } from "../core/scene"; // (tokenIds' cache)
 import { cueAt, moreSides, rideHeads } from "../core/edge10";
 import { Controls, reducedMotion } from "./parts";
 import { useSpeed } from "./speed";
+import { roomOf, FRAME_INSET } from "./frame-box"; // pass 21i: the edge-to-edge part stays inside a framed box
 import { useVoice, VoiceLine } from "./voice"; // 21g 11b: narration made at build time (SPEC 4.2)
 import { paceTime, PACE_MIN_MS, PACE_MAX_MS } from "../core/pace";
 import type { Ui } from "./ui";
@@ -326,13 +327,20 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   // (the wide layout, words of about 6 px), see parts.css .js .scn:not([data-live])
   useEffect(() => { if (px0 > 0) root.current?.setAttribute("data-live", "1"); }, [px0]);
   // the phone's edge-to-edge part (parts.css) moves left by where its column starts: --bleed-l, read from the parent
-  // (a column need not be centred on the page)
+  // (a column need not be centred on the page). Inside a framed box it spans the frame's inside, not the page (--bleed-w;
+  // pass 21i: a state machine stuck out of the Format page's pane by 16 to 25 px at 360 to 560 wide)
   useEffect(() => {
     const el = root.current, par = el?.parentElement; if (!el || !par) return;
-    const set = () => { const r = par.getBoundingClientRect(), s = getComputedStyle(par); el.style.setProperty("--bleed-l", `${(r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft)).toFixed(2)}px`); };
+    const set = () => {
+      const r = par.getBoundingClientRect(), s = getComputedStyle(par), col = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), room = roomOf(el);
+      if (room.framed) { el.style.setProperty("--bleed-l", `${(col - room.left - FRAME_INSET).toFixed(2)}px`); el.style.setProperty("--bleed-w", `${Math.floor(room.right - room.left - 2 * FRAME_INSET)}px`); }
+      else { el.style.setProperty("--bleed-l", `${col.toFixed(2)}px`); el.style.removeProperty("--bleed-w"); }
+    };
     set();
-    const ro = new ResizeObserver(set); ro.observe(document.documentElement); ro.observe(par);
-    return () => ro.disconnect();
+    // the next frame, not inside the observer: --bleed-w resizes the part, so its parent, which the observer watches (a loop)
+    let raf = 0; const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; set(); }); };
+    const ro = new ResizeObserver(later); ro.observe(document.documentElement); ro.observe(par);
+    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   useEffect(() => {
     if (!active) return;

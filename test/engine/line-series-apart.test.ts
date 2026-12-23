@@ -12,7 +12,7 @@ describe("lines of one chart take colours that are clearly apart", () => {
   test("no two lines of any named set are closer than the limit, whatever the tones", () => {
     for (let a = 1; a <= 8; a++) for (let b = 1; b <= 8; b++) for (let c = 1; c <= 8; c++) {
       const raw = run([`c${a}`, `c${b}`, `c${c}`]), out = raw.map(lit);
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (out[i] === out[j]) expect([a, b, c, out]).toBe("a repeated colour only when the author repeated it");
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (out[i] === out[j]) expect(JSON.stringify([a, b, c, out])).toBe("a repeated colour only when the author repeated it");
       // an earlier line is never moved; a later one that was moved is clear of all before it
       expect(out[0]).toBe(`c${a}`);
       for (let j = 1; j < 3; j++) if (raw[j].includes(">")) expect(raw[j].split(">")[0]).toBe([`c${a}`, `c${b}`, `c${c}`][j]);

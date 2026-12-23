@@ -400,8 +400,8 @@ li:has(.dh-mouse) { padding-block: .45em; }
   /* --page-w: the page's width without a scrollbar (100vw would count the scrollbar); --bleed-l: where the part's
      column starts on the screen (a column need not be centred). Both set by anim.tsx. Until then (the server's page; no
      load shift, SPEC 6.14) a centred column is assumed, moved by --col-skew: half of what a container adds on its left
-     only (a human-only segment's rule and padding) */
-  .scn { display: flex; flex-direction: column; width: var(--page-w, 100vw); max-width: var(--page-w, 100vw); margin-left: calc(-1 * var(--bleed-l, calc(50vw - 50% + var(--col-skew, 0px)))); margin-right: 0; border-radius: 0; border-inline: 0; box-shadow: none; }
+     only (a human-only segment's rule and padding). --bleed-w (anim.tsx, pass 21i): inside a framed box, the frame's inside */
+  .scn { display: flex; flex-direction: column; width: var(--bleed-w, var(--page-w, 100vw)); max-width: var(--bleed-w, var(--page-w, 100vw)); margin-left: calc(-1 * var(--bleed-l, calc(50vw - 50% + var(--col-skew, 0px)))); margin-right: 0; border-radius: 0; border-inline: 0; box-shadow: none; }
   .human { --col-skew: 10.5px; }
   .scn > .scn-stage { order: -1; }
   .scn-bar { border-bottom: 0; border-top: 1px solid var(--line); padding: 6px 8px 6px 14px; }

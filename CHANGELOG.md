@@ -13,6 +13,7 @@ Format version 13. One release for everything since 0.10.0: the review fixes and
 - Numbered chart notes and the small numbers used when a diagram label has no room now explain themselves on hover, keyboard focus or tap. Their words appear beside the number in the shared tooltip look; the matching **Notes:** or **Labels:** key lights up, and a key row lights its number back. The tooltip floats without moving the drawing or key, and Escape or a tap elsewhere closes it. The key stays in static and print output.
 - Citation numbers open their reference on focus as well as hover or tap, and highlight the matching reference; its number highlights the citation back. Step counters say which step they mean, with its caption when available, in the same tooltip look.
 - Temporary tooltips preserve existing screen-reader descriptions. Escape closes an open label tooltip before resetting a diagram's camera; long notes scroll inside the viewport, and a clipped mark leaves its tooltip beside the visible key.
+- Parts that grow past their column on a narrow window (a phone's edge-to-edge animation, a phone's calculator and a wide table) grow only to the inside of the nearest bordered box around the document, such as a card or a framed section. They had stuck out of such a frame by 3 to 25 px at fold and small-tablet widths. With no frame they still use the page.
 
 ### Changed: Kirin's look review
 

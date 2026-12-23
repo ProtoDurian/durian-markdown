@@ -5,6 +5,7 @@
 // The line is out of the flow (base.css), so adding it never moves the page. No markup and no inline style text is
 // written: the line is a plain element with textContent, placed with a CSSOM transform (strict CSP and Trusted Types).
 import { useEffect, type RefObject } from "react";
+import { roomOf, FRAME_INSET } from "../ui/frame-box";
 
 /** which sides of a box hold more than it shows: "l", "r", "lr" or "" */
 export function moreSides(scrollLeft: number, clientWidth: number, scrollWidth: number): string {
@@ -22,6 +23,20 @@ export function waiting(w: Element): boolean {
     for (let s = n.previousElementSibling; s; s = s.previousElementSibling) if (s.classList.contains("dh-turn")) return s.hasAttribute("data-wait");
   }
   return false;
+}
+
+/**
+ * A wide table grows past its column, centred on it (dh.css). Inside a framed box it grows only as far as the frame's
+ * inside (pass 21i: 3 px out of the Format page's pane at 412): --dh-room-max, twice the nearer side's room from the
+ * column's middle. With no frame the property is removed and the page's cap holds, as before. Run on a resize of the
+ * window and when parts add tables, never from the ResizeObserver (setting it there resizes what it watches: a loop).
+ */
+export function fitRoom(w: HTMLElement): void {
+  const col = w.parentElement, room = col ? roomOf(w) : null;
+  if (!col || !room?.framed) { w.style.removeProperty("--dh-room-max"); return; }
+  const r = col.getBoundingClientRect(), mid = (r.left + r.right) / 2;
+  const max = `${Math.max(0, Math.floor(2 * Math.min(mid - room.left, room.right - mid) - 2 * FRAME_INSET))}px`;
+  if (w.style.getPropertyValue("--dh-room-max") !== max) w.style.setProperty("--dh-room-max", max);
 }
 
 /** mark one table box: its faded sides, and the swipe line under it while it scrolls */
@@ -48,7 +63,7 @@ export function useTableMore(root: RefObject<HTMLElement | null>, hint: string):
         seen.add(w); const on = () => markTable(w, hint); w.addEventListener("scroll", on, { passive: true }); offs.push(() => w.removeEventListener("scroll", on));
         ro?.observe(w); const t = w.querySelector("table"); if (t) ro?.observe(t);
       }
-      if (!waiting(w)) markTable(w, hint);
+      if (!waiting(w)) { fitRoom(w); markTable(w, hint); }
     });
     let queued = 0;
     const later = () => { if (!queued) queued = win.requestAnimationFrame(() => { queued = 0; run(); }); };
