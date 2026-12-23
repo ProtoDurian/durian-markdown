@@ -61,7 +61,7 @@ describe("a still scene's height is in the server's HTML", () => {
   test("on a phone the part is edge to edge before any script runs (it was its column's width until anim.tsx set --page-w)", () => {
     const css = readFileSync(join(ROOT, "src/ui/parts.css"), "utf8");
     // pass 21i: --bleed-w (a framed box's inside, set by anim.tsx) comes first; before any script it is unset, so the page's width holds
-    expect(css).toContain("width: var(--bleed-w, var(--page-w, 100vw)); max-width: var(--bleed-w, var(--page-w, 100vw)); margin-left: calc(-1 * var(--bleed-l, calc(50vw - 50% + var(--col-skew, 0px))));");
+    expect(css).toContain("width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); max-width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); margin-left: calc(-1 * var(--bleed-l, var(--dh-bleed-l, calc(50vw - 50% + var(--col-skew, 0px)))));");
     // a human-only segment adds its rule and padding on the left only: half of it moves a centred column
     expect(css).toContain(".human { --col-skew: 10.5px; }");
     expect(css.indexOf("@media (max-width: 520px) { .human { --col-skew: 7.5px; } }")).toBeGreaterThan(css.indexOf(".human { --col-skew: 10.5px; }"));

@@ -5,7 +5,7 @@
 // The line is out of the flow (base.css), so adding it never moves the page. No markup and no inline style text is
 // written: the line is a plain element with textContent, placed with a CSSOM transform (strict CSP and Trusted Types).
 import { useEffect, type RefObject } from "react";
-import { roomOf, FRAME_INSET } from "../ui/frame-box";
+import { roomOf, fitDocRoom, FRAME_INSET } from "../ui/frame-box";
 
 /** which sides of a box hold more than it shows: "l", "r", "lr" or "" */
 export function moreSides(scrollLeft: number, clientWidth: number, scrollWidth: number): string {
@@ -71,6 +71,9 @@ export function useTableMore(root: RefObject<HTMLElement | null>, hint: string):
     mo?.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-wait"] }); // a part that has drawn itself: its tables come next
     win.addEventListener("resize", run);
     run();
+    // pass 21i: the room of the document's edge-to-edge parts before they hydrate (frame-box.ts)
+    const doc = el.closest<HTMLElement>(".dh-doc") ?? el; fitDocRoom(doc);
+    const fit = () => fitDocRoom(doc); win.addEventListener("resize", fit); offs.push(() => win.removeEventListener("resize", fit));
     return () => { ro?.disconnect(); mo?.disconnect(); win.removeEventListener("resize", run); if (queued) win.cancelAnimationFrame(queued); offs.forEach((f) => f()); el.querySelectorAll(".table-more").forEach((p) => p.remove()); };
   }, [root, hint]);
 }

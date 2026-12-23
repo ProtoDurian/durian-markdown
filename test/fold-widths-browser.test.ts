@@ -28,8 +28,8 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "dh-fold-"));
   const entry = join(dir, "entry.tsx"), repo = resolve(import.meta.dir, "..");
   writeFileSync(entry, `import React from ${JSON.stringify(join(repo, "node_modules/react"))};import {createRoot} from ${JSON.stringify(join(repo, "node_modules/react-dom/client"))};import {DhDocument} from ${JSON.stringify(join(repo, "src/react/index"))};
-const framed=new URLSearchParams(location.search).has("frame"),doc=React.createElement("div",{className:"dh-doc"},React.createElement(DhDocument,{doc:${JSON.stringify(parse(MD))}}));
-createRoot(document.getElementById("root")).render(React.createElement("main",null,framed?React.createElement("section",{className:"frame"},doc):doc));`);
+const q=new URLSearchParams(location.search),framed=q.has("frame"),far=q.has("far"),doc=React.createElement("div",{className:"dh-doc"},React.createElement(DhDocument,{doc:${JSON.stringify(parse(MD))}}));
+createRoot(document.getElementById("root")).render(React.createElement("main",null,far?React.createElement("div",{style:{height:"400vh"}}):null,framed?React.createElement("section",{className:"frame"},doc):doc));`);
   const result = await Bun.build({ entrypoints: [entry], outdir: dir, target: "browser" });
   if (!result.success) throw new Error(result.logs.map(String).join("\n"));
   writeFileSync(join(dir, "styles.css"), buildCss());
@@ -39,6 +39,7 @@ createRoot(document.getElementById("root")).render(React.createElement("main",nu
 }, 90000);
 afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
 
+const READY_FAR = "new Promise((res,rej)=>{const s=Date.now();const t=()=>document.querySelector('.scn')&&[...document.querySelectorAll('.dh-doc')].some(d=>d.style.getPropertyValue('--dh-bleed-w'))?res(true):Date.now()-s>15000?rej(new Error('no room on the document')):setTimeout(t,50);t();})";
 const READY = "new Promise((res,rej)=>{const s=Date.now();const t=()=>document.querySelector('.scn')&&document.querySelector('.pc-calc')?res(true):Date.now()-s>15000?rej(new Error('parts not drawn')):setTimeout(t,50);t();})";
 // every box of 60 by 30 or more (outside SVG) against its nearest bordered ancestor, unless a box between them scrolls or clips:
 // how far it leaves that frame on either side (the owner's lead's check, out2.mjs)
@@ -58,6 +59,17 @@ describe.skipIf(!enabled)("parts at fold and tablet widths", () => {
       expect(bad, bad.join("\n")).toEqual([]);
     }, 120000);
   }
+
+  test(`far down the page, before its parts hydrate (the Format page's case), no part leaves the frame at ${FOLD_WIDTHS.join(", ")} px`, async () => {
+    const p = page!; await p.viewport(390, 840, true); await p.goto(`http://127.0.0.1:${server!.port}/?frame=1&far=1`); await p.eval(READY_FAR); await wait(600);
+    // this page draws its parts at once; a server's page draws them as they come near the screen. Until then a part has no
+    // room of its own (anim.tsx sets --bleed-l and --bleed-w once live): take it away at each width, so only the
+    // document's room (--dh-bleed-l, --dh-bleed-w) and parts.css place it
+    const STRIP = "(()=>{const s=[...document.querySelectorAll('.scn')];s.forEach(e=>{e.style.removeProperty('--bleed-l');e.style.removeProperty('--bleed-w')});return s.length})()";
+    const bad: string[] = [];
+    for (const w of FOLD_WIDTHS) { await p.viewport(w, 840, true); await wait(500); expect(await p.eval<number>(STRIP)).toBeGreaterThan(0); await wait(60); const o = await p.eval<string[]>(OUT); if (o.length) bad.push(`${w}: ${o.join(" | ")}`); }
+    expect(bad, bad.join("\n")).toEqual([]);
+  }, 120000);
 
   test("with no frame, the phone's state machine still runs edge to edge (390) and the calculator still takes the page less the gutters (692)", async () => {
     const p = page!; await p.viewport(390, 840, true); await p.goto(`http://127.0.0.1:${server!.port}/`); await p.eval(READY); await wait(600);

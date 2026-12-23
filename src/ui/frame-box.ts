@@ -33,3 +33,19 @@ export function roomOf(el: Element): Room {
   }
   return { left: 0, right: page, framed: false };
 }
+
+/**
+ * A document in a framed box: the room for its edge-to-edge parts before each part has hydrated (parts hydrate as they
+ * come near the screen; until then parts.css places them from the page). Set on the document's root, which has hydrated:
+ * --dh-bleed-l (from the document's column to the room's left, less FRAME_INSET) and --dh-bleed-w (the room's width,
+ * less FRAME_INSET on each side). With no frame both are removed and the page holds, as before. A part, once live, sets
+ * its own --bleed-l and --bleed-w (anim.tsx), which come first.
+ */
+export function fitDocRoom(doc: HTMLElement): void {
+  const room = roomOf(doc);
+  if (!room.framed) { doc.style.removeProperty("--dh-bleed-l"); doc.style.removeProperty("--dh-bleed-w"); return; }
+  const r = doc.getBoundingClientRect(), s = getComputedStyle(doc), col = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+  const l = `${(col - room.left - FRAME_INSET).toFixed(2)}px`, w = `${Math.floor(room.right - room.left - 2 * FRAME_INSET)}px`;
+  if (doc.style.getPropertyValue("--dh-bleed-l") !== l) doc.style.setProperty("--dh-bleed-l", l);
+  if (doc.style.getPropertyValue("--dh-bleed-w") !== w) doc.style.setProperty("--dh-bleed-w", w);
+}
