@@ -80,11 +80,11 @@ describe("struck words draw a red line of their own (SVG ignores text-decoration
 });
 
 describe("a phone's foot is one row", () => {
-  test("the slider hides only below 80 px free; the phone player stays one row", () => {
+  test("the slider hides only below 80 px free; the phone player stays one row where it fits and wraps Next under it, never scrolls, where it does not", () => {
     const css = readFileSync(join(ROOT, "src/engine/render/engine.css"), "utf8");
     const m = css.match(/@media screen and \(max-width: 560px\) \{([^}]*\})*[^}]*\}\s*$/);
     expect(m).not.toBeNull();
-    expect(css).toContain(".eng .stg-foot .ctl { flex-wrap: nowrap;");
+    expect(css).toContain(".eng .stg-foot .ctl { flex-wrap: wrap; justify-content: flex-end;");   // step-row-fit-browser.test.ts checks every player at 320 to 412 px
     expect(css).toContain(".eng .stg-foot .ctl[data-compact] .ctl-range");
     const controls = readFileSync(join(ROOT, "src/ui/parts.tsx"), "utf8");
     expect(controls).toContain("setCompact(free < 80)");
