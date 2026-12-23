@@ -141,7 +141,7 @@ function pinPlacer(bounds: Rect, avoid: Rect[], env?: PinEnv): (cands: [number, 
       if (dx * dx + dy * dy < r * r) return true;
     }
     const sq = { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
-    return env.lines.some((l) => !(own && sameBox(l.box, own)) && lineHits(l, sq, 0));
+    return env.lines.some((l) => !(own && sameBox(l.box, own)) && lineHits(l, sq, 2)); // (2 px of air: a pin beside a curve does not touch it)
   };
   return (cands, own) => {
     let best = -1, bt = 9;
@@ -278,6 +278,13 @@ function cartesianPins(m: XyModel, f: CartesianFrame, ctx: Ctx, avoid: Rect[], e
   return { under, over, marks, to };
 }
 
+/** a polar note's pin: just outside the wedge's outer arc (touching it, never half on it), straight out from the middle, then a pin's width to either side */
+const outside = (frame: AnyFrame, at: { x: number; y: number }): [number, number][] => {
+  if (frame.coord !== "polar") return [];
+  const pf = frame as PolarFrame, dx = at.x - pf.cx, dy = at.y - pf.cy, d = Math.hypot(dx, dy);
+  if (d < 1) return [];
+  return [0, 1, -1, 2, -2].map((n) => { const a = (n * PIN_GAP) / d, c = Math.cos(a), s = Math.sin(a), ux = dx / d, uy = dy / d; return [pf.cx + (ux * c - uy * s) * (d + PIN_R + 2), pf.cy + (ux * s + uy * c) * (d + PIN_R + 2)] as [number, number]; });
+};
 /** polar, partition and calendar at a narrow width: a ring, an outline, a ring, a dot or nothing, and the pin */
 function framePins(frame: AnyFrame, anns: Annotation[], ctx: CoreCtx, anchors: Record<string, Anchor>, avoid: Rect[]): AnnOut {
   const under: Prim[] = [], over: Prim[] = [], marks: Mark[] = [], to: Record<number, Target> = {};
@@ -315,7 +322,7 @@ function framePins(frame: AnyFrame, anns: Annotation[], ctx: CoreCtx, anchors: R
       if (a.kind === "point") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 5, role, hollow: true, cls: `ca-pt${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundBox(dotBox(at.x, at.y, 5), at.x, at.y)), said); }
       else if (a.kind === "label") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 2.5, role, cls: `ca-dot${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundBox(dotBox(at.x, at.y, 2.5), at.x, at.y)), said); }
       else if (at.rect && frame.coord === "calendar") { over.push(cellOutline(k, at.rect, role, lk.toned)); to[i] = { cell: at.rect }; pin(place(aroundBox(at.rect, at.rect.x + at.rect.w / 2, at.rect.y + at.rect.h / 2))); }
-      else { to[i] = at.rect ? { box: at.rect } : { pt: { x: at.x, y: at.y, r: 0 } }; const sp = pinSpot(at.x, at.y, at.rect, avoid, room); pin(place([[sp.x, sp.y], ...aroundBox(dotBox(at.x, at.y, 2), at.x, at.y)])); }
+      else { to[i] = at.rect ? { box: at.rect } : { pt: { x: at.x, y: at.y, r: 0 } }; const sp = pinSpot(at.x, at.y, at.rect, avoid, room); pin(place([...outside(frame, at), [sp.x, sp.y], ...aroundBox(dotBox(at.x, at.y, 2), at.x, at.y)])); }
     }
   });
   return { under, over, marks, to };

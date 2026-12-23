@@ -73,4 +73,15 @@ describe('the Globe button starts the globe',()=>{
   expect(again.painted).toBeGreaterThan(again.w*again.h*0.1);
   expect(await q<string[]>(`window.__errs`)).toEqual([]);
  },60000);
+ // pass 21j: the globe's loop asked for 60 empty frames a second for as long as the page was open, wherever the reader was
+ test.skipIf(!enabled)('away from the screen the globe asks for no frames; back on it, it turns again',async()=>{
+  await page!.viewport(1280,900);
+  await page!.goto(`http://127.0.0.1:${server!.port}/`);
+  for(let i=0;i<100;i++){if(await q<boolean>(`!!(${map('Arcs only')})?.querySelector('.map-mode')`))break;await page!.sleep(50);}
+  await press('Arcs only');expect((await started('Arcs only')).gl).toBe('ready');
+  await page!.eval(`(()=>{const d=document.createElement('div');d.style.height='4000px';document.body.append(d);const raf=window.requestAnimationFrame.bind(window);window.__raf=0;window.requestAnimationFrame=f=>{window.__raf++;return raf(f);};})()`);
+  const frames=(y:string)=>page!.eval<number>(`new Promise(r=>{scrollTo(0,${y});setTimeout(()=>{window.__raf=0;setTimeout(()=>r(window.__raf),1000);},800);})`);
+  expect(await frames('document.documentElement.scrollHeight')).toBe(0);
+  expect(await frames('0')).toBeGreaterThan(5);
+ },60000);
 });

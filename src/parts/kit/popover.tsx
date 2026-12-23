@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useLayoutEffect as useLayoutEffectDom, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { inOtherDocument } from "../../react/document-popover";
+import { nextFrame, onSize, runJobs, type Job } from "../../ui/measure";
 
 /** one line of a card (p21g): a colour dot (a role: c1..c8, acc, good, bad, warn), the name left, the value right (tabular numbers) */
 export type PopRow = { label: string; value: string; role?: string };
@@ -104,9 +105,15 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     check(); setReady(true); mq.addEventListener?.("change", check);
     return () => mq.removeEventListener?.("change", check);
   }, [host]);
+  // the slot's width is kept, not read on every render: this effect runs after each one, and the read made the browser lay out the whole page
+  const slotW = useRef(0), [, setSized] = useState(0);
+  useEffect(() => {
+    const el = slotEl.current; if (!narrow || !hasSlot || !el) return;
+    return onSize(el, () => { const w = Math.round(el.clientWidth); return () => { if (w !== slotW.current) { slotW.current = w; setSized((n) => n + 1); } }; });
+  }, [narrow, hasSlot]);
   useLayoutEffect(() => {
     if (!narrow || !hasSlot || !slotEl.current) return;
-    const w = Math.round(slotEl.current.clientWidth), all = [...known.current.values()];
+    const w = (slotW.current ||= Math.round(slotEl.current.clientWidth)), all = [...known.current.values()];
     const score = (d: PopData) => (d.rows?.length ?? 0) * 2 + (d.meta && !d.rows?.length ? 1 : 0) + (typeof d.text === "string" ? Math.ceil(d.text.length / 36) : d.text ? 6 : 0) + (d.hint ? 1 : 0) + (d.actions?.length ? 2 : 0) + Math.ceil(d.title.length / 36);
     const top = all.sort((a, b) => score(b) - score(a)).slice(0, 8), key = `${all.length}|${w}|${top.map(score).join(",")}|${top.map((d) => d.title).join("/")}`;
     if (planned.current === key) return;
@@ -114,9 +121,13 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   });
   useLayoutEffect(() => {
     if (!ghosts.length) return;
-    let h = 0; for (const c of Array.from(ghostBox.current?.children ?? [])) h = Math.max(h, c.getBoundingClientRect().height);
-    if (h > 0) { const est = estimateOf(known.current); setSlotH(Math.abs(h - est) <= 4 ? est : Math.ceil(h)); }
-    setGhosts([]);
+    const measure: Job = () => {
+      let h = 0; for (const c of Array.from(ghostBox.current?.children ?? [])) h = Math.max(h, c.getBoundingClientRect().height);
+      return () => { if (h > 0) { const est = estimateOf(known.current); setSlotH(Math.abs(h - est) <= 4 ? est : Math.ceil(h)); } setGhosts([]); };
+    };
+    // the first time before the page paints (zero jumps); again at a new width, with every other part's
+    if (slotH) return nextFrame(measure);
+    runJobs([measure]);
   }, [ghosts]);
   const [chh, setChh] = useState(0); // the card's own height, for the choice of the side that has room
   const [cw, setCw] = useState(0); // the card's own width (it is as wide as its words, up to --tip-max-w): the spot is worked out from it before the first paint
@@ -197,7 +208,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     setTall(r.bottom > innerHeight - 4);
   }, [openedId, slotted]);
   const ghostNode = ghosts.length && slotEl.current ? (
-    <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
+    <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotW.current || slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
       {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={slotData(g)} head body={!!(slotData(g).rows?.length || slotData(g).meta || slotData(g).text)} closeLabel={closeLabel} hide={hide} /></div>)}
     </div>
   ) : null;

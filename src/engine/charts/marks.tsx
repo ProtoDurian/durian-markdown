@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { usePopover } from "../../parts/kit/popover";
 import type { PMark } from "./build";
+import { onSize } from "../../ui/measure";
 import { FIXED_FROM, SHOW_ALL } from "./core/legend";
 import { cardRows } from "./card-rows";
 import { TAP_PX as TAP } from "./xy/frame";
@@ -104,7 +105,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot, roles }: { roles: Map<s
   const at = Math.min(cur, marks.length - 1);
   const clip = (hit?: string): React.CSSProperties | undefined => (hit ? { clipPath: `path('${hit}')` } : undefined);
   const box = useRef<HTMLDivElement>(null), [room, setRoom] = useState(Infinity);
-  useEffect(() => { const p = box.current?.parentElement; if (p && label === "Legend") setRoom(p.clientHeight); }, [label, marks]);
+  useEffect(() => { const p = box.current?.parentElement; return p && label === "Legend" ? onSize(p, () => { const h = p.clientHeight; return () => setRoom(h); }) : undefined; }, [label]);
   const pads = label === "Legend" ? tapPads(marks, room) : null;
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>

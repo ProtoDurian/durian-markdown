@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
+import { nextFrame, onSight, onSize, onWindow, runJobs, setMore, type Job } from "../../ui/measure";
 import { useStepLink } from "../../ui/step-link";
 import { useVoice, VoiceLine } from "../../ui/voice";
 import type { Ui } from "../../ui/ui";
@@ -98,22 +99,26 @@ export const Lines = ({ lines, x, y, lh, anchor = "middle", cls }: { lines: stri
 export { usePopover, type PopData } from "./popover";
 
 /** A sideways-scrolling row says so: sets data-more ("l", "r", "lr" or none) on the element, which kit.css fades. Follows scroll and resize. */
-export function useRowMore(ref: React.RefObject<HTMLElement | null>, dep?: unknown) {
+export function useRowMore(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current, win = el?.ownerDocument.defaultView;
     if (!el || !win) return;
-    const mark = () => {
+    const mark: Job = () => {
       const wide = el.scrollWidth > el.clientWidth + 2;
       const s = (wide && el.scrollLeft > 2 ? "l" : "") + (wide && el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "r" : "");
-      if (s) el.dataset.more = s; else delete el.dataset.more;
+      return () => setMore(el, s);
     };
-    el.addEventListener("scroll", mark, { passive: true });
-    const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(mark) : null;
-    ro?.observe(el); Array.from(el.children).forEach((c) => ro?.observe(c));
+    const scrolled = () => runJobs([mark]);
+    el.addEventListener("scroll", scrolled, { passive: true });
     // A browser may defer offscreen layout/resize delivery. Refresh at the moment this row enters view too.
-    const io = typeof win.IntersectionObserver === "function" ? new win.IntersectionObserver(mark) : null;
-    io?.observe(el);
-    win.addEventListener("resize", mark); mark();
-    return () => { el.removeEventListener("scroll", mark); ro?.disconnect(); io?.disconnect(); win.removeEventListener("resize", mark); };
-  }, [ref, dep]);
+    const offs = [onSize(el, mark), onSight(el, mark), onWindow(mark), nextFrame(mark)];
+    // the row's own children: watched as they come and go. (They were all watched afresh on every render, with a measure each time:
+    // a slider on the page made the browser lay out the whole page at every step.)
+    const kids = new Map<Element, () => void>();
+    const sync = () => { for (const [c, off] of kids) if (c.parentElement !== el) { off(); kids.delete(c); } for (const c of el.children) if (!kids.has(c)) kids.set(c, onSize(c, mark)); };
+    sync();
+    const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver(() => { sync(); nextFrame(mark); }) : null;
+    mo?.observe(el, { childList: true });
+    return () => { el.removeEventListener("scroll", scrolled); mo?.disconnect(); offs.forEach((f) => f()); kids.forEach((f) => f()); };
+  }, [ref]);
 }

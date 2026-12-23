@@ -149,14 +149,15 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
     pause: () => {},
   }), [flyTo, initial]);
 
-  // the loop: draws when something changed, spins when it may
+  // the loop: draws when something changed, spins when it may. Away from the screen there is no loop at all (it asked for 60 empty
+  // frames a second for as long as the page was open); the observer starts it again before the globe scrolls in
   useEffect(() => {
     let raf = 0, last = performance.now(), visible = true;
     let io: IntersectionObserver | null = null;
-    try { io = new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }, { rootMargin: "100px" }); if (stage.current) io.observe(stage.current); } catch { /* still draws */ }
     const tick = (now: number) => {
+      if (!visible) { raf = 0; return; }
       raf = requestAnimationFrame(tick);
-      if (!visible || document.hidden) { last = now; return; }
+      if (document.hidden) { last = now; return; }
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       const a = anim.current;
       if (a) {
@@ -168,7 +169,9 @@ export const GlobeStage = forwardRef<GlobeHandle, GlobeProps>(function GlobeStag
       }
       if (dirty.current && glReady.current) { dirty.current = false; gl.current?.render(); }
     };
-    raf = requestAnimationFrame(tick);
+    const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    try { io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; if (visible) start(); }, { rootMargin: "100px" }); if (stage.current) io.observe(stage.current); } catch { /* still draws */ }
+    start();
     return () => { cancelAnimationFrame(raf); io?.disconnect(); };
   }, [setCam]);
 

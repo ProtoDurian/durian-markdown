@@ -9,6 +9,7 @@ import { fmtValue } from "../core/chart11";
 import { UNIT_TILES, formulaText, type CalcRow, type PcExt } from "../core/pagecharts";
 import type { Val } from "../core/expr";
 import type { Ui } from "./ui";
+import { onWindow, runJobs, setVar, type Job } from "./measure";
 import { roomOf } from "./frame-box"; // pass 21i: grow only inside a framed box
 
 // English for every language for now, like words11.ts: the rest of the page's words are in ui.ts per language
@@ -185,18 +186,20 @@ export function useBreakout(ref: React.RefObject<HTMLElement | null>, on: boolea
   useEffect(() => {
     const fig = on ? (ref.current?.closest("figure") as HTMLElement | null) : null;
     if (!fig) return;
-    const place = () => {
-      fig.style.removeProperty("--pc-fig-w"); fig.style.removeProperty("--pc-fig-ml");
+    // its own width is taken off first (a write), and the column is read in the next round (ui/measure.ts)
+    const place: Job = () => () => { setVar(fig, "--pc-fig-w", null); setVar(fig, "--pc-fig-ml", null); return grow; };
+    const grow: Job = () => {
       const page = document.documentElement.clientWidth;
       if (page > PHONE_MAX) return;
       const gut = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gutter")) || 16, col = fig.getBoundingClientRect();
       const room = roomOf(fig), inset = room.framed ? CALC_INSET : Math.min(gut, 24);
       const want = Math.floor(room.right - room.left - 2 * inset);
       if (want <= col.width + 1) return;
-      fig.style.setProperty("--pc-fig-w", `${want}px`); fig.style.setProperty("--pc-fig-ml", `${room.left + inset - col.left}px`);
+      const ml = room.left + inset - col.left;
+      return () => { setVar(fig, "--pc-fig-w", `${want}px`); setVar(fig, "--pc-fig-ml", `${ml}px`); };
     };
-    place();
-    addEventListener("resize", place);
-    return () => { removeEventListener("resize", place); fig.style.removeProperty("--pc-fig-w"); fig.style.removeProperty("--pc-fig-ml"); };
+    runJobs([place]);
+    const off = onWindow(place);
+    return () => { off(); fig.style.removeProperty("--pc-fig-w"); fig.style.removeProperty("--pc-fig-ml"); };
   }, [on]);
 }

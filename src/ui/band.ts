@@ -3,6 +3,7 @@
 // player at its width, up to BAND_LINES lines. A player whose tallest caption needs more keeps its caption where it was
 // (below the stage), so no word is ever cut and the band never grows past what the picture can spare.
 import { BAND_LONG_CHARS, BAND_WARN_CHARS } from "../core/band-warn";
+import { nextFrame, onSize, runJobs, setVar, type Job } from "./measure";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /** the most lines a band holds (the plan's decision 6) */
@@ -32,32 +33,33 @@ export function useBandTooLong(box: RefObject<HTMLElement | null>, guess: boolea
     if (!el) return;
     if (tooTall.current.key !== key) tooTall.current = { key, w: 0 };
     const host = el.closest<HTMLElement>(".stg, .scn, .anim"), foot = host?.querySelector<HTMLElement>(".stg-foot, .scn-foot, .ctl") ?? null;
-    const measure = () => {
+    const measure: Job = () => {
       // a phone's band sticks above the sticky control row: it needs that row's height (stage.css --stg-foot-h)
-      if (host && foot) host.style.setProperty("--stg-foot-h", `${foot.offsetHeight}px`);
+      const footH = foot?.offsetHeight ?? 0, sayFoot = () => { if (host && foot) setVar(host, "--stg-foot-h", `${footH}px`); };
       const cap = el.querySelector<HTMLElement>(".stg-cap, .scn-cap, .dh-step-title > span");
-      if (!cap) return;
+      if (!cap) return sayFoot;
       const cs = getComputedStyle(cap);
       const fs = parseFloat(cs.fontSize) || 15;
       const lh = parseFloat(cs.lineHeight) || fs * 1.4;
       const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       let tallest = 0;
       el.querySelectorAll<HTMLElement>("[data-bar-caption], .stg-cap-room, [data-band-room]").forEach((p) => { tallest = Math.max(tallest, p.offsetHeight - pad); });
-      if (tallest <= 0) return;
+      if (tallest <= 0) return sayFoot;
       const over = tallest > lh * (BAND_LINES + 0.3), w = (host ?? el.parentElement ?? el).clientWidth;
-      if (!long && over) { tooTall.current.w = Math.max(tooTall.current.w, w); setLong(true); }
-      else if (long && !over && w > tooTall.current.w) setLong(false);
+      return () => {
+        sayFoot();
+        if (!live) return;
+        if (!long && over) { tooTall.current.w = Math.max(tooTall.current.w, w); setLong(true); }
+        else if (long && !over && w > tooTall.current.w) setLong(false);
+      };
     };
-    measure();
-    // a caption measured in the fallback font is measured once more when the page's own fonts are in
     let live = true;
+    runJobs([measure]);
+    // a caption measured in the fallback font is measured once more when the page's own fonts are in
     const fonts = document.fonts;
-    if (fonts?.status === "loading") void fonts.ready.then(() => { if (live) { tooTall.current.w = 0; measure(); } });
-    if (typeof ResizeObserver === "undefined") return () => { live = false; };
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (foot) ro.observe(foot);
-    return () => { live = false; ro.disconnect(); };
+    if (fonts?.status === "loading") void fonts.ready.then(() => { if (live) { tooTall.current.w = 0; nextFrame(measure); } });
+    const offs = [onSize(el, measure)]; if (foot) offs.push(onSize(foot, measure));
+    return () => { live = false; offs.forEach((f) => f()); };
   }, [box, key, long]);
   return long;
 }

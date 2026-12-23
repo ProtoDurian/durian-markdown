@@ -10,6 +10,7 @@ import { chartMeta, type ChartControl } from "../../core/chart";
 import { fmtValue, EMPTY_EXT } from "../../core/chart11";
 import { PopSlot, usePopover } from "../../parts/kit/popover";
 import { Controls } from "../../ui/parts";
+import { onSize, runJobs, type Job } from "../../ui/measure";
 import { useBreakout, Calculator, ScaleToggle, PW, ResetIco, rangePct } from "../../ui/pagecharts";
 import type { Val } from "../../core/expr";
 import type { Ui } from "../../ui/ui";
@@ -96,12 +97,10 @@ export function ChartCanvas(p: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(FIRST_WIDTH);
   useEffect(() => {
-    if (!box.current) return;
-    const set = () => setW(Math.max(120, Math.floor(box.current?.clientWidth || FIRST_WIDTH)));
-    set();
-    const ro = new ResizeObserver(set);
-    ro.observe(box.current);
-    return () => ro.disconnect();
+    const el = box.current; if (!el) return;
+    const set: Job = () => { const now = Math.max(120, Math.floor(el.clientWidth || FIRST_WIDTH)); return () => setW(now); };
+    runJobs([set]);
+    return onSize(el, set);
   }, []);
   const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
   // p21j: under ANN_PIN_W an annotation is its mark and a numbered pin; its words are in the key under the chart (ann-ui.tsx)
@@ -266,7 +265,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {tg && !sx.on && !data.error && <ScaleToggle log={logNow} onChange={setLogOn} w={pw} />}
       {(!sx.on || (stp === undefined && !sx.print)) && annSw.node}
       {data.error && !calc && <div className="cw-error">{data.error}</div>}
-      {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} />}
+      {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} plain={pins} />}
       {nSteps > 1 && !sx.on && (
         <div className="chart-steps">
           <Controls ui={ui} i={step} n={nSteps} stepNames={titles} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { if (step >= nSteps - 1) setStep(0); setPlaying(true); } }} />

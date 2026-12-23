@@ -3,7 +3,9 @@
 // reader sees comes first:
 //   1. the parts on screen (and just below it), one per task, so the page paints between them;
 //   2. the part the reader scrolls to jumps the queue;
-//   3. then the rest, in page order, still one per task;
+//   3. then the parts close to the screen (AHEAD: one screen above it, two below), the nearest first, still one per task. A part
+//      further away stays the server's HTML until the reader comes near it (pass 21j): the Format page's 200 parts all woke up
+//      at load, 2 minutes of a slow phone's work for parts most readers never see, and each then went on measuring itself;
 //   4. a part the reader touches, clicks, focuses or types in works at once (React replays the event once it is live);
 //   5. pass 21d: while the reader is working the page (a wheel, a finger on the glass, a drag, a key, a scroll), the parts
 //      off screen wait until 400 ms after the last of it: hydrating one is a long task (an animation lays out its scene),
@@ -15,7 +17,7 @@ import React, { Suspense, createContext, useContext, useEffect, useId, useRef } 
 import { DhContext } from "./context";
 
 /** view: the part as its Turn last drew it, with the page's settings (print draws a part still waiting from it) */
-type Entry = { key: string; box: HTMLElement | null; mark: HTMLElement | null; released: boolean; done: boolean; promise: Promise<void>; resolve: () => void; seq: number; view?: () => React.ReactNode };
+type Entry = { key: string; box: HTMLElement | null; mark: HTMLElement | null; /** the part's own element in the server's HTML */ part?: Element | null; then?: () => void; released: boolean; done: boolean; promise: Promise<void>; resolve: () => void; seq: number; view?: () => React.ReactNode };
 
 /** The queue behind the hydration order. hydrateDocument() makes one; a host never needs to. */
 export class HydrationOrder {
@@ -30,6 +32,17 @@ export class HydrationOrder {
   /** the reader was working the page until this time (performance.now()); parts off screen wait until it has passed */
   private activeUntil = 0;
   static QUIET_MS = 400;
+  /** how far from the window a part wakes up, in screens */
+  static AHEAD = { above: 1, below: 2 };
+  /** draws the waiting parts for print; returns the stop function (react/hydrate.tsx has it: this file has no React DOM) */
+  protected print(): () => void { return () => {}; }
+  /** wake every part, near or not (all()) */
+  private everything = false;
+  /** the page's own parts are all here: one that comes later is the browser's own drawing, and never waits */
+  private settled = false;
+  private settling: ReturnType<typeof setTimeout> | null = null;
+  private started = 0;
+  private root: Element | null = null;
 
   /** the entry for one part (made when its Suspense boundary first renders) */
   entry(key: string): Entry {
@@ -37,44 +50,86 @@ export class HydrationOrder {
     if (!e) {
       let resolve!: () => void;
       const promise = new Promise<void>((r) => { resolve = r; });
-      e = { key, box: null, mark: null, released: this.finished, done: false, promise, resolve, seq: this.seq++ };
-      if (this.finished) resolve();
+      e = { key, box: null, mark: null, released: this.finished || this.settled, done: false, promise, resolve, seq: this.seq++ };
+      if (e.released) resolve();
       else this.queue.push(e);
       this.entries.set(key, e);
       // the queue starts when the markers are in the page (attach), not before: until then nothing can be placed
     }
     return e;
   }
-  /** the part's marker is in the page: it can be placed on the screen */
-  attach(key: string, mark: HTMLElement) {
+  /** the part's marker is in the page: it can be placed on the screen. `served`: the server's HTML of the part follows the marker */
+  attach(key: string, mark: HTMLElement, served = true) {
     const e = this.entry(key);
-    e.mark = mark; e.box = mark.parentElement;
+    e.mark = mark; e.box = mark.parentElement; e.part = served ? mark.nextElementSibling : null;
+    if (this.io && !e.released) {
+      if (!served) this.release(e); // drawn by the browser alone: there is nothing on the page to leave as it is
+      else this.settle();
+    }
     if (!e.done) mark.setAttribute?.("data-wait", ""); // table-more leaves the part's tables alone until it has hydrated
-    if (this.io && !e.released) this.io.observe(mark);
+    if (this.io && !e.released) this.look(e);
     this.kick();
   }
-  detach(key: string) { const e = this.entries.get(key); if (e?.mark && this.io) this.io.unobserve(e.mark); e?.mark?.removeAttribute?.("data-wait"); if (e) { e.mark = null; e.box = null; } }
+  /** 3 s after the last part came: are all of the page's parts here? (Many documents hydrate one after another on a slow phone: a marker the
+   *  queue has not met yet means one is still to come) */
+  private settle() {
+    if (this.settling != null) clearTimeout(this.settling);
+    this.settling = setTimeout(() => {
+      const known = [...this.entries.values()].filter((e) => e.mark?.hasAttribute?.("data-wait")).length;
+      if ((this.root?.querySelectorAll?.(".dh-turn[data-wait]").length ?? 0) > known) this.settle(); else this.settled = true;
+    }, 3000);
+  }
+  detach(key: string) { const e = this.entries.get(key); if (e) this.unlook(e); e?.mark?.removeAttribute?.("data-wait"); if (e) { e.mark = null; e.box = null; } }
   /** the part has drawn itself: the next one may go */
-  drawn(key: string) { const e = this.entries.get(key); if (e && !e.done) { e.done = true; e.mark?.removeAttribute?.("data-wait"); if (this.current === e && this.wait) this.wait(); } }
+  drawn(key: string) { const e = this.entries.get(key); if (e && !e.done) { e.done = true; e.mark?.removeAttribute?.("data-wait"); if (this.current === e && this.wait) this.wait(); e.then?.(); } }
 
   private wait: (() => void) | null = null;
   private current: Entry | null = null;
-  private near(e: Entry) {
-    if (!e.mark) return false;
-    const r = e.mark.getBoundingClientRect();
-    return r.bottom > -200 && r.top < innerHeight + 400;
+  /** where the part is, in px from the window: 0 on it (or just off it), else how far; Infinity in a closed box (a tab, a fold) */
+  private away(e: Entry): number {
+    const m = e.mark; if (!m) return Infinity;
+    if (m.getClientRects && !m.getClientRects().length) return Infinity;
+    const r = m.getBoundingClientRect(), bottom = Math.max(r.bottom, e.part?.getBoundingClientRect().bottom ?? r.bottom); // (a part taller than the window: its marker is only its top)
+    return bottom > -200 && r.top < innerHeight + 400 ? 0 : r.top >= innerHeight ? r.top - innerHeight : -bottom;
   }
-  private release(e: Entry) { if (!e.released) { e.released = true; e.resolve(); } this.queue = this.queue.filter((x) => x !== e); }
+  private near(e: Entry) { return this.away(e) === 0; }
+  private look(e: Entry) { if (e.mark) this.io?.observe(e.mark); if (e.part) this.io?.observe(e.part); }
+  private unlook(e: Entry) { if (e.mark) this.io?.unobserve(e.mark); if (e.part) this.io?.unobserve(e.part); }
+  /**
+   * A live part can be taller or shorter than the server's HTML of it (a phone's animation by up to 900 px at a fold's width). Below the window
+   * nobody sees that; above it, everything the reader looks at would move. A browser with scroll anchoring keeps the place itself; for one
+   * without (Safari), the page is scrolled by the difference, in the same frame, while the part settles.
+   */
+  private hold(e: Entry) {
+    const box = e.part?.parentElement;
+    if (!this.io || !box || typeof ResizeObserver !== "function" || (typeof CSS !== "undefined" && CSS.supports?.("overflow-anchor", "auto"))) return;
+    let h = box.getBoundingClientRect().height;
+    const ro = new ResizeObserver(() => {
+      const r = box.getBoundingClientRect(), d = r.height - h; h = r.height;
+      if (Math.abs(d) >= 1 && r.bottom - d <= 0) window.scrollBy({ top: d, behavior: "instant" });
+    });
+    ro.observe(box); setTimeout(() => ro.disconnect(), 6000);
+  }
+  private release(e: Entry) { this.unlook(e); if (!e.released) { this.hold(e); e.released = true; e.resolve(); } this.queue = this.queue.filter((x) => x !== e); }
   private kick() { if (this.pumpTimer == null && !this.busy && !this.finished) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, 0); }
   private next(): Entry | undefined {
-    // on screen first, in page order; then the rest in page order
-    const live = this.queue.filter((e) => !e.released).sort((a, b) => a.seq - b.seq);
-    return live.find((e) => this.near(e)) ?? live[0];
+    // on screen first, in page order; then the parts close to the screen, nearest first; the rest stay as they are
+    const live = this.queue.filter((e) => !e.released).sort((a, b) => a.seq - b.seq), at = live.map((e) => this.away(e));
+    const on = at.indexOf(0);
+    if (on >= 0) return live[on];
+    if (!this.io || this.everything) return live[0]; // (with no observer nobody would say when the reader comes near)
+    let best: Entry | undefined, least = Infinity;
+    live.forEach((e, k) => {
+      const below = e.mark && e.mark.getBoundingClientRect().top >= innerHeight, reach = innerHeight * (below ? HydrationOrder.AHEAD.below : HydrationOrder.AHEAD.above);
+      if (at[k] <= reach && at[k] < least) { best = e; least = at[k]; }
+    });
+    // a part whose marker never came cannot be placed: it may not stay waiting for long
+    return best ?? (performance.now() - this.started > 3000 ? live.find((e) => !e.mark) : undefined);
   }
   private pump() {
     if (this.busy || this.finished) return;
     const e = this.next();
-    if (!e) { if (this.entries.size) this.finished = true; return; }
+    if (!e) { if (this.entries.size && !this.queue.length) this.finished = true; return; }
     const now = performance.now();
     if (now < this.activeUntil && !this.near(e)) {
       if (this.pumpTimer == null) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, this.activeUntil - now + 16);
@@ -98,27 +153,33 @@ export class HydrationOrder {
   /** start watching the reader: scrolling to a part, and touching one */
   watch(root: Element) {
     // if no marker ever comes (the page did not hydrate as planned), nothing may stay waiting for long
-    setTimeout(() => this.kick(), 3000);
+    this.root = root; this.started = performance.now(); setTimeout(() => this.kick(), 3050);
     try {
-      this.io = new IntersectionObserver((es) => {
-        for (const x of es) {
-          if (!x.isIntersecting) continue;
-          const e = [...this.entries.values()].find((y) => y.mark === x.target);
-          this.io?.unobserve(x.target);
-          // a part the reader scrolls to jumps the queue
-          if (e && !e.released) { this.queue = [e, ...this.queue.filter((y) => y !== e)]; e.seq = -1 - this.seq++; this.kick(); }
-        }
-      }, { rootMargin: "400px 0px 600px 0px" });
-      for (const e of this.entries.values()) if (e.mark && !e.released) this.io.observe(e.mark);
+      // the reader comes near a part (or opens the tab it is in): the queue looks again
+      const { above, below } = HydrationOrder.AHEAD;
+      this.io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) this.kick(); }, { rootMargin: `${above * 100}% 0px ${below * 100}% 0px` });
+      for (const e of this.entries.values()) if (e.mark && !e.released) this.look(e);
     } catch { this.io = null; }
     const now = (ev: Event) => {
       const t = ev.target as Node | null;
       if (!t) return;
-      for (const e of this.entries.values()) if (!e.released && e.box && e.box.contains(t)) { this.release(e); break; }
+      const held = [...this.entries.values()].filter((e) => !e.released && (e.part ?? e.box)?.contains(t));
+      if (held.length) this.release(held[0]);
     };
     for (const type of ["pointerdown", "touchstart", "mousedown", "click", "focusin", "keydown"]) {
       root.addEventListener(type, now, { capture: true, passive: true });
       this.off.push(() => root.removeEventListener(type, now, { capture: true } as EventListenerOptions));
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      const all = () => this.all(); window.addEventListener("dh-wake-all", all); this.off.push(() => window.removeEventListener("dh-wake-all", all));
+      // a log line's "Show span" speaks to a trace that may be far away and still asleep: it wakes, and hears it again
+      const span = (ev: Event) => {
+        const asleep = [...this.entries.values()].filter((e) => !e.done && e.part && e.box?.dataset?.dhPart === "trace");
+        let left = asleep.length;
+        for (const e of asleep) { e.then = () => { e.then = undefined; if (!--left) document.dispatchEvent(new CustomEvent("dh-trace-focus", { detail: (ev as CustomEvent).detail })); }; this.release(e); }
+      };
+      document.addEventListener("dh-trace-focus", span); this.off.push(() => document.removeEventListener("dh-trace-focus", span));
+      this.off.push(this.print());
     }
     // the reader is working the page: a mouse moving with no button down is not (it would hold the queue for anyone reading with a hand on the mouse)
     const active = (ev: Event) => { if (ev.type === "pointermove" && !(ev as PointerEvent).buttons) return; this.activeUntil = performance.now() + HydrationOrder.QUIET_MS; };
@@ -127,8 +188,11 @@ export class HydrationOrder {
       this.off.push(() => root.removeEventListener(type, active, { capture: true } as EventListenerOptions));
     }
   }
+  /** wake every part, wherever it is, one per task (a page that is recorded or checked whole). A page can also be asked by the event "dh-wake-all" on window */
+  all() { this.everything = true; this.kick(); }
   /** stop watching; every part waiting is let go at once */
   stop() {
+    if (this.settling != null) clearTimeout(this.settling);
     this.io?.disconnect(); this.io = null;
     for (const f of this.off) f();
     this.off = [];
@@ -204,7 +268,7 @@ export function Turn({ children, of }: { children: React.ReactNode; of?: unknown
   useEffect(() => {
     const m = ref.current;
     if (m && !end.current) end.current = afterPart(m);
-    if (order && m) { order.attach(id, m); return () => order.detach(id); }
+    if (order && m) { order.attach(id, m, !!end.current); return () => order.detach(id); }
   }, [order, id]);
   return (
     <>

@@ -60,10 +60,10 @@ const rich = (t: string): React.ReactNode[] => spans(t).map((p, k) => {
 });
 
 /** Under a static part with steps: the chosen step's caption, and every caption in a closed list (open in print). */
-export function StaticSteps({ titles, i, label, print }: { titles: readonly string[]; i: number; label?: string; print?: boolean }) {
+export function StaticSteps({ titles, i, label, print, plain }: { titles: readonly string[]; i: number; label?: string; print?: boolean; plain?: boolean }) {
   if (titles.length < 2) return null;
   return React.createElement("div", { className: "dh-static-steps", "data-dh-slot": "static-steps" },
-    React.createElement("p", { className: "dh-static-cap" }, React.createElement("span", { className: "cw-num" }, String(i + 1)), " ", ...rich(titles[i])),
+    React.createElement("p", { className: "dh-static-cap" }, plain ? `Step ${i + 1} of ${titles.length}: ` : [React.createElement("span", { className: "cw-num", key: "n" }, String(i + 1)), " "], ...rich(titles[i])), // plain: a narrow chart draws numbered pins, so the step number is words there (a circled number would look like a lost pin)
     React.createElement("details", { open: print || undefined },
       React.createElement("summary", null, `${label ?? "All steps"} (${titles.length})`),
       React.createElement("ol", null, titles.map((t, k) => React.createElement("li", { key: k, "aria-current": k === i ? "step" : undefined }, ...rich(t))))));

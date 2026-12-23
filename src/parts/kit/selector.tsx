@@ -7,7 +7,7 @@ export function SelectorRow({ as: Tag = "div", rowRef, children, onKeyDown, ...p
   rowRef?: React.RefObject<HTMLElement | null>;
 }) {
   const own = useRef<HTMLElement>(null), ref = rowRef ?? own;
-  useRowMore(ref, children);
+  useRowMore(ref);
   const Outer = Tag === "span" ? "span" : "div";
   return <Outer className="dh-selector-line"><Tag {...props} ref={ref as any} data-dh-selector="" tabIndex={props.tabIndex ?? 0} onKeyDown={e => {
     onKeyDown?.(e);

@@ -56,7 +56,7 @@ beforeAll(async () => {
 }, 120000);
 afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
 
-const HYDRATED = `new Promise((res, rej) => { const s = Date.now(), t = () => document.readyState === "complete" && !document.querySelector(".dh-turn[data-wait]") ? res(true) : Date.now() - s > 90000 ? rej(new Error("not hydrated: " + document.querySelectorAll(".dh-turn[data-wait]").length + " parts wait")) : setTimeout(t, 100); t(); })`;
+const HYDRATED = `new Promise((res, rej) => { const s = Date.now(), t = () => (dispatchEvent(new Event("dh-wake-all")), document.readyState === "complete" && !document.querySelector(".dh-turn[data-wait]")) ? res(true) : Date.now() - s > 90000 ? rej(new Error("not hydrated: " + document.querySelectorAll(".dh-turn[data-wait]").length + " parts wait")) : setTimeout(t, 100); t(); })`;
 
 describe.skipIf(!withBrowser)("hydration never removes a document", () => {
   for (const [w, h, touch] of [[360, 801, true], [656, 728, true], [1280, 800, false]] as const) {

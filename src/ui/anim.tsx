@@ -12,6 +12,7 @@ import { stageScene, phoneScene, leastScale } from "../core/readable";
 // items that pass each other arc, one held view from a camera word to the next, one token's words at a time
 import { layoutWidth, oneStep, STAGE, staticView, wholeAspect, wholeHeightVars, wholeLayout, wholeSize, wholeView, WHOLE_WS } from "../core/whole";
 import { cssVars } from "./css-vars";
+import { nextFrame, onSize, onWindow, runJobs, setVar, type Job } from "./measure"; // pass 21j: every part's reads first, then the writes
 import { calmHeight, captionNamed, heldViews, tokenMark, tokenSubject, passing, stepT, PHONE_WIN } from "../core/calm";
 import { useStatic, StaticSteps, type StaticProp } from "../parts/kit/static";
 import type { Compiled } from "../core/scene"; // (tokenIds' cache)
@@ -53,10 +54,8 @@ let pageW = false;
 function watchPageW() {
   if (pageW || typeof window === "undefined") return;
   pageW = true;
-  const set = () => document.documentElement.style.setProperty("--page-w", `${document.documentElement.clientWidth}px`);
-  set();
-  addEventListener("resize", set);
-  try { new ResizeObserver(set).observe(document.documentElement); } catch {}
+  const set: Job = () => { const w = document.documentElement.clientWidth; return () => setVar(document.documentElement, "--page-w", `${w}px`); };
+  runJobs([set]); onWindow(set); onSize(document.documentElement, set);
 }
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -105,6 +104,14 @@ export function stageArVars(wide: Compiled): Record<string, string> | null {
   const out: Record<string, string> = { ...laptopArVars(wide) }, cache = new Map<boolean, Compiled | null>();
   for (const b of WHOLE_WS) if (b < NARROW) { const a = phoneAr(wide, b, cache); if (a) out[`--ar${b}`] = a.toFixed(3); }
   return Object.keys(out).length ? out : null;
+}
+/** the heights the server wrote on a part's root (wq: --wh..., wa: --ar... and --la...), for the part whose markers have this id; null when the page
+ *  has no such part yet (it is being drawn in the browser) */
+export function serverHeights(mk: string): { wq: Record<string, string> | null; wa: Record<string, string> | null } | null {
+  const el = typeof document === "undefined" ? null : document.getElementById(mk)?.closest<HTMLElement>(".scn"); if (!el) return null;
+  const all: Record<string, string> = {}; for (let i = 0; i < el.style.length; i++) { const n = el.style[i]; if (/^--(wh|ar)/.test(n)) all[n] = el.style.getPropertyValue(n); }
+  const has = Object.keys(all).length > 0;
+  return { wq: has && el.hasAttribute("data-wq") ? all : null, wa: has && el.hasAttribute("data-wa") ? all : null };
 }
 function tokenIds(c: Compiled): Set<string> {
   let s = tokCache.get(c);
@@ -177,7 +184,11 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const wideCut = !whole && !phone && cutAt(cWide, layoutWidth(px0));
   const cNarrow = useMemo(() => (wideCut ? phoneScene(cWide, true) : null), [wideCut]);
   const pKey = cWhole ? (cWhole.scene.attrs.narrow ? "narrow" : phone ? "phone" : "wide") : phone ? (useNarrow(cWide, layoutWidth(px0)) ? "narrow" : "phone") : laptopKey(cWide, cNarrow, layoutWidth(px0));
-  const waVars = useMemo(() => (whole ? null : stageArVars(cWide)), [whole]);
+  // the stage's heights for every width (61 layouts of a diagram, up to 5 s of a slow phone's work) are in the server's HTML already: a part
+  // waking up on it takes them from there; they are worked out only on the server, in a part drawn by the browser alone, or for another step
+  const mk = "ah" + useId().replace(/[^\w-]/g, ""), firstDraw = useRef(true), fromPage = firstDraw.current ? serverHeights(mk) : null;
+  useEffect(() => { firstDraw.current = false; }, []);
+  const waVars = useMemo(() => (whole ? null : fromPage?.wa ?? stageArVars(cWide)), [whole]);
   const cPhone = useMemo(() => (whole || pKey === "wide" ? null : phoneScene(cWide, pKey === "narrow")), [pKey, whole]);
   const c = cWhole ?? cPhone ?? cWide;
   // steadyCam: no reader's camera; a steady scene still cut at the least size may be dragged sideways (panCut)
@@ -191,7 +202,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const [swipeMore, setSwipeMore] = useState("r");
   // no load shift (SPEC 6.14): a whole scene's stage height for every layout width, in the part's style attribute, so the
   // server's page already has the height the browser keeps (parts.css picks one by the stage's width)
-  const wqVars = useMemo(() => (whole ? wholeHeightVars(cWide, st.on ? st.i : undefined, !!src.part) : null), [whole, st.on, st.i]);
+  const wqVars = useMemo(() => (whole ? fromPage?.wq ?? wholeHeightVars(cWide, st.on ? st.i : undefined, !!src.part) : null), [whole, st.on, st.i]);
   const stageAr = swipeW ? px0 / (natS!.h * leastS) : st.on && c.frames.length ? wholeAspect(oneStep(c, st.i), px0) : whole ? wholeAspect(c, px0) : c.aspect;
   // on a phone, a stage a little taller where that, and only that, keeps the camera still between two zooms (core/calm.ts)
   // (at the layout width and for PHONE_WIN, as the server wrote it: stageArVars)
@@ -262,7 +273,6 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const stage = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const raf = useRef(0);
-  const mk = "ah" + useId().replace(/[^\w-]/g, "");
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; cam: Rect; moved: boolean; dist?: number; key: string | null } | null>(null);
   const zoomRef = useRef<(f: number, at?: { x: number; y: number }) => void>(() => {});
@@ -331,16 +341,18 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   // pass 21i: a state machine stuck out of the Format page's pane by 16 to 25 px at 360 to 560 wide)
   useEffect(() => {
     const el = root.current, par = el?.parentElement; if (!el || !par) return;
-    const set = () => {
+    const set: Job = () => {
       const r = par.getBoundingClientRect(), s = getComputedStyle(par), col = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), room = roomOf(el);
-      if (room.framed) { el.style.setProperty("--bleed-l", `${(col - room.left - FRAME_INSET).toFixed(2)}px`); el.style.setProperty("--bleed-w", `${Math.floor(room.right - room.left - 2 * FRAME_INSET)}px`); }
-      else { el.style.setProperty("--bleed-l", `${col.toFixed(2)}px`); el.style.removeProperty("--bleed-w"); }
+      const l = `${(room.framed ? col - room.left - FRAME_INSET : col).toFixed(2)}px`, w = room.framed ? `${Math.floor(room.right - room.left - 2 * FRAME_INSET)}px` : null;
+      return () => { setVar(el, "--bleed-l", l); setVar(el, "--bleed-w", w); };
     };
-    set();
+    runJobs([set]);
     // the next frame, not inside the observer: --bleed-w resizes the part, so its parent, which the observer watches (a loop)
-    let raf = 0; const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; set(); }); };
-    const ro = new ResizeObserver(later); ro.observe(document.documentElement); ro.observe(par);
-    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    let off = () => {}; const later: Job = () => { off = nextFrame(set); };
+    // (the page's own size changes with every part that grows; only a new width, a scrollbar's too, moves the column)
+    let pageW = document.documentElement.clientWidth; const wider: Job = () => { const w = document.documentElement.clientWidth; if (w === pageW) return; pageW = w; return later(); };
+    const offs = [onSize(par, later), onSize(document.documentElement, wider)];
+    return () => { off(); offs.forEach((f) => f()); };
   }, []);
   useEffect(() => {
     if (!active) return;
@@ -357,9 +369,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   // the stage keeps its shape from the scene, but has a minimum height; read the real shape for the camera
   useEffect(() => {
     const el = stage.current; if (!el) return;
-    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); if (r.width && r.height) { setAr(r.width / r.height); setPx(r.width); setPx0(r.width); } });
-    ro.observe(el);
-    return () => ro.disconnect();
+    return onSize(el, () => { const r = el.getBoundingClientRect(); if (r.width && r.height) return () => { setAr(r.width / r.height); setPx(r.width); setPx0(r.width); }; });
   }, []);
 
   if (!n) return <div className="cw-error">This animation has nothing to draw.</div>;

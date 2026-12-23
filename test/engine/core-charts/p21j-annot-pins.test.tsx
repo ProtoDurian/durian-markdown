@@ -151,3 +151,46 @@ describe("a note on a day or a heatmap cell: the cell is outlined and the pin do
     expect(Math.abs(pin.x - (cell.x + cell.w / 2))).toBeLessThanOrEqual(1); expect(Math.abs(pin.y - (cell.y + 1))).toBeLessThanOrEqual(2);
   });
 });
+
+describe("round 3: off the curve, outside the arc, a step is words", () => {
+  const polys = (d: ReturnType<typeof draw>) => d.prims.filter((p: any) => p.k === "path" && !String(p.key).startsWith("ann:") && /^l:/.test(String(p.key)));
+  test("visitors per day: no pin sits on the curve (at least 11 px from its line) at 312 to 360", async () => {
+    const { polysOf } = await import("../../../src/engine/charts/xy/shared");
+    const f = FENCES.find((x) => /title: Visitors per day/.test(x))!;
+    for (const w of [312, 328, 344, 360]) {
+      const d = draw(f, w, true);
+      for (const p of pinsOf(d)) for (const q of polys(d)) for (const pts of polysOf((q as any).d)) for (let j = 1; j < pts.length; j++) {
+        const [ax, ay] = pts[j - 1], [bx, by] = pts[j], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l));
+        expect(Math.hypot(p.x - ax - u * dx, p.y - ay - u * dy), `pin ${p.key} at ${w}`).toBeGreaterThanOrEqual(11);
+      }
+    }
+  });
+  test("calls by hour: the Afternoon note's pin is just outside the wedge's outer arc (touching it), not on it", async () => {
+    const { polysOf, inPoly } = await import("../../../src/engine/charts/xy/shared");
+    const f = FENCES.find((x) => /title: Calls by hour of the day/.test(x))!;
+    for (const w of [312, 328, 360]) {
+      const d = draw(f, w, true), pin = pinsOf(d).find((p: any) => p.key === "ann:1:pin")!;
+      const wedge = d.prims.find((p: any) => p.k === "path" && /^slice:0:2/.test(String(p.key))) as any, polysW = polysOf(wedge.d);
+      let near = Infinity, inside = false;
+      for (const pts of polysW) {
+        if (inPoly(pin.x, pin.y, pts)) inside = true;
+        for (let j = 1; j < pts.length; j++) {
+          const [ax, ay] = pts[j - 1], [bx, by] = pts[j], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((pin.x - ax) * dx + (pin.y - ay) * dy) / l));
+          near = Math.min(near, Math.hypot(pin.x - ax - u * dx, pin.y - ay - u * dy));
+        }
+      }
+      expect(inside, `pin inside the wedge at ${w}`).toBe(false);
+      expect(near, `pin clear of the arc at ${w}`).toBeGreaterThanOrEqual(9); expect(near).toBeLessThanOrEqual(14);
+    }
+  });
+  test("a chart's step caption: a plain 'Step 2 of 2: ...' on a phone, the numbered badge on a laptop", async () => {
+    const { StaticSteps } = await import("../../../src/parts/kit/static");
+    const titles = ["Before the change", "After the shorter sign-up form."];
+    const phone = renderToStaticMarkup(React.createElement(StaticSteps, { titles, i: 1, plain: true })), laptop = renderToStaticMarkup(React.createElement(StaticSteps, { titles, i: 1 }));
+    expect(phone).toContain("Step 2 of 2: After the shorter sign-up form.");
+    expect(phone).not.toContain("cw-num");
+    expect(laptop).toContain('<span class="cw-num">2</span>');
+    expect(laptop).not.toContain("Step 2 of 2");
+    expect(laptop).toContain('<p class="dh-static-cap"><span class="cw-num">2</span> After the shorter sign-up form.</p>');
+  });
+});

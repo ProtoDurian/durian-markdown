@@ -39,11 +39,15 @@ export function placeLabels(plane: HTMLElement) {
   const mine = (k: number) => placed.filter((_, j) => j !== k);
   const order = pts.map((_, k) => k).sort((a, b) => dots[a].y - dots[b].y || dots[a].x - dots[b].x);
   const labels: R[] = [];
-  for (const k of order) {
-    const lab = pts[k].querySelector<HTMLElement>(".al-lab")!;
+  // every label is set first, then every size is read: one layout, not one per label
+  const labs = pts.map((p) => p.querySelector<HTMLElement>(".al-lab")!);
+  for (const lab of labs) {
     lab.style.maxWidth = maxW ? `${maxW}px` : "";
     lab.style.transform = "none"; lab.style.left = "0px"; lab.style.right = "auto"; lab.style.top = "0px";
-    const w = lab.offsetWidth, h = lab.offsetHeight, { x, y } = dots[k];
+  }
+  const sizes = labs.map((lab) => ({ w: lab.offsetWidth, h: lab.offsetHeight }));
+  for (const k of order) {
+    const lab = labs[k], { w, h } = sizes[k], { x, y } = dots[k];
     const c: [number, number][] = [[10, -h / 2], [-10 - w, -h / 2], [-w / 2, 9], [-w / 2, -9 - h], [10, 5], [10, -5 - h], [-10 - w, 5], [-10 - w, -5 - h]];
     for (let s = 1; s <= 4; s++) for (const dy of [s * (h + 3), -s * (h + 3)]) { c.push([10, -h / 2 + dy], [-10 - w, -h / 2 + dy], [-w / 2, 9 + dy], [-w / 2, -9 - h + dy]); }
     // above or below the dot, slid sideways until the label sits inside the dot's own cell (the dot near a border no longer pushes its label across it)

@@ -4,6 +4,8 @@
 // they stuck out of the frame by 3 to 25 px at 360 to 740 wide. A part now grows only as far as the inner edge of the
 // nearest bordered ancestor, less FRAME_INSET; with no frame it keeps the page, as before.
 
+import { setVar, type Job } from "./measure";
+
 /** the room between two x positions on the screen; `framed` when a bordered ancestor bounds it */
 export type Room = { left: number; right: number; framed: boolean };
 
@@ -39,13 +41,12 @@ export function roomOf(el: Element): Room {
  * come near the screen; until then parts.css places them from the page). Set on the document's root, which has hydrated:
  * --dh-bleed-l (from the document's column to the room's left, less FRAME_INSET) and --dh-bleed-w (the room's width,
  * less FRAME_INSET on each side). With no frame both are removed and the page holds, as before. A part, once live, sets
- * its own --bleed-l and --bleed-w (anim.tsx), which come first.
+ * its own --bleed-l and --bleed-w (anim.tsx), which come first. A job (measure.ts): a page may hold 158 documents.
  */
-export function fitDocRoom(doc: HTMLElement): void {
+export const docRoomJob = (doc: HTMLElement): Job => () => {
   const room = roomOf(doc);
-  if (!room.framed) { doc.style.removeProperty("--dh-bleed-l"); doc.style.removeProperty("--dh-bleed-w"); return; }
+  if (!room.framed) return () => { setVar(doc, "--dh-bleed-l", null); setVar(doc, "--dh-bleed-w", null); };
   const r = doc.getBoundingClientRect(), s = getComputedStyle(doc), col = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
   const l = `${(col - room.left - FRAME_INSET).toFixed(2)}px`, w = `${Math.floor(room.right - room.left - 2 * FRAME_INSET)}px`;
-  if (doc.style.getPropertyValue("--dh-bleed-l") !== l) doc.style.setProperty("--dh-bleed-l", l);
-  if (doc.style.getPropertyValue("--dh-bleed-w") !== w) doc.style.setProperty("--dh-bleed-w", w);
-}
+  return () => { setVar(doc, "--dh-bleed-l", l); setVar(doc, "--dh-bleed-w", w); };
+};

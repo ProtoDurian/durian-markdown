@@ -7,6 +7,7 @@ import { HANDLERS_BASE, annotate, lineNumbers, mark, focus, type Ann } from "./c
 import { STILL_BASE, stillRows, rowsCode, stillAnns, stillLines, walkRuns, type Packed } from "./codewalk";
 import type { Ui } from "./ui";
 import { speedText, useSpeed } from "./speed";
+import { onSize, onWindow, runJobs, type Job } from "./measure";
 import { useStatic, type StaticProp } from "../parts/kit/static"; // static (SPEC 4.1)
 import { useLinkedNotes } from "../parts/kit/linked-notes";
 
@@ -28,18 +29,17 @@ export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) =>
     if (!el || p.children || p.slider === false || n <= 1) return;
     const count = el.querySelector<HTMLElement>(".ctl-count");
     const buttons = Array.from(el.children).filter((e): e is HTMLButtonElement => e instanceof HTMLButtonElement);
-    const measure = () => {
+    const measure: Job = () => {
       const css = getComputedStyle(el), mid = el.querySelector<HTMLElement>(".ctl-mid");
       const px = (s: string) => parseFloat(s) || 0;
       const free = el.clientWidth - px(css.paddingLeft) - px(css.paddingRight)
         - buttons.reduce((w, b) => w + b.getBoundingClientRect().width, 0) - buttons.length * px(css.columnGap)
         - (count?.getBoundingClientRect().width ?? 0) - px(mid ? getComputedStyle(mid).columnGap : "0");
-      setCompact(free < 80);
+      return () => setCompact(free < 80);
     };
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-    ro?.observe(el); buttons.forEach(b => ro?.observe(b)); if (count) ro?.observe(count);
-    window.addEventListener("resize", measure); measure();
-    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
+    const offs = [el, ...buttons, ...(count ? [count] : [])].map((e) => onSize(e, measure)); offs.push(onWindow(measure));
+    runJobs([measure]);
+    return () => offs.forEach((f) => f());
   }, [n, p.slider, !!p.children]);
   return (
     <SelectorRow rowRef={row} {...countTip.bind} className="ctl" role="group" aria-label={p.label ?? ui.step} data-measured={compact !== null || undefined} data-compact={compact || undefined}>

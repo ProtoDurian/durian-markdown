@@ -81,6 +81,8 @@ const TEXT_CLEAR = 20;
 
 // asked once per page, and the test context is given back at once (site/src/gl.ts)
 export function canWebGL(): boolean { return hasWebGL(); }
+/** what of <html> can change a colour token: its theme, palette, classes, and its own style less --page-w (the page's width, anim.tsx) */
+const themeOf = (): string => { const h = document.documentElement; return [h.dataset.theme, h.dataset.palette, h.className, (h.getAttribute("style") ?? "").replace(/--page-w:[^;]*;?\s*/g, "")].join("|"); };
 
 // still (format version 10): reduced motion in a 3D-only scene: each step is a still frame, the camera jumps
 export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: (active: boolean) => void }, opts: { still?: boolean } = {}): Stage3 {
@@ -130,7 +132,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     return new THREE.Color(probe.fillStyle as string);
   };
   let C: Record<string, THREE.Color> = {};
+  // away from the screen the stage draws nothing: it reads its colours when it comes near again
+  let stale = false;
   const readColours = () => {
+    if (!near && C.surface) { stale = true; return; }
+    stale = false;
     const names = ["surface", "surface-2", "surface-3", "line", "line-2", "ink", "muted", "faint", "acc", "acc-soft", "acc-softer", "good", "good-soft", "warn", "warn-soft", "hot", "hot-soft", "bad", "meter", "meter-track", ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((k) => [`c${k}`, `c${k}-soft`, `c${k}-plane`]), "scn-edge", "scn-frame-edge", "scn-acc-edge", "scn-good-edge", "scn-warn-edge", "scn-hot-edge", "scn-muted-edge"];
     C = Object.fromEntries(names.map((n) => [n, css(`--${n}`)]));
     // paint again with the new tokens (a theme or palette switch while the stage is open)
@@ -1276,10 +1282,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   const io = new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); if (visible) { dirty = true; if (!raf) raf = requestAnimationFrame(frame); } }); // hydrate: restart
   io.observe(host);
   // near the screen (one screen height above or below) the stage holds a context; far, it gives it back
-  const nio = new IntersectionObserver((es) => { near = es.some((e) => e.isIntersecting); if (near) dirty = true; else park(); }, { rootMargin: NEAR_MARGIN });
+  const nio = new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near) { dirty = true; if (stale) readColours(); } else park(); }, { rootMargin: NEAR_MARGIN });
   nio.observe(host);
   readColours();
-  const mo = new MutationObserver(readColours);
+  // (the page writes its own width on <html>, --page-w: that is a new style there, and no new colour)
+  let theme = themeOf(); const mo = new MutationObserver(() => { const now = themeOf(); if (now !== theme) { theme = now; readColours(); } });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette", "class", "style"] });
   const onTheme = () => readColours();
   document.addEventListener("dh-theme", onTheme);
