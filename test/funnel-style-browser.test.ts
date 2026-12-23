@@ -88,7 +88,7 @@ describe("the funnel style toggle", () => {
     await load(w);
     const btn = (i: number) => `[...${chart(0)}.querySelectorAll('[data-dh-slot="funnel-style"] button')][${i}].click()`;
     if (from === 1) { await q(btn(1)); await page!.sleep(1600); }
-    await q(`window.__frames = []; (() => { const c = ${chart(0)}; const t0 = performance.now(); const tick = () => { const shapes = [...c.querySelectorAll('path[data-key^="stage:"]')].map((p) => { const r = p.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, +getComputedStyle(p).opacity]; }).filter((r) => r[4] > 0.02);
+    await q(`window.__frames = []; (() => { const c = ${chart(0)}; const t0 = performance.now(); const tick = () => { const shapes = [...c.querySelectorAll('path[data-key^="stage:"]')].filter((p) => !(innerWidth < 560 && p.classList.contains('kd-neck'))).map((p) => { const r = p.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, +getComputedStyle(p).opacity]; }).filter((r) => r[4] > 0.02);
       const hits = []; let words = 0; for (const t of c.querySelectorAll('text[data-key^="stage:"]')) { const o = +getComputedStyle(t).opacity; if (o <= 0.05) continue; words++; const r = t.getBoundingClientRect(); for (const sh of shapes) { const ox = Math.min(r.right, sh[2]) - Math.max(r.left, sh[0]), oy = Math.min(r.bottom, sh[3]) - Math.max(r.top, sh[1]); if (ox > 1.5 && oy > 1.5) hits.push(t.getAttribute("data-key") + " " + Math.round(ox) + "x" + Math.round(oy)); } }
       window.__frames.push({ t: Math.round(performance.now() - t0), words, hits }); if (performance.now() - t0 < 1700) requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()`);
     await q(btn(to)); await page!.sleep(1900);
@@ -116,7 +116,7 @@ describe("the funnel style toggle", () => {
       expect(bad).toEqual([]);
       const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(2)})`);
       expect([...proof.decorContacts,...proof.lineContacts]).toEqual([]);
-      { // p21g TYPE: a name is ONE line, whole or cut with an ellipsis (the card keeps the whole name)
+      if (w >= 560) { // p21g TYPE: a name is ONE line, whole or cut with an ellipsis (the card keeps the whole name); p21j: under 560 px a name wraps and is never cut (funnel-phone-browser.test.ts)
         const full = "Astagewithalongnamethatmustwrapwithoutlosinganyofitswords", got = await q<string>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').textContent.replace(/\\s/g,'')`);
         expect(got === full || (got.endsWith("…") && full.startsWith(got.slice(0, -1)))).toBe(true);
         expect(await q<number>(`${chart(2)}.querySelector('[data-key="stage:1:name"]').querySelectorAll('tspan').length`)).toBeLessThanOrEqual(1); }
@@ -143,13 +143,14 @@ describe("the funnel style toggle", () => {
       for(const style of ["Bars","Funnel"]) {
         await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
         const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
-        expect([...proof.collisions,...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);expect(proof.minNumbers).toBeGreaterThanOrEqual(13); // p21g TYPE: counts 16 px, shares 13 px (was 15)
-        expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getTotalLength()===0||p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
+        const phoneNeck = (c: string[]) => w < 560 && style === "Funnel" && /:lost$/.test(c[1]); // p21j: on a phone the words sit above each band and the neck passes behind them
+        expect([...proof.collisions.filter((c) => !phoneNeck(c)),...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);if(w>=560){expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);}expect(proof.minNumbers).toBeGreaterThanOrEqual(13); // p21g TYPE: counts 16 px, shares 13 px (was 15)
+        if(w>=560)expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getTotalLength()===0||p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
         expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
         if(index===4) {
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`);await page!.sleep(1100);
           const next=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
-          expect([...next.collisions,...next.decorContacts,...next.lineContacts]).toEqual([]);expect(next.overflow).toEqual([]);
+          expect([...next.collisions.filter((c) => !phoneNeck(c)),...next.decorContacts,...next.lineContacts]).toEqual([]);expect(next.overflow).toEqual([]);
           expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe("111,111,111,111,111");
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Back')).click()`);await page!.sleep(1100);
         }

@@ -144,7 +144,7 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
       {data.title && <div className="cmp-title" data-dh-slot="title">{data.title}</div>}
       {narrow && options.length > 1 && (
         <div className="cmp-ctls">
-          <SelectorRow className="cmp-switch" role="group" aria-label={W.view} data-dh-slot="switch">
+          <SelectorRow className="cmp-switch dh-seg" role="group" aria-label={W.view} data-dh-slot="switch">
             <button type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
             <button type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
           </SelectorRow>

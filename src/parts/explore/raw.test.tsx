@@ -22,7 +22,7 @@ describe("explore: the raw source", () => {
   });
   test("Raw opens first; Rich stays one keyboard-reachable button away", () => {
     const h = html(data("json", '{"a":1}'));
-    expect(h).toContain('class="dx-switch"');
+    expect(h).toContain('class="dx-switch dh-seg"');
     expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Rich<\/button>/);
     expect(h).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Raw<\/button>/);
     expect(h).not.toContain("dx-tree");

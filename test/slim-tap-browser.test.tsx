@@ -43,7 +43,7 @@ describe.skipIf(!withBrowser)("slim controls have separate drawn and touch boxes
   test(`${width}: coarse targets are 44 px, controls stay 32 px, and neighbours/data do not overlap`,async()=>{
    await open(width);const rows=await page!.eval<any[]>(tapBoxesJS);expect(rows.length).toBeGreaterThan(25);
    for(const r of rows){expect(r.drawn,`${r.name} drawn`).toBe(32);expect(r.height,`${r.name} tap`).toBeGreaterThanOrEqual(44);}
-   const tracks=await page!.eval<number[]>(`[...document.querySelectorAll('.seg,.trace-seg,.gr-seg,.cmp-switch,.dx-switch')].map(e=>parseFloat(getComputedStyle(e.parentElement,'::before').height))`);expect(tracks.every(h=>h===38)).toBe(true);
+   const tracks=await page!.eval<number[]>(`[...document.querySelectorAll('.seg,.trace-seg,.gr-seg,.cmp-switch,.dx-switch')].map(e=>e.getBoundingClientRect().height)`);expect(tracks.length).toBeGreaterThan(4);expect(tracks.every(h=>h===40)).toBe(true); // pass 21j: the track is the switch itself (6 px of room and its 1 px edge round a 32 px button), not a painted strip
    expect(await page!.eval<string>(`getComputedStyle(document.querySelector('.ctl-tick-mask')).overflow`)).toBe('hidden');
    const overlap=rows.flatMap((a,i)=>rows.slice(i+1).filter(b=>Math.min(a.right,b.right)>Math.max(a.x,b.x)+1&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1).map(b=>[a.name,b.name]));expect(overlap).toEqual([]);
    const data=await page!.eval<any[]>(`[...document.querySelectorAll('[data-data-mark]')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom};})`);
@@ -64,7 +64,7 @@ describe.skipIf(!withBrowser)("slim controls have separate drawn and touch boxes
  test("fine pointer controls keep their original 32 px boxes",async()=>{await open(390,false);const boxes=await page!.eval<any[]>(tapBoxesJS);for(const b of boxes){expect(b.drawn).toBe(32);expect(b.height).toBe(32);}});
  test("print does not paint touch-only field or segment surfaces",async()=>{
   await open(390);await page!.send('Emulation.setEmulatedMedia',{media:'print'});
-  try{expect(await page!.eval<string>(`getComputedStyle(document.querySelector('.trace-seg').parentElement,'::before').content`)).toBe('none');expect(await page!.eval<string>(`getComputedStyle(document.querySelector('.dh-tap-field'),'::before').content`)).toBe('none');}
+  try{expect(await page!.eval<string>(`getComputedStyle(document.querySelector('.trace-seg'),'::before').display`)).toBe('none');expect(await page!.eval<string>(`getComputedStyle(document.querySelector('.dh-tap-field'),'::before').content`)).toBe('none');}
   finally{await page!.send('Emulation.setEmulatedMedia',{media:'screen'});}
  });
 });

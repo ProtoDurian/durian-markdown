@@ -27,6 +27,15 @@ const MD = `# Viewer
 
 A plain picture: ![A big plain picture](i1.svg "Its caption")
 
+\`\`\`gallery view=single
+![A small picture](small.svg)
+\`\`\`
+
+\`\`\`gallery view=carousel
+![A large picture](large.svg)
+![Another picture](i2.svg)
+\`\`\`
+
 A small badge: ![a badge](badge.svg)
 
 A linked picture: [![A linked picture](i2.svg)](#pics)
@@ -71,6 +80,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "index.html"), `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>viewer</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="page.css"></head><body><div id="root">${body}</div><script type="application/json" id="doc">${json}</script><script type="module" src="media-viewer-page.js"></script></body></html>`);
   const files: Record<string, [string, BodyInit]> = {
     "/i1.svg": ["image/svg+xml", svg(1200, 800, "#3b6fd4")], "/i2.svg": ["image/svg+xml", svg(800, 1000, "#c0562f")], "/i3.svg": ["image/svg+xml", svg(1000, 1000, "#2f8f5b")],
+    "/small.svg": ["image/svg+xml", svg(300, 200, "#7a4fd0")], "/large.svg": ["image/svg+xml", svg(4000, 3000, "#b8860b")],
     "/badge.svg": ["image/svg+xml", svg(60, 20, "#444")], "/tone.wav": ["audio/wav", wav()], "/v.mp4": ["video/mp4", Bun.file(join(resolve(import.meta.dir, ".."), "src/parts/video/media/sample.mp4"))],
   };
   const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css" };
@@ -129,9 +139,9 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
   test("B17: + - Fit and the keys + - 0 zoom the picture", async () => {
     await click(".gl-grid .gl-img", 1);
     expect(await scale()).toBe(1);
-    await click(".lb-z", 1); expect(await scale()).toBe(1.5);
-    await click(".lb-z", 1); expect(await scale()).toBe(2.25);
-    await click(".lb-z", 0); expect(await scale()).toBe(1.5);
+    await click(".lb-z", 1); expect(await scale()).toBe(2);
+    await click(".lb-z", 1); expect(await scale()).toBe(4);
+    await click(".lb-z", 0); expect(await scale()).toBe(2);
     expect(await text(".lb-fit")).toBe("Fit");
     await click(".lb-fit"); expect(await scale()).toBe(1);
     await page!.eval(`document.querySelector(".lb").focus()`);
@@ -168,7 +178,7 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
     const bar = await page!.eval<string>(`JSON.stringify((() => { const r = document.querySelector(".lb-top").getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })())`);
     const [bx, by] = JSON.parse(bar) as [number, number];
     await page!.wheel(720, 450, 0, -100, CTRL); await page!.sleep(120);
-    const s1 = await scale(); expect(s1).toBeGreaterThan(1.3); expect(s1).toBeLessThan(1.6);   // one notch is about one button step (1.5)
+    const s1 = await scale(); expect(s1).toBeGreaterThan(1.3); expect(s1).toBeLessThan(1.6);   // one notch is about 1.5
     expect(await prevented()).toBe(true);
     await page!.wheel(bx, by, 0, 100, CTRL); await page!.sleep(120);
     expect(await scale()).toBeLessThan(s1); expect(await prevented()).toBe(true);
@@ -191,12 +201,54 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
     expect(await count(".lb-count")).toBe(0);                 // one picture: no counter, no arrows
     expect(await count(".lb-nav")).toBe(0);
     expect(await text(".lb-cap")).toContain("Its caption");
-    await click(".lb-z", 1); expect(await scale()).toBe(1.5);
+    await click(".lb-z", 1); expect(await scale()).toBe(2);
     await page!.key("Escape", "Escape", 27); await page!.sleep(500);
     expect(await count(".lb")).toBe(0);
     expect(Math.abs((await page!.eval<number>(`scrollY`)) - y0)).toBeLessThan(2);   // the page is where it was
     expect(await page!.eval<string>(`document.activeElement.getAttribute("alt")`)).toBe("A big plain picture");   // and the focus is back on the picture
   });
+  // Kirin's test of 0.12.0: the pointer over the picture is a magnifying glass, and a click did nothing. Real mouse events: the stage
+  // captures the pointer, so element.click() or a made-up dblclick on the picture does not show what a person gets.
+  const PIC = ".lb-slide:not([aria-hidden=true]) img";
+  const shown = () => page!.eval<{ w: number; h: number; x: number; y: number; cursor: string; dpr: number }>(`(() => { const e = document.querySelector(${JSON.stringify(PIC)}), b = e.getBoundingClientRect(); return { w: b.width, h: b.height, x: b.left, y: b.top, cursor: getComputedStyle(e).cursor, dpr: devicePixelRatio }; })()`);
+  const press = async (x: number, y: number, button: "left" | "right" = "left", wait = 450) => { await page!.mouse("mouseMoved", x, y); await page!.mouse("mousePressed", x, y, button, button === "left" ? 1 : 2); await page!.sleep(30); await page!.mouse("mouseReleased", x, y, button, 0); await page!.sleep(wait); };
+  const middle = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w / 2, r.y + r.h / 2] as const;
+  for (const dpr of [1, 2]) for (const [name, opener] of [["a grid picture", ".gl-grid .gl-img"], ["a small picture (300 px wide)", ".gl-one .gl-img"], ["a large picture in a carousel (4000 px wide)", ".gl-car .gl-view"], ["a plain Markdown image", `img[alt="A big plain picture"]`]] as const) {
+    test(`a mouse click on the picture, and on +, at least doubles it: ${name}, dpr ${dpr}`, async () => {
+      await page!.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: dpr, mobile: false });
+      try {
+        await click(opener);
+        const fit = await shown(); expect(fit.dpr).toBe(dpr); expect(fit.w).toBeGreaterThan(100); expect(fit.cursor).toBe("zoom-in");
+        const st = await page!.eval<{ t: number; b: number }>(`(() => { const b = document.querySelector(".lb-stage").getBoundingClientRect(); return { t: b.top, b: b.bottom }; })()`);
+        expect(fit.y).toBeGreaterThanOrEqual(st.t - 0.5); expect(fit.y + fit.h).toBeLessThanOrEqual(st.b + 0.5);   // "fit" is the whole picture: a tall one ran off the bottom of the stage
+        // the picture: in, then back to exactly where it was
+        await press(...middle(fit));
+        const one = await shown(); expect(one.w).toBeGreaterThanOrEqual(fit.w * 2); expect(one.h).toBeGreaterThanOrEqual(fit.h * 2); expect(one.cursor).toBe("zoom-out");
+        await press(...middle(fit)); expect(await shown()).toEqual(fit);
+        // the + button doubles it, and Fit puts it back
+        await click(".lb-z", 1); expect((await shown()).w).toBeGreaterThanOrEqual(fit.w * 2 - 0.5);
+        await click(".lb-fit"); expect(await shown()).toEqual(fit);
+      } finally { await closeViewer(); await page!.viewport(1280, 900); }
+    }, 20000);
+  }
+  test("a click zooms where it was clicked; a drag pans and is not a click; a double click zooms once; the right button and the space beside the picture do nothing", async () => {
+    await click(".gl-car .gl-view");
+    const fit = await shown(), px = fit.x + fit.w * 0.3, py = fit.y + fit.h * 0.4;
+    await press(px, py);
+    const one = await shown(), k = one.w / fit.w;
+    expect(Math.abs((px - one.x) / k - (px - fit.x))).toBeLessThan(1); expect(Math.abs((py - one.y) / k - (py - fit.y))).toBeLessThan(1);   // the same spot of the picture is under the pointer
+    await page!.drag(px, py, px - 120, py - 60); await page!.sleep(300);
+    const panned = await shown(); expect(panned.w).toBe(one.w); expect(Math.round(panned.x - one.x)).toBe(-120); expect(Math.round(panned.y - one.y)).toBe(-60);
+    await press(px, py); expect(await shown()).toEqual(fit);
+    await press(px, py, "left", 40); await press(px, py); expect((await shown()).w).toBe(one.w);   // a double click
+    await press(px, py); expect(await shown()).toEqual(fit);
+    await press(px, py, "right"); expect(await shown()).toEqual(fit);
+    await closeViewer();
+    await click(".gl-one .gl-img");
+    const small = await shown();
+    await press(small.x - 60, small.y + small.h / 2); expect(await shown()).toEqual(small);
+    await closeViewer();
+  }, 20000);
   test("B6: a speed picked before Play is the speed that plays", async () => {
     await click(".am .mu-btn");
     await click(`.am .mu-item[aria-checked="false"]:last-child`);   // the last speed in the list: 2×

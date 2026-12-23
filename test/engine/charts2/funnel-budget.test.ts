@@ -23,7 +23,7 @@ const cases: [string,number][][] = [
   [["Visitors to the website",4820000000],["Registered users",1960000000]],
   [["A",111111111111111],["B",1111111111111]],
 ];
-for(const style of ["bars","funnel"] as const)for(const width of [268,296,360,390,640,1378])for(const noted of [false,true])for(const [c,rows] of cases.entries()) {
+for(const style of ["bars","funnel"] as const)for(const width of [560,640,1378])for(const noted of [false,true])for(const [c,rows] of cases.entries()) {
   test(`${style}, ${width}, notes ${noted}, counts ${c}: whole names/counts stay beside shapes and every leader goes forward`,()=>{
     const view={kind:"funnel",title:"T",fmt:{format:"number"},tone:"c1",style,noted,stages:rows.map(([name,value],i)=>({name,value,ofFirst:value/rows[0][1],ofPrev:i?value/rows[i-1][1]:null}))} as any;
     const h=funnel.height(view,width), b=funnel.build(view,{x:0,y:0,w:width,h},{measure} as any);
@@ -55,7 +55,7 @@ for(const phone of [false,true])test(`engine text keeps the page's funnel sizes 
 
 const segmentDistance=(x:number,y:number,a:[number,number],b:[number,number])=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);};
 const bounds=(ps:[number,number][])=>{const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);return{x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};};
-for(const style of ["bars","funnel"] as const)for(const width of [268,296,390,1378])for(const on of [0,1])for(const c of [0,1]) {
+for(const style of ["bars","funnel"] as const)for(const width of [560,640,1378])for(const on of [0,1])for(const c of [0,1]) {
   test(`${style}, ${width}, count set ${c}, note ${on}: pins and labels keep clear of leaders, links and badge edges`,()=>{
     const rows=cases[c],view={kind:"funnel",title:"T",fmt:{format:"number"},tone:"c1",style,stages:rows.map(([name,value],i)=>({name,value,ofFirst:value/rows[0][1],ofPrev:i?value/rows[i-1][1]:null}))} as any;
     const d=specOfView(view),spec={...d.spec,opts:{...d.spec.opts,"legend.off":"1",ann:JSON.stringify([{kind:"note",on:rows[on][0],label:"Note",text:"The stage's explanation."}])}},h=kindHeight(spec,width);

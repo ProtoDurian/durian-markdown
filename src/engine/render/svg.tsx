@@ -114,10 +114,10 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
   // what goes fades out first, under the rest (pass 21c: a card that goes waits for its lines: they go in the first half)
   const going = A.filter((p) => !inB.has(p.key)), split = !!body && going.some((p) => body(p)) && going.some((p) => !body(p));
   const foutLink = 1 - ease(clamp01(ts / 0.25)), foutBody = 1 - ease(clamp01((ts - 0.25) / 0.25));
-  for (const p of going) out.push({ p, o: !split ? fout : body!(p) ? foutBody : foutLink, key: p.key + "~out" });
+  for (const p of going) { const d = { p, o: !split ? fout : body!(p) ? foutBody : foutLink, key: p.key + "~out" }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); } // p21j: a funnel word that only one look has (the phone's drop-off words) is not seen over a moving shape either
   for (const p of B) {
     const a = byKey.get(p.key);
-    if (!a) { out.push({ p, o: fin, key: p.key }); continue; }
+    if (!a) { const d = { p, o: fin, key: p.key }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); continue; }
     const m = blend(a, p, te);
     if (m) out.push({ p: m, o: 1, key: p.key });
     else {

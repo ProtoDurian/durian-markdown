@@ -20,8 +20,6 @@
 .diff-stat { display: inline-flex; align-items: center; gap: 8px; font: 600 12px var(--font-mono); }
 .diff-adds { color: var(--good-ink); } .diff-dels { color: var(--bad-ink); }
 .diff-sq { display: inline-flex; gap: 2px; } .diff-sq i { width: 9px; height: 9px; border-radius: 2px; background: var(--surface-3); } .diff-sq i.a { background: var(--good); } .diff-sq i.d { background: var(--bad); }
-.diff-seg { margin-left: 0; }
-.diff-seg button { min-height: 28px; } .diff-seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 /* the Wrap button: on (pressed) or off; not in static or print */
 .diff-wrap { display: inline-flex; align-items: center; margin-left: auto; min-height: 28px; padding: 5px 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); color: var(--muted); font: 500 12px var(--font-sans); white-space: nowrap; cursor: pointer; }
 .diff-seg + .diff-wrap { margin-left: 0; }
@@ -85,4 +83,4 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
   .diff-bar { padding: 5px 12px; gap: 4px 10px; }
 }
 /* touch: the buttons of the bar are 44 px targets (46 with their border) */
-@media (pointer: coarse) { .diff-wrap, .diff-seg button { min-height: 46px; } }
+@media (pointer: coarse) { .diff-wrap { min-height: 46px; } }

@@ -14,12 +14,6 @@
 .wx-units { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .wx-ug { display: flex; flex-direction: column; gap: 3px; }
 .wx-ul { font: 500 11px var(--font-sans); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-.wx-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; background: var(--surface); }
-.wx-seg button { min-height: 32px; min-width: 40px; padding: 0 10px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 500 13px var(--font-sans); cursor: pointer; }
-.wx-seg button:last-child { border-right: 0; }
-.wx-seg button:hover { color: var(--acc-ink); }
-.wx-seg button[aria-pressed="true"] { background: var(--acc); color: var(--on-acc); }
-.wx-seg button:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -3px; }
 /* a part wider than its box scrolls in the box, with shaded edges that show where there is more */
 .wx-scroll { overflow-x: auto; padding: 4px 8px 8px; border-top: 1px solid var(--line); background: linear-gradient(to right, var(--surface), var(--surface)) left center / 20px 100% local no-repeat, linear-gradient(to left, var(--surface), var(--surface)) right center / 20px 100% local no-repeat, linear-gradient(to right, color-mix(in srgb, var(--ink) 20%, transparent), transparent) left center / 14px 100% scroll no-repeat, linear-gradient(to left, color-mix(in srgb, var(--ink) 20%, transparent), transparent) right center / 14px 100% scroll no-repeat; }
 .wx-days { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(108px, 1fr); gap: 8px; }
@@ -75,4 +69,4 @@
 @keyframes wx-drift { to { transform: translateX(2px); } }
 @media (prefers-reduced-motion: reduce) { .wx-icon *, .wx-icon { animation: none !important; } }
 [data-dh-motion="off"] .wx-icon *, [data-dh-motion="off"] .wx-icon { animation: none !important; }
-@container (max-width: 640px) { .wx-days { grid-auto-columns: 112px; } .wx-seg button { min-height: 36px; } }
+@container (max-width: 640px) { .wx-days { grid-auto-columns: 112px; } }

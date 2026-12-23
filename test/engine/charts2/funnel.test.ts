@@ -26,9 +26,9 @@ describe("the funnel's bars", () => {
   });
   test("short names have a compact row with room for count over percent, at every width", () => {
     const v = VIEW([["A", 10], ["B", 5], ["C", 2]]);
-    for (const w of [390, 1280]) { const b = draw(v, w); expect(b.h).toBeLessThan(200); expect(b.h).toBeGreaterThan(3 * 40); }
+    for (const w of [640, 1280]) { const b = draw(v, w); expect(b.h).toBeLessThan(200); expect(b.h).toBeGreaterThan(3 * 40); }
   });
-  for (const w of [360, 390, 412, 1280, 1920]) test(`at ${w}: bars are 26 px tall, start at one edge, the chart is at most 720 px wide`, () => {
+  for (const w of [640, 1280, 1920]) test(`at ${w}: bars are 26 px tall, start at one edge, the chart is at most 720 px wide`, () => {
     const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96], ["D", 9]]), w);
     const bars = [0, 1, 2, 3].map((i) => nums(path(prims, `stage:${i}`).d)); // M x y H x2 L x2 y2 H x Z
     for (const b of bars) { expect(b[4] - b[1]).toBe(26); expect(b[0]).toBe(bars[0][0]); }
@@ -37,7 +37,7 @@ describe("the funnel's bars", () => {
     expect(bars[1][2] - bars[1][0]).toBeCloseTo((bars[0][2] - bars[0][0]) * (310 / 1200), 0);
   });
   test("each leader joins a bar's end to the common number column", () => {
-    const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96]]), 390);
+    const { prims } = draw(VIEW([["A", 1200], ["B", 310], ["C", 96]]), 640);
     const ends: number[] = [];
     for (const i of [0, 1, 2]) {
       const bar = nums(path(prims, `stage:${i}`).d), leader = nums(path(prims, `stage:${i}:lead`).d);
@@ -64,7 +64,7 @@ describe("the funnel on a wide page", () => {
 
 describe("the funnel's words", () => {
   const words = (prims: Prim[]) => prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
-  for (const w of [360, 390, 1280]) test(`at ${w}: a long name is whole, the counts and shares end at one edge, no word sits on a bar`, () => {
+  for (const w of [640, 1280]) test(`at ${w}: a long name is whole, the counts and shares end at one edge, no word sits on a bar`, () => {
     const { prims } = draw(VIEW([["Visited the site", 48200], ["Opened a product page", 19600], ["Created an account", 8700], ["Paid", 1350]]), w);
     const t = words(prims);
     expect(t.find((p) => p.key === "stage:1:name")!.lines.join(" ")).toBe("Opened a product page");
@@ -77,7 +77,7 @@ describe("the funnel's words", () => {
     }
   });
   test("conversion and loss remain in the stage cards without a second number row between bars", () => {
-    for (const w of [390, 1280]) {
+    for (const w of [640, 1280]) {
       const { prims, marks } = draw(four(), w), t = words(prims);
       expect(t.filter((p) => /:conv$/.test(p.key))).toEqual([]);
       // p21g: the drop-off percent has its place in the number column of its own row, never in a row between the bars: one for each stage after the first
@@ -99,7 +99,7 @@ const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
 // p21g TYPE (Kirin: a label must not wrap into a ragged block next to a bar): a name is ONE line, whole when its column holds it, else cut with an ellipsis; the card (mark title) and the table keep the whole name
 describe("a name is one line: whole, or cut with an ellipsis, at every width", () => {
-  for (const w of [296, 312, 330, 354, 366, 382, 404, 500, 640, 1280]) test(`at ${w} every name of the fixture is one line, the name or its cut`, () => {
+  for (const w of [560, 640, 1280]) test(`at ${w} every name of the fixture is one line, the name or its cut`, () => {
     const { prims, marks } = draw(VIEW(LONG), w), t = prims.filter((p): p is Extract<Prim, { k: "text" }> => p.k === "text");
     for (const [i, [name]] of LONG.entries()) {
       const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines;

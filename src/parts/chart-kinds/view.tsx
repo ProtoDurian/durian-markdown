@@ -18,12 +18,15 @@ import { specOfView, numbersOf, crumbs, treeHint, fmtOf as kindFmt } from "../..
 import type { PMark } from "../../engine/charts/build";
 import { useLegend, startHidden } from "../../engine/charts/legend-state";
 import { legendOpts } from "../../core/chart-layers";
-import { AnnList, useAnnSwitch } from "../../engine/charts/ann-ui";
+import { AnnList, useAnnSwitch, type AnnItem } from "../../engine/charts/ann-ui";
+import { fullOf } from "../../engine/charts/kinds/axisframe";
 import { useLinkedNotes } from "../kit/linked-notes";
 
 type Fmt = (x: number, compact?: boolean) => string;
 const W = { cannot: "This chart cannot be drawn:", table: "Table", style: "Funnel style", bars: "Bars", funnel: "Funnel" };
 const fmtOf = (v: { fmt: { format: string; currency?: string } }): ((x: number) => string) => kindFmt(v);
+/** p21j: a view's `marks:` (p50, p95, mean ...) are the first annotations of its drawing; in a narrow chart they are pins too, so the key lists them first */
+const markNotes = (v: View): AnnItem[] => ("marks" in v ? v.marks : []).map((mk) => ({ label: mk.label, when: fullOf(v.fmt, mk.value), text: mk.text ?? "", kind: v.kind === "histogram" ? "event" : "threshold", tone: "muted" }));
 
 // ---------------------------------------------------------------- the table (the text form) and the frame
 function tableOf(v: View): { cols: string[]; rows: string[][] } {
@@ -59,6 +62,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
   const startIds = useMemo(() => { const f = data.steps[0]; return f?.view ? startHidden(specOfView(f.view, { zoom: 0 }).spec, f.legend?.hidden) : []; }, []);
   const legend = useLegend(startIds);
   // marks: (p50, p95, mean) draw as annotations too, so a chart with only marks gets the switch
+  const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
   const annSw = useAnnSwitch((cur?.anns?.length ?? 0) > 0 || data.steps.some((s) => !!s.view && "marks" in s.view && (s.view.marks?.length ?? 0) > 0), data.annOn !== false);
   const stepNames = JSON.stringify(cur?.legend?.hidden ?? []);
   const lastNames = useRef(JSON.stringify(data.steps[0]?.legend?.hidden ?? []));
@@ -103,7 +107,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         ? <React.Fragment key={c.id}><button type="button" className="ck-crumb" onClick={() => setZoom(c.id)}>{c.name}</button><span aria-hidden="true">›</span></React.Fragment>
         : <span key={c.id} className="ck-crumb-now" aria-current="true">{c.name}</span>)}</nav>}
       <div className="ck-box">
-        <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} />
+        <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} onPins={setPins} />
       </div>
       <PopSlot pop={pop} />
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
@@ -115,7 +119,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         </SelectorRow>
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
-      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} />
+      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} pins={pins} lead={cur.view && "marks" in cur.view ? markNotes(cur.view) : undefined} />
       {noteTip.node}
       <details className="chart-table"><summary>{ui.table || W.table}</summary>
         <div className="table-wrap"><table><thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody></table></div>

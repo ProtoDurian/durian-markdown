@@ -70,7 +70,7 @@ describe("diff: the Wrap button", () => {
   test("the button is drawn beside the layout buttons, and alone when view= fixes the layout", () => {
     const h = html();
     const at = h.indexOf('class="diff-wrap"');
-    expect(at).toBeGreaterThan(h.indexOf('class="seg diff-seg"'));
+    expect(at).toBeGreaterThan(h.indexOf('class="seg diff-seg dh-seg"'));
     expect(at).toBeLessThan(h.indexOf("diff-file"));
     const fixed = html({ view: "split" });
     expect(fixed).not.toContain("diff-seg");
@@ -86,7 +86,7 @@ describe("diff: the Wrap button", () => {
     expect(css).toMatch(/@media print \{ \.diff-wrap \{ display: none !important; \} \}/);
   });
   test("on touch the buttons of the bar are 44 px targets; a narrow bar keeps one box for them", () => {
-    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.diff-wrap, \.diff-seg button \{ min-height: 46px; \} \}/);   // 44 px and the 1 px border
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.diff-wrap \{ min-height: 46px; \} \}/);   // 44 px and the 1 px border
     expect(css).toMatch(/@container \(max-width: 640px\) \{[^]*?\.diff-bar \{ padding: 5px 12px; gap: 4px 10px; \}/);
   });
 });

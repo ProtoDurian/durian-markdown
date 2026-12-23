@@ -181,7 +181,7 @@ export interface Preset<F extends CoordFrame = AnyFrame, M = unknown> {
 /** the chart context the core passes on: ChartCtx (phone, measure, step, prev, max, lit) and the chart part's extras */
 /** `keepH` (pass 19 TAGS): a stepped chart's height, the tallest step's (the page decides it once): a shorter step fills the rest with empty
  *  rows of tags above its plot, so no step changes the height and the plot keeps its size */
-export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number; keepH?: number; oneLine?: boolean };
+export type CoreCtx = Partial<ChartCtx> & Pick<ChartCtx, "phone" | "measure"> & { look?: string; zoom?: number; at?: number; keepH?: number; oneLine?: boolean; /** p21j: the chart part is narrower than ANN_PIN_W: annotations are drawn as marks with a numbered pin, their words in the key under the chart */ pins?: boolean };
 
 // ------------------------------------------------------------------ legend (P6: ./legend.ts)
 export type LegendShape = "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "slice" | "more";

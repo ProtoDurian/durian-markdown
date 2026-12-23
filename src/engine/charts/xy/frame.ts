@@ -8,7 +8,9 @@ import type { Ser, XyModel, AxisId } from "./model";
 import { timeTicks, tickLabel, fmtTime, type TimeUnit } from "../../../core/chart-time";
 import { ticksEvery, TIME_UNITS } from "../../../core/pagecharts";
 
-export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[]; oneLine?: boolean }
+export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[]; oneLine?: boolean; /** p21j: annotations as numbered pins (the chart part is under ANN_PIN_W wide) */ pins?: boolean }
+/** p21j: a chart part narrower than this (px) draws each annotation as its mark and a numbered pin; the words are in the key under the chart */
+export const ANN_PIN_W = 560;
 export const LINE_PX = 16;      // height of one line of 12 px type (stage-core LINE_H.sub)
 /** the y2 axis title ends this far inside the chart box: a glyph a little wider than its measure still fits (390 px: "Volume" was cut to "Volum") */
 export const Y2_TITLE_PAD = 3;
@@ -135,7 +137,7 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars,
   const chartTitleH = m.title ? LINE_PX + 4 : 0;
   // charts2: event and range tags sit in their own band above the plot (one 22 px row each, at most 3), never on the data (format/44: the
   // "Deploy v1.4" and "Incident 42" tags hid the peak)
-  const annH = (horizontal ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + tagRows * ANN_ROW;
+  const annH = (horizontal || ctx.pins ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + tagRows * ANN_ROW;
   const topPad = chartTitleH + keyH + (keyH ? KEY_GAP : 0) + titleH + annH + 6;
   const gap = ctx.phone ? 4 : 6;
 

@@ -9,11 +9,17 @@ import { inOtherDocument } from "../../react/document-popover";
 export type PopRow = { label: string; value: string; role?: string };
 const dotColour = (r?: string): string | undefined => (r ? (/^var\(--[\w-]+(, ?var\(--[\w-]+\))?\)$/.test(r) ? r : /^c[1-8]$/.test(r) ? `var(--${r}-mark, var(--${r}))` : r === "good" || r === "bad" || r === "warn" ? `var(--${r})` : r === "acc" || r === "accent" ? "var(--acc)" : r === "muted" ? "var(--faint)" : undefined) : undefined);
 export type PopData = { title: string; /** rows replace the text: the numbers of this place, each a dot, a name and a value (a series at this place, a slice's share, a node's size) */ rows?: PopRow[]; /** a muted line under the rows (a hint: "click to open") */ hint?: string; lead?: boolean; meta?: string; text?: React.ReactNode; actions?: { label: string; href?: string; copy?: string; run?: () => void }[];
-  /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean };
+  /** p21e: the card points at the spot pressed (a chart's slice), which it must not cover: a narrow part's sheet goes to the top of the part when that spot is in its lower half */ keepClear?: boolean;
+  /** p21j (Kirin, a funnel on a phone): the numbers of the card as ONE line ("19,600 · 40.7% of the first · 59.3% dropped"). A card read in a phone's slot shows its title and this line instead of its rows (a laptop's card keeps its rows), so the slot is not tall and empty */
+  compact?: string };
+/** the card as a phone's slot shows it: a card with a `compact` line is its title and that line */
+export const slotData = (d: PopData): PopData => (d.compact ? { title: d.title, meta: d.compact, ...(d.keepClear ? { keepClear: true } : {}) } : d);
 /** a phone: a narrow screen or a touch screen. The stylesheet shows the readout slot under the same words (kit.css) */
 const PHONE_MEDIA = "(max-width: 559px), (pointer: coarse)";
 /** the height of a card, worked out from its words (the server has no layout): a title and 21.2 px a row (measured: one row 57, four rows 121, seven rows 184), 18.2 px a line of words, 40 characters a line */
-export const estimateCard = (d: PopData): number => {
+export const estimateCard = (d0: PopData): number => {
+  const d = d0; // (the estimate is for the slot, where a card with a compact line is its title and that line, wrapping at about 46 characters)
+  if (d0.compact) return Math.ceil(36.1 + 17 * Math.max(1, Math.ceil(d0.compact.length / 46)));
   const lines = (t: string) => Math.max(1, Math.ceil(t.length / 40));
   const body = d.rows?.length ? d.rows.length * 21.2 : (d.meta ? 17 : 0) + (typeof d.text === "string" ? lines(d.text) * 18.2 + 4 : d.text ? 100 : 0);
   return Math.ceil(36.1 + body + (d.hint ? 21 : 0) + (d.actions?.length ? 44 : 0) + (d.rows?.length && typeof d.text !== "string" && d.text ? 100 : 0));
@@ -179,7 +185,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     <div ref={card} className={`dh-pop${slotted ? " dh-pop-slotted" : phone ? " dh-pop-sheet dh-pop-dock" : ""}`} data-dh-slot="popover" role="group" aria-label={open.data.title}
       data-side={phone ? undefined : spot(open, cw, chh).side} style={slotted ? undefined : phone ? (() => { const d = dockAt(open, cw, chh); return { top: d.top, left: d.left, right: "auto", margin: 0 }; })() : spot(open, cw, chh).css}
       onPointerEnter={() => clear()} onPointerLeave={(e) => { if (hovering(e)) { clear(); timer.current = window.setTimeout(hide, 160); } }}>
-      <CardBody d={open.data} head={phone} body={body} closeLabel={closeLabel} hide={hide} />
+      <CardBody d={slotted ? slotData(open.data) : open.data} head={phone} body={body} closeLabel={closeLabel} hide={hide} />
     </div>
   ) : null;
   // judged once, as a card opens in the slot: if the slot sits (even partly) below the screen it is stuck to the screen's bottom for as long as this card is open (the page never moves on a tap);
@@ -192,7 +198,7 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   }, [openedId, slotted]);
   const ghostNode = ghosts.length && slotEl.current ? (
     <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
-      {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={g} head body={!!(g.rows?.length || g.meta || g.text)} closeLabel={closeLabel} hide={hide} /></div>)}
+      {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={slotData(g)} head body={!!(slotData(g).rows?.length || slotData(g).meta || slotData(g).text)} closeLabel={closeLabel} hide={hide} /></div>)}
     </div>
   ) : null;
   const shown = cardNode && slotted ? createPortal(cardNode, slotEl.current!) : cardNode;

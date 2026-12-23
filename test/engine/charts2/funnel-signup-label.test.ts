@@ -7,7 +7,7 @@ import type { Prim } from "../../../src/engine/types";
 type Text = Extract<Prim, { k: "text" }>;
 const ROWS: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a trial", 4100], ["Paid", 1350]];
 const LABEL = "Opened the sign-up page";
-for (const style of ["bars", "funnel"] as const) for (const width of [296, 330, 360, 390, 430, 768, 1378]) for (const noted of [false, true]) {
+for (const style of ["bars", "funnel"] as const) for (const width of [560, 768, 1378]) for (const noted of [false, true]) {
   test(`${style} at ${width}, notes ${noted}: "${LABEL}" is one line that fits its label column, whole or cut, the card keeps it whole`, () => {
     const view = { kind: "funnel", title: "From visit to paid", fmt: { format: "number" }, tone: "c1", style, noted, stages: ROWS.map(([name, value], i) => ({ name, value, ofFirst: value / ROWS[0][1], ofPrev: i ? value / ROWS[i - 1][1] : null })) } as any;
     const b = funnel.build(view, { x: 0, y: 0, w: width, h: funnel.height(view, width) }, {} as any);

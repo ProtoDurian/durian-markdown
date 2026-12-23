@@ -258,11 +258,10 @@ describe("a funnel grows by exactly its legend's height at each width (compact; 
     const v = { kind: "funnel", title: "T", fmt: { format: "number" }, tone: "c1", style: "bars", stages: [{ name: "A", value: 100, ofFirst: 1, ofPrev: null }, { name: "B", value: 50, ofFirst: 0.5, ofPrev: 0.5 }] } as any;
     const { spec } = specOfView(v);
     // p21g TYPE (the data face on the data scale: a 24 px count line and a 20 px share line): two 52 px readable number rows (44 px and 8 px of room), 12 px between them and 4 px at the foot = 120 (it was 56 px rows, 128 px, with 26 and 22 px lines). No call to the height function supplies this expected value.
-    for (const w of [390, 1378]) expect(kindHeight(spec, w)).toBe(120);
-    // p21g (on purpose): at 250 px the Bars look cannot fit the drop-off percent beside the share without the bars losing their room, so it takes its own 20 px line under the share in the second row (52 + 20 + 12 + 52 + 4)
-    // (p21g TYPE: the data face is narrower than Poppins, so the percent still fits beside the share at 268 px, where it used to take a line of its own)
-    expect(kindHeight(spec, 268)).toBe(120);
-    expect(kindHeight(spec, 250)).toBe(140);
+    expect(kindHeight(spec, 1378)).toBe(120);
+    expect(kindHeight(spec, 560)).toBe(120);
+    // p21j: under 560 px a stage is two rows (its words, then its shape across the width): 24 px of words, 6 px, a 26 px bar and 8 px under = 64 each, 14 px between and 4 at the foot = 146
+    for (const w of [250, 268, 390, 559]) expect(kindHeight(spec, w)).toBe(146);
   });
   test("hiding a stage does not move the plot: stage 0 keeps its top, the height is the same", () => {
     const view = views.find((v) => v.view.kind === "funnel")!.view, { spec, values } = specOfView(view);

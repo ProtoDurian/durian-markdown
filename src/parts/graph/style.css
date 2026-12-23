@@ -44,12 +44,11 @@
 .gr-hits code { font: 400 var(--fs-xs) var(--font-mono); color: var(--muted); }
 .gr-hit-l { font-weight: 500; overflow-wrap: anywhere; }
 .gr-hit-w { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-.gr-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--ctl-radius, var(--r-pill)); background: var(--ctl-bg, var(--surface-2)); border: 1px solid var(--line); }
+.gr-focus { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; min-width: 0; } .gr-focus > .dh-selector-line { flex: 0 1 auto; width: auto; }
 .gr-seg-l { padding: 0 6px 0 10px; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
-.gr-seg button, .gr-btn { height: calc(var(--ctl-h, 40px) - 8px); min-width: 40px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; white-space: nowrap; }
-.gr-seg button[aria-pressed="true"] { background: var(--surface); color: var(--acc-ink); box-shadow: var(--shadow-sm); }
+.gr-btn { height: calc(var(--ctl-h, 40px) - 8px); min-width: 40px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; white-space: nowrap; }
 .gr-btn { height: var(--ctl-h, 40px); padding: 0 14px; border: 1px solid var(--line); background: var(--ctl-bg, var(--surface-2)); }
-.gr-btn:hover, .gr-seg button:hover { color: var(--acc-ink); }
+.gr-btn:hover { color: var(--acc-ink); }
 .gr-btn-s { height: 32px; min-width: 52px; padding: 0 10px; }
 .gr button:disabled, .gr input:disabled { opacity: .55; cursor: default; }
 .gr button:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }

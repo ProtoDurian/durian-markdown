@@ -13,12 +13,12 @@ export function tapFixture(){
  const body=renderToString(<main className="dh-doc" style={{width:"calc(100vw - 24px)",maxWidth:700,margin:12,background:"var(--bg)",color:"var(--ink)"}}>
   <svg width="100%" height="18"><rect data-data-mark="" x="0" y="0" width="100%" height="18"/></svg>
   <SelectorRow className="cmp-tabs" aria-label="Long choices">{Array.from({length:10},(_,i)=><button key={i} type="button" data-case={`choice-${i}`} style={{width:92}}>Choice {i+1}</button>)}</SelectorRow>
-  <SelectorRow className="trace-seg" aria-label="View"><button type="button" data-case="view-a">Waterfall</button><button type="button" data-case="view-b">Flame</button></SelectorRow>
-  <SelectorRow className="seg" aria-label="Before/after"><button type="button" data-case="seg-before">Before</button><button type="button" data-case="seg-after">After</button></SelectorRow>
-  <SelectorRow className="seg diff-seg" aria-label="Diff view"><button type="button" data-case="diff-one">Unified</button><button type="button" data-case="diff-two">Split</button></SelectorRow>
-  <SelectorRow className="gr-seg" aria-label="Focus"><button type="button" data-case="graph-one">One step</button><button type="button" data-case="graph-two">Two steps</button></SelectorRow>
-  <SelectorRow className="cmp-switch" aria-label="Comparison"><button type="button" data-case="all">All</button><button type="button" data-case="one">One</button></SelectorRow>
-  <SelectorRow className="dx-switch" aria-label="Raw/Rich"><button type="button" className="dx-sw" data-case="raw">Raw</button><button type="button" className="dx-sw" data-case="rich">Rich</button></SelectorRow>
+  <SelectorRow className="trace-seg dh-seg" aria-label="View"><button type="button" aria-pressed="false" data-case="view-a">Waterfall</button><button type="button" aria-pressed="false" data-case="view-b">Flame</button></SelectorRow>
+  <SelectorRow className="seg dh-seg" aria-label="Before/after"><button type="button" aria-pressed="false" data-case="seg-before">Before</button><button type="button" aria-pressed="false" data-case="seg-after">After</button></SelectorRow>
+  <SelectorRow className="seg diff-seg dh-seg" aria-label="Diff view"><button type="button" aria-pressed="false" data-case="diff-one">Unified</button><button type="button" aria-pressed="false" data-case="diff-two">Split</button></SelectorRow>
+  <SelectorRow className="gr-seg dh-seg" aria-label="Focus"><button type="button" aria-pressed="false" data-case="graph-one">One step</button><button type="button" aria-pressed="false" data-case="graph-two">Two steps</button></SelectorRow>
+  <SelectorRow className="cmp-switch dh-seg" aria-label="Comparison"><button type="button" aria-pressed="false" data-case="all">All</button><button type="button" aria-pressed="false" data-case="one">One</button></SelectorRow>
+  <SelectorRow className="dx-switch dh-seg" aria-label="Raw/Rich"><button type="button" aria-pressed="false" className="dx-sw" data-case="raw">Raw</button><button type="button" aria-pressed="false" className="dx-sw" data-case="rich">Rich</button></SelectorRow>
   <SelectorRow className="tab-bar" aria-label="Tabs"><button type="button" data-case="tab-a">First tab</button><button type="button" data-case="tab-b">Second tab</button></SelectorRow>
   <SelectorRow className="dx-column-options" aria-label="Columns"><label data-case="column"><input type="checkbox"/>Name</label><label data-case="column-next"><input type="checkbox"/>Count</label></SelectorRow>
   <Controls ui={UI.en} i={1} n={4} playing dwell={5000} onGo={()=>{}} onPlay={()=>{}} onSpeed={()=>{}}/>

@@ -18,6 +18,7 @@ export function zoomKey(e: { key: string; code?: string }): "in" | "out" | "rese
   return null;
 }
 const HINT = (w: string, k: string) => `${w} (${k} or Cmd/Ctrl ${k})`;
+const CLICK = 2.5, STEP = 2; // a click or a double tap on the picture zooms this much; one press of + or - is one step
 const MAX_DOTS = 24; // the full-screen view keeps the dots up to this many pictures; more, and the "3 / 40" counter alone
 
 export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
@@ -26,7 +27,7 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
   // the slide: the finger's distance while dragging (0 at rest); the track of every picture slides by it, then settles
   const [drag, setDrag] = useState(0), axis = useRef<"" | "x" | "y">(""), t0 = useRef(0);
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
-  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0), zoomedAt = useRef(0);
+  const pts = useRef(new Map<number, { x: number; y: number }>()), start = useRef<{ d: number; s: number; x: number; y: number; cx: number; cy: number; x0: number; y0: number } | null>(null), last = useRef(0), moved = useRef(0), pressed = useRef(false), clicked = useRef(performance.now()); // from the opening on: the second half of a double click that opened the viewer is not a click on the picture
   const im = images[index];
   const go = useCallback((d: number) => { onIndex((index + d + images.length) % images.length); }, [index, images.length, onIndex]);
   useEffect(() => { setZ({ s: 1, x: 0, y: 0 }); setDrag(0); }, [index]);
@@ -50,6 +51,7 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
   const down = (e: React.PointerEvent) => {
     if ((e.target as Element).closest?.("button")) return; // the arrows sit inside the stage: pressing one must stay a click on the button (capturing the pointer here sent the mouse click to the stage)
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    pressed.current = e.button === 0 && e.target === img.current; // the capture above sends everything after this (up, click, dblclick) to the stage, so what was pressed is known only here
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; axis.current = ""; t0.current = performance.now();
     const p = [...pts.current.values()], o = zr.current;
     if (p.length === 2) setDrag(0);
@@ -81,8 +83,11 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
       if (zr.current.s <= 1.02 && axis.current === "x" && images.length > 1) { // a long or a quick swipe turns the page, a short slow one snaps back
         const quick = performance.now() - t0.current < 300 && Math.abs(dx) > 24;
         setDrag(0); axis.current = ""; if (Math.abs(dx) > Math.min(60, w / 5) || quick) go(dx < 0 ? 1 : -1);
-      } else if (moved.current < 8 && e.pointerType !== "mouse") { // a double tap zooms in, and out again
-        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); last.current = 0; zoomedAt.current = now; } else last.current = now;
+      } else if (moved.current < 8 && e.pointerType === "mouse") { // a mouse click on the picture zooms in where it was clicked, the next one fits it again (the cursor says which); a drag pans
+        const now = performance.now(); // the second click of a double click is not another click: it would undo the first
+        if (pressed.current && now - clicked.current > 320) { zoomAt(zr.current.s > 1.02 ? 1 : CLICK, e.clientX, e.clientY); clicked.current = now; }
+      } else if (moved.current < 8) { // a double tap zooms in, and out again
+        const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : CLICK, e.clientX, e.clientY); last.current = 0; } else last.current = now;
       }
       start.current = null;
     } else if (pts.current.size === 1) { setDrag(0); axis.current = ""; const p = [...pts.current.values()][0], o = zr.current; start.current = { d: 0, s: o.s, x: o.x, y: o.y, cx: p.x, cy: p.y, x0: p.x, y0: p.y }; }
@@ -130,8 +135,8 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
       <div className="lb-top">
         {images.length > 1 ? <span className="lb-count" aria-live="polite">{index + 1} / {images.length}</span> : null}
         <span className="m-grow" />
-        <button type="button" className="m-ctl lb-z" onClick={() => { const [x, y] = ctr(); zoomAt(zr.current.s / 1.5, x, y); }} aria-label={STR.zoomOut} title={HINT(STR.zoomOut, "-")}><Icon n="minus" /></button>
-        <button type="button" className="m-ctl lb-z" onClick={() => { const [x, y] = ctr(); zoomAt(zr.current.s * 1.5, x, y); }} aria-label={STR.zoomIn} title={HINT(STR.zoomIn, "+")}><Icon n="plus" /></button>
+        <button type="button" className="m-ctl lb-z" onClick={() => { const [x, y] = ctr(); zoomAt(zr.current.s / STEP, x, y); }} aria-label={STR.zoomOut} title={HINT(STR.zoomOut, "-")}><Icon n="minus" /></button>
+        <button type="button" className="m-ctl lb-z" onClick={() => { const [x, y] = ctr(); zoomAt(zr.current.s * STEP, x, y); }} aria-label={STR.zoomIn} title={HINT(STR.zoomIn, "+")}><Icon n="plus" /></button>
         <button type="button" className="m-ctl lb-z lb-fit" onClick={() => setZ({ s: 1, x: 0, y: 0 })} aria-label={STR.zoomReset} title={HINT(STR.zoomReset, "0")}>{STR.fit}</button>
         <button type="button" className="m-ctl lb-close" onClick={onClose} aria-label={STR.close}><Icon n="close" /></button>
       </div>
@@ -140,7 +145,7 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
           {images.map((m, k) => (
             <div key={k} className="lb-slide" aria-hidden={k !== index}>
               {k === index
-                ? <img ref={img} src={m.href} alt={m.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1 ? "grab" : "zoom-in" }} onDoubleClick={(e) => { if (performance.now() - zoomedAt.current > 700) zoomAt(zr.current.s > 1.2 ? 1 : 2.5, e.clientX, e.clientY); /* a double tap already zoomed on its pointer events; the browser's dblclick after it must not undo it */ }} />
+                ? <img ref={img} src={m.href} alt={m.alt} draggable={false} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, cursor: z.s > 1.02 ? "zoom-out" : "zoom-in" }} />
                 : <img src={m.href} alt="" draggable={false} loading={Math.abs(k - index) < 2 ? "eager" : "lazy"} />}
             </div>
           ))}

@@ -72,7 +72,7 @@
 .dh-pop-act { min-height: 28px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 500 var(--tip-fs-s) var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .dh-pop-act:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: 2px; }
 /* a phone: the card is docked to the top or bottom of the screen, whichever is away from what was tapped, as wide as its words (centred), never taller than it needs */
-.dh-pop-sheet { position: fixed; left: 8px; right: 8px; margin: 0 auto; bottom: max(8px, env(safe-area-inset-bottom)); top: auto; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: 50dvh; overflow: auto; animation-name: dh-tip-sheet; }
+.dh-pop-sheet { position: fixed; left: 8px; right: 8px; margin: 0 auto; bottom: max(8px, env(safe-area-inset-bottom)); top: auto; width: max-content; max-width: min(var(--tip-max-w), calc(100vw - 16px)); max-height: 50dvh; overflow-x: hidden; overflow-y: auto; animation-name: dh-tip-sheet; }
 .dh-pop-sheet .dh-pop-act, .glossary-card.dh-pop-sheet .dh-pop-act { min-height: 44px; font-size: var(--tip-fs); } /* a finger's target */
 .dh-pop-sheet.dh-pop-dock { position: absolute; left: 8px; right: 8px; bottom: auto; max-width: min(var(--tip-max-w), calc(100% - 16px)); } /* a phone's card sits in or against the part's own box (popover.tsx: dockY) */
 .dh-pop-sheet.dh-pop-sheet-top { top: var(--tip-dock-top, 64px); bottom: auto; } /* the spot tapped is in the lower half of the screen: the card goes under the site's header, at the top */
@@ -128,7 +128,7 @@
 .dh-opt:hover { background: var(--acc-soft); }
 .dh-opt[aria-pressed="true"], .dh-opt[aria-checked="true"] { background: var(--acc-soft); border-color: var(--acc); color: var(--acc-ink, var(--ink)); }
 .dh-opt:disabled { opacity: .45; cursor: default; }
-.dh-menu select { min-height: 36px; } /* the look and the chevron: ui/controls.css */
+.dh-menu select { min-height: 36px; max-width: 100%; min-width: 0; } /* the look and the chevron: ui/controls.css */
 .dh-menu select:disabled { opacity: .45; }
 .dh-menu-note { margin: 0; font-size: 12px; color: var(--muted); }
 .dh-menu-foot { display: flex; justify-content: space-between; gap: 8px; }
@@ -140,12 +140,25 @@
 
 /* Selector sets reserve their own row, even when their toolbar has room for another set. */
 .dh-selector-line { display: block; flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
-.dh-selector-line > [data-dh-selector] { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; white-space: nowrap; padding-block: 2px; }
+.dh-selector-line > [data-dh-selector]:not(.dh-seg) { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; padding-block: 2px; }
 /* Shared flex layout is for screens; each part keeps its existing print visibility. */
-@media screen { .dh-selector-line > [data-dh-selector] { display: flex; } }
-.dh-selector-line > [data-dh-selector] > * { flex-shrink: 0; white-space: nowrap; }
-.dh-selector-line > [data-dh-selector] button, .dh-selector-line > [data-dh-selector] label { min-height: 32px; box-sizing: border-box; }
-.dh-selector-line > [data-dh-selector] button { padding-inline: 10px; font-size: 12px; }
+@media screen { .dh-selector-line > [data-dh-selector]:not(.dh-seg) { display: flex; } }
+.dh-selector-line > [data-dh-selector]:not(.dh-seg) > * { flex-shrink: 0; white-space: nowrap; }
+.dh-selector-line > [data-dh-selector]:not(.dh-seg) button, .dh-selector-line > [data-dh-selector]:not(.dh-seg) label { min-height: 32px; box-sizing: border-box; }
+.dh-selector-line > [data-dh-selector]:not(.dh-seg) button { padding-inline: 10px; font-size: 12px; }
+/* pass 21j (Kirin: "horizontal scroll on bar is kinda ugly"): a row of chips, segments or tabs never shows a scrollbar. It still scrolls (a wheel, a trackpad, a finger,
+   the arrow keys, and a focused chip scrolls into view), and its faded edge still says there is more. Where a row sits in a panel with room (the options menu), it wraps instead. */
+.dh-selector-line > [data-dh-selector]:not(.dh-seg)::-webkit-scrollbar, .dx-chips::-webkit-scrollbar, .lg-hl-list::-webkit-scrollbar, .lg-levels::-webkit-scrollbar, .lg-key-list::-webkit-scrollbar,
+.tab-bar::-webkit-scrollbar, .ed-tabs::-webkit-scrollbar, .ide-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.dx-chips, .lg-hl-list, .lg-levels, .lg-key-list, .tab-bar, .ed-tabs, .ide-tabs { scrollbar-width: none; }
+.dh-menu .dh-selector-line > [data-dh-selector] { flex-wrap: wrap; width: 100%; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-block: 2px; }
+.dh-menu .dh-selector-line > [data-dh-selector] > * { flex-shrink: 1; min-width: 0; white-space: normal; }
+.dh-menu .dh-selector-line > .lg-hl-menu[data-dh-selector] { display: grid; }
+/* the menu's own bar (a long panel) is thin and quiet, in light and dark */
+.dh-menu, .dh-menu-sheet { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; }
+.dh-menu::-webkit-scrollbar, .dh-menu-sheet::-webkit-scrollbar { width: 6px; height: 6px; }
+.dh-menu::-webkit-scrollbar-track, .dh-menu-sheet::-webkit-scrollbar-track { background: transparent; }
+.dh-menu::-webkit-scrollbar-thumb, .dh-menu-sheet::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 999px; }
 .dh-selector-line > .gl-dots, .dh-selector-line > .lb-dots { justify-content: flex-start; margin-inline: auto; }
 /* A step player is one row too. Its counter keeps its own width; long translations scroll as a last resort. */
 .dh-selector-line > .ctl[data-dh-selector] { width: 100%; flex-wrap: nowrap; gap: 6px; }
@@ -185,19 +198,13 @@
 .gr-find > .dh-tap-field { --dh-tap-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-line: var(--line); --dh-tap-radius: var(--ctl-radius, var(--r-pill)); }
 @media screen and (pointer: coarse) {
  /* The scroll box owns the extra space, so overflow cannot clip a hit area or put it over data. */
- .dh-selector-line > [data-dh-selector], .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
+ .dh-selector-line > [data-dh-selector]:not(.dh-seg), .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
+ /* a switch's touch targets (a button's ::after, 44 px) sit in the room its own line keeps above and below it, so they never reach the row next to it */
+ .dh-selector-line:has(> .dh-seg) { padding-block: 6px; }
  .dh-selector-line > [data-dh-selector] :is(button, label) { position: relative; overflow: visible; }
  .dh-selector-line > [data-dh-selector] :is(button, label)::after {
   content: ""; position: absolute; left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: max(100%, 44px); transform: translateY(-50%);
  }
- /* Keep a segment's painted track at its original height while its scroll box reserves the touch space. */
- .dh-selector-line:has(> :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch)) { --dh-tap-row-bg: var(--surface-2); --dh-tap-row-line: var(--line-2); --dh-tap-row-radius: var(--r-pill, 999px); display: grid; grid-template-columns: fit-content(100%); }
- .dh-selector-line:has(> :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch))::before { content: ""; grid-area: 1 / 1; align-self: stretch; box-sizing: border-box; margin-block: 4px; background: var(--dh-tap-row-bg); border: 1px solid var(--dh-tap-row-line); border-radius: var(--dh-tap-row-radius); pointer-events: none; }
- .dh-selector-line > :is(.seg, .dx-switch, .trace-seg, .gr-seg, .cmp-switch)[data-dh-selector] { grid-area: 1 / 1; background: transparent; border-color: transparent; }
- .dh-selector-line:has(> .gr-seg) { --dh-tap-row-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-row-line: var(--line); --dh-tap-row-radius: var(--ctl-radius, var(--r-pill)); }
- .dh-selector-line:has(> .seg) { --dh-tap-row-bg: transparent; justify-content: end; }
- .dh-selector-line:has(> .diff-seg) { justify-content: start; }
- .dh-selector-line:has(> .cmp-switch) { --dh-tap-row-bg: var(--surface-3); --dh-tap-row-radius: 10px; }
  /* The native field itself is 44 px. A transparent label alone is not reliable: touch adjustment may choose a nearby control. */
  .dh-tap-field { position: relative; min-height: 44px; }
  .dh-tap-field::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 32px; box-sizing: border-box; transform: translateY(-50%); border: 1px solid var(--dh-tap-line); border-radius: var(--dh-tap-radius); background: var(--dh-tap-bg); pointer-events: none; }
@@ -225,4 +232,7 @@
 /* a plot taller than the screen: while a card is open the slot is stuck to the bottom of the screen (solid, a soft edge on top) as long as the chart is on screen, and rests in its place under the plot once the plot's end is in view; the page never moves on a tap */
 .dh-pop-slot[data-tall]:not(:empty) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); padding-top: 8px; box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
 .dh-pop-slot:empty::before { content: attr(data-hint); color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; } /* only a quiet line until a card opens in it; its height is the tallest card's (popover.tsx) */
-.dh-pop-slot > .dh-pop.dh-pop-slotted, .dh-pop.dh-pop-ghost { position: static; width: auto; max-width: none; margin: 0; max-height: 50dvh; overflow: auto; animation: none; }
+.dh-pop-slot > .dh-pop.dh-pop-slotted, .dh-pop.dh-pop-ghost { position: static; width: auto; max-width: none; margin: 0; max-height: 50dvh; overflow-x: hidden; overflow-y: auto; animation: none; scrollbar-width: thin; }
+/* pass 21j (Kirin: a grey bar along the readout card's bottom edge): the card never scrolls sideways, and in the slot it has no arrow (the arrow stuck out past its edge and made the box scroll) */
+.dh-pop-slotted::after, .dh-pop-ghost::after { display: none; }
+.dh-pop-slotted .dh-pop-x { margin-right: -10px; } /* the card's side room is 10 px: the 44 px close target does not reach past it */

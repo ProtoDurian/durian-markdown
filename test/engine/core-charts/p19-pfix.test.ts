@@ -232,7 +232,9 @@ describe("tree and funnel charts at 390", () => {
   });
   test("funnel with legend: off: no empty band under it (a name that wraps grows its row by a line)", () => {
     const { h, b } = chart(FUNNEL);
-    const bottom = Math.max(...b.prims.filter((p) => p.k === "text" && /^stage:/.test(p.key)).map((p: any) => p.y + 5 + (p.lines.length - 1) * 22));
+    // p21j: on a phone each stage's shape is under its words, so the picture ends at the last shape (or word) drawn
+    const shapes = b.prims.filter((p) => p.k === "path" && /^stage:\d+$/.test(p.key)).map((p: any) => (p.d.match(/-?\d+\.?\d*/g) as string[]).map(Number)[4]);
+    const bottom = Math.max(...shapes, ...b.prims.filter((p) => p.k === "text" && /^stage:/.test(p.key)).map((p: any) => p.y + 5 + (p.lines.length - 1) * 22));
     expect(bottom).toBeLessThanOrEqual(h); expect(h - bottom).toBeLessThanOrEqual(24);
     expect(b.h).toBeUndefined();
   });

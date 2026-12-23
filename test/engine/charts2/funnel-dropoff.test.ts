@@ -24,7 +24,7 @@ const words = (ps: Prim[]) => ps.filter((p): p is T => p.k === "text");
 const ROWS: [string, number][] = [["Visited the site", 48200], ["Opened a product page", 19600], ["Created an account", 8700], ["Started a trial", 4100], ["Paid", 1350]];
 const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a free trial of the paid plan", 4100], ["Paid", 1350],
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
-const WIDTHS = [296, 330, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280, 1378, 1920];
+const WIDTHS = [560, 640, 768, 1024, 1280, 1378, 1920];
 // p21g TYPE: a word's box in the data face at the size and weight each word is drawn (funnel-box.ts)
 const box = wordBox;
 
@@ -87,10 +87,10 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
       for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const a = box(t[i]), b = box(t[j]); expect(a.x1 > b.x0 + 0.5 && a.x0 < b.x1 - 0.5 && a.y1 > b.y0 + 0.5 && a.y0 < b.y1 - 0.5).toBe(false); }
     }
   });
-  test("a wide page puts the percent beside the share; a narrow phone puts it under the share, with the bars keeping their room", () => {
-    const wide = draw(view(ROWS, "bars"), 1378).prims, narrow = draw(view(ROWS, "bars"), 360).prims;
+  test("a wide page puts the percent beside the share, and the bars keep their room at the narrowest desktop width (a part under 560 px has the phone layout: funnel-phone.test.ts)", () => {
+    const wide = draw(view(ROWS, "bars"), 1378).prims, narrow = draw(view(ROWS, "bars"), 560).prims;
     expect(text(wide, "stage:1:drop").anchor).toBe("end");
-    expect(text(narrow, "stage:1:drop").anchor).toBe("start");
+    expect(text(narrow, "stage:1:drop").anchor).toBe("end");
     const barW = (ps: Prim[]) => { const n = nums(path(ps, "stage:0").d); return n[2] - n[0]; };
     expect(barW(narrow)).toBeGreaterThanOrEqual(100);
   });
@@ -114,7 +114,7 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
     expect(dropText(100000)).toBe(">+999%"); expect(dropText(10.99)).toBe("+999%"); expect(dropText(11)).toBe(">+999%");  expect(dropText(10.9)).toBe("+990%"); // 999% itself is as drawn, anything past it is short
     const rows: [string, number][] = [["A", 100], ["B", 0.001], ["C", 0.1], ["D", 10], ["E", 100]], all = view(rows, "bars").stages;
     const ids = [0, 1, 2, 4], stages = ids.map((id, k) => ({ ...all[id], ofPrev: k ? all[id].value / all[ids[k - 1]].value : null }));
-    for (const w of [296, 320, 360, 390, 1280]) {
+    for (const w of [560, 1280]) {
       const { prims } = draw(view(rows, "bars", { stages, shown: { ids, n: 5, first: 100, all } }), w);
       for (const p of words(prims)) { const b = box(p); expect(b.x1, `${p.key} at ${w}`).toBeLessThanOrEqual(w + 0.5); }
       expect(text(prims, "stage:4:drop").lines).toEqual([">+999%"]);
@@ -136,7 +136,7 @@ describe("the Bars look: an outline bar for the drop-off, behind the filled bar"
     expect(path(a, "stage:2:lost").cls).not.toContain("kd-ghost-off"); expect(path(b, "stage:2:lost").cls).toContain("kd-ghost-off");
   });
   test("the height still equals the built height with the percent under the share", () => {
-    for (const w of [296, 330, 360, 375, 390]) for (const rows of [ROWS, LONG]) {
+    for (const w of [560, 640]) for (const rows of [ROWS, LONG]) {
       const { prims, h } = draw(view(rows, "bars"), w);
       const bottom = Math.max(...prims.filter((p: any) => p.k === "path" && /^stage:\d+$/.test(p.key)).map((p: any) => nums(p.d)[4]), ...words(prims).map((p) => box(p).y1));
       expect(bottom).toBeLessThanOrEqual(h + 0.5);

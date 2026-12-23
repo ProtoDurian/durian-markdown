@@ -274,7 +274,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
     <div className={`trace dh-pop-host${phone ? " is-phone" : ""}`} ref={host} data-dh-static={still || undefined}>
       {spec.title && <div className="chart-title">{spec.title}</div>}
       {!still && <div className="trace-bar" data-pop-avoid="">
-        <SelectorRow className="trace-seg" role="group" aria-label={w.view} data-dh-slot="view">
+        <SelectorRow className="trace-seg dh-seg" role="group" aria-label={w.view} data-dh-slot="view">
           <button type="button" aria-pressed={view === "waterfall"} onClick={() => setView("waterfall")}>{w.waterfall}</button>
           <button type="button" aria-pressed={view === "flame"} onClick={() => setView("flame")}>{w.flame}</button>
         </SelectorRow>

@@ -29,7 +29,7 @@ const words = (prims: Prim[]) => prims.filter((p): p is T => p.k === "text");
 const ROWS: [string, number][] = [["Visited the site", 48200], ["Opened a product page", 19600], ["Created an account", 8700], ["Started a trial", 4100], ["Paid", 1350]];
 const LONG: [string, number][] = [["Visited the site", 48200], ["Opened the sign-up page", 19600], ["Created an account", 8700], ["Started a free trial of the paid plan", 4100], ["Paid", 1350],
   ["A stage with a really quite long name that goes on and on to a third line", 900], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreak", 300]];
-const WIDTHS = [296, 330, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280, 1920];
+const WIDTHS = [560, 640, 768, 1024, 1280, 1920];
 /** A conservative word box at the requested page sizes; allow the full planned pitch for wrapped names. */
 // p21g TYPE: a word's box in the data face at the size and weight each word is drawn (funnel-box.ts)
 const box = wordBox;
@@ -128,7 +128,7 @@ describe("the switch glides: both looks use the same keys and the same path shap
 
 describe("a note's pin in the funnel look sits right beside its own bar", () => {
   test("a little past the bar's right end, level with the bar, clear of the word column", () => {
-    for (const w of [390, 1280]) {
+    for (const w of [640, 1280]) {
       // a chart with a note is `noted` (compute.ts), which keeps the pin's gutter between the bars and the number column (p21e: the numbers moved there)
       const { prims, marks } = draw({ ...VIEW(ROWS, "funnel"), noted: true }, w), t = words(prims);
       for (const [i] of ROWS.entries()) {
@@ -176,7 +176,7 @@ function polyMeets(d: string, r: { x: number; y: number; w: number; h: number })
 }
 describe("annotations on a funnel in the funnel look", () => {
   const src = (on: string, extra = "") => `kind: funnel\nstyle: funnel\nlegend: off\ndata:\n  - [Visited the site, 48200]\n  - [Opened a product page, 19600]\n  - [Created an account, 8700]\n  - [Paid, 1350]\nannotations:\n  - { on: ${on}, kind: note, label: Note, text: Most people leave here. }\n${extra}`;
-  for (const on of ["Visited the site", "Created an account", "Paid"]) for (const w of [330, 360, 390, 430, 768, 1280]) test(`a note on "${on}" at ${w}: pin and tag sit on no bar, neck or word`, () => {
+  for (const on of ["Visited the site", "Created an account", "Paid"]) for (const w of [560, 768, 1280]) test(`a note on "${on}" at ${w}: pin and tag sit on no bar, neck or word`, () => {
     const phone = w < 480, st = parseChartKinds(src(on), 1, 1, LIMITS, new Budget({ steps: 1e12, values: 1e12, chars: 1e12 })).steps[0];
     expect(isKindsChart("funnel")).toBe(true);
     const v = specOfView(st.view!), spec = { ...v.spec, opts: { ...v.spec.opts, ...legendOpts(st.legend, undefined), ann: JSON.stringify(st.anns) } };
@@ -208,7 +208,7 @@ describe("the switch between the two looks: every frame keeps words off the bars
     setPhoneFont(w < 480);
     let worst = 0, seenWord = false;
     for (const t of frames) {
-      const drawn = tweenFrames(a, b, t), shapes = drawn.filter((d) => d.p.k === "path" && d.o > 0.02).map((d) => bb((d.p as any).d));
+      const drawn = tweenFrames(a, b, t), shapes = drawn.filter((d) => d.p.k === "path" && d.o > 0.02 && !(w < 560 && /kd-neck/.test((d.p as any).cls ?? ""))).map((d) => bb((d.p as any).d));
       for (const d of drawn) {
         if (d.p.k !== "text" || d.o <= 0.02 || !/^stage:\d+:(name|val|share|drop|conv)$/.test(d.p.key.replace("~was", ""))) continue;
         seenWord = true;
@@ -235,7 +235,7 @@ describe("the switch between the two looks: every frame keeps words off the bars
 const HUGE = "Worldwide wholesale partner onboarding and fulfilment centre for small businesses and independent regional distributors";
 describe("a very long name is one line, cut with an ellipsis, never wrapped into a ragged block (both looks)", () => {
   const rows: [string, number][] = [["Visited", 48200], [HUGE, 19600], ["Averyveryveryveryverylongwordwithnospacesatalltotestabreakofthewordintoletters", 8700], ["Paid", 1350]];
-  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 393, 412, 430, 475, 480, 640, 1280]) test(`${style} at ${w}: the name is one line, whole or an ellipsis cut of it, inside the picture, off the bars`, () => {
+  for (const style of ["bars", "funnel"]) for (const w of [560, 640, 1280]) test(`${style} at ${w}: the name is one line, whole or an ellipsis cut of it, inside the picture, off the bars`, () => {
     const { prims, h } = draw(VIEW(rows, style), w), t = words(prims);
     for (const [i, [name]] of rows.entries()) {
       const lines = t.find((p) => p.key === `stage:${i}:name`)!.lines;
@@ -253,7 +253,7 @@ describe("a very long name is one line, cut with an ellipsis, never wrapped into
 // round 2 (victor): a note sits next to its own step's bar with a short pointer
 describe("a note's pointer is short, in both looks, at phone and desktop widths", () => {
   const src = (style: string, on: string) => `kind: funnel\nstyle: ${style}\nlegend: off\ndata:\n  - [Visited the site, 48200]\n  - [Opened a product page, 19600]\n  - [Created an account, 8700]\n  - [Started a trial, 4100]\n  - [Paid, 1350]\nannotations:\n  - { on: ${on}, kind: note, label: Biggest drop, text: Most people leave here. }\n`;
-  for (const style of ["bars", "funnel"]) for (const on of ["Visited the site", "Created an account", "Paid"]) for (const w of [330, 390, 430, 768, 1280]) test(`${style}, a note on "${on}" at ${w}: the pin is next to its bar, the pointer under 40 px, nothing under the pin`, () => {
+  for (const style of ["bars", "funnel"]) for (const on of ["Visited the site", "Created an account", "Paid"]) for (const w of [560, 768, 1280]) test(`${style}, a note on "${on}" at ${w}: the pin is next to its bar, the pointer under 40 px, nothing under the pin`, () => {
     const st = parseChartKinds(src(style, on), 1, 1, LIMITS, new Budget({ steps: 1e12, values: 1e12, chars: 1e12 })).steps[0];
     const v = specOfView(st.view!), spec = { ...v.spec, opts: { ...v.spec.opts, ...legendOpts(st.legend, undefined), ann: JSON.stringify(st.anns) } };
     setPhoneFont(w < 480);
@@ -292,7 +292,7 @@ describe("a note's pointer is short, in both looks, at phone and desktop widths"
 describe("names are cut on grapheme boundaries (both looks, every phone width)", () => {
   const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" }), gs = (s: string): string[] => [...seg.segment(s)].map((x) => x.segment);
   const NAMES = ["法人のお客様向けの新規申し込み受付👩🏾‍💻", "👩🏾‍💻👨‍👩‍👧‍👦🇯🇵🇫🇷👩🏾‍💻👨‍👩‍👧‍👦🇯🇵🇫🇷 team onboarding", "écolé développement débutantś été", "नमस्ते दुनिया के लिए स्वागत है और धन्यवाद आपका", "ครับขอบคุณมากสำหรับการสมัครสมาชิกใหม่ทั้งหมด"];
-  for (const style of ["bars", "funnel"]) for (const w of [296, 312, 330, 354, 360, 375, 390, 412, 430, 480, 1280]) test(`${style} at ${w}: a name is whole graphemes: all of it, or a prefix of it and an ellipsis`, () => {
+  for (const style of ["bars", "funnel"]) for (const w of [560, 640, 1280]) test(`${style} at ${w}: a name is whole graphemes: all of it, or a prefix of it and an ellipsis`, () => {
     const rows: [string, number][] = [["Visited", 1000], ...NAMES.map((n, k): [string, number] => [n, 900 - k * 100])];
     const { prims, h } = draw(VIEW(rows, style), w);
     for (const [i, [name]] of rows.entries()) {

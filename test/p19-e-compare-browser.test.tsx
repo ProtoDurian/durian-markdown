@@ -105,7 +105,7 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     expect(s.overflowX).toBe("auto");
     expect(s.tabsScrolls).toBe(true);
     expect(["r", "lr"]).toContain(s.more as string);   // the pick (Kafka) is centred, so more may be hidden on both sides
-    expect(s.switchRadius).not.toBe(s.chipRadius);   // the switch is a squared control; the chips are pills
+    expect(s.switchRadius).toBe(s.chipRadius);   // pass 21j: the switch is the same round sliding pill as every other two-way switch (it was a squared control)
     expect(s.pageScrollsX).toBe(false);
   });
   test("390 px: All brings every column back (scrolling inside its box) and takes the chips away; One goes back", async () => {

@@ -50,6 +50,8 @@ export const buildPartition: CoordBuild = (model, rect0, ctx) => {
   let rect = rect0;
   const p0 = PRESETS[model.layers[0].kind] as Preset<PartitionFrame, KindModel>;
   const m = p0.model ? p0.model(model.spec, model.values) : undefined;
+  // a funnel knows how wide its whole part is (a key at the right narrows its plot, not the part): a part under 560 px has the phone layout, a wide one keeps the laptop layout
+  if (m && "full" in m && m.view?.kind === "funnel") { m.view = { ...m.view, outer: rect0.w } as unknown as typeof m.view; m.full = { ...m.full, outer: rect0.w } as unknown as typeof m.full; }
   const items = m && "full" in m ? legendItemsOf(m, model.spec) : [];
   let legend = model.opts.legend;
   let lg = items.length ? buildLegend({ items, rect, ctx, opts: legend }) : { prims: [], marks: [], h: 0, w: 0 } as LegendOut;

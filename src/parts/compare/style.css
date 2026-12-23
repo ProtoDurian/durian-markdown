@@ -53,9 +53,6 @@
 .cmp-star svg { width: 100%; height: 100%; }
 /* one row: the All | One switch (a joined, squared control with a raised thumb) and, with One, the options as pills that slide sideways */
 .cmp-ctls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); min-width: 0; }
-.cmp-switch { flex: none; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--line-2); }
-.cmp-switch button { min-height: 32px; min-width: 44px; padding: 0 12px; border-radius: 7px; border: 0; background: transparent; color: var(--ink-2); font: 600 var(--fs-s) var(--font-sans); cursor: pointer; }
-.cmp-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px color-mix(in oklab, var(--ink) 28%, transparent), 0 0 0 1px var(--line-2); }
 .cmp-tabs { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: var(--s-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 1px; }
 .cmp-tabs::-webkit-scrollbar { display: none; }
 .cmp-tabs button { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--ctl-radius, var(--r-pill)); border: 1px solid var(--line-2); background: var(--ctl-bg, var(--surface-2)); color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-s) var(--font-sans); white-space: nowrap; cursor: pointer; }
@@ -65,7 +62,7 @@
 .cmp-tabs[data-more="r"] { -webkit-mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent); }
 .cmp-tabs[data-more="l"] { -webkit-mask-image: linear-gradient(90deg, transparent, black 32px); mask-image: linear-gradient(90deg, transparent, black 32px); }
 .cmp-tabs[data-more="lr"] { -webkit-mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent); }
-.cmp-switch button:focus-visible, .cmp-tabs button:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+.cmp-tabs button:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
 /* the legend: every symbol the table uses, once */
 .cmp-legend { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 var(--fs-xs) var(--font-sans); color: var(--muted); }
 .cmp-legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -89,5 +86,5 @@
 
 /* pass 19 (M8): the All | One switch and the option chips are 44 px high on a phone and on a touch screen (where they show) */
 @media (pointer: coarse), (max-width: 600px) {
-  .cmp-switch button, .cmp-tabs button { min-height: 44px; }
+  .cmp-tabs button { min-height: 44px; }
 }

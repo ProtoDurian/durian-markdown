@@ -25,6 +25,7 @@ import { Prims, useGlide } from "./paint";
 import { Marks } from "./marks";
 import { useLegend, startHidden } from "./legend-state";
 import { AnnList, useAnnSwitch } from "./ann-ui";
+import { ANN_PIN_W } from "./xy/frame";
 import { useLinkedNotes } from "../../parts/kit/linked-notes";
 
 type Pop = ReturnType<typeof usePopover>;
@@ -87,6 +88,8 @@ export interface CanvasProps {
   at?: number;
   /** pass 19 TAGS: every step's chart (a stepped chart): the rows of tags above the plot are the most any step needs, so no step changes the height */
   steps?: { spec: ChartSpec; values: number[][] }[];
+  /** p21j: told when the part is narrower than ANN_PIN_W (annotations then draw as numbered pins and the key under the chart has their words) */
+  onPins?: (on: boolean) => void;
   /** the part's own node: marks sit inside it (the popover's host) */
 }
 export function ChartCanvas(p: CanvasProps) {
@@ -101,6 +104,10 @@ export function ChartCanvas(p: CanvasProps) {
     return () => ro.disconnect();
   }, []);
   const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
+  // p21j: under ANN_PIN_W an annotation is its mark and a numbered pin; its words are in the key under the chart (ann-ui.tsx)
+  const pins = w < ANN_PIN_W;
+  const told = useRef<boolean>(false);
+  useEffect(() => { if (told.current !== pins) { told.current = pins; p.onPins?.(pins); } }, [pins]);
   // the face really drawn is probed once the page is up and again when its fonts are in: with the data face loaded the scale is exactly 1 (the table is its widths), so
   // nothing moves; a host that has not loaded it draws a wider system face and the words are planned for it. Hydration-safe: the state starts at 1 (the server's measure), the
   // probe only runs in an effect after hydration, and a probe that reads 1 again is no state change (no re-render, no layout shift). The module's scale is this chart's own at
@@ -118,18 +125,18 @@ export function ChartCanvas(p: CanvasProps) {
   const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
   // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
-  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, look: "stage", oneLine: true, measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, p.at, meas, kinds, p.legacy, faces]);
+  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, pins, look: "stage", oneLine: true, measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, pins, p.at, meas, kinds, p.legacy, faces]);
   const keepH = extra === undefined ? undefined : h + extra;
   const built = useMemo(() => {
-    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, look: "stage", oneLine: true, measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
+    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, pins, look: "stage", oneLine: true, measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
     catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
-  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, p.at, meas, keepH, faces]);
+  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, pins, p.at, meas, keepH, faces]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
   const H = chartH(h, built);
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
-  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
+  const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${pins}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
@@ -200,6 +207,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const calcData = useMemo(() => (calc && !lg ? evalChart11(spec, used, 0) : null), [calc, lg, spec, used]);
   const calcOut = calcData ?? data;
   const annSw = useAnnSwitch(data.ext.anns.length > 0, data.ext.annOn !== false);
+  const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
   // a step that changes the legend's `hidden:` sets the list when the step changes (not on every redraw, so the reader's own clicks stay)
   const stepHidden = useRef<string>(JSON.stringify(data.ext.legend?.hidden ?? []));
   useEffect(() => {
@@ -246,7 +254,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={calcOut.vars} isStatic={sx.on} w={pw} error={calcOut.error} />}
       {ok && (!calc || calc.hasChart) && (
         <div data-dh-scale={tg ? (logNow ? "log" : "linear") : undefined}>
-          <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} />
+          <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} onPins={setPins} />
           <PopSlot pop={pop} />
         </div>
       )}
@@ -295,7 +303,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
           )}
         </div>
       </details>}
-      <AnnList anns={data.ext.anns} />
+      <AnnList anns={data.ext.anns} pins={pins} />
       {noteTip.node}
       {pop.node}
     </div>

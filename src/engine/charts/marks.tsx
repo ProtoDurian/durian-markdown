@@ -51,6 +51,14 @@ function anchored<T extends Record<string, any>>(b: T, el: () => HTMLElement | n
 }
 
 /** the card's rows: the mark's own, else read back from its words (card-rows.ts) */
+/** p21j: a funnel stage's numbers as one line for a phone's slot: "19,600 · 40.7% of the first · 59.3% dropped" (a rise: "25% more") */
+const compactOf = (m: PMark): string | undefined => {
+  if (m.kind !== "stage") return undefined;
+  const c = cardRows(m).rows; if (!c) return undefined;
+  const v = (label: string) => c.find((r) => r.label === label)?.value;
+  const out = [v("Count"), v("Of the first") && `${v("Of the first")} of the first`, v("Dropped out") && `${v("Dropped out")} dropped`, v("More") && `${v("More")} more`].filter(Boolean);
+  return out.length > 1 ? out.join(" · ") : undefined;
+};
 const cardOf = (m: PMark, roles: Map<string, string>): { rows?: NonNullable<PMark["rows"]>; hint?: string } => {
   // a row with no colour of its own takes the mark's (the bar, tile or day it came from): the dot is the colour of the thing pointed at
   const own = roles.get(m.key), dot = <T extends { role?: string }>(rs: T[]): T[] => (own ? rs.map((r) => (r.role ? r : { ...r, role: own })) : rs);
@@ -101,7 +109,7 @@ function Walk({ marks, pop, onMark, hidden, label, slot, roles }: { roles: Map<s
   return (
     <div role="group" aria-label={label} data-dh-slot={slot} className="chart-marks-group" ref={box}>
       {marks.map((m, i) => {
-        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...cardOf(m, roles), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
+        const key = m.kind === "key", data = { title: m.title, meta: m.meta, text: m.text, ...cardOf(m, roles), ...(compactOf(m) ? { compact: compactOf(m) } : {}), ...(m.card ? { keepClear: true } : {}) }, all = key && m.series === SHOW_ALL;
         const ann = m.kind === "ann" && m.note !== undefined, words = [m.title, m.meta, m.text].filter(Boolean).join(". ");
         const bound0 = key || ann ? {} : pop.bind(m.key, data), bound = m.card && !key && !ann ? anchored(bound0, () => anchors.current[i], home(m)) : bound0;
         const pad = pads?.[i];

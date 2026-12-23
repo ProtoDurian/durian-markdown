@@ -27,18 +27,22 @@ export function useAnnSwitch(has: boolean, start = true): AnnSwitch {
 }
 export interface AnnItem { label: string; when?: string; text?: string; kind?: string; tone?: string }
 /** `base`: how many annotations the drawing has before these (a box plot's, violin's or histogram's `marks:` come first), so a key line's
- *  `ann:<i>` is the id of its pin in the drawing */
-export function AnnList({ anns, base = 0 }: { anns: AnnItem[]; base?: number }) {
-  if (!anns.length) return null;
+ *  `ann:<i>` is the id of its pin in the drawing.
+ *  p21j `pins` (the drawing is under 560 px wide): every annotation is a numbered pin in the drawing and an entry of the "Notes:" key, in the
+ *  drawing's order and with its number (`lead`: the `marks:` before them, `base` of them). */
+export function AnnList({ anns, base = 0, pins = false, lead = [] }: { anns: AnnItem[]; base?: number; pins?: boolean; lead?: AnnItem[] }) {
+  const every = pins ? [...lead, ...anns] : anns;
+  if (!every.length) return null;
   let n = 0;
-  const notes = anns.flatMap((a, i) => a.kind === "note" ? [{ ...a, i, n: ++n }] : []);
+  const notes = pins ? every.map((a, i) => ({ ...a, i, n: i + 1 })) : anns.flatMap((a, i) => a.kind === "note" ? [{ ...a, i, n: ++n }] : []);
+  const id = (i: number) => (pins ? `ann:${i}` : `ann:${base + i}`);
   const words = (a: AnnItem) => [a.label, a.when, a.text].filter(Boolean).join(". ");
   const pinStyle = (a: AnnItem) => a.tone ? { background: `var(--${cssWord(/^[1-8]$/.test(a.tone) ? `c${a.tone}` : a.tone, "chart-ann-pin")})` } : undefined;
-  const row = (a: AnnItem, i: number) => <li key={i}>{a.kind === "note" ? <button type="button" className="ca-key-line" data-note-id={`ann:${base + i}`} data-note-words={words(a)} aria-label={words(a)}><span className="ca-num ca-list-num" style={pinStyle(a)} aria-hidden="true">{notes.find((note) => note.i === i)?.n}</span><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</button> : <><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</>}</li>;
+  const row = (a: AnnItem, i: number) => <li key={i}>{a.kind === "note" || pins ? <button type="button" className="ca-key-line" data-note-id={id(i)} data-note-words={words(a)} aria-label={words(a)}><span className="ca-num ca-list-num" style={pinStyle(a)} aria-hidden="true">{notes.find((note) => note.i === i)?.n}</span><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</button> : <><strong>{a.label}</strong>{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</>}</li>;
   return (
     <>
-      {notes.length > 0 && <div className="chart-note-key"><strong>Notes:</strong><ul>{notes.map((a) => <li key={a.i}><button type="button" className="ca-key-line" data-note-id={`ann:${base + a.i}`} data-note-words={words(a)} aria-label={`Note ${a.n}: ${words(a)}`}><span className="ca-num" style={pinStyle(a)} aria-label={`Note ${a.n}`}>{a.n}</span><span>{a.label}{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</span></button></li>)}</ul></div>}
-      <details className="chart-table chart-anns"><summary>{ANN_WORDS.annList}</summary><ul>{anns.map(row)}</ul></details>
+      {notes.length > 0 && <div className="chart-note-key"><strong>Notes:</strong><ul>{notes.map((a) => <li key={a.i}><button type="button" className="ca-key-line" data-note-id={id(a.i)} data-note-words={words(a)} aria-label={`Note ${a.n}: ${words(a)}`}><span className="ca-num" style={pinStyle(a)} aria-label={`Note ${a.n}`}>{a.n}</span><span>{a.label}{a.when ? ` · ${a.when}` : ""}{a.text ? ` · ${a.text}` : ""}</span></button></li>)}</ul></div>}
+      <details className="chart-table chart-anns"><summary>{ANN_WORDS.annList}</summary><ul>{every.map(row)}</ul></details>
     </>
   );
 }

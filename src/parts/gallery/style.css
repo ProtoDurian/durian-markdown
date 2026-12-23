@@ -45,7 +45,7 @@
 .lb-stage { position: relative; display: grid; place-items: center; overflow: hidden; touch-action: none; min-height: 0; }
 .lb-track { position: absolute; inset: 0; display: flex; gap: var(--gallery-slide-gap); transition: transform var(--dur-slow) var(--ease); will-change: transform; }
 .lb-track.is-drag { transition: none; }
-.lb-slide { flex: 0 0 100%; min-width: 0; height: 100%; display: grid; place-items: center; }
+.lb-slide { flex: 0 0 100%; min-width: 0; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; } /* the row is the stage's height: an auto row grows with the picture, and its max-height: 100% then holds nothing back */
 .lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; transform-origin: 50% 50%; }
 .lb-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; padding: 4px 12px 0; }
 .lb-dot { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
