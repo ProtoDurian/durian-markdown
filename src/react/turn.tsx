@@ -15,9 +15,10 @@
 // rendered on the server, rendered in the browser only, or hydrated by the host's own hydrateRoot is not delayed.
 import React, { Suspense, createContext, useContext, useEffect, useId, useRef } from "react";
 import { DhContext } from "./context";
+import { nextFrame, onSize, type Job } from "../ui/measure";
 
 /** view: the part as its Turn last drew it, with the page's settings (print draws a part still waiting from it) */
-type Entry = { key: string; box: HTMLElement | null; mark: HTMLElement | null; /** the part's own element in the server's HTML */ part?: Element | null; then?: () => void; released: boolean; done: boolean; promise: Promise<void>; resolve: () => void; seq: number; view?: () => React.ReactNode };
+type Entry = { key: string; box: HTMLElement | null; mark: HTMLElement | null; /** the part's own element in the server's HTML */ part?: Element | null; then?: () => void; /** its content is skipped by the browser (skip()); the call that shows it again */ show?: () => void; /** never skipped: that would change its height */ whole?: boolean; released: boolean; done: boolean; promise: Promise<void>; resolve: () => void; seq: number; view?: () => React.ReactNode };
 
 /** The queue behind the hydration order. hydrateDocument() makes one; a host never needs to. */
 export class HydrationOrder {
@@ -41,6 +42,8 @@ export class HydrationOrder {
   /** the page's own parts are all here: one that comes later is the browser's own drawing, and never waits */
   private settled = false;
   private settling: ReturnType<typeof setTimeout> | null = null;
+  /** the page is scrolling fast: nothing wakes for a reader who is only passing (watch(), landed()) */
+  private flying = false;
   private started = 0;
   private root: Element | null = null;
 
@@ -67,7 +70,7 @@ export class HydrationOrder {
       else this.settle();
     }
     if (!e.done) mark.setAttribute?.("data-wait", ""); // table-more leaves the part's tables alone until it has hydrated
-    if (this.io && !e.released) this.look(e);
+    if (this.io && !e.released) { this.look(e); this.skipSoon(); }
     this.kick();
   }
   /** 3 s after the last part came: are all of the page's parts here? (Many documents hydrate one after another on a slow phone: a marker the
@@ -79,7 +82,7 @@ export class HydrationOrder {
       if ((this.root?.querySelectorAll?.(".dh-turn[data-wait]").length ?? 0) > known) this.settle(); else this.settled = true;
     }, 3000);
   }
-  detach(key: string) { const e = this.entries.get(key); if (e) this.unlook(e); e?.mark?.removeAttribute?.("data-wait"); if (e) { e.mark = null; e.box = null; } }
+  detach(key: string) { const e = this.entries.get(key); if (e) { this.unlook(e); e.show?.(); } e?.mark?.removeAttribute?.("data-wait"); if (e) { e.mark = null; e.box = null; } }
   /** the part has drawn itself: the next one may go */
   drawn(key: string) { const e = this.entries.get(key); if (e && !e.done) { e.done = true; e.mark?.removeAttribute?.("data-wait"); if (this.current === e && this.wait) this.wait(); e.then?.(); } }
 
@@ -91,6 +94,33 @@ export class HydrationOrder {
     if (m.getClientRects && !m.getClientRects().length) return Infinity;
     const r = m.getBoundingClientRect(), bottom = Math.max(r.bottom, e.part?.getBoundingClientRect().bottom ?? r.bottom); // (a part taller than the window: its marker is only its top)
     return bottom > -200 && r.top < innerHeight + 400 ? 0 : r.top >= innerHeight ? r.top - innerHeight : -bottom;
+  }
+  /**
+   * The content of a sleeping part far from the window is skipped by the browser (content-visibility), at the exact height it has now, so nothing
+   * moves. Without this every change on the page (a slider's step, one frame of a scroll) made the browser walk through all of it: 42,000 boxes on
+   * the Format page. Shown again before it can be seen: when the window comes near, when it wakes up, and when its width changes.
+   */
+  private skip: Job = () => {
+    if (!this.io) return;
+    const far = [...this.entries.values()].filter((e) => !e.released && !e.show && !e.whole && e.part instanceof HTMLElement && "contentVisibility" in e.part.style && !e.part.style.contentVisibility && this.away(e) !== Infinity
+      && (e.part.getBoundingClientRect().top > innerHeight * (1 + HydrationOrder.AHEAD.below) || e.part.getBoundingClientRect().bottom < -innerHeight * HydrationOrder.AHEAD.above));
+    const sizes = far.map((e) => { const c = getComputedStyle(e.part!), n = (v: string) => parseFloat(v) || 0, b = e.part!.getBoundingClientRect(); return { w: b.width, box: e.box!.getBoundingClientRect().height, h: b.height - n(c.paddingTop) - n(c.paddingBottom) - n(c.borderTopWidth) - n(c.borderBottomWidth) }; });
+    if (!far.length) return;
+    return () => {
+      far.forEach((e, k) => {
+        const el = e.part as HTMLElement, plain = !el.hasAttribute("style"); el.style.containIntrinsicHeight = `${sizes[k].h}px`; el.style.contentVisibility = "auto";
+        const off = onSize(el, () => { if (Math.abs(el.getBoundingClientRect().width - sizes[k].w) > 0.5) return () => { e.show?.(); this.skipSoon(); }; });
+        e.show = () => { e.show = undefined; off(); el.style.contentVisibility = ""; el.style.containIntrinsicHeight = ""; if (plain && !el.getAttribute("style")) el.removeAttribute("style"); };
+      });
+      // a part that is not exactly as tall as before (a margin that went through its edge) is left as it was
+      return () => { const moved = far.filter((e, k) => e.show && Math.abs(e.box!.getBoundingClientRect().height - sizes[k].box) > 0.1); return () => moved.forEach((e) => { e.show?.(); e.whole = true; }); };
+    };
+  };
+  private skipping: ReturnType<typeof setTimeout> | null = null;
+  /** skip() once the page has been quiet for a moment, with its own fonts (another font is another height) */
+  private skipSoon() {
+    if (this.skipping != null) clearTimeout(this.skipping);
+    this.skipping = setTimeout(() => { this.skipping = null; if (!this.io) return; const go = () => { nextFrame(this.skip); }; if (document.fonts?.status === "loading") void document.fonts.ready.then(go); else go(); }, 300);
   }
   private near(e: Entry) { return this.away(e) === 0; }
   private look(e: Entry) { if (e.mark) this.io?.observe(e.mark); if (e.part) this.io?.observe(e.part); }
@@ -110,7 +140,7 @@ export class HydrationOrder {
     });
     ro.observe(box); setTimeout(() => ro.disconnect(), 6000);
   }
-  private release(e: Entry) { this.unlook(e); if (!e.released) { this.hold(e); e.released = true; e.resolve(); } this.queue = this.queue.filter((x) => x !== e); }
+  private release(e: Entry) { this.unlook(e); if (!e.released) { e.show?.(); this.hold(e); e.released = true; e.resolve(); } this.queue = this.queue.filter((x) => x !== e); }
   private kick() { if (this.pumpTimer == null && !this.busy && !this.finished) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, 0); }
   private next(): Entry | undefined {
     // on screen first, in page order; then the parts close to the screen, nearest first; the rest stay as they are
@@ -130,6 +160,7 @@ export class HydrationOrder {
     if (this.busy || this.finished) return;
     const e = this.next();
     if (!e) { if (this.entries.size && !this.queue.length) this.finished = true; return; }
+    if (this.flying) return; // (landed() starts it again)
     const now = performance.now();
     if (now < this.activeUntil && !this.near(e)) {
       if (this.pumpTimer == null) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, this.activeUntil - now + 16);
@@ -157,20 +188,35 @@ export class HydrationOrder {
     try {
       // the reader comes near a part (or opens the tab it is in): the queue looks again
       const { above, below } = HydrationOrder.AHEAD;
-      this.io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) this.kick(); }, { rootMargin: `${above * 100}% 0px ${below * 100}% 0px` });
+      this.io = new IntersectionObserver((es) => {
+        const seen = new Set(es.filter((x) => x.isIntersecting).map((x) => x.target)); if (!seen.size) { this.skipSoon(); return; }
+        for (const e of this.entries.values()) if (e.show && (seen.has(e.part!) || seen.has(e.mark!))) e.show();
+        this.kick();
+      }, { rootMargin: `${above * 100}% 0px ${below * 100}% 0px` });
       for (const e of this.entries.values()) if (e.mark && !e.released) this.look(e);
     } catch { this.io = null; }
     const now = (ev: Event) => {
       const t = ev.target as Node | null;
-      if (!t) return;
+      // a finger that lands on a page still scrolling fast is most likely the next swipe: a real tap also sends pointerup (a scroll never does)
+      if (!t || this.flying && (ev.type === "touchstart" || ev.type === "pointerdown" && (ev as PointerEvent).pointerType === "touch")) return;
       const held = [...this.entries.values()].filter((e) => !e.released && (e.part ?? e.box)?.contains(t));
       if (held.length) this.release(held[0]);
     };
-    for (const type of ["pointerdown", "touchstart", "mousedown", "click", "focusin", "keydown"]) {
+    for (const type of ["pointerdown", "touchstart", "pointerup", "mousedown", "click", "focusin", "keydown"]) {
       root.addEventListener(type, now, { capture: true, passive: true });
       this.off.push(() => root.removeEventListener(type, now, { capture: true } as EventListenerOptions));
     }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      // how fast does the page go? Faster than 1.5 windows a second nobody reads: what passes stays as it is until the page slows down
+      // (it has slowed down when two looks 150 ms apart, each after a new frame, say so. A clock alone does not do: while one part's long task holds
+      // the page no scroll event comes, the page seemed to stand still, and the next part woke up in the middle of the scroll)
+      const fast = (dy: number, dt: number) => Math.abs(dy) / dt * 1000 > innerHeight * 1.5;
+      const landed = () => requestAnimationFrame(() => { const y = window.scrollY, at = performance.now(); setTimeout(() => requestAnimationFrame(() => {
+        if (fast(window.scrollY - y, performance.now() - at)) landed(); else { this.flying = false; this.kick(); }
+      }), 150); });
+      let y0 = window.scrollY, t0 = 0;
+      const speed = () => { const y = window.scrollY, at = performance.now(), dt = at - t0; if (dt < 12) return; if (dt < 250 && !this.flying && fast(y - y0, dt)) { this.flying = true; landed(); } y0 = y; t0 = at; };
+      window.addEventListener("scroll", speed, { passive: true }); this.off.push(() => window.removeEventListener("scroll", speed));
       const all = () => this.all(); window.addEventListener("dh-wake-all", all); this.off.push(() => window.removeEventListener("dh-wake-all", all));
       // a log line's "Show span" speaks to a trace that may be far away and still asleep: it wakes, and hears it again
       const span = (ev: Event) => {
@@ -192,6 +238,7 @@ export class HydrationOrder {
   all() { this.everything = true; this.kick(); }
   /** stop watching; every part waiting is let go at once */
   stop() {
+    if (this.skipping != null) clearTimeout(this.skipping);
     if (this.settling != null) clearTimeout(this.settling);
     this.io?.disconnect(); this.io = null;
     for (const f of this.off) f();

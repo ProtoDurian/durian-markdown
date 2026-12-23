@@ -73,6 +73,35 @@ describe.skipIf(!enabled)("parts wake up near the reader", () => {
     expect(moved).toEqual([]); expect(woke).toBeGreaterThan(5); expect(held.length).toBeGreaterThan(0);
   }, 240000);
 
+  // The browser skips the content of a sleeping part far away (content-visibility), at the height it has: nothing may move, and it must be whole again before it is seen
+  for (const [w, h, touch] of [[360, 801, true], [1280, 800, false]] as const) test(`${w} wide: far parts are skipped at their exact height; a new width measures them again; a link into one lands on it`, async () => {
+    const p = page!; await p.viewport(w, h, touch); await p.goto(site!.url); await p.eval(QUIET); await p.sleep(1500);
+    const SKIPPED = `[...document.querySelectorAll(".dh-turn[data-wait]")].map((m) => m.nextElementSibling).filter((e) => e?.style.contentVisibility === "auto")`;
+    // every top edge of every part, with the skipping and without it
+    const compare = () => p.eval<{ skipped: number; asleep: number; seen: number; moved: string[] }>(`(() => { const s = ${SKIPPED}, tops = () => [...document.querySelectorAll("figure.part")].map((f) => Math.round((f.getBoundingClientRect().top + scrollY) * 10) / 10), a = tops();
+      const seen = s.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).length;
+      s.forEach((e) => { e.style.contentVisibility = "visible"; }); const b = tops(); s.forEach((e) => { e.style.contentVisibility = "auto"; });
+      return { skipped: s.length, asleep: document.querySelectorAll(".dh-turn[data-wait]").length, seen, moved: a.map((y, i) => Math.abs(y - b[i]) > 0.5 ? i + ": " + y + " > " + b[i] : "").filter(Boolean).slice(0, 5) }; })()`);
+    const at = await compare(); console.log(`${w}: ${at.skipped} of ${at.asleep} sleeping parts skipped`);
+    expect(at.skipped).toBeGreaterThan(40); expect(at.moved).toEqual([]); expect(at.seen).toBe(0);
+    await p.viewport(w === 360 ? 656 : 1000, h, touch); await p.sleep(2500); const wide = await compare(); expect(wide.skipped).toBeGreaterThan(40); expect(wide.moved).toEqual([]);
+    // a link to something inside a skipped part
+    const link = await p.eval<number>(`(() => { const s = ${SKIPPED}, e = s.slice(s.length >> 1).map((x) => x.querySelector("svg, table, button, p")).find((x) => x); e.id = "far-link"; location.hash = "#far-link"; return new Promise((r) => setTimeout(() => { const b = document.getElementById("far-link")?.getBoundingClientRect(); r(b ? b.top : -9999); }, 100)); })()`);
+    expect(link).toBeGreaterThan(-60); expect(link).toBeLessThan(h); await p.eval(QUIET);
+    expect((await compare()).seen).toBe(0); expect(await p.eval<string[]>("__errs")).toEqual([]);
+  }, 120000);
+
+  test("a fast scroll wakes nothing on its way; where it stops, the parts wake", async () => {
+    const p = page!; await p.viewport(360, 801, true); await p.goto(site!.url); await p.eval(QUIET);
+    const waits = () => p.eval<number>(`document.querySelectorAll(".dh-turn[data-wait]").length`), before = await waits();
+    // three windows a second, a step for every frame's time
+    const during = await p.eval<number>(`new Promise((r) => { let t = performance.now(); const t0 = t, go = (n) => { scrollBy({ top: innerHeight * 3 * (n - t) / 1000, behavior: "instant" }); t = n; if (Math.random() < 0.05) while (performance.now() - n < 400); /* a busy page: long tasks in the middle of the scroll */ n - t0 < 5000 ? requestAnimationFrame(go) : r(document.querySelectorAll(".dh-turn[data-wait]").length); }; requestAnimationFrame(go); })`);
+    const far = await p.eval<number>("scrollY / innerHeight"); await p.eval(QUIET); const after = await waits();
+    console.log(`fast scroll over ${Math.round(far)} windows: ${before - during} parts woke on the way, ${during - after} where it stopped`);
+    expect(far).toBeGreaterThan(8); expect(before - during).toBeLessThanOrEqual(3); expect(during - after).toBeGreaterThan(0);
+    expect(await p.eval<string[]>(`${PARTS}.filter((x) => x.waits && x.b > 0 && x.t < innerHeight).map((x) => x.what)`)).toEqual([]);
+  }, 60000);
+
   // Everything here is one task of the browser: no timer, frame or observer can wake a part between the jump and the tap. The same taps on
   // the same page with every part awake say what each tap should do.
   for (const [how, query] of [["one order for the page", "?only=every-part"], ["an order for each document (hydrateDocument)", "?only=every-part&own"]] as const) test(`a tap on a sleeping part does what it does on a live one: ${how}`, async () => {
