@@ -9,7 +9,7 @@ import { FENCES, draw, digest } from "./annot-pins-draw";
 import wide from "../../fixtures/annot-pins-wide.json";
 
 const FORMAT = FENCES[0]; // "Deploys per weekday": the five annotation kinds on a bar chart (+ a note)
-const WORDS = /ca-leader|ca-pointer|ca-chip|ca-label|xy-ann-chip/;
+const WORDS = /ca-leader|ca-pointer(?!-cell)|ca-chip|ca-label|xy-ann-chip/; // (the outline round a marked cell, ca-pointer-cell, is a mark, not a pointer)
 const pinsOf = (d: ReturnType<typeof draw>) => d.prims.filter((p: any) => p.k === "dot" && /ca-pin/.test(p.cls ?? "") && /^ann:\d+:pin$/.test(p.key));
 
 describe("a narrow chart: marks and numbered pins, no words in the drawing", () => {
@@ -44,7 +44,7 @@ describe("a narrow chart: marks and numbered pins, no words in the drawing", () 
         expect(n, `fence ${i}`).toBeLessThanOrEqual(d.lead + d.anns.length);
         expect(d.marks.find((m: any) => m.key === p.key.replace(/:pin$/, ""))?.note, `fence ${i}`).toBe(n);
       }
-      for (const [a, pa] of pins.entries()) for (const pb of pins.slice(a + 1)) expect(Math.hypot(pa.x - pb.x, pa.y - pb.y), `fence ${i} at ${w}: pins ${pa.key} and ${pb.key} touch`).toBeGreaterThanOrEqual(2 * 9);
+      for (const [a, pa] of pins.entries()) for (const pb of pins.slice(a + 1)) expect(Math.hypot(pa.x - pb.x, pa.y - pb.y), `fence ${i} at ${w}: pins ${pa.key} and ${pb.key} touch`).toBeGreaterThanOrEqual(22);
       void at;
     }
   });
@@ -91,5 +91,63 @@ describe("the key under a narrow chart has every annotation, in the drawing's or
 describe("a wide chart is unchanged (560, 640 and 1000 px: the same drawing as b8d8a3e)", () => {
   for (const [i, f] of FENCES.entries()) test(`fence ${i}`, () => {
     for (const w of [640, 1000, 560]) expect(digest(draw(f, w)), `fence ${i} at ${w}`).toBe((wide as Record<string, string>)[`${i}@${w}`]);
+  });
+});
+
+describe("review of the phone pins: whole inside the chart, 4 px apart, off the marks, the laptop tags' own words in the key", () => {
+  const annMarks = (d: ReturnType<typeof draw>) => d.marks.filter((m: any) => m.kind === "ann");
+  test("every fence at 344, 360 and 420: each pin is whole inside the chart box and 22 px (a 4 px gap) or more from every other", () => {
+    for (const [i, f] of FENCES.entries()) for (const w of [344, 360, 420]) {
+      const d = draw(f, w, true), pins = pinsOf(d), H = Math.max(d.rectH, d.h ?? 0);
+      for (const p of pins) {
+        expect(p.x - 9, `fence ${i} at ${w}: ${p.key} left`).toBeGreaterThanOrEqual(0); expect(p.x + 9, `fence ${i} at ${w}: ${p.key} right`).toBeLessThanOrEqual(w);
+        expect(p.y - 9, `fence ${i} at ${w}: ${p.key} top`).toBeGreaterThanOrEqual(0); expect(p.y + 9, `fence ${i} at ${w}: ${p.key} bottom`).toBeLessThanOrEqual(H);
+      }
+      for (const [a, pa] of pins.entries()) for (const pb of pins.slice(a + 1)) expect(Math.hypot(pa.x - pb.x, pa.y - pb.y), `fence ${i} at ${w}: ${pa.key} and ${pb.key}`).toBeGreaterThanOrEqual(22);
+    }
+  });
+  test("a pin never covers the ring or dot of its own annotation or another's", () => {
+    for (const [i, f] of FENCES.entries()) for (const w of [360, 420]) {
+      const d = draw(f, w, true);
+      for (const p of pinsOf(d)) for (const q of d.prims.filter((q: any) => q.k === "dot" && /^ann:\d+:m$/.test(q.key))) expect(Math.hypot(p.x - q.x, p.y - q.y), `fence ${i} at ${w}: ${p.key} on ${q.key}`).toBeGreaterThanOrEqual(9 + q.r - 0.6);
+    }
+  });
+  test("the Format page's bar chart: no pin covers a bar (the note on the Thu bar sits on its top edge, the pins of lines and the band are in the row over the plot)", () => {
+    const d = draw(FORMAT, 360, true), bars = d.prims.filter((p: any) => p.k === "rect" && /^b:/.test(String(p.key))), box = (q: any) => q.rect;
+    expect(bars.length, "bars found").toBeGreaterThanOrEqual(5);
+    for (const p of pinsOf(d)) for (const q of bars) { const b = box(q), dx = Math.max(b.x - p.x, 0, p.x - b.x - b.w), dy = Math.max(b.y - p.y, 0, p.y - b.y - b.h); expect(dx * dx + dy * dy, `${p.key} covers ${q.key}`).toBeGreaterThanOrEqual(8.5 * 8.5); }
+  });
+  test("a hollow dot's pin is beside it, touching its edge", () => {
+    for (const f of FENCES) { const d = draw(f, 360, true); for (const q of d.prims.filter((q: any) => q.k === "dot" && q.hollow && /^ann:\d+:m$/.test(q.key))) {
+      const p = pinsOf(d).find((p: any) => p.key === q.key.replace(/:m$/, ":pin"))!;
+      expect(Math.hypot(p.x - q.x, p.y - q.y) - 9 - q.r, q.key).toBeLessThanOrEqual(2); } }
+  });
+  test("the key's words are the laptop tags' own: 'Busy · Tue: 22' whole, no 'y = ...', units kept", () => {
+    const d = draw(FORMAT, 360, true);
+    expect(annMarks(d).map((m: any) => m.said)).toEqual(["Freeze ends · Mon", "Release week · Wed–Thu", "Team target · 20", "Busy · Tue: 22", "Quiet · Fri: 11", undefined]);
+    const said = Object.fromEntries(annMarks(d).flatMap((m: any) => (m.said ? [[Number(m.key.slice(4)), m.said]] : [])));
+    const h = renderToStaticMarkup(<AnnList anns={d.anns} pins said={said} />), key = h.slice(h.indexOf("chart-note-key"), h.indexOf("</ul>", h.indexOf("chart-note-key")));
+    expect(key).toContain("Busy · Tue: 22"); expect(key).toContain("Team target · 20"); expect(key).toContain("Record · Thu · The most deploys this quarter."); expect(key).not.toContain("y = ");
+    for (const [i, f] of FENCES.entries()) for (const m of annMarks(draw(f, 360, true))) if ((m as any).said) expect((m as any).said, `fence ${i} ${m.key}`).not.toMatch(/\by = |^y\b/);
+  });
+  test("the Format page's other charts: 'Target · 45', 'Good enough · 4', 'Our limit · 10', '250 ms' and a price as the laptop writes them", () => {
+    const all = FENCES.flatMap((f) => annMarks(draw(f, 360, true)).map((m: any) => m.said as string | undefined)).filter(Boolean) as string[];
+    expect(all).toContain("Target · 45"); expect(all).toContain("Good enough · 4"); expect(all).toContain("Our limit · 10");
+    expect(all.some((s) => /250 ms/.test(s))).toBe(true);
+  });
+});
+
+describe("a note on a day or a heatmap cell: the cell is outlined and the pin does not hide it", () => {
+  test("the calendar: the marked day keeps an outline, its pin touches the cell's top edge and covers none of it", () => {
+    const f = FENCES.find((x) => /kind: calendar/.test(x))!, d = draw(f, 360, true);
+    const cell = d.prims.find((p: any) => p.key === "ann:0:cell"), pin = pinsOf(d)[0], day = d.prims.find((p: any) => p.key === "day:2026-10-13")!.rect;
+    expect(cell, "the day's outline").toBeTruthy();
+    const dx = Math.max(day.x - pin.x, 0, pin.x - day.x - day.w), dy = Math.max(day.y - pin.y, 0, pin.y - day.y - day.h);
+    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(9); expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(11);
+  });
+  test("the heatmap: the marked cell keeps its outline, the pin is at the cell (middle of its top edge), not at a corner", () => {
+    const f = FENCES.find((x) => /kind: heatmap/.test(x))!, d = draw(f, 360, true);
+    const cell = d.prims.find((p: any) => p.key === "ann:0:cell").rect, pin = pinsOf(d)[0];
+    expect(Math.abs(pin.x - (cell.x + cell.w / 2))).toBeLessThanOrEqual(1); expect(Math.abs(pin.y - (cell.y + 1))).toBeLessThanOrEqual(2);
   });
 });

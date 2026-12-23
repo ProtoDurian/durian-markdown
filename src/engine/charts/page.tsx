@@ -89,7 +89,7 @@ export interface CanvasProps {
   /** pass 19 TAGS: every step's chart (a stepped chart): the rows of tags above the plot are the most any step needs, so no step changes the height */
   steps?: { spec: ChartSpec; values: number[][] }[];
   /** p21j: told when the part is narrower than ANN_PIN_W (annotations then draw as numbered pins and the key under the chart has their words) */
-  onPins?: (on: boolean) => void;
+  onPins?: (on: boolean, said?: Record<number, string>) => void;
   /** the part's own node: marks sit inside it (the popover's host) */
 }
 export function ChartCanvas(p: CanvasProps) {
@@ -106,8 +106,7 @@ export function ChartCanvas(p: CanvasProps) {
   const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
   // p21j: under ANN_PIN_W an annotation is its mark and a numbered pin; its words are in the key under the chart (ann-ui.tsx)
   const pins = w < ANN_PIN_W;
-  const told = useRef<boolean>(false);
-  useEffect(() => { if (told.current !== pins) { told.current = pins; p.onPins?.(pins); } }, [pins]);
+  const told = useRef<string>("false{}");
   // the face really drawn is probed once the page is up and again when its fonts are in: with the data face loaded the scale is exactly 1 (the table is its widths), so
   // nothing moves; a host that has not loaded it draws a wider system face and the words are planned for it. Hydration-safe: the state starts at 1 (the server's measure), the
   // probe only runs in an effect after hydration, and a probe that reads 1 again is no state change (no re-render, no layout shift). The module's scale is this chart's own at
@@ -133,6 +132,9 @@ export function ChartCanvas(p: CanvasProps) {
   }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, pins, p.at, meas, keepH, faces]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
   const H = chartH(h, built);
+  // p21j: told with the laptop tags' words of every pin (the key under the chart says "Team target · 20", not "y = 20")
+  const said = useMemo(() => (pins ? Object.fromEntries(built.marks.flatMap((m) => (m.said !== undefined && /^ann:\d+$/.test(m.key) ? [[Number(m.key.slice(4)), m.said] as const] : []))) : {}), [built, pins]);
+  useEffect(() => { const now = JSON.stringify([pins, said]); if (told.current !== now) { told.current = now; p.onPins?.(pins, said); } }, [pins, said]);
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
@@ -210,6 +212,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const calcOut = calcData ?? data;
   const annSw = useAnnSwitch(data.ext.anns.length > 0, data.ext.annOn !== false);
   const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
+  const [said, setSaid] = useState<Record<number, string>>({});
   // a step that changes the legend's `hidden:` sets the list when the step changes (not on every redraw, so the reader's own clicks stay)
   const stepHidden = useRef<string>(JSON.stringify(data.ext.legend?.hidden ?? []));
   useEffect(() => {
@@ -256,7 +259,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {calc && <Calculator calc={calc} controls={controls} vals={used} set={set} reset={() => setVals(start)} vars={calcOut.vars} isStatic={sx.on} w={pw} error={calcOut.error} />}
       {ok && (!calc || calc.hasChart) && (
         <div data-dh-scale={tg ? (logNow ? "log" : "linear") : undefined}>
-          <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} onPins={setPins} />
+          <ChartCanvas steps={steps} spec={cspec!} values={lg!.values} max={controls.length > 0 || nSteps > 1 ? maxNow : undefined} step={shown} animate={anim && !sx.on} interactive={!sx.on || (stp === undefined && !sx.print)} label={spec.title ?? ui.chart} pop={pop} onMark={toggleKey} hidden={hidden} legacy={spec} onPins={(on, s) => { setPins(on); setSaid(s ?? {}); }} />
           <PopSlot pop={pop} />
         </div>
       )}
@@ -305,7 +308,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
           )}
         </div>
       </details>}
-      <AnnList anns={data.ext.anns} pins={pins} />
+      <AnnList anns={data.ext.anns} pins={pins} said={said} />
       {noteTip.node}
       {pop.node}
     </div>

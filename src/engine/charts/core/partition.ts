@@ -100,11 +100,11 @@ function boxOf(d: string): Rect | undefined {
 /** where each named thing of the drawn chart is, read from its marks: a treemap node by name (tile), a funnel stage by name, a calendar
  *  day by date (`2026-11-12`), and a calendar band `<from>|<to>` (its rect is the days' box). A name with no place has no anchor
  *  (units has none: its squares are not named things); the annotation then stays in the list only. */
-export function anchorsOf(model: ChartModel, built: Built, anns: Annotation[]): Record<string, Anchor> {
+export function anchorsOf(model: ChartModel, built: Built, anns: Annotation[], dayRects = false): Record<string, Anchor> {
   const out: Record<string, Anchor> = {}, kind = model.layers[0].kind;
   if (kind === "calendar") {
     const days = built.marks.filter((m) => m.kind === "day").map((m) => ({ date: m.key.slice(4), rect: m.rect }));
-    for (const d of days) out[d.date] = centre(d.rect);
+    for (const d of days) out[d.date] = dayRects ? { ...centre(d.rect), rect: d.rect } : centre(d.rect); // (p21j: a narrow chart outlines the day a note marks and puts its pin beside the cell)
     for (const a of anns) {
       if (a.kind !== "band" || !a.on?.includes("|")) continue;
       const [from, to] = a.on.split("|"), inside = days.filter((d) => d.date >= from && d.date <= to);
@@ -132,7 +132,7 @@ export function annotate(model: ChartModel, frame: CoordFrame & { coord: "partit
     const days = (JSON.parse(model.spec.opts.view ?? "{}").days ?? []) as { day: number; date: string }[], dateOf = (n: number): string | undefined => days.find((d) => d.day === n)?.date;
     anns = anns.map((a) => { if (a.kind !== "band" || a.on !== undefined || !Array.isArray(a.x)) return a; const f = dateOf(a.x[0]), t = dateOf(a.x[1]); return f && t ? { ...a, on: `${f}|${t}` } : a; });
   }
-  const an = drawAnnotations(frame as AnyFrame, anns, ctx, anchorsOf(model, built, anns), model.opts.annotationsOn, wordBoxes(built.prims, ctx));
+  const an = drawAnnotations(frame as AnyFrame, anns, ctx, anchorsOf(model, built, anns, !!(ctx as { pins?: boolean }).pins), model.opts.annotationsOn, wordBoxes(built.prims, ctx));
   // pass 19 TAGS: a calendar's or a funnel's pin, tag or label keeps off the days and stages (a treemap's, a sunburst's mark sits on its node):
   // a calendar's with no free spot takes a row above (buildCalendar opens it), a funnel's goes to the nearest free spot beside the stages
   const k = model.layers[0].kind, stuck = k === "calendar" || k === "funnel" ? placeTags(an, dataObstacles(built.prims, ctx), frame.plot, ctx, { row, grid: !!row || k === "calendar", to: an.to }).length : 0;

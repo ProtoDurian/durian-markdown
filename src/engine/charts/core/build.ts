@@ -148,7 +148,9 @@ function drawCartesian(model: ChartModel, layers: { l: LayerSpec; n: number; p: 
   const labels = byZ(outs.flatMap((o) => o.labels)).flatMap((t) => t.v);
   const own = byZ(outs.flatMap((o) => o.marks)).map((t) => t.v);
   // a note's pin keeps off the words the layers drew (r1b)
-  const an = cartesianAnnotations(m, f, ctx, model.opts.annotationsOn, wordBoxes([...data, ...labels], ctx));
+  // p21j: a narrow chart: a pin keeps off the axis words and the legend too, stays whole inside the chart box and off the data drawn
+  const pinned = !!(ctx as { pins?: boolean }).pins, pobs = pinned ? dataObstacles([...data, ...labels], ctx) : undefined;
+  const an = cartesianAnnotations(m, f, ctx, model.opts.annotationsOn, wordBoxes([...data, ...labels, ...(pinned ? [...f.decor, ...leg.prims] : [])], ctx), pobs ? { box: R, boxes: pobs.boxes, lines: pobs.lines, words: pobs.words ?? [] } : undefined);
   // B1 (router pass), pass 19 TAGS: every annotation's tag keeps off the data drawn; the rows above the plot are its margin
   // pass 19 TAGS: an event line's foot diamond keeps off the bars (under the axis line, or left out)
   const obs = dataObstacles([...data, ...labels], ctx), words = f.decor.filter((q) => q.k === "text").map((q) => primBox(q, ctx)!);

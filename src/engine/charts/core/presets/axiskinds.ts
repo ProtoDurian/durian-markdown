@@ -65,10 +65,10 @@ const histogram: Preset<CartesianFrame, KModel> = {
     // charts2: on a phone a millisecond axis names its unit once, in the title ("latency (ms)"), and its words are bare numbers
     const bare = ctx.phone && f.format === "duration-ms" && e[n] < 1000, xLabel = bare && v.xLabel && !/\(ms\)/.test(v.xLabel) ? `${v.xLabel} (ms)` : v.xLabel;
     // pfix: the tags (p50, p95, the fence's x lines) sit on their lines in as few rows as fit (one, as 0.10.0, when none touch): the band above the plot is that many rows
-    const tags = (i.ctx as { pins?: boolean }).pins ? [] : m.anns.filter((a) => a.kind === "event" && a.from !== undefined); // (p21j: a narrow chart has pins, no tag rows)
+    const pins = !!(i.ctx as { pins?: boolean }).pins, evs = m.anns.filter((a) => a.kind === "event" && a.from !== undefined), tags = pins ? [] : evs; // (p21j: a narrow chart has pins, no tag rows: one row over the plot for the pins of its lines)
     const maxC = histMax(v, ctx.max);
     const make = (rows: number) => kindsFrame({ ...i, m: { ...m, ax: { ...m.ax, x: { ...m.ax.x, label: xLabel } } }, mx: undefined, extent: () => [0, maxC] }, { fmt: f, tick: "number", zero: true, whole: true, topExtra: rows * ANN_ROW, lines: 1, x: { lo: e[0], hi: e[n], fmt: f, bare } });
-    let fr = make(tags.length ? 1 : 0), rows = tags.length ? 1 : 0;
+    let fr = make(tags.length || (pins && evs.length) ? 1 : 0), rows = tags.length || (pins && evs.length) ? 1 : 0;
     if (tags.length > 1) {
       const p = fr.plot, need = Math.max(...packTags(tags.map((a) => { const w = tagW(a.label, ctx, p.w); return { x: tagLeft(fr.px(a.from!), w, p), w }; }))) + 1;
       if (need > 1) { rows = need; fr = make(rows); }

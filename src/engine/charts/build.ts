@@ -10,7 +10,7 @@ import { coreBuild } from "./core/build";
 import { roundMarks } from "./core/polar-frame";
 
 /** a popover place: `kind` says what it is; `series` a key item's series; `zoom` a tree's node to open; `skip` is not walked by the arrow keys */
-export type PMark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; rows?: { label: string; value: string; role?: string }[]; lead?: boolean; guide?: number; note?: number; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string }; card?: { x: number; y: number }; under?: boolean };
+export type PMark = { key: string; kind: string; rect: Rect; title: string; meta?: string; text?: string; said?: string; rows?: { label: string; value: string; role?: string }[]; lead?: boolean; guide?: number; note?: number; series?: number; zoom?: number; skip?: boolean; hit?: string; help?: { rect: Rect; hit: string }; card?: { x: number; y: number }; under?: boolean };
 export type BuildCtx = Omit<ChartCtx, "step" | "prev" | "max" | "lit"> & Partial<Pick<ChartCtx, "step" | "prev" | "max" | "lit">> & { zoom?: number; keepH?: number; pins?: boolean };
 export const XY_NAMES: string[] = ["bar", "line", "area", "scatter", "bubble", "candlestick", "heatmap"];
 export const isKindsChart = (k: string): boolean => KIND_NAMES.includes(k as ChartKind);

@@ -43,7 +43,7 @@ const GEO = `(() => {
     tags: document.querySelectorAll('.chart svg [data-key$=":c"], .chart svg [data-key$=":t"], .chart svg .ca-leader, .chart svg .ca-pointer').length,
     key: [...document.querySelectorAll('.chart-note-key li')].map((li) => li.textContent), bars: [...document.querySelectorAll('.chart svg [data-key^="bar"]')].map(box) };
 })()`;
-type G = { pins: { i: number; x: number; y: number; w: number; h: number; n: string }[]; marks: { i: number; boxes: { x: number; y: number; w: number; h: number }[] }[]; svg: { w: number }; tags: number; key: string[]; bars: unknown[] };
+type G = { pins: { i: number; x: number; y: number; w: number; h: number; n: string }[]; marks: { i: number; boxes: { x: number; y: number; w: number; h: number }[] }[]; svg: { x: number; y: number; w: number }; tags: number; key: string[]; bars: unknown[] };
 const gap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => Math.max(0, Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h)));
 
 describe("a phone (360 px)", () => {
@@ -56,7 +56,14 @@ describe("a phone (360 px)", () => {
     g.key.forEach((k, i) => expect(k.trim().startsWith(String(i + 1))).toBe(true));
     for (const w of ["Freeze ends", "Release week", "Team target", "Busy", "Quiet", "Record"]) expect(g.key.join("|")).toContain(w);
     // pins do not touch each other
-    for (const [a, pa] of g.pins.entries()) for (const pb of g.pins.slice(a + 1)) expect(Math.hypot(pa.x + pa.w / 2 - pb.x - pb.w / 2, pa.y + pa.h / 2 - pb.y - pb.h / 2), `pins ${pa.n} and ${pb.n}`).toBeGreaterThanOrEqual(17);
+    for (const [a, pa] of g.pins.entries()) for (const pb of g.pins.slice(a + 1)) expect(Math.hypot(pa.x + pa.w / 2 - pb.x - pb.w / 2, pa.y + pa.h / 2 - pb.y - pb.h / 2), `pins ${pa.n} and ${pb.n}`).toBeGreaterThanOrEqual(22); // (a 4 px gap or more)
+    // the key says the laptop tags' own words, whole, never "y = 20"
+    for (const w of ["Freeze ends · Mon", "Release week · Wed–Thu", "Team target · 20", "Busy · Tue: 22", "Quiet · Fri: 11", "Record · Thu"]) expect(g.key.join("|"), w).toContain(w);
+    expect(g.key.join("|")).not.toContain("y = ");
+    // no pin covers a bar (the note's pin touches the top of the Thu bar)
+    for (const p of g.pins) for (const b of g.bars as { x: number; y: number; w: number; h: number }[]) { const dx = Math.max(b.x - (p.x + p.w / 2), 0, p.x + p.w / 2 - b.x - b.w), dy = Math.max(b.y - (p.y + p.h / 2), 0, p.y + p.h / 2 - b.y - b.h); expect(Math.hypot(dx, dy), `pin ${p.n} on a bar`).toBeGreaterThanOrEqual(8); }
+    // every pin is whole inside the chart's drawing
+    for (const p of g.pins) { expect(p.x).toBeGreaterThanOrEqual(g.svg.x - 0.5); expect(p.x + p.w).toBeLessThanOrEqual(g.svg.x + g.svg.w + 0.5); expect(p.y).toBeGreaterThanOrEqual(g.svg.y - 0.5); }
     // each pin sits within 6 px of its mark
     // (a note has no line or ring: its pin is its mark)
     for (const p of g.pins) { const m = g.marks.find((x) => x.i === p.i)!; if (p.i === 5) { expect(m.boxes.length).toBe(0); continue; } expect(m.boxes.length, `ann ${p.i}`).toBeGreaterThan(0); expect(Math.min(...m.boxes.map((b) => gap(p, b))), `pin ${p.n} from its mark`).toBeLessThanOrEqual(6); }

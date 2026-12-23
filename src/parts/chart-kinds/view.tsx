@@ -62,6 +62,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
   const startIds = useMemo(() => { const f = data.steps[0]; return f?.view ? startHidden(specOfView(f.view, { zoom: 0 }).spec, f.legend?.hidden) : []; }, []);
   const legend = useLegend(startIds);
   // marks: (p50, p95, mean) draw as annotations too, so a chart with only marks gets the switch
+  const [said, setSaid] = useState<Record<number, string>>({});
   const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
   const annSw = useAnnSwitch((cur?.anns?.length ?? 0) > 0 || data.steps.some((s) => !!s.view && "marks" in s.view && (s.view.marks?.length ?? 0) > 0), data.annOn !== false);
   const stepNames = JSON.stringify(cur?.legend?.hidden ?? []);
@@ -107,7 +108,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         ? <React.Fragment key={c.id}><button type="button" className="ck-crumb" onClick={() => setZoom(c.id)}>{c.name}</button><span aria-hidden="true">›</span></React.Fragment>
         : <span key={c.id} className="ck-crumb-now" aria-current="true">{c.name}</span>)}</nav>}
       <div className="ck-box">
-        <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} onPins={setPins} />
+        <ChartCanvas steps={steps} spec={drawn.spec} values={drawn.values} max={maxv} step={st.i} animate={anim && !st.sx.on} interactive={!st.sx.on || (stp === undefined && !st.sx.print)} label={label} pop={pop} onMark={onMark} hidden={legend.hidden} onPins={(on, s) => { setPins(on); setSaid(s ?? {}); }} />
       </div>
       <PopSlot pop={pop} />
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
@@ -119,7 +120,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         </SelectorRow>
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
-      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} pins={pins} lead={cur.view && "marks" in cur.view ? markNotes(cur.view) : undefined} />
+      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} pins={pins} said={said} lead={cur.view && "marks" in cur.view ? markNotes(cur.view) : undefined} />
       {noteTip.node}
       <details className="chart-table"><summary>{ui.table || W.table}</summary>
         <div className="table-wrap"><table><thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody></table></div>

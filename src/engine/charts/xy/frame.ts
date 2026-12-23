@@ -137,7 +137,9 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars,
   const chartTitleH = m.title ? LINE_PX + 4 : 0;
   // charts2: event and range tags sit in their own band above the plot (one 22 px row each, at most 3), never on the data (format/44: the
   // "Deploy v1.4" and "Incident 42" tags hid the peak)
-  const annH = (horizontal || ctx.pins ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + tagRows * ANN_ROW;
+  // p21j: a narrow chart has pins, no tags: one row over the plot for the pins of its vertical lines and bands (when it has any), never the tags' rows
+  const pinRow = ctx.pins && m.anns.some((a) => (horizontal ? a.kind === "threshold" && a.y !== undefined : (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined))) ? ANN_ROW : 0;
+  const annH = (horizontal || ctx.pins ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + pinRow + tagRows * ANN_ROW;
   const topPad = chartTitleH + keyH + (keyH ? KEY_GAP : 0) + titleH + annH + 6;
   const gap = ctx.phone ? 4 : 6;
 

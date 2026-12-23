@@ -9,7 +9,7 @@
 //     named thing (the preset says where it is in `anchors`), a ring or ring band at a value on a polar frame.
 // Looks come from the page's tokens (`--chart-ann-line`, `-band`, `-ink`, `-pin`: ./theme.css, ./css/annotations.css); a tone given to
 // an annotation paints it in that tone's colour instead.
-import { annotations as xyAnnotations, annValue, tagText, xWords, yWords, type Target } from "../xy/shared";
+import { annotations as xyAnnotations, annValue, lineHits, tagText, xWords, yWords, type Line, type Target } from "../xy/shared";
 import { tickText } from "../axis";
 import type { Ctx, Frame } from "../xy/frame";
 import { ANN_ROW } from "../xy/frame";
@@ -120,27 +120,49 @@ function markOf(a: Annotation, k: string, box: Rect, cx: number, cy: number, roo
 /** the chart is narrower than ANN_PIN_W (the page's drawing asks for it: ctx.pins): no tag, no leader; each annotation is its line, band or
  *  point and one small pin with its number (its place in the list: the key under the chart says the same number and the words) */
 export const pinsOn = (ctx: unknown): boolean => !!(ctx as { pins?: boolean }).pins;
-const PIN_R = 9, PIN_GAP = 2 * PIN_R + 2;
-/** a pin keeps off the words (`avoid`), the pins already placed and stays inside `bounds`: the first of its candidate places that does, else the one nearest the others' clear space */
-function pinPlacer(bounds: Rect, avoid: Rect[]): (cands: [number, number][]) => { x: number; y: number } {
+const PIN_R = 9, PIN_GAP = 2 * PIN_R + 6; // pins keep 6 px apart (never touch)
+/** what a pin keeps off, besides words: the chart's box (a pin is always whole inside it) and the data drawn (boxes, bars, dots, curves) */
+export interface PinEnv { box: Rect; boxes: Rect[]; lines: Line[]; words: Rect[] }
+const sameBox = (a: Rect, b: Rect): boolean => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < 2 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) < 2 && Math.abs(a.w - b.w) < 4 && Math.abs(a.h - b.h) < 4;
+/** a pin keeps whole inside `bounds`, 6 px from the pins already placed, off the words (`avoid`) and off the data drawn (`env`, but not the mark it is for: `own`).
+ *  Of the places a caller lists it takes the first that is best: clear of all that, else only touching data, else only touching words, else only apart from the pins;
+ *  with none inside the box the first place is nudged inward. */
+function pinPlacer(bounds: Rect, avoid: Rect[], env?: PinEnv): (cands: [number, number][], own?: Rect) => { x: number; y: number } {
   const placed: { x: number; y: number }[] = [];
-  const inB = (x: number, y: number): boolean => x - PIN_R >= bounds.x && x + PIN_R <= bounds.x + bounds.w && y - PIN_R >= bounds.y && y + PIN_R <= bounds.y + bounds.h;
-  const apart = (x: number, y: number): boolean => placed.every((q) => Math.hypot(q.x - x, q.y - y) >= PIN_GAP);
-  const clear = ([x, y]: [number, number]): number => Math.min(Infinity, ...placed.map((q) => Math.hypot(q.x - x, q.y - y)));
-  return (cands) => {
-    const c = cands.find(([x, y]) => inB(x, y) && apart(x, y) && !hits(x, y, PIN_R, avoid))
-      ?? cands.find(([x, y]) => inB(x, y) && apart(x, y))
-      ?? cands.filter(([x, y]) => inB(x, y)).sort((a, b) => clear(b) - clear(a))[0]
-      ?? cands[0];
+  const inB = (x: number, y: number): boolean => x - PIN_R >= bounds.x - 0.01 && x + PIN_R <= bounds.x + bounds.w + 0.01 && y - PIN_R >= bounds.y - 0.01 && y + PIN_R <= bounds.y + bounds.h + 0.01;
+  const apart = (x: number, y: number): boolean => placed.every((q) => Math.hypot(q.x - x, q.y - y) >= PIN_GAP - 0.01);
+  const clear = (x: number, y: number): number => Math.min(Infinity, ...placed.map((q) => Math.hypot(q.x - x, q.y - y)));
+  const onData = (x: number, y: number, own?: Rect): boolean => {
+    if (!env) return false;
+    const r = PIN_R - 0.5;
+    for (const b of env.boxes) {
+      if (own && sameBox(b, own)) continue;
+      const dx = Math.max(b.x - x, 0, x - (b.x + b.w)), dy = Math.max(b.y - y, 0, y - (b.y + b.h));
+      if (dx * dx + dy * dy < r * r) return true;
+    }
+    const sq = { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+    return env.lines.some((l) => !(own && sameBox(l.box, own)) && lineHits(l, sq, 0));
+  };
+  return (cands, own) => {
+    let best = -1, bt = 9;
+    cands.forEach(([x, y], j) => {
+      if (!inB(x, y)) return;
+      const t = !apart(x, y) ? 4 : (() => { const w = hits(x, y, PIN_R, avoid), d = onData(x, y, own); return !w && !d ? 0 : !d ? 1 : !w ? 2 : 3; })();
+      if (t < bt) { bt = t; best = j; }
+    });
+    let c: [number, number];
+    if (best < 0) c = [Math.max(bounds.x + PIN_R, Math.min(bounds.x + bounds.w - PIN_R, cands[0][0])), Math.max(bounds.y + PIN_R, Math.min(bounds.y + bounds.h - PIN_R, cands[0][1]))];
+    else if (bt === 4) c = cands.filter(([x, y]) => inB(x, y)).sort((a, b) => clear(b[0], b[1]) - clear(a[0], a[1]))[0];
+    else c = cands[best];
     const at = { x: r2(c[0]), y: r2(c[1]) };
     placed.push(at);
     return at;
   };
 }
-/** a pin sliding along a line or edge: `n` places `PIN_GAP` apart from `from` (a vertical line: down it; a horizontal line: along it) */
-const slide = (from: [number, number], dir: [number, number], len: number): [number, number][] => {
+/** places along a line or edge from `from`, every `step` px, `len` px long (a vertical line: down it; a horizontal line: along it) */
+const slide = (from: [number, number], dir: [number, number], len: number, step = 6): [number, number][] => {
   const out: [number, number][] = [];
-  for (let d = 0; d <= len; d += PIN_GAP) out.push([from[0] + dir[0] * d, from[1] + dir[1] * d]);
+  for (let d = 0; d <= len; d += step) out.push([from[0] + dir[0] * d, from[1] + dir[1] * d]);
   return out.length ? out : [from];
 };
 /** places across an edge of length `lo..hi` round `mid`: the middle, then either side of it (PIN_GAP apart), all inside `lo..hi` */
@@ -149,85 +171,107 @@ const across = (mid: number, lo: number, hi: number): number[] => {
   for (let d = PIN_GAP; mid - d >= lo - 0.01 || mid + d <= hi + 0.01; d += PIN_GAP) { if (mid + d <= hi + 0.01) out.push(mid + d); if (mid - d >= lo - 0.01) out.push(mid - d); }
   return out;
 };
-/** places round a small mark (a ring, a dot) at (x, y): above it, beside it, then the corners (never under a bar's own top: below is last) */
-const aroundMark = (x: number, y: number, r: number): [number, number][] => {
-  const d = r + PIN_R + 1;
-  return [[x, y - d], [x + d, y], [x - d, y], [x + d * 0.75, y - d * 0.75], [x - d * 0.75, y - d * 0.75], [x, y - d - PIN_GAP], [x + d, y - PIN_GAP], [x - d, y - PIN_GAP], [x, y + d], [x + d * 0.75, y + d * 0.75], [x - d * 0.75, y + d * 0.75]];
+/** places touching a mark's box `b` (a pin never covers what it marks): above it, beside it, the corners, then a pin's width further, below last */
+const aroundBox = (b: Rect, x: number, y: number): [number, number][] => {
+  const d = PIN_R + 0.5, rx = b.x + b.w + d, lx = b.x - d, ty = b.y - d, k = d * 0.72;
+  return [[x, ty], [rx, y], [lx, y], [b.x + b.w + k, b.y - k], [b.x - k, b.y - k], [x, ty - PIN_GAP], [rx, y - PIN_GAP], [lx, y - PIN_GAP], [x, b.y + b.h + d], [b.x + b.w + k, b.y + b.h + k], [b.x - k, b.y + b.h + k]];
 };
-/** the pin: a numbered dot ON its mark (keys `:pin`, `:pin-n`: `:p` is a pointer's; a pin is not a tag, nothing moves it) */
+const dotBox = (x: number, y: number, r: number): Rect => ({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });
+/** the pin: a numbered dot AT its mark (keys `:pin`, `:pin-n`: `:p` is a pointer's; a pin is not a tag, nothing moves it) */
 function numberedPin(k: string, x: number, y: number, n: number, lk: Look, out: Prim[]): void {
   const un = lk.toned ? "" : " ca-un";
   out.push({ k: "dot", key: `${k}:pin`, x: r2(x), y: r2(y), r: PIN_R, role: lk.role, cls: `ca-pin${un}` });
   out.push({ k: "text", key: `${k}:pin-n`, x: r2(x), y: r2(y + 4), lines: [String(n)], font: "chip", anchor: "middle", ink: "ink", cls: "ca-pin-n" });
 }
-/** the mark of a pin: its 24 px box, a 44 px tap shape, the words and its number (a tap or the key's entry opens the same note) */
-function pinMark(a: { label: string; text?: string }, k: string, x: number, y: number, room: Rect, meta: string, n: number): Mark {
-  return markOf(a as unknown as Annotation, k, { x: x - 12, y: y - 12, w: 24, h: 24 }, x, y, room, meta, n);
+/** the mark of a pin: its 24 px box, a 44 px tap shape, the words and its number (a tap or the key's entry opens the same note); `said`: the laptop tag's words, for the key */
+function pinMark(a: { label: string; text?: string }, k: string, x: number, y: number, room: Rect, meta: string, n: number, said?: string): Mark {
+  return { ...markOf(a as unknown as Annotation, k, { x: x - 12, y: y - 12, w: 24, h: 24 }, x, y, room, meta, n), ...(said ? { said } : {}) };
 }
+/** the outline round a heatmap or calendar cell a note marks (as the laptop's pointer draws it): the cell stays whole to see */
+const cellOutline = (k: string, cell: Rect, role: string | null, toned: boolean): Prim => ({ k: "rect", key: `${k}:cell`, rect: { x: r2(cell.x - 1), y: r2(cell.y - 1), w: r2(cell.w + 2), h: r2(cell.h + 2) }, fill: "none", role, edge: "role", r: 3, cls: `ca-pointer-cell${toned ? "" : " ca-un"}` });
 
 /** the cartesian drawer at a narrow width: the same lines, bands and points as the wide drawing, each with its pin and no words */
-function cartesianPins(m: XyModel, f: CartesianFrame, ctx: Ctx, avoid: Rect[]): AnnOut {
+function cartesianPins(m: XyModel, f: CartesianFrame, ctx: Ctx, avoid: Rect[], env?: PinEnv): AnnOut {
   const H = f.horizontal, numberX = !!f.xs && !f.time, p = f.plot, n = Math.max(1, f.n);
   const under: Prim[] = [], over: Prim[] = [], marks: Mark[] = [], to: Record<number, Target> = {};
   const catPx = (v: number): number => (H ? p.y + ((v + 0.5) * p.h) / n : f.time ? f.time(v) : numberX ? f.px(v) : p.x + ((v + 0.5) * p.w) / n);
   const half = f.time || numberX ? 0 : (H ? p.h : p.w) / n / 2;
   const valPx = (axis: "y" | "y2", v: number): number => f.val(axis === "y2" && f.scale.y2 ? "y2" : "y", v);
   const tz = f.time ? ` (${m.tz})` : "";
-  const place = pinPlacer({ x: p.x, y: p.y - 4, w: p.w, h: p.h + 4 }, avoid);
-  const R = PIN_R + 1;
+  const box = env?.box ?? { x: p.x, y: p.y - ANN_ROW, w: p.w, h: p.h + ANN_ROW };
+  const place = pinPlacer({ x: box.x, y: box.y, w: box.w, h: p.y + p.h - box.y }, avoid, env);
+  const R = PIN_R + 1, topY = p.y - ANN_ROW / 2 - 1; // (the row over the plot the frame keeps for the pins of lines and bands)
+  // the thing a note is on: the smallest bar, dot or cell drawn there (never a word): its pin touches it, never covers it
+  const ownAt = (x: number, y: number): Rect | undefined => {
+    if (!env) return undefined;
+    let best: Rect | undefined, ba = Infinity;
+    const test = (b: Rect): void => { if (x >= b.x - 1.5 && x <= b.x + b.w + 1.5 && y >= b.y - 1.5 && y <= b.y + b.h + 1.5 && b.w * b.h < ba) { ba = b.w * b.h; best = b; } };
+    for (const b of env.boxes) if (!env.words.includes(b)) test(b);
+    for (const l of env.lines) if (l.fill) test(l.box);
+    return best;
+  };
   m.anns.forEach((a0, i) => {
     const a = a0 as unknown as ChartAnn;
     if ((a0.kind as string) === "skip") return;
     const k = `ann:${i}`, role = roleOf(a.tone), lk: Look = { k, role, toned: !!a.tone, ci: i }, meta = a.when + tz, num = i + 1;
-    const pin = (at: { x: number; y: number }) => { numberedPin(k, at.x, at.y, num, lk, over); marks.push(pinMark(a, k, at.x, at.y, p, meta, num)); };
+    const pin = (at: { x: number; y: number }, said?: string) => { numberedPin(k, at.x, at.y, num, lk, over); marks.push(pinMark(a, k, at.x, at.y, p, meta, num, said)); };
     if (a.kind === "point" || a.kind === "label" || a.kind === "note") {
       if (a.from === undefined) return;
       const c = catPx(a.from), v = a.y !== undefined ? valPx(a.axis, a.y) : (() => { const t = topOf(m, Math.round(a.from!), a.axis); return Number.isFinite(t) ? valPx(a.axis, t) : H ? p.x + p.w / 2 : p.y + p.h / 2; })();
       const lift = a.y === undefined ? 13 : 0, v2 = H ? Math.min(p.x + p.w - 9, v + lift) : Math.max(p.y + 4, v - lift);
       const x = H ? v2 : c, y = H ? c : v2;
       if (x < p.x - 1 || x > p.x + p.w + 1 || y < p.y - 1 || y > p.y + p.h + 1) return;
-      if (a.kind === "point") { over.push({ k: "dot", key: `${k}:m`, x: r2(x), y: r2(y), r: 5, role, hollow: true, cls: `ca-pt${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x, y, r: 6 } }; }
-      else if (a.kind === "label") { over.push({ k: "dot", key: `${k}:m`, x: r2(x), y: r2(y), r: 2.5, role, cls: `ca-dot${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x, y, r: 6 } }; }
+      // the laptop tag's words: the author's, then the category and its value ("Busy · Tue: 22")
+      const cat = numberX || f.time ? xWords(m, a.from, numberX) : m.x[Math.round(a.from)] ?? "", val = a.y !== undefined ? a.y : topOf(m, Math.round(a.from), a.axis);
+      const where = Number.isFinite(val) ? (numberX ? `${cat}, ${yWords(m, val, a.axis === "y2" ? "y2" : "y")}` : `${cat}: ${yWords(m, val, a.axis === "y2" ? "y2" : "y")}`) : cat;
+      if (a.kind === "point") { over.push({ k: "dot", key: `${k}:m`, x: r2(x), y: r2(y), r: 5, role, hollow: true, cls: `ca-pt${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x, y, r: 6 } }; pin(place(aroundBox(dotBox(x, y, 5), x, y)), tagText(a.label, where, 200)); }
+      else if (a.kind === "label") { over.push({ k: "dot", key: `${k}:m`, x: r2(x), y: r2(y), r: 2.5, role, cls: `ca-dot${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x, y, r: 6 } }; pin(place(aroundBox(dotBox(x, y, 2.5), x, y)), tagText(a.label, where, 200)); }
       else {
-        // a note: its pin is the mark; a heatmap cell's pin may move to a free corner of its cell, off the number
+        // a note: a heatmap cell is outlined and its pin sits on the cell's top edge (between two numbers, never on one); anything else: the pin touches the bar or dot it marks
         const rows = (m as unknown as { rows?: unknown[] }).rows?.length, cell = m.kind === "heatmap" && rows ? { x: x - f.size / 2, y: y - p.h / rows / 2, w: f.size, h: p.h / rows } : undefined;
-        const sp = pinSpot(x, y, cell, avoid, p);
-        to[i] = cell ? { cell } : { pt: { x, y, r: 0 } };
-        pin(place([[sp.x, sp.y], ...aroundMark(x, y, 0)]));
-        return;
+        if (cell) {
+          over.push(cellOutline(k, cell, role, lk.toned)); to[i] = { cell };
+          const cx = cell.x + cell.w / 2;
+          pin(place([[cx, cell.y], [cx, cell.y + cell.h], ...aroundBox(cell, cx, cell.y + cell.h / 2)], cell));
+        } else {
+          to[i] = { pt: { x, y, r: 0 } };
+          const own = ownAt(x, y);
+          pin(place(aroundBox(own ?? dotBox(x, y, 2.5), x, y), own));
+        }
       }
-      pin(place(aroundMark(x, y, a.kind === "point" ? 5 : 2.5)));
       return;
     }
+    // (the laptop tag's words: the author's, then the value or range: "Team target · 20", "Release week · Wed–Thu")
+    const said = tagText(a.label, annValue(m.anns[i], m, numberX), 200);
     if (a.kind === "event" && a.from !== undefined) {
       const c = catPx(a.from);
       over.push({ k: "path", key: `${k}:l`, d: H ? `M${r2(p.x)} ${r2(c)}L${r2(p.x + p.w)} ${r2(c)}` : `M${r2(c)} ${r2(p.y)}L${r2(c)} ${r2(p.y + p.h)}`, role, dashed: true, width: "line", cls: "xy-ann" });
       to[i] = { lines: [H ? [[p.x, c], [p.x + p.w, c]] : [[c, p.y], [c, p.y + p.h]]] };
-      pin(place(H ? slide([p.x + p.w - R, c], [-1, 0], p.w - 2 * R) : slide([c, p.y + R], [0, 1], p.h - 2 * R)));
+      pin(place(H ? slide([p.x + p.w - R, c], [-1, 0], p.w - 2 * R) : [[c, topY], ...slide([c, p.y + R], [0, 1], p.h - 2 * R)]), said);
     } else if (a.kind === "range" && a.from !== undefined && a.to !== undefined) {
       const c0 = Math.max(H ? p.y : p.x, catPx(a.from) - half), c1 = Math.min(H ? p.y + p.h : p.x + p.w, catPx(a.to) + half), len = Math.max(2, c1 - c0), mid = c0 + len / 2;
       under.push({ k: "rect", key: `${k}:r`, rect: H ? { x: r2(p.x), y: r2(c0), w: r2(p.w), h: r2(len) } : { x: r2(c0), y: r2(p.y), w: r2(len), h: r2(p.h) }, fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
       over.push({ k: "path", key: `${k}:l`, d: H ? `M${r2(p.x)} ${r2(c0)}L${r2(p.x + p.w)} ${r2(c0)}M${r2(p.x)} ${r2(c1)}L${r2(p.x + p.w)} ${r2(c1)}` : `M${r2(c0)} ${r2(p.y)}L${r2(c0)} ${r2(p.y + p.h)}M${r2(c1)} ${r2(p.y)}L${r2(c1)} ${r2(p.y + p.h)}`, role, dashed: true, width: "thin", cls: "xy-ann" });
       to[i] = { box: H ? { x: p.x, y: c0, w: p.w, h: len } : { x: c0, y: p.y, w: len, h: p.h } };
-      if (H) { const y0 = len >= 2 * R ? c0 + R : mid; pin(place(slide([p.x + p.w - R, y0], [-1, 0], p.w - 2 * R))); }
+      if (H) { const y0 = len >= 2 * R ? c0 + R : mid; pin(place(slide([p.x + p.w - R, y0], [-1, 0], p.w - 2 * R)), said); }
       else {
-        // at the band's top: its middle, then along the top edge inside the band, then down
+        // at the band's top: over it in the pin row (its middle, then either side inside the band, then just past its ends), then along the band's top edge, then down
         const xs = len >= 2 * R ? across(mid, c0 + R, c1 - R) : [mid];
-        pin(place(slide([0, p.y + R], [0, 1], p.h - 2 * R).flatMap(([, y]) => xs.map((x) => [x, y] as [number, number]))));
+        pin(place([...xs.map((x) => [x, topY] as [number, number]), [c1 + 2, topY], [c0 - 2, topY], ...slide([0, p.y + R], [0, 1], p.h - 2 * R).flatMap(([, y]) => xs.map((x) => [x, y] as [number, number]))]), said);
       }
     } else if (a.kind === "threshold" && a.y !== undefined) {
       const v1 = valPx(a.axis, a.y), v2 = a.y2 !== undefined ? valPx(a.axis, a.y2) : v1;
       const c0 = a.goal && a.from !== undefined ? Math.max(H ? p.y : p.x, catPx(a.from) - half) : H ? p.y : p.x, c1 = a.goal && a.to !== undefined ? Math.min(H ? p.y + p.h : p.x + p.w, catPx(a.to) + half) : H ? p.y + p.h : p.x + p.w;
       const lo = Math.min(v1, v2), hi = Math.max(v1, v2), at = (v: number, d0 = c0, d1 = c1) => (H ? `M${r2(v)} ${r2(d0)}L${r2(v)} ${r2(d1)}` : `M${r2(d0)} ${r2(v)}L${r2(d1)} ${r2(v)}`);
-      const box = (v0: number, v1b: number): Rect => (H ? { x: r2(v0), y: r2(c0), w: r2(v1b - v0), h: r2(c1 - c0) } : { x: r2(c0), y: r2(v0), w: r2(c1 - c0), h: r2(v1b - v0) });
-      if (a.y2 !== undefined) under.push({ k: "rect", key: `${k}:r`, rect: box(lo, hi), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
-      else if (a.fill === "above") under.push({ k: "rect", key: `${k}:r`, rect: H ? box(v1, p.x + p.w) : box(p.y, v1), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
-      else if (a.fill === "below") under.push({ k: "rect", key: `${k}:r`, rect: H ? box(p.x, v1) : box(v1, p.y + p.h), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
+      const rect = (v0: number, v1b: number): Rect => (H ? { x: r2(v0), y: r2(c0), w: r2(v1b - v0), h: r2(c1 - c0) } : { x: r2(c0), y: r2(v0), w: r2(c1 - c0), h: r2(v1b - v0) });
+      if (a.y2 !== undefined) under.push({ k: "rect", key: `${k}:r`, rect: rect(lo, hi), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
+      else if (a.fill === "above") under.push({ k: "rect", key: `${k}:r`, rect: H ? rect(v1, p.x + p.w) : rect(p.y, v1), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
+      else if (a.fill === "below") under.push({ k: "rect", key: `${k}:r`, rect: H ? rect(p.x, v1) : rect(v1, p.y + p.h), fill: "soft", role, edge: "none", cls: "xy-ann-fill" });
       over.push({ k: "path", key: `${k}:l`, d: at(v1) + (a.y2 !== undefined ? at(v2) : ""), role, dashed: true, width: "line", cls: "xy-ann" });
       const seg = (v: number): [number, number][] => (H ? [[v, c0], [v, c1]] : [[c0, v], [c1, v]]);
-      to[i] = a.y2 !== undefined ? { lines: [seg(v1), seg(v2)], box: box(lo, hi) } : { lines: [seg(v1)] };
-      if (H) pin(place(slide([(lo + hi) / 2, c0 + R], [0, 1], c1 - c0 - 2 * R)));
-      else { const y0 = hi - lo >= 2 * R ? lo + R : (lo + hi) / 2; pin(place(slide([c1 - R, y0], [-1, 0], c1 - c0 - 2 * R))); }
+      to[i] = a.y2 !== undefined ? { lines: [seg(v1), seg(v2)], box: rect(lo, hi) } : { lines: [seg(v1)] };
+      if (H) pin(place([[(lo + hi) / 2, topY], ...slide([(lo + hi) / 2, c0 + R], [0, 1], c1 - c0 - 2 * R)]), said);
+      else { const y0 = hi - lo >= 2 * R ? lo + R : (lo + hi) / 2; pin(place(slide([c1 - R, y0], [-1, 0], c1 - c0 - 2 * R)), said); }
     }
   });
   void ctx;
@@ -238,12 +282,12 @@ function cartesianPins(m: XyModel, f: CartesianFrame, ctx: Ctx, avoid: Rect[]): 
 function framePins(frame: AnyFrame, anns: Annotation[], ctx: CoreCtx, anchors: Record<string, Anchor>, avoid: Rect[]): AnnOut {
   const under: Prim[] = [], over: Prim[] = [], marks: Mark[] = [], to: Record<number, Target> = {};
   const room = frame.plot, R = PIN_R + 1;
-  const place = pinPlacer({ x: room.x, y: room.y - 4, w: room.w, h: room.h + 4 }, avoid);
+  const place = pinPlacer(room, avoid);
   const circle = (cx: number, cy: number, r: number): [number, number][] => Array.from({ length: 49 }, (_, q) => [cx + r * Math.sin((q * Math.PI) / 24), cy - r * Math.cos((q * Math.PI) / 24)] as [number, number]);
   void ctx;
   anns.forEach((a, i) => {
     const k = `ann:${i}`, role = roleOf(a.tone), lk: Look = { k, role, toned: !!a.tone, ci: i }, meta = a.when ?? "", num = i + 1;
-    const pin = (at: { x: number; y: number }) => { numberedPin(k, at.x, at.y, num, lk, over); marks.push(pinMark(a, k, at.x, at.y, room, meta, num)); };
+    const pin = (at: { x: number; y: number }, said?: string) => { numberedPin(k, at.x, at.y, num, lk, over); marks.push(pinMark(a, k, at.x, at.y, room, meta, num, said)); };
     if (frame.coord === "polar" && (a.kind === "line" || a.kind === "band") && a.y !== undefined) {
       const pf = frame as PolarFrame, ys = Array.isArray(a.y) ? a.y : [a.y];
       const r = pf.radius(ys[0]), r2v = ys.length > 1 ? pf.radius(ys[1]) : r;
@@ -251,8 +295,8 @@ function framePins(frame: AnyFrame, anns: Annotation[], ctx: CoreCtx, anchors: R
       over.push({ k: "path", key: `${k}:l`, d: ringPath(pf.cx, pf.cy, r, 1) + (ys.length > 1 ? ringPath(pf.cx, pf.cy, r2v, 1) : ""), role, dashed: true, width: "line", cls: "xy-ann ca-ring" });
       to[i] = { lines: [circle(pf.cx, pf.cy, r), ...(ys.length > 1 ? [circle(pf.cx, pf.cy, r2v)] : [])] };
       // on the ring, off the 12 o'clock spoke where the scale's numbers are: upper right first
-      const rr = Math.max(r, r2v);
-      pin(place([45, -45, 70, -70, 25, -25, 100, -100, 135, -135, 160, -160].map((d) => [pf.cx + rr * Math.sin((d * Math.PI) / 180), pf.cy - rr * Math.cos((d * Math.PI) / 180)] as [number, number])));
+      const rr = Math.max(r, r2v), said = tagText(a.label, ys.length > 1 ? `${tickText(Math.min(ys[0], ys[1]))}–${tickText(Math.max(ys[0], ys[1]))}` : tickText(ys[0]), 200);
+      pin(place([45, -45, 70, -70, 25, -25, 100, -100, 135, -135, 160, -160].map((d) => [pf.cx + rr * Math.sin((d * Math.PI) / 180), pf.cy - rr * Math.cos((d * Math.PI) / 180)] as [number, number])), said);
       return;
     }
     if (a.kind === "band" && a.on !== undefined && anchors[a.on]?.rect) {
@@ -261,19 +305,22 @@ function framePins(frame: AnyFrame, anns: Annotation[], ctx: CoreCtx, anchors: R
       to[i] = { box: r };
       // at the band's top: on its top edge, then just inside it
       const xs = across(r.x + r.w / 2, r.x + R, r.x + r.w - R);
-      pin(place([r.y, ...slide([0, r.y + R], [0, 1], Math.max(0, r.h - 2 * R)).map((q) => q[1])].flatMap((y) => xs.map((x) => [x, y] as [number, number]))));
+      pin(place([r.y, ...slide([0, r.y + R], [0, 1], Math.max(0, r.h - 2 * R)).map((q) => q[1])].flatMap((y) => xs.map((x) => [x, y] as [number, number]))), tagText(a.label, a.on.split("|").join("–"), 200));
       return;
     }
     if ((a.kind === "point" || a.kind === "label" || a.kind === "note") && a.on !== undefined) {
       const at = anchors[a.on];
       if (!at) return;
-      if (a.kind === "point") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 5, role, hollow: true, cls: `ca-pt${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundMark(at.x, at.y, 5))); }
-      else if (a.kind === "label") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 2.5, role, cls: `ca-dot${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundMark(at.x, at.y, 2.5))); }
-      else { to[i] = at.rect ? (frame.coord === "calendar" ? { cell: at.rect } : { box: at.rect }) : { pt: { x: at.x, y: at.y, r: 0 } }; const sp = pinSpot(at.x, at.y, at.rect, avoid, room); pin(place([[sp.x, sp.y], ...aroundMark(at.x, at.y, 0)])); }
+      const said = a.kind === "note" ? undefined : tagText(a.label, a.on, 200);
+      if (a.kind === "point") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 5, role, hollow: true, cls: `ca-pt${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundBox(dotBox(at.x, at.y, 5), at.x, at.y)), said); }
+      else if (a.kind === "label") { over.push({ k: "dot", key: `${k}:m`, x: r2(at.x), y: r2(at.y), r: 2.5, role, cls: `ca-dot${lk.toned ? "" : " ca-un"}` }); to[i] = { pt: { x: at.x, y: at.y, r: 6 } }; pin(place(aroundBox(dotBox(at.x, at.y, 2.5), at.x, at.y)), said); }
+      else if (at.rect && frame.coord === "calendar") { over.push(cellOutline(k, at.rect, role, lk.toned)); to[i] = { cell: at.rect }; pin(place(aroundBox(at.rect, at.rect.x + at.rect.w / 2, at.rect.y + at.rect.h / 2))); }
+      else { to[i] = at.rect ? { box: at.rect } : { pt: { x: at.x, y: at.y, r: 0 } }; const sp = pinSpot(at.x, at.y, at.rect, avoid, room); pin(place([[sp.x, sp.y], ...aroundBox(dotBox(at.x, at.y, 2), at.x, at.y)])); }
     }
   });
   return { under, over, marks, to };
 }
+
 
 // ------------------------------------------------------------------ cartesian
 /** the top of the data at category `i` (what a point on a category with no y sits on) */
@@ -298,10 +345,10 @@ function finiteOnly(m: XyModel, f: CartesianFrame): XyModel {
 }
 /** the cartesian annotations of an xy model: under the data (bands), over it (lines, tags) and their marks. `on` false (the reader's
  *  switch, writer: `annotations-on: false`): nothing is drawn and there is no mark; the list under the chart stays. */
-export function cartesianAnnotations(m0: XyModel, f: CartesianFrame, ctx: Ctx, on = true, avoid: Rect[] = []): AnnOut {
+export function cartesianAnnotations(m0: XyModel, f: CartesianFrame, ctx: Ctx, on = true, avoid: Rect[] = [], env?: PinEnv): AnnOut {
   const m = finiteOnly(m0, f);
   if (!on || !m.anns.length) return on ? xyAnnotations(m, f as unknown as Frame, ctx) : { under: [], over: [], marks: [] };
-  if (pinsOn(ctx)) return cartesianPins(m, f, ctx, avoid); // p21j: a narrow chart: marks and numbered pins, the words in the key
+  if (pinsOn(ctx)) return cartesianPins(m, f, ctx, avoid, env); // p21j: a narrow chart: marks and numbered pins, the words in the key
   const H = f.horizontal, numberX = !!f.xs && !f.time;
   // the old drawer keeps every old-words annotation of a plain vertical chart (the same drawing as before)
   const oldOk = (a: Ann): boolean => OLD.includes(a.kind) && !H && !(numberX && a.kind !== "threshold");
