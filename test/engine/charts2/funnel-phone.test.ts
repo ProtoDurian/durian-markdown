@@ -30,7 +30,7 @@ describe("a funnel under 560 px: two rows a stage, the words above the shape", (
   test("the phone layout starts at 560 px", () => { expect(PHONE_W).toBe(560); });
   for (const style of ["bars", "funnel"]) for (const w of WIDTHS) for (const [what, rows] of [["the page's names", ROWS], ["long names", LONG], ["big numbers", BIG]] as const) for (const noted of [false, true]) {
     test(`${style} at ${w}, ${what}, notes ${noted}: name left, numbers on one line at the right, shape across the width, nothing cut or overlapping`, () => {
-      const { prims, marks, h } = draw(view(rows, style, noted), w), total = w - 8;
+      const { prims, marks, h } = draw(view(rows, style, noted), w), total = w - 2;
       const words = prims.filter((p): p is T => p.k === "text");
       rows.forEach(([name], i) => {
         const n = text(prims, `stage:${i}:name`), val = text(prims, `stage:${i}:val`), share = text(prims, `stage:${i}:share`), bar = path(prims, `stage:${i}`);
@@ -80,7 +80,7 @@ describe("a funnel under 560 px: two rows a stage, the words above the shape", (
   test("Funnel: bands across the width on one axis, the neck joins them, 'count · share' above each band", () => {
     const { prims } = draw(view(ROWS, "funnel"), 360);
     const b0 = path(prims, "stage:0"); expect(b0[2] - b0[0]).toBeGreaterThanOrEqual(352 * 0.9);
-    for (let i = 1; i < ROWS.length; i++) { const b = path(prims, `stage:${i}`), prev = path(prims, `stage:${i - 1}`), neck = path(prims, `stage:${i}:lost`); expect((b[0] + b[2]) / 2).toBeCloseTo((b0[0] + b0[2]) / 2, 1); expect(neck[1]).toBeCloseTo(prev[4], 1); expect(neck[4]).toBeCloseTo(b[1], 1); }
+    for (let i = 1; i < ROWS.length; i++) { const b = path(prims, `stage:${i}`), prev = path(prims, `stage:${i - 1}`), neck = path(prims, `stage:${i}:lost`); expect((b[0] + b[2]) / 2).toBeCloseTo((b0[0] + b0[2]) / 2, 1); expect(neck[4] - neck[1]).toBeCloseTo(30, 1); expect(neck[4]).toBeCloseTo(b[1], 1); }
   });
   test("the drop-off is in its red tone class and a rise keeps the muted one", () => {
     const v = view([["A", 100], ["B", 50], ["C", 80]], "bars"), { prims } = draw(v, 360);
@@ -101,5 +101,37 @@ describe("a funnel stage's card on a phone is its name and one line of numbers (
   test("the server's estimate for the slot is the compact card's height (about 53 px), not the 121 px of four rows", () => {
     expect(estimateCard(stage)).toBeLessThan(60); expect(estimateCard({ ...stage, compact: undefined })).toBe(121);
     expect(estimateCard({ ...stage, compact: "x".repeat(60) })).toBeGreaterThan(estimateCard(stage)); // a line that must wrap takes a second line
+  });
+});
+
+describe("numbers wider than the whole row (p21j, CI's 'stage:1:drop' past the right edge)", () => {
+  const HUGE: [string, number][] = [["Visitors to the website", 111111111111111], ["Registered users", 1111111111111], ["Paid", 11111111111]];
+  for (const style of ["bars", "funnel"]) for (const w of [260, 302, 344, 360]) test(`${style} at ${w}: every number word is inside the part; the drop-off goes on a line under when the line is too wide`, () => {
+    const { prims, h } = draw(view(HUGE, style), w), total = w - 2;
+    for (const p of prims.filter((p): p is T => p.k === "text" && /:(val|share|drop|sep\d)$/.test(p.key))) { const b = wordBox(p); expect(b.x0, p.key).toBeGreaterThanOrEqual(-0.5); expect(b.x1, p.key).toBeLessThanOrEqual(total + 0.5); expect(b.y1, p.key).toBeLessThanOrEqual(h); }
+    if (style === "bars" && w === 260) { const drop = text(prims, "stage:1:drop"), val = text(prims, "stage:1:val"); expect(drop.y).toBeGreaterThan(val.y); expect(drop.x).toBe(0); expect(prims.some((p) => p.key === "stage:1:sep2")).toBe(false); }
+  });
+});
+
+// p21j review (mildred): the words never sit on a shape, every stage of a chart is laid out the same way, and the bar spans the whole row even with a note
+describe("a funnel under 560 px: words above the shape, one rule for every stage, the whole row", () => {
+  const SHORT: [string, number][] = [["Visited", 4820], ["Phone screen", 1960], ["On-site", 135], ["Offer", 40]];
+  const SETS: [string, [string, number][]][] = [["the page's names", ROWS], ["short names", SHORT], ["long names", LONG], ["big numbers", BIG]];
+  for (const style of ["bars", "funnel"]) for (const w of WIDTHS) for (const [what, rows] of SETS) test(`${style} at ${w}, ${what}: no word touches any shape, and every stage puts its numbers the same way`, () => {
+    const { prims } = draw(view(rows, style, true), w);
+    const words = prims.filter((p): p is T => p.k === "text"), shapes = prims.filter((p) => p.k === "path").map((p) => nums((p as any).d));
+    for (const t of words) { const b = wordBox(t); for (const sh of shapes) { const ox = Math.min(b.x1, Math.max(sh[0], sh[2], sh[3], sh[5])) - Math.max(b.x0, Math.min(sh[0], sh[2], sh[3], sh[5])), oy = Math.min(b.y1, sh[4]) - Math.max(b.y0, sh[1]); expect(ox > 0.5 && oy > 0.5, `${t.key} on a shape`).toBe(false); } }
+    // one rule: the numbers sit on the name's first line in EVERY stage, or under the name in EVERY stage
+    const under = rows.map((_, i) => text(prims, `stage:${i}:val`).y > text(prims, `stage:${i}:name`).y + 1);
+    expect(new Set(under).size).toBe(1);
+  });
+  for (const style of ["bars", "funnel"]) for (const w of WIDTHS) test(`${style} at ${w}, with a note: the first shape spans the whole row, and a pin stays inside the row`, () => {
+    const { prims, marks } = draw(view(ROWS, style, true), w), total = w - 2, b0 = path(prims, "stage:0");
+    expect(b0[2] - b0[0]).toBeCloseTo(total, 0);
+    for (const m of marks) expect(m.pin!.x).toBeLessThanOrEqual(total);
+  });
+  test("short names whose numbers fit beside them go on one line in every stage", () => {
+    const { prims } = draw(view(SHORT, "bars"), 390);
+    for (let i = 0; i < SHORT.length; i++) expect(text(prims, `stage:${i}:val`).y).toBe(text(prims, `stage:${i}:name`).y);
   });
 });

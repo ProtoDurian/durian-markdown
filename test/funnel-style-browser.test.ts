@@ -144,13 +144,13 @@ describe("the funnel style toggle", () => {
         await q(`[...${chart(index)}.querySelectorAll('[data-dh-slot="funnel-style"] button')].find(b=>b.textContent===${JSON.stringify(style)}).click()`);await page!.sleep(1100);
         const proof=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
         const phoneNeck = (c: string[]) => w < 560 && style === "Funnel" && /:lost$/.test(c[1]); // p21j: on a phone the words sit above each band and the neck passes behind them
-        expect([...proof.collisions.filter((c) => !phoneNeck(c)),...proof.decorContacts,...proof.lineContacts]).toEqual([]);expect(proof.overflow).toEqual([]);if(w>=560){expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);}expect(proof.minNumbers).toBeGreaterThanOrEqual(13); // p21g TYPE: counts 16 px, shares 13 px (was 15)
+        { const hits = [...proof.collisions.filter((c) => !phoneNeck(c)),...proof.decorContacts,...proof.lineContacts]; expect(hits, `${style} ${w} chart ${index}: ${JSON.stringify(hits)}`).toEqual([]); }expect(proof.overflow).toEqual([]);if(w>=560){expect(proof.align).toBe(true);expect(style==="Bars"?proof.barOrigin:proof.axis).toBe(true);expect(proof.drops).toBe(style==="Bars"?1:0);}expect(proof.minNumbers).toBeGreaterThanOrEqual(13); // p21g TYPE: counts 16 px, shares 13 px (was 15)
         if(w>=560)expect(await q<boolean>(`[...${chart(index)}.querySelectorAll('.kd-st-lead')].every(p=>p.getTotalLength()===0||p.getPointAtLength(p.getTotalLength()).x>p.getPointAtLength(0).x)`)).toBe(true);
         expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe(index===3?"48,200":"4,820,000,000");
         if(index===4) {
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Next')).click()`);await page!.sleep(1100);
           const next=await q<ReturnType<typeof inspectFunnel>>(`(${inspectFunnel.toString()})(${chart(index)})`);
-          expect([...next.collisions.filter((c) => !phoneNeck(c)),...next.decorContacts,...next.lineContacts]).toEqual([]);expect(next.overflow).toEqual([]);
+          { const hits = [...next.collisions.filter((c) => !phoneNeck(c)),...next.decorContacts,...next.lineContacts]; expect(hits, `${style} ${w} next step: ${JSON.stringify(hits)} ${JSON.stringify(next.text.filter((t) => /stage:1/.test(t.key)).map((t) => [t.key, t.text, Math.round(t.box.x), Math.round(t.box.y), Math.round(t.box.w), Math.round(t.box.h)]))} notes ${JSON.stringify(next.notes.map((n) => [n.key, Math.round(n.box.x), Math.round(n.box.y), Math.round(n.box.w)]))}`).toEqual([]); }expect(next.overflow, `${style} ${w} next step overflow`).toEqual([]);
           expect(await q<string>(`${chart(index)}.querySelector('[data-key="stage:0:val"]').textContent`)).toBe("111,111,111,111,111");
           await q(`[...${chart(index)}.querySelectorAll('button')].find(b=>b.textContent.includes('Back')).click()`);await page!.sleep(1100);
         }

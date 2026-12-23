@@ -211,7 +211,7 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
   // captures the pointer, so element.click() or a made-up dblclick on the picture does not show what a person gets.
   const PIC = ".lb-slide:not([aria-hidden=true]) img";
   const shown = () => page!.eval<{ w: number; h: number; x: number; y: number; cursor: string; dpr: number }>(`(() => { const e = document.querySelector(${JSON.stringify(PIC)}), b = e.getBoundingClientRect(); return { w: b.width, h: b.height, x: b.left, y: b.top, cursor: getComputedStyle(e).cursor, dpr: devicePixelRatio }; })()`);
-  const press = async (x: number, y: number, button: "left" | "right" = "left", wait = 450) => { await page!.mouse("mouseMoved", x, y); await page!.mouse("mousePressed", x, y, button, button === "left" ? 1 : 2); await page!.sleep(30); await page!.mouse("mouseReleased", x, y, button, 0); await page!.sleep(wait); };
+  const press = async (x: number, y: number, button: "left" | "right" = "left", wait = 600) => { await page!.mouse("mouseMoved", x, y); await page!.mouse("mousePressed", x, y, button, button === "left" ? 1 : 2); await page!.sleep(30); await page!.mouse("mouseReleased", x, y, button, 0); await page!.sleep(wait); };
   const middle = (r: { x: number; y: number; w: number; h: number }) => [r.x + r.w / 2, r.y + r.h / 2] as const;
   for (const dpr of [1, 2]) for (const [name, opener] of [["a grid picture", ".gl-grid .gl-img"], ["a small picture (300 px wide)", ".gl-one .gl-img"], ["a large picture in a carousel (4000 px wide)", ".gl-car .gl-view"], ["a plain Markdown image", `img[alt="A big plain picture"]`]] as const) {
     test(`a mouse click on the picture, and on +, at least doubles it: ${name}, dpr ${dpr}`, async () => {
@@ -241,6 +241,12 @@ describe.skipIf(!withBrowser)("the picture viewer, the plain-image zoom and the 
     const panned = await shown(); expect(panned.w).toBe(one.w); expect(Math.round(panned.x - one.x)).toBe(-120); expect(Math.round(panned.y - one.y)).toBe(-60);
     await press(px, py); expect(await shown()).toEqual(fit);
     await press(px, py, "left", 40); await press(px, py); expect((await shown()).w).toBe(one.w);   // a double click
+    await press(px, py); expect(await shown()).toEqual(fit);
+    // and on a busy page: the second click reaches the viewer 700 ms late, and is still the second half of a double click
+    await page!.mouse("mouseMoved", px, py); await page!.mouse("mousePressed", px, py, "left", 1); await page!.mouse("mouseReleased", px, py, "left", 0);
+    await page!.eval(`void setTimeout(() => { const t = performance.now(); while (performance.now() - t < 700); }, 0)`);
+    await page!.mouse("mousePressed", px, py, "left", 1); await page!.mouse("mouseReleased", px, py, "left", 0); await page!.sleep(900);
+    expect((await shown()).w).toBe(one.w);
     await press(px, py); expect(await shown()).toEqual(fit);
     await press(px, py, "right"); expect(await shown()).toEqual(fit);
     await closeViewer();

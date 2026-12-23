@@ -37,6 +37,12 @@ const MD = [
   "```chart",
   JSON.stringify({ kind: "bar", title: "Deploys per weekday", x: { values: ["Mon", "Tue", "Wed", "Thu", "Fri"] }, series: [{ name: "Deploys", data: [14, 22, 19, 25, 11] }] }),
   "```",
+  "```chart",
+  "kind: bar\ntitle: Annotated weekday deploys\nx: { label: day, values: [Mon, Tue, Wed, Thu, Fri] }\ny: { label: deploys }\nseries:\n  - name: deploys\n    data: [14, 22, 19, 25, 11]\nannotations:\n  - { at: Mon, label: Freeze ends }\n  - { x: [Wed, Thu], label: Release week }\n  - { y: 20, label: Team target, tone: good }\n  - { on: Tue, label: Busy }\n  - { at: [Fri, 13], label: Quiet, kind: label }\n  - { on: Thu, label: Record, text: The most deploys this quarter., kind: note }",
+  "```",
+  "```chart",
+  "kind: line\ntitle: Latency over the week\nx: { label: day, values: [Mon, Tue, Wed, Thu, Fri] }\ny: { label: ms }\nseries:\n  - name: p95\n    data: [210, 340, 280, 460, 300]\nannotations:\n  - { y: 400, label: Limit, tone: bad }\n  - { on: Fri, label: Calm }",
+  "```",
 ].join("\n");
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
@@ -64,11 +70,11 @@ async function load(w: number, touch: boolean) {
 const ROWS = `(()=>{const sel='[data-dh-selector], .dx-chips, .lg-hl-list, .lg-levels, .lg-key-list, .tab-bar, .ed-tabs, .ide-tabs, .cmp-tabs, .site-nav';
  return [...document.querySelectorAll(sel)].filter((e)=>{const o=getComputedStyle(e).overflowX;return o==='auto'||o==='scroll';}).map((e)=>{const cs=getComputedStyle(e),bar=e.offsetHeight-e.clientHeight-parseFloat(cs.borderTopWidth)-parseFloat(cs.borderBottomWidth);return {name:e.className||e.tagName,bar:cs.scrollbarWidth==='none'?0:bar};});})()`;
 /** every switch: the track's radius, the pill's insets and radius, and where the pressed button sits against the pill */
-const SWITCHES = `(()=>[...document.querySelectorAll('.dh-seg, .pc-seg, .ck-seg')].filter((s)=>s.getClientRects().length).map((s)=>{
+const SWITCHES = `(()=>[...document.querySelectorAll('.dh-pill, .pc-seg, .ck-seg')].filter((s)=>s.getClientRects().length).map((s)=>{
  const cs=getComputedStyle(s),b=getComputedStyle(s,'::before'),btns=[...s.children].filter((c)=>c.tagName==='BUTTON'),i=Math.max(0,btns.findIndex((x)=>x.getAttribute('aria-pressed')==='true')),sr=s.getBoundingClientRect(),n=btns.length,bw=parseFloat(cs.borderLeftWidth),inner=sr.width-2*bw,pw=(inner-6)/n,
  pill={l:sr.left+bw+3+i*pw,r:sr.left+bw+3+(i+1)*pw,t:sr.top+bw+3,b:sr.bottom-bw-3},pr=btns[i].getBoundingClientRect();
  return {name:s.className,n,trackR:cs.borderTopLeftRadius,pillR:b.borderTopLeftRadius,top:b.top,bottom:b.bottom,left:b.left,overflow:cs.overflowX+'/'+cs.overflowY,
-  dl:Math.abs(pr.left-pill.l),dr:Math.abs(pr.right-pill.r),dt:Math.abs(pr.top-pill.t),db:Math.abs(pr.bottom-pill.b),pillH:pill.b-pill.t,trackH:sr.height};}))()`;
+  dl:Math.abs(pr.left-pill.l),dr:Math.abs(pr.right-pill.r),dt:Math.abs(pr.top-pill.t),db:Math.abs(pr.bottom-pill.b),pillH:pill.b-pill.t,trackH:sr.height,bh:pr.height,w:sr.width,fs:getComputedStyle(btns[0]).fontSize,pad:getComputedStyle(btns[0]).paddingLeft};}))()`;
 const CONFIGS: [number, boolean][] = [[360, true], [656, true], [900, true], [1280, false], [900, false], [360, false]];
 describe.skipIf(!enabled)("pass 21j ui: scrollbars, switches, readout card", () => {
   for (const [w, touch] of CONFIGS) {
@@ -97,12 +103,19 @@ describe.skipIf(!enabled)("pass 21j ui: scrollbars, switches, readout card", () 
           expect(parseFloat(s.top), `${at} top`).toBeCloseTo(3, 0); expect(parseFloat(s.bottom), `${at} bottom`).toBeCloseTo(3, 0); expect(parseFloat(s.left), `${at} left`).toBeCloseTo(3, 0);
           expect(s.overflow, `${at} clips or scrolls`).toBe("visible/visible");
           for (const k of ["dl", "dr", "dt", "db"]) expect(s[k], `${at} ${k}`).toBeLessThanOrEqual(1);
+          if (touch && /dh-pill/.test(s.name)) expect(s.bh, `${at} button height on touch`).toBeGreaterThanOrEqual(44);   // the funnel's own switch (pc-seg, ck-seg) is 34 drawn, its 44 px target is the button's ::after
           expect(Math.abs(s.pillH - (s.trackH - 8)), `${at} pill fills the track`).toBeLessThanOrEqual(1);
         }
       };
-      check(await read(), "first state");
-      await q(`document.querySelectorAll('.dh-seg > button[aria-pressed="false"]').forEach((b)=>b.click())`); await page!.sleep(450);
-      check(await read(), "other state");
+      const first = await read();
+      check(first, "first state");
+      const model = first.find((s) => /ck-seg/.test(s.name));
+      expect(model, "the funnel switch is on the page").toBeTruthy();
+      for (const s of first.filter((x) => /dh-pill/.test(x.name))) { expect(s.fs, `${s.name} font size is the funnel switch's`).toBe(model.fs); expect(s.pad, `${s.name} padding`).toBe(model.pad); }
+      await q(`document.querySelectorAll('.dh-pill > button[aria-pressed="false"]').forEach((b)=>b.click())`); await page!.sleep(450);
+      const other = await read();
+      check(other, "other state");
+      first.forEach((s, i) => { if (/dh-pill/.test(s.name)) expect(Math.abs(other[i].w - s.w), `${s.name} track width changes with the pressed side`).toBeLessThanOrEqual(0.5); });
       // the Raw / Rich switch in particular: its pill is as tall as its buttons and starts at the left edge of the track
       const rr = await q<any>(`(()=>{const s=document.querySelector('.dx-switch'),r=s.getBoundingClientRect(),b=s.querySelector('button').getBoundingClientRect();return {sameH:Math.abs(b.height-(r.height-8))<=1,inside:b.left>=r.left+3&&b.right<=r.right-3&&b.top>=r.top+3&&b.bottom<=r.bottom-3};})()`);
       expect(rr).toEqual({ sameH: true, inside: true });
@@ -118,5 +131,17 @@ describe.skipIf(!enabled)("pass 21j ui: scrollbars, switches, readout card", () 
       expect(c.wide, "card: "+c.culprit).toBeLessThanOrEqual(1); expect(c.ox === "scroll" || c.ox === "auto").toBe(false);
       if (c.slotted) expect(await q<string>(`getComputedStyle(document.querySelector('.dh-pop'),'::after').display`)).toBe("none");
     });
+  }
+});
+
+// Kirin 5b: a chart on a phone never scrolls sideways (a pin's hit box at the plot's right edge used to reach 2 px past the drawing)
+describe.skipIf(!enabled)("pass 21j ui: no chart scrolls sideways on a phone", () => {
+  for (const w of [344, 360, 412]) {
+    test(`${w} touch: every chart canvas fits (scrollWidth <= clientWidth + 1)`, async () => {
+      await load(w, true);
+      const res = await q<any[]>(`(async()=>{const cs=[...document.querySelectorAll('.chart-canvas')],out=[];for(const c of cs){c.scrollIntoView({block:'center',behavior:'instant'});for(let i=0;i<40;i++){const s=c.querySelector('svg');if(s&&Math.abs(parseFloat(s.getAttribute('width'))-c.clientWidth)<2)break;await new Promise((r)=>setTimeout(r,50));}const wide=[...c.querySelectorAll('*')].filter((e)=>e.getBoundingClientRect().right>c.getBoundingClientRect().right+1).slice(0,3).map((e)=>e.tagName+'.'+String(e.className.baseVal??e.className));out.push({t:c.querySelector('svg')?.getAttribute('aria-label')||'?',over:c.scrollWidth-c.clientWidth,scrolls:c.classList.contains('chart-scroll'),wide});}return out;})()`);
+      expect(res.length, "the fixture has charts").toBeGreaterThanOrEqual(4);
+      for (const c of res) if (!c.scrolls) expect(c.over, `${c.t}: ${c.wide.join(", ")}`).toBeLessThanOrEqual(1);
+    }, 60000);
   }
 });

@@ -26,7 +26,7 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
   const L = useMemo(() => layoutSequence(spec, scratch()), [spec]), n = spec.steps.length, titles = spec.steps.map((s) => s.title);
   const st = useSteps(n, stp, titles), f = SEQ.font, lh = SEQ.lh, i = st.i;
   // 21g 11a: the step's caption sits in a band under the picture, inside the frame; one over 3 lines stays under the controls
-  const capRef = useRef<HTMLDivElement>(null), capLong = useBandTooLong(capRef, bandTooLong(titles), String(n));
+  const capRef = useRef<HTMLDivElement>(null), capLong = useBandTooLong(capRef, bandTooLong(titles), titles.join("\n"));
   const many = spec.participants.length > 2;
   const vis = (it: SeqItem) => shownAt(it.step, i, n);
   const cls = (it: SeqItem) => cx(newAt(it.step, i, n) && "is-new", oldAt(it.step, i, n) && "is-old");

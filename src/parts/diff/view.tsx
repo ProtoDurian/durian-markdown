@@ -141,7 +141,7 @@ export default function DiffPartView({ data, ui, static: stp, stage, anchors = f
         <span className="diff-title">{data.title || `${count} ${count === 1 ? u(ui, "diffFile", "file") : u(ui, "diffFiles", "files")} ${u(ui, "diffChanged", "changed")}`}</span>
         <Stat adds={data.adds} dels={data.dels} />
         {!data.view && !sx.on && (
-          <SelectorRow as="span" className="seg diff-seg dh-seg" role="group" aria-label={u(ui, "diffView", "View")}>
+          <SelectorRow as="span" className="seg diff-seg dh-pill" role="group" aria-label={u(ui, "diffView", "View")}>
             <button type="button" aria-pressed={label === "unified"} onClick={() => setMode("unified")}>{u(ui, "diffUnified", "Unified")}</button>
             <button type="button" aria-pressed={label === "split"} onClick={() => setMode("split")}>{u(ui, "diffSplit", "Split")}</button>
           </SelectorRow>

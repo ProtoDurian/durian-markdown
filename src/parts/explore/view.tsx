@@ -165,7 +165,7 @@ function DataExplorer({ d, staticOn, initialView = "raw" }: { d: D; staticOn: bo
   return (
     <div ref={host} className="dx dh-pop-host" data-lang={d.lang} data-dh-static={staticOn || undefined}>
       <div className="dx-head">{d.title ? <span className="dx-title">{d.title}</span> : null}<span className="chip dx-lang">{d.lang}</span>
-        <SelectorRow className="dx-switch dh-seg" role="group" aria-label="View" data-dh-slot="switch">
+        <SelectorRow className="dx-switch dh-pill" role="group" aria-label="View" data-dh-slot="switch">
           <button type="button" className="dx-sw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
           <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
         </SelectorRow></div>

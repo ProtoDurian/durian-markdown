@@ -140,6 +140,47 @@ export class HydrationOrder {
 
 export const TurnContext = createContext<HydrationOrder | null>(null);
 
+/** the end of a waiting part's server HTML: the node after its Suspense comments, read while the part still waits */
+function afterPart(mark: HTMLElement): { node: Node | null } | null {
+  let n: Node | null = mark.nextSibling, depth = 0;
+  if (n?.nodeType !== 8 || !(n as Comment).data.startsWith("$")) return null; // drawn in the browser only: there is no server HTML
+  for (; n; n = n.nextSibling) {
+    if (n.nodeType !== 8) continue;
+    const d = (n as Comment).data;
+    if (d.startsWith("$")) depth++;
+    else if (d === "/$" && !--depth) return { node: n.nextSibling };
+  }
+  return null;
+}
+
+/**
+ * A part that throws keeps the HTML it has on the page (pass 21j). Without this React removes the whole document around it: three
+ * samples of the Format page went blank on a phone. The part's nodes are copied just before React takes them out and the copy is put
+ * in their place: it can be read, and it does nothing. The rest of the document works on; the error still reaches the console
+ * (React's onCaughtError). A new block in the part's place (a live editor) is tried afresh.
+ */
+type KeepProps = { of?: unknown; mark: React.RefObject<HTMLSpanElement>; end: React.RefObject<{ node: Node | null } | null>; onFail: () => void; children: React.ReactNode };
+class KeepHtml extends React.Component<KeepProps, { failed: boolean; of: unknown }> {
+  state = { failed: false, of: this.props.of };
+  private kept: Node[] = [];
+  static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromProps(p: KeepProps, s: { of: unknown }) { return p.of === s.of ? null : { failed: false, of: p.of }; }
+  getSnapshotBeforeUpdate(_: KeepProps, was: { failed: boolean }): Node[] | null {
+    const mark = this.props.mark.current, end = this.props.end.current;
+    if (was.failed || !this.state.failed || !mark || !end || (end.node && end.node.parentNode !== mark.parentNode)) return null;
+    const copy: Node[] = [];
+    for (let n = mark.nextSibling; n && n !== end.node; n = n.nextSibling) if (n.nodeType !== 8) copy.push(n.cloneNode(true));
+    return copy;
+  }
+  componentDidUpdate(_: KeepProps, was: { failed: boolean }, copy: Node[] | null) {
+    if (!was.failed && this.state.failed) { if (copy) { this.kept = copy; this.props.mark.current?.after(...copy); } this.props.onFail(); }
+    else if (was.failed && !this.state.failed) this.drop();
+  }
+  componentWillUnmount() { this.drop(); }
+  private drop() { for (const n of this.kept) n.parentNode?.removeChild(n); this.kept = []; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 // the part itself: throws a promise until its turn comes (only while the page hydrates)
 function Wait({ id, order, mark, children }: { id: string; order: HydrationOrder | null; mark: React.RefObject<HTMLSpanElement>; children: React.ReactNode }) {
   if (order) {
@@ -153,21 +194,24 @@ function Wait({ id, order, mark, children }: { id: string; order: HydrationOrder
 /**
  * Puts a part into the hydration queue (hydrateDocument). Everywhere else it draws the part at once. The marker is a
  * block with no height at the top of the part, so the queue can tell where on the page the part is. Its data-wait
- * also keeps table decoration off dehydrated server HTML when a host hydrates without the queue.
+ * also keeps table decoration off dehydrated server HTML when a host hydrates without the queue. `of` is the block drawn.
  */
-export function Turn({ children }: { children: React.ReactNode }) {
+export function Turn({ children, of }: { children: React.ReactNode; of?: unknown }) {
   const order = useContext(TurnContext), dh = useContext(DhContext);
   const id = useId();
   if (order) order.entry(id).view = () => <DhContext.Provider value={dh}>{children}</DhContext.Provider>;
-  const ref = useRef<HTMLSpanElement>(null);
+  const ref = useRef<HTMLSpanElement>(null), end = useRef<{ node: Node | null } | null>(null);
   useEffect(() => {
     const m = ref.current;
+    if (m && !end.current) end.current = afterPart(m);
     if (order && m) { order.attach(id, m); return () => order.detach(id); }
   }, [order, id]);
   return (
     <>
       <span className="dh-turn" ref={ref} aria-hidden="true" data-wait="" />
-      <Suspense fallback={null}><Wait id={id} order={order} mark={ref}>{children}</Wait></Suspense>
+      <KeepHtml of={of} mark={ref} end={end} onFail={() => { order?.drawn(id); ref.current?.removeAttribute("data-wait"); }}>
+        <Suspense fallback={null}><Wait id={id} order={order} mark={ref}>{children}</Wait></Suspense>
+      </KeepHtml>
     </>
   );
 }

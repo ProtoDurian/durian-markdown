@@ -140,15 +140,15 @@
 
 /* Selector sets reserve their own row, even when their toolbar has room for another set. */
 .dh-selector-line { display: block; flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
-.dh-selector-line > [data-dh-selector]:not(.dh-seg) { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; padding-block: 2px; }
+.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; padding-block: 2px; }
 /* Shared flex layout is for screens; each part keeps its existing print visibility. */
-@media screen { .dh-selector-line > [data-dh-selector]:not(.dh-seg) { display: flex; } }
-.dh-selector-line > [data-dh-selector]:not(.dh-seg) > * { flex-shrink: 0; white-space: nowrap; }
-.dh-selector-line > [data-dh-selector]:not(.dh-seg) button, .dh-selector-line > [data-dh-selector]:not(.dh-seg) label { min-height: 32px; box-sizing: border-box; }
-.dh-selector-line > [data-dh-selector]:not(.dh-seg) button { padding-inline: 10px; font-size: 12px; }
+@media screen { .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) { display: flex; } }
+.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) > * { flex-shrink: 0; white-space: nowrap; }
+.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) button, .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) label { min-height: 32px; box-sizing: border-box; }
+.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) button { padding-inline: 10px; font-size: 12px; }
 /* pass 21j (Kirin: "horizontal scroll on bar is kinda ugly"): a row of chips, segments or tabs never shows a scrollbar. It still scrolls (a wheel, a trackpad, a finger,
    the arrow keys, and a focused chip scrolls into view), and its faded edge still says there is more. Where a row sits in a panel with room (the options menu), it wraps instead. */
-.dh-selector-line > [data-dh-selector]:not(.dh-seg)::-webkit-scrollbar, .dx-chips::-webkit-scrollbar, .lg-hl-list::-webkit-scrollbar, .lg-levels::-webkit-scrollbar, .lg-key-list::-webkit-scrollbar,
+.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill))::-webkit-scrollbar, .dx-chips::-webkit-scrollbar, .lg-hl-list::-webkit-scrollbar, .lg-levels::-webkit-scrollbar, .lg-key-list::-webkit-scrollbar,
 .tab-bar::-webkit-scrollbar, .ed-tabs::-webkit-scrollbar, .ide-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .dx-chips, .lg-hl-list, .lg-levels, .lg-key-list, .tab-bar, .ed-tabs, .ide-tabs { scrollbar-width: none; }
 .dh-menu .dh-selector-line > [data-dh-selector] { flex-wrap: wrap; width: 100%; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-block: 2px; }
@@ -198,9 +198,7 @@
 .gr-find > .dh-tap-field { --dh-tap-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-line: var(--line); --dh-tap-radius: var(--ctl-radius, var(--r-pill)); }
 @media screen and (pointer: coarse) {
  /* The scroll box owns the extra space, so overflow cannot clip a hit area or put it over data. */
- .dh-selector-line > [data-dh-selector]:not(.dh-seg), .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
- /* a switch's touch targets (a button's ::after, 44 px) sit in the room its own line keeps above and below it, so they never reach the row next to it */
- .dh-selector-line:has(> .dh-seg) { padding-block: 6px; }
+ .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)), .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
  .dh-selector-line > [data-dh-selector] :is(button, label) { position: relative; overflow: visible; }
  .dh-selector-line > [data-dh-selector] :is(button, label)::after {
   content: ""; position: absolute; left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: max(100%, 44px); transform: translateY(-50%);

@@ -136,11 +136,11 @@ describe.skipIf(!withBrowser)("pass 19, lane e: the comparison in a browser", ()
     await open(1280);
     expect((await page!.eval<Seen>(read(2))).view).toBe("table");     // wide: single applies to a narrow stage only
   });
-  test("M8: phone switch and option chips draw at 32 px with separate 44 px touch targets", async () => {
+  test("M8: phone option chips draw at 32 px with separate 44 px touch targets; the switch buttons are 44 px themselves", async () => {
     await open(390);
     const hs = await page!.eval<{ t: string; h: number; hit: number }[]>(`[...document.querySelectorAll(".cmp")[0].querySelectorAll(".cmp-switch button, .cmp-tabs button")].map((b) => ({ t: b.textContent, h: b.getBoundingClientRect().height, hit: parseFloat(getComputedStyle(b, '::after').height) }))`);
     expect(hs.length).toBe(8);   // All, One, and six chips
-    for (const x of hs) { expect(x.h).toBe(32); expect(x.hit).toBeGreaterThanOrEqual(44); }
+    for (const [i, x] of hs.entries()) { expect(x.h, x.t).toBe(i < 2 ? 44 : 32); expect(x.hit).toBeGreaterThanOrEqual(44); }   // pass 21j: the first two are the All / One switch (one sliding pill, 44 px on touch)
   });
   test("S20: a mouse wheel slides the chip row of a narrow stage (a comparison in a column on a laptop); at the start the page scrolls", async () => {
     await open(1280);

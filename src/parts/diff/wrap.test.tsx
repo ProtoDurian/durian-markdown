@@ -70,7 +70,7 @@ describe("diff: the Wrap button", () => {
   test("the button is drawn beside the layout buttons, and alone when view= fixes the layout", () => {
     const h = html();
     const at = h.indexOf('class="diff-wrap"');
-    expect(at).toBeGreaterThan(h.indexOf('class="seg diff-seg dh-seg"'));
+    expect(at).toBeGreaterThan(h.indexOf('class="seg diff-seg dh-pill"'));
     expect(at).toBeLessThan(h.indexOf("diff-file"));
     const fixed = html({ view: "split" });
     expect(fixed).not.toContain("diff-seg");

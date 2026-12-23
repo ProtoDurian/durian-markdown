@@ -84,8 +84,8 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
         const quick = performance.now() - t0.current < 300 && Math.abs(dx) > 24;
         setDrag(0); axis.current = ""; if (Math.abs(dx) > Math.min(60, w / 5) || quick) go(dx < 0 ? 1 : -1);
       } else if (moved.current < 8 && e.pointerType === "mouse") { // a mouse click on the picture zooms in where it was clicked, the next one fits it again (the cursor says which); a drag pans
-        const now = performance.now(); // the second click of a double click is not another click: it would undo the first
-        if (pressed.current && now - clicked.current > 320) { zoomAt(zr.current.s > 1.02 ? 1 : CLICK, e.clientX, e.clientY); clicked.current = now; }
+        const now = e.timeStamp; // when the hand did it, not when a busy page got to it. The second click of a double click (under 400 ms) is not another click: it would undo the first
+        if (pressed.current && now - clicked.current > 400) { zoomAt(zr.current.s > 1.02 ? 1 : CLICK, e.clientX, e.clientY); clicked.current = now; }
       } else if (moved.current < 8) { // a double tap zooms in, and out again
         const now = performance.now(); if (now - last.current < 320) { zoomAt(zr.current.s > 1.2 ? 1 : CLICK, e.clientX, e.clientY); last.current = 0; } else last.current = now;
       }

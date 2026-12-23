@@ -11,7 +11,7 @@ import { parse } from "../src/index"; // parsed here (the browser bundle has no 
 
 const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
 const root = join(import.meta.dir, "..");
-const MD = "# Funnel\n\n```chart\nkind: funnel\ntitle: From visit to paid\ntone: c1\ndata:\n  - [Visited the site, 48200]\n  - [Opened the sign-up page, 19600]\n  - [Created an account, 8700]\n  - [Started a trial, 4100]\n  - [Paid, 1350]\nannotations:\n  - { kind: note, on: Created an account, label: Biggest drop, text: Most people leave at the sign-up form. }\n```\n";
+const MD = "# Funnel\n\n```chart\nkind: funnel\ntitle: From visit to paid\ntone: c1\ndata:\n  - [Visited the site, 48200]\n  - [Opened the sign-up page, 19600]\n  - [Created an account, 8700]\n  - [Started a trial, 4100]\n  - [Paid, 1350]\nannotations:\n  - { kind: note, on: Created an account, label: Biggest drop, text: Most people leave at the sign-up form. }\n```\n\n```chart\nkind: funnel\ntitle: Large counts with a note\nlegend: off\ndata:\n  - [Visitors to the website, 4820000000]\n  - [Registered users, 1960000000]\n  - [Paid, 135000000]\nannotations:\n  - { kind: note, on: Visitors to the website, label: Note, text: The full count stays readable. }\n```\n";
 const WIDTHS = [344, 360, 390, 412, 520];
 let dir = "", server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
@@ -56,14 +56,17 @@ describe.skipIf(!enabled)("the funnel on a phone, in Chrome", () => {
       for (const t of m.words) { expect(t.text.includes("…"), `${t.key} is cut: ${t.text}`).toBe(false); expect(t.x, t.key).toBeGreaterThanOrEqual(m.svg.x - 1); expect(t.r, t.key).toBeLessThanOrEqual(m.svg.r + 1); }
       // the name is all there (a wrapped name is its lines under one another)
       expect(names.map((n) => n.text.replace(/\s+/g, "")).join("|")).toContain("Openedthesign-uppage");
-      // no word over another word, and no word over a bar or a ghost (the Funnel look's neck passes behind the words by design)
+      // no word over another word, and no word over a bar, a ghost or a neck (the words sit in their own row above each shape, in both looks)
       for (let a = 0; a < m.words.length; a++) for (let c = a + 1; c < m.words.length; c++) expect(hit(m.words[a], m.words[c]), `${m.words[a].key} over ${m.words[c].key}`).toBe(false);
-      for (const bar of m.bars.filter((b) => !(funnelLook && /:lost$/.test(b.key)))) for (const t of m.words) expect(hit(t, bar), `${t.key} over ${bar.key}`).toBe(false);
+      for (const bar of m.bars) for (const t of m.words) expect(hit(t, bar), `${t.key} over ${bar.key}`).toBe(false);
       // two rows: each stage's words end above its shape; the first shape is across (at least) 90% of the part
       const first = m.bars.find((b) => b.key === "stage:0")!;
       expect((first.r - first.x) / m.svg.w).toBeGreaterThanOrEqual(0.9);
       for (let i = 0; i < 5; i++) { const bar = m.bars.find((b) => b.key === `stage:${i}`)!; for (const t of m.words.filter((t) => t.key.startsWith(`stage:${i}:`))) expect(t.b, `${t.key} is above its shape`).toBeLessThanOrEqual(bar.y + 1); }
-      // the numbers are one line at the right: all on one y band, right of the name's first line
+      // one rule for the chart: the numbers share the name's first line in EVERY stage, or sit under the name in EVERY stage
+      const under = [0, 1, 2, 3, 4].map((i) => { const nm = names.find((t) => t.key === `stage:${i}:name`)!, v = nums.find((t) => t.key === `stage:${i}:val`)!; return v.y > nm.y + 6 && v.y >= nm.b - 6; });
+      expect(new Set(under).size, `stages differ: ${under}`).toBe(1);
+      // the numbers are one line: all on one y band, right of the name's first line
       for (let i = 0; i < 5; i++) { const row = nums.filter((t) => t.key.startsWith(`stage:${i}:`)); const ys = row.map((t) => Math.round((t.y + t.b) / 2)); expect(Math.max(...ys) - Math.min(...ys), `stage ${i} numbers on one line`).toBeLessThanOrEqual(3); }
     }, 60000);
   }
@@ -76,7 +79,7 @@ describe.skipIf(!enabled)("the funnel on a phone, in Chrome", () => {
       expect(Math.abs(est - slot0), `at ${w}: estimate ${est}, slot ${slot0}`).toBeLessThanOrEqual(8);
       let tallest = 0;
       for (let i = 0; i < 5; i++) {
-        const at = await q<{ x: number; y: number }>(`(() => { const e = document.querySelectorAll('.ck .chart-mark[data-hit^="stage:"]')[${i}]; e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        const at = await q<{ x: number; y: number }>(`(() => { const e = document.querySelectorAll('.ck .chart-mark[data-hit^="stage:"]')[${i}]; e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); const r = e.getBoundingClientRect(); return { x: r.left + 24, y: r.top + r.height / 2 }; })()`);
         await page!.sleep(200); await page!.touch("touchStart", [at]); await page!.touch("touchEnd", []); await page!.sleep(500);
         const c = await q<{ card: number; slot: number } | null>(`(() => { const c = document.querySelector('.dh-pop'), s = document.querySelector('.dh-pop-slot'); return c && s.contains(c) ? { card: c.getBoundingClientRect().height, slot: s.getBoundingClientRect().height } : null; })()`);
         expect(c, `a card opened in the slot at ${w}, stage ${i}`).not.toBeNull();
@@ -91,4 +94,19 @@ describe.skipIf(!enabled)("the funnel on a phone, in Chrome", () => {
       expect(Math.abs(slot0 - tallest), `at ${w}: the slot is ${slot0} px, the tallest card ${tallest} px`).toBeLessThanOrEqual(8);
     }
   }, 120000);
+
+});
+
+// a wider face than the one measured (CI's fallback font is about 10% wider): the words keep clear of each other, of the bars and of the edges
+describe.skipIf(!enabled)("the funnel on a phone with a wider face (+10% letter width)", () => {
+  for (const funnelLook of [false, true]) for (const w of [344, 360, 390]) for (const n of [0, 1]) {
+    test(`${funnelLook ? "Funnel" : "Bars"} look at ${w}, chart ${n}: no word over another word, a bar or the edge`, async () => {
+      await load(w, funnelLook);
+      await q(`(() => { const st = document.createElement('style'); st.textContent = '.ck svg text { letter-spacing: .7px !important; }'; document.head.appendChild(st); })()`); await page!.sleep(300);
+      const m = await q<{ svg: Box & { w: number }; words: Box[]; bars: Box[] }>(MEASURE.replace("document.querySelector('.ck svg')", `document.querySelectorAll('.ck svg')[${n}]`));
+      for (const t of m.words) { expect(t.x, t.key).toBeGreaterThanOrEqual(m.svg.x - 1); expect(t.r, t.key).toBeLessThanOrEqual(m.svg.r + 1); }
+      for (let a = 0; a < m.words.length; a++) for (let c = a + 1; c < m.words.length; c++) expect(hit(m.words[a], m.words[c]), `${m.words[a].key} over ${m.words[c].key}`).toBe(false);
+      for (const bar of m.bars) for (const t of m.words) expect(hit(t, bar), `${t.key} over ${bar.key}`).toBe(false);
+    }, 60000);
+  }
 });

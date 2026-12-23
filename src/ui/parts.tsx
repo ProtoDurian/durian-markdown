@@ -217,7 +217,7 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
           <div className="ide-step-title">
             <span className="cw-num">{k + 1}</span><span className="ide-step-t">{step ? step.title : ui.original}</span>
             {step && step.removed.length > 0 && (
-              <SelectorRow as="span" className="seg dh-seg" role="group" aria-label={ui.beforeAfter}>
+              <SelectorRow as="span" className="seg dh-pill" role="group" aria-label={ui.beforeAfter}>
                 <button type="button" aria-pressed={before} onClick={() => setBefore(true)}>{ui.before}</button>
                 <button type="button" aria-pressed={!before} onClick={() => setBefore(false)}>{ui.after2}</button>
               </SelectorRow>

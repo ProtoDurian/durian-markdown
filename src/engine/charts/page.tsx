@@ -138,7 +138,9 @@ export function ChartCanvas(p: CanvasProps) {
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
   const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${pins}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
-  const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0);
+  // p21j: and no mark (a pin's 24 px hit box at the right edge of the plot) reaches past the drawing, or the canvas scrolls sideways by those px (Kirin's test, 5b)
+  const marks = built.marks.filter((m) => (!m.skip || m.kind === "up") && m.rect.w > 0 && m.rect.h > 0)
+    .map((m) => (m.rect.x + m.rect.w > W || m.rect.x < 0 ? { ...m, rect: clampX(m.rect, W) } : m));
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
   return (
     <div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}`} ref={box} style={{ height: H + (need && need > w ? 14 : 0) }}>
@@ -310,3 +312,9 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   );
 }
 export type { Rect };
+
+/** a rect kept inside 0..W across: moved in when it is narrower than W, else trimmed */
+function clampX(r: { x: number; y: number; w: number; h: number }, W: number) {
+  const w = Math.min(r.w, W), x = Math.max(0, Math.min(r.x, W - w));
+  return { ...r, x, w };
+}

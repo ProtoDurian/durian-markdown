@@ -101,7 +101,7 @@ export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
     const C = (b.type === "host" ? HostPart : components[b.type]) as React.ComponentType<{ block: Block }> | undefined;
     const said = narration?.[partKey(b as { id: string | null; type: string; line: number })];
     const part = C ? (said ? <NarrationScope entries={said}><C block={b} /></NarrationScope> : <C block={b} />) : <Fallback block={b} />;
-    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
+    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn of={b}>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
   })}</>;
 }
 

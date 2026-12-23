@@ -77,7 +77,7 @@ describe("the funnel look: bands beside linked percent badges", () => {
     expect(path(prims, "stage:0:lost")).toBeUndefined();
     for (const i of [1,2,3,4]) {
       const neck=nums(path(prims, `stage:${i}:lost`).d), bar=nums(path(prims, `stage:${i}`).d), prev=nums(path(prims, `stage:${i-1}`).d);
-      expect(neck[0]).toBe(prev[0]); expect(neck[2]).toBe(prev[2]); expect(neck[1]).toBe(prev[4]); expect(neck[3]).toBe(bar[2]); expect(neck[5]).toBe(bar[0]); expect(neck[4]).toBe(bar[1]);
+      expect(neck[0]).toBe(prev[0]); expect(neck[2]).toBe(prev[2]); if (w >= 560) expect(neck[1]).toBe(prev[4]); else expect(neck[4] - neck[1]).toBe(30); expect(neck[3]).toBe(bar[2]); expect(neck[5]).toBe(bar[0]); expect(neck[4]).toBe(bar[1]);
     }
   });
   for (const w of WIDTHS) test(`at ${w}: all words stay clear of shapes and each other, including long names`, () => {
@@ -208,12 +208,13 @@ describe("the switch between the two looks: every frame keeps words off the bars
     setPhoneFont(w < 480);
     let worst = 0, seenWord = false;
     for (const t of frames) {
-      const drawn = tweenFrames(a, b, t), shapes = drawn.filter((d) => d.p.k === "path" && d.o > 0.02 && !(w < 560 && /kd-neck/.test((d.p as any).cls ?? ""))).map((d) => bb((d.p as any).d));
+      // p21j: on a phone the neck (and the ghost it turns into) passes behind the words of a stage whose name has not moved, by design
+      const drawn = tweenFrames(a, b, t), shapes = drawn.filter((d) => d.p.k === "path" && d.o > 0.02 && !(w < 560 && (/kd-neck/.test((d.p as any).cls ?? "") || /:lost(~was)?$/.test(d.key)))).map((d) => bb((d.p as any).d));
       for (const d of drawn) {
         if (d.p.k !== "text" || d.o <= 0.02 || !/^stage:\d+:(name|val|share|drop|conv)$/.test(d.p.key.replace("~was", ""))) continue;
         seenWord = true;
         const r = box(d.p as T);
-        for (const sh of shapes) { const ox = Math.min(r.x1, sh[2]) - Math.max(r.x0, sh[0]), oy = Math.min(r.y1, sh[3]) - Math.max(r.y0, sh[1]); if (ox > 0 && oy > 0) worst = Math.max(worst, Math.min(ox, oy)); }
+        for (const sh of shapes) { const ox = Math.min(r.x1, sh[2]) - Math.max(r.x0, sh[0]), oy = Math.min(r.y1, sh[3]) - Math.max(r.y0, sh[1]); if (ox > 0 && oy > 0) { worst = Math.max(worst, Math.min(ox, oy)); } }
       }
     }
     setPhoneFont(false);

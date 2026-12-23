@@ -88,7 +88,7 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     expect(before.wrap).toBe('auto'); expect(before.label).toBe('Wrap: off'); expect(before.scroll).toBe(true); expect(before.wrapped).toBe(0);
     const sizes = await page!.eval<{drawn:number;hit:number;slim:boolean}[]>('[...document.querySelectorAll(".diff")[0].querySelectorAll(".diff-wrap, .diff-seg button")].map(e=>({drawn:e.getBoundingClientRect().height,hit:Math.max(e.getBoundingClientRect().height,parseFloat(getComputedStyle(e,"::after").height)||0),slim:e.matches(".diff-seg button")}))');
     expect(sizes.length).toBe(3);
-    for (const size of sizes) { expect(size.hit).toBeGreaterThanOrEqual(44); if(size.slim)expect(size.drawn).toBe(32); }
+    for (const size of sizes) { expect(size.hit).toBeGreaterThanOrEqual(44); if(size.slim)expect(size.drawn).toBe(44); }   // pass 21j: a switch button is itself 44 px on touch, the track and pill as tall
     await tap('.diff-wrap', 0);
     const on = await diffState(0);
     expect(on.wrap).toBe('on'); expect(on.label).toBe('Wrap: on'); expect(on.pressed).toBe('true');

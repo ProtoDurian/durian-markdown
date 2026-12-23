@@ -518,12 +518,12 @@ function DiffRoot({ model, opts }: { model: DiffModel; opts: DiffViewOptions }) 
         <div className="dh-bar">
           <span className="dh-stats">{words.stats(model.stats)}</span>
           <span className="dh-ctl">
-            <span className="dh-seg" role="group" aria-label={words.view}>
+            <span className="dh-seg dh-pill" role="group" aria-label={words.view}>
               <button type="button" data-dh-act="view:rendered" aria-pressed={view === "rendered"} disabled={!!model.capped} onClick={() => setView("rendered")}>{words.rendered}</button>
               <button type="button" data-dh-act="view:raw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>{words.raw}</button>
             </span>
             {showMode && (
-              <span className="dh-seg" role="group" aria-label={words.layout}>
+              <span className="dh-seg dh-pill" role="group" aria-label={words.layout}>
                 <button type="button" data-dh-act="mode:unified" aria-pressed={eff === "unified"} onClick={() => setChosen("unified")}>{words.unified}</button>
                 <button type="button" data-dh-act="mode:split" aria-pressed={eff === "split"} onClick={() => setChosen("split")}>{words.split}</button>
               </span>

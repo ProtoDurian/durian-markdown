@@ -6,12 +6,10 @@
 .dh-doc.dh-diff .dh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); font: 500 var(--fs-s)/1.4 var(--font-sans); }
 .dh-doc.dh-diff .dh-stats { margin-right: auto; color: var(--muted); }
 .dh-doc.dh-diff .dh-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dh-doc.dh-diff .dh-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; background: var(--surface); }
-.dh-doc.dh-diff .dh-seg button, .dh-doc.dh-diff .dh-ws-btn { font: 500 12px var(--font-sans); min-height: 44px; min-width: 44px; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.dh-doc.dh-diff .dh-ws-btn { font: 500 12px var(--font-sans); min-height: 44px; min-width: 44px; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .dh-doc.dh-diff .dh-ws-btn { border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); }
-.dh-doc.dh-diff .dh-seg button[aria-pressed="true"], .dh-doc.dh-diff .dh-ws-btn[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); }
-.dh-doc.dh-diff .dh-seg button:hover, .dh-doc.dh-diff .dh-ws-btn:hover { color: var(--acc-ink); }
-.dh-doc.dh-diff .dh-seg button:disabled { opacity: .5; cursor: default; }
+.dh-doc.dh-diff .dh-ws-btn[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); }
+.dh-doc.dh-diff .dh-ws-btn:hover { color: var(--acc-ink); }
 .dh-doc.dh-diff button:focus-visible, .dh-doc.dh-diff a:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .dh-doc.dh-diff .dh-note { margin: 0; padding: 8px 14px; color: var(--muted); font: 400 var(--fs-s)/1.4 var(--font-sans); border-bottom: 1px solid var(--line); }
 .dh-doc.dh-diff .dh-narrow-note { display: none; }

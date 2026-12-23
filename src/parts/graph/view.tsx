@@ -585,7 +585,7 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
           ) : searchMsg ? <div className="gr-hits gr-hits-none" role="status">{searchMsg}</div> : null}
         </div>
         <span className="gr-focus"><span className="gr-seg-l" aria-hidden="true">{t.focus}</span>
-          <SelectorRow className="gr-seg dh-seg" role="group" aria-label={t.focus}>
+          <SelectorRow className="gr-seg dh-pill" role="group" aria-label={t.focus}>
           <button type="button" aria-pressed={steps === 1} onClick={() => setSteps(1)} disabled={!ready}>{t.step1}</button>
           <button type="button" aria-pressed={steps === 2} onClick={() => setSteps(2)} disabled={!ready}>{t.step2}</button>
         </SelectorRow></span>

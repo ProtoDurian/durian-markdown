@@ -159,7 +159,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const still = !!cWide.scene.attrs.still;
   // 21g 11a: the caption sits in a band right under the picture, inside the frame; one over 3 lines keeps its old place (under the hint line)
   const capBox = useRef<HTMLDivElement>(null);
-  const capLong = useBandTooLong(capBox, bandTooLong(src.steps.map((s) => s.title)), String(src.steps.length));
+  const capLong = useBandTooLong(capBox, bandTooLong(src.steps.map((s) => s.title)), src.steps.map((s) => s.title).join("\n"));
   // 21g: on the diff page one shared row drives this player (step-link.ts); it counts its steps from 0, as the link does
   const goRef = useRef<(k: number) => void>(() => {}), msRef = useRef<(k: number) => number>(() => 0);
   const link = useStepLink(src.steps.length, src.steps.map((s) => s.title), (k) => goRef.current(k), (k) => msRef.current(k));

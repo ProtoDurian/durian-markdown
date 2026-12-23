@@ -1024,7 +1024,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   const link = useStepLink(n, titles, (k) => goRef.current(k + 1), (k) => msRef.current(k + 1));
   // 21g 11b: narration made at build time (SPEC 4.2): the speaker button, the line under the caption; no player (static, a linked diff) no audio
   const voice = useVoice(Math.max(0, kLive - 1), speed, n > 0 && !st.on && !link.linked);
-  const capLong = useBandTooLong(capBox, bandTooLong(m.steps.map((s) => (s.caption ?? "") + (s.title ?? ""))), String(n));
+  const capLong = useBandTooLong(capBox, bandTooLong(m.steps.map((s) => (s.caption ?? "") + (s.title ?? ""))), m.steps.map((s) => (s.caption ?? "") + (s.title ?? "")).join("\n"));
   const raf = useRef(0);
   const camFrom = useRef<Rect | null>(null); // eng-sweep: where the camera was when the last step was asked for
   const k = st.on ? (n ? st.i + 1 : 0) : kLive; // a still scene has no step 1: static draws its state 0

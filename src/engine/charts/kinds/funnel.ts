@@ -82,7 +82,7 @@ type DropAt = "beside" | "under" | "none";
 interface Plan { total: number; nameCol: number; nums: number; badge: number; barMax: number; lines: string[][]; values: string[][]; shares: string[][]; drops: (string | null)[]; dropAt: DropAt; rows: number[]; h: number;
   /** p21j (Kirin, a phone): a part narrower than PHONE_W draws each stage in TWO rows, its words above its shape: row 1 the name on the left (wrapped, never cut) and "count · share · drop" on the right as one line,
    *  row 2 the shape across the whole width. `cy`: where the shape's middle is in its stage's row; `stack`: the words had no room beside the name, so they sit on a line under it. */
-  phone?: { cy: number[]; stack: boolean[]; band: number } }
+  phone?: { cy: number[]; stack: boolean[]; split: boolean[]; band: number } }
 /** A note keeps room past the largest bar for its pin and pointer. */
 const PIN_PHONE = 12, NOTE = 38, PIN_AT = 26, PIN_UP = 24, PIN_FIRST = 15, PIN_NEAR = 14; // p21g TYPE: PIN_FIRST 17 to 15, the first row is 4 px lower (20 and 24 px lines), the pin stays inside the plot
 /** the room the bars keep when the drop-off percent sits beside the share; with less the percent goes under the share instead */
@@ -91,25 +91,32 @@ const BESIDE_BARS = 120, DROP_GAP = 10;
 export const PHONE_W = 560;
 /** the phone layout's measures: the words row (a count line is 24 px tall, its baseline 18 px down), the gap between the words and the shape, the shape's height in each look,
  *  the space under a stage, the pieces of the number line ("19,600 · 40.7% · −59.3%": a dot with SEP_PAD px each side) and the least room a name keeps beside the numbers */
-const P_NOTE = 20, P_BAR = 26, P_BAND = 36, P_BASE = 18, P_AFTER = 8, P_UNDER = 6, P_GAP = 14, SEP_PAD = 6, P_NAME_MIN = 96, SEP = "\u00b7";
+const P_BAR = 26, P_BAND = 36, P_NECK = 30, P_BASE = 18, P_AFTER = 8, P_UNDER = 6, P_GAP = 14, SEP_PAD = 8, FACE_SLACK = 1.1, SEP = "\u00b7";
 /** the number line of a stage on a phone, in pieces: the count, the share and (Bars look, a stage after the first) the drop-off */
 const pieceTexts = (v: F, s: F["stages"][number], fancy: boolean): { val: string; share: string; drop: string | null } => ({ val: fullOf(v.fmt, s.value), share: pct(s.ofFirst), drop: fancy ? null : dropText(s.ofPrev) });
 const numberLine = (p: { val: string; share: string; drop: string | null }): number => valueWidth(p.val) + 2 * SEP_PAD + funnelMeasure(SEP, "kd-st-share") + shareWidth(p.share) + (p.drop === null ? 0 : 2 * SEP_PAD + funnelMeasure(SEP, "kd-st-share") + dropWidth(p.drop)) + 2;
 function planPhone(v: F, w: number): Plan {
-  const every = v.shown?.all ?? v.stages, fancy = v.style === "funnel", total = Math.max(1, Math.min(w - 8, MAX_W)), band = fancy ? P_BAND : P_BAR;
-  const barMax = total - (v.noted ? P_NOTE : 0); // a note's pin sits just past the shape's end, so the shape keeps about 93% of the width
+  const every = v.shown?.all ?? v.stages, fancy = v.style === "funnel", total = Math.max(1, Math.min(w - 2, MAX_W)), band = fancy ? P_BAND : P_BAR;
+  const barMax = total; // the shape spans the whole row; a note's pin overlaps its end when the bar is the full row
+  const numbers = (s: F["stages"][number]): number => numberLine(pieceTexts(v, s, fancy)) * FACE_SLACK;
+  // ONE rule for every stage of the chart (Kirin: stages laid out differently read as a mistake): the name and the numbers share a line only when EVERY stage's whole name fits beside its numbers
+  // (both measured with FACE_SLACK of room, for a host whose face is wider than the one measured: CI's fallback is about 10% wider); otherwise EVERY stage has the numbers on a line under its name
+  const oneLine = [...every, ...v.stages].every((s) => nameLines(s.name, (total - numbers(s) - GAP) / FACE_SLACK, estimate).length === 1);
   const of = (s: F["stages"][number]) => {
-    const wide = numberLine(pieceTexts(v, s, fancy)), room = total - wide - GAP, stack = room < P_NAME_MIN, lines = nameLines(s.name, stack ? total : room, estimate);
-    return { lines, stack, head: stack ? P_BASE + (lines.length - 1) * LINE + VALUE_LINE : P_BASE + (lines.length - 1) * LINE + P_AFTER - 2 };
+    const wide = numbers(s), stack = !oneLine, lines = nameLines(s.name, total, estimate);
+    // numbers too wide even for the whole row ("count · share · drop" of a huge count): the drop-off goes on a line of its own under them
+    const split = stack && wide > total && pieceTexts(v, s, fancy).drop !== null;
+    return { lines, stack, split, head: stack ? P_BASE + (lines.length - 1) * LINE + VALUE_LINE + (split ? LINE : 0) : P_BASE + (lines.length - 1) * LINE + P_AFTER - 2 };
   };
   const mine = v.stages.map(of), head = mine.map((m) => m.head);
-  // the Funnel look spaces its bands evenly (the drop-off shapes between them have one height), measured over every stage, hidden ones too
+  // the Funnel look spaces its stages evenly, measured over every stage, hidden ones too. A stage after the first has a neck (P_NECK tall) between its words and its band:
+  // the words sit in their own row ABOVE the shape (the shape never passes under them)
   const most = fancy ? Math.max(...head, ...every.map((s) => of(s).head)) : 0;
-  const hs = fancy ? head.map(() => most) : head;
-  const cy = hs.map((h) => h + P_UNDER + band / 2), rows = hs.map((h) => h + P_UNDER + band + P_AFTER);
+  const hs = fancy ? head.map(() => most) : head, neck = (i: number): number => (fancy && i ? P_NECK : 0);
+  const cy = hs.map((h, i) => h + P_UNDER + neck(i) + band / 2), rows = hs.map((h, i) => h + P_UNDER + neck(i) + band + P_AFTER);
   const NONE = v.stages.map(() => [""]);
   return { total, nameCol: 0, nums: 0, badge: 0, barMax, lines: mine.map((m) => m.lines), values: NONE, shares: NONE, drops: v.stages.map((s) => pieceTexts(v, s, fancy).drop), dropAt: "none", rows, h: rows.reduce((a, b) => a + b, 0) + Math.max(0, rows.length - 1) * P_GAP + 4,
-    phone: { cy, stack: mine.map((m) => m.stack), band } };
+    phone: { cy, stack: mine.map((m) => m.stack), split: mine.map((m) => m.split), band } };
 }
 function plan(v: F, w: number): Plan {
   if ((v.outer ?? w) < PHONE_W) return planPhone(v, w);
@@ -173,7 +180,7 @@ export const funnel: KindImpl = {
       let reach = right; // how far this stage's shapes reach to the right (its ghost, in the Bars look)
       if (fancy && i) {
         // A translucent silhouette carries the narrowing from one band to the next (symmetric about the axis), behind the bands.
-        shapes.push({ k: "path", key: `${K}:lost`, d: quad(left(i - 1), rightOf(i - 1), cy[i - 1] + BANDH / 2, top, right, left(i)), role: p.role, width: "thin", fill: "soft", cls: `kd-fun kd-lost kd-neck ${p.cls}` });
+        shapes.push({ k: "path", key: `${K}:lost`, d: quad(left(i - 1), rightOf(i - 1), ph ? top - P_NECK : cy[i - 1] + BANDH / 2, top, right, left(i)), role: p.role, width: "thin", fill: "soft", cls: `kd-fun kd-lost kd-neck ${p.cls}` });
       } else if (!fancy && i) {
         // p21g (Kirin): the drop-off is an outline (ghost) bar the length of the stage before, behind the filled bar. A stage that did not shrink (a rise, or under 2 px)
         // keeps the ghost's key as an invisible bar of its own length (kd-ghost-off), so a step that turns a drop into a rise glides instead of adding and removing a shape.
@@ -190,11 +197,15 @@ export const funnel: KindImpl = {
         const piece = pieceTexts(v, s, fancy), nLines = P.lines[i].length;
         const rowTop = ys[i], base = rowTop + P_BASE, numY = ph.stack[i] ? base + (nLines - 1) * LINE + VALUE_LINE : base;
         const parts: [string, string, string, "ink" | "muted"][] = [["val", piece.val, "kd-st-val", "ink"], ["sep1", SEP, "kd-st-share", "muted"], ["share", piece.share, "kd-st-share", "muted"]];
-        if (piece.drop !== null) parts.push(["sep2", SEP, "kd-st-share", "muted"], ["drop", piece.drop, `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), "muted"]);
+        const split = ph.split[i] && piece.drop !== null; // (the drop-off is on a line of its own under the numbers)
+        if (piece.drop !== null && !split) parts.push(["sep2", SEP, "kd-st-share", "muted"], ["drop", piece.drop, `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), "muted"]);
         const widths = parts.map(([, t, c]) => (t === SEP ? funnelMeasure(SEP, c) + 2 * SEP_PAD : funnelMeasure(t, c)));
-        const end = rect.x + P.total; let x = ph.stack[i] ? rect.x : end - widths.reduce((a, b) => a + b, 0) - 2;
+        // a number line that shares the name's row is anchored by its right edge and chained to the left (a wider face grows leftwards into the gaps, never into its neighbour or past the edge); a stacked one starts at the left edge
+        const end = rect.x + P.total;
         put("name", rect.x, base, P.lines[i], "kd-st-name", "start");
-        parts.forEach(([key, t, c, ink], k) => { put(key, key.startsWith("sep") ? x + widths[k] / 2 : x, numY, [t], c, key.startsWith("sep") ? "middle" : "start", ink); x += widths[k]; });
+        if (split) put("drop", rect.x, numY + LINE, [piece.drop!], `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), "start", "muted");
+        if (ph.stack[i]) { let x = rect.x; parts.forEach(([key, t, c, ink], k) => { const sep = key.startsWith("sep"); put(key, sep ? x + widths[k] / 2 : x, numY, [t], c, sep ? "middle" : "start", ink); x += widths[k]; }); }
+        else { let x = end; for (let k = parts.length - 1; k >= 0; k--) { const [key, t, c, ink] = parts[k], sep = key.startsWith("sep"); put(key, sep ? x - widths[k] / 2 : x, numY, [t], c, sep ? "middle" : "end", ink); x -= widths[k]; } }
       }
       const nl = P.lines[i].length, vl = P.values[i].length, sl = P.shares[i].length, drop = P.drops[i], below = P.dropAt === "under" && drop !== null;
       const numberH = vl * VALUE_LINE + sl * LINE + (below ? LINE : 0);
@@ -206,7 +217,7 @@ export const funnel: KindImpl = {
       if (!ph && drop !== null) put("drop", P.dropAt === "beside" ? numX + P.nums : numX, vy + vl * VALUE_LINE - 3 + (below ? sl * LINE : 0), [drop], `kd-st-drop ${s.ofPrev !== null && s.ofPrev > 1 ? "kd-st-rise" : ""}`.trim(), P.dropAt === "beside" ? "end" : "start", "muted");
       // a note's pin. The first stage has no ghost, so its pin sits beside its bar end (a chart with notes does not grow); Funnel look: just past the band, level with it. Bars look: just above the end of its filled bar, clear of the ghost (its dashed top edge, which a level pointer
       // would run along) and of the number leader; the pointer is a short slant down to the bar's end
-      const pin = ph ? { x: r2(reach + PIN_PHONE), y: r2(cy[i]) } : fancy ? { x: r2(right + PIN_AT), y: r2(cy[i]) } : { x: r2(right + PIN_NEAR), y: r2(cy[i] - (i ? PIN_UP : PIN_FIRST)) };
+      const pin = ph ? { x: r2(Math.min(reach + PIN_PHONE, rect.x + P.total - PIN_PHONE)), y: r2(cy[i]) } : fancy ? { x: r2(right + PIN_AT), y: r2(cy[i]) } : { x: r2(right + PIN_NEAR), y: r2(cy[i] - (i ? PIN_UP : PIN_FIRST)) };
       marks.push({ key: K, kind: "stage", rect: { x: rect.x, y: r2(ys[i]), w: r2(rect.w), h: P.rows[i] + (i < n - 1 ? GAP / 2 : 4) }, title: s.name,
         meta: `${fullOf(v.fmt, s.value)} · ${pct(s.ofFirst)} of the first`,
         text: s.ofPrev === null ? undefined : s.ofPrev > 1 ? `${pct(s.ofPrev)} of the stage before; ${pct(s.ofPrev - 1)} more.` : `${pct(s.ofPrev)} of the stage before; ${pct(1 - s.ofPrev)} dropped out.`,
