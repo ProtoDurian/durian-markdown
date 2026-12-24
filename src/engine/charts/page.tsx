@@ -138,7 +138,12 @@ export function chartBands(p: Parameters<typeof canvasHeightAt>[0]): Band[] | un
       if (flat) return { a: h3[0], b: 0 };
       if (lin) return { a: h3[0] - lo, b: 1 };
       const ws = [lo]; for (let w = lo + (from === 0 ? 4 : 8); w < hi; w += from === 0 ? 4 : 8) ws.push(w); if (hi > lo) ws.push(hi);
-      const hs = ws.map((w) => canvasHeightAt(p, w));
+      let hs = ws.map((w) => canvasHeightAt(p, w));
+      // a step inside two reads (a legend that wraps one row less from some width on: the drawing is 25 px lower from that px, and the read before it was the tallest the rung has):
+      // a pair that is neither flat nor one slope is read at every px between, so the rung's tallest is never missed
+      const fine: number[] = [], fineH: number[] = [];
+      ws.forEach((w, k) => { fine.push(w); fineH.push(hs[k]); const n = ws[k + 1]; if (n === undefined || n - w < 2) return; const dh = hs[k + 1] - hs[k], dw = n - w; if (Math.abs(dh) < 0.5 || Math.abs(dh - dw) < 0.5) return; for (let x = w + 1; x < n; x++) { fine.push(x); fineH.push(canvasHeightAt(p, x)); } });
+      if (fine.length !== ws.length) { ws.length = 0; ws.push(...fine); hs = fineH; }
       return ws.length > 1 && hs.every((h, k) => Math.abs(h - hs[0] - (ws[k] - lo)) < 0.5) ? { a: hs[0] - lo, b: 1 } : { a: Math.max(...hs), b: 0 };
     });
   } catch { return undefined; }
@@ -153,9 +158,12 @@ const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 export function ChartCanvas(p: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(FIRST_WIDTH);
+  // pass 21k: drawn at the box's own width yet? (the first client render is at FIRST_WIDTH: a held box must not grow for that drawing, it
+  // would stand 40 px taller for a frame on a phone, every chart at once)
+  const [sized, setSized] = useState(false);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const set: Job = () => { const now = Math.max(120, Math.floor(el.clientWidth || FIRST_WIDTH)); return () => setW(now); };
+    const set: Job = () => { const now = Math.max(120, Math.floor(el.clientWidth || FIRST_WIDTH)); return () => { setW(now); setSized(true); }; };
     runJobs([set]);
     return onSize(el, set);
   }, []);
@@ -187,14 +195,14 @@ export function ChartCanvas(p: CanvasProps) {
   const H = chartH(h, built);
   // p21j: told with the laptop tags' words of every pin (the key under the chart says "Team target · 20", not "y = 20")
   const said = useMemo(() => (pins ? Object.fromEntries(built.marks.flatMap((m) => (m.said !== undefined && /^ann:\d+$/.test(m.key) ? [[Number(m.key.slice(4)), m.said] as const] : []))) : {}), [built, pins]);
-  useEffect(() => { const now = JSON.stringify([pins, said]); if (told.current !== now) { told.current = now; p.onPins?.(pins, said); } }, [pins, said]);
+  useEffect(() => { if (!sized) return; const now = JSON.stringify([pins, said]); if (told.current !== now) { told.current = now; p.onPins?.(pins, said); } }, [pins, said, sized]); // (pass 21k: not for the first drawing at FIRST_WIDTH: the page would show the wide key for a frame)
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
   // p21k: the band is the drawing's height by the server's measure of its words. If the browser's real face draws it taller (a legend that wraps
   // one row more), the box grows to the drawing for this size, never clips it: the rare mismatch shows as a jump, not as a missing row.
   const [grow, setGrow] = useState<{ key: string; px: number }>({ key: "", px: 0 });
-  useIsoEffect(() => { const el = box.current, key = `${W}|${H}`; if (!el || !held || grow.key === key) return; const d = H - el.clientHeight; if (d > 1) setGrow({ key, px: Math.ceil(el.offsetHeight + d) }); });
+  useIsoEffect(() => { const el = box.current, key = `${W}|${H}`; if (!el || !held || !sized || grow.key === key) return; const d = H - el.clientHeight; if (d > 1) setGrow({ key, px: Math.ceil(el.offsetHeight + d) }); });
   const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${pins}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   // p21j: and no mark (a pin's 24 px hit box at the right edge of the plot) reaches past the drawing, or the canvas scrolls sideways by those px (Kirin's test, 5b)

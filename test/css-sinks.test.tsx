@@ -70,7 +70,7 @@ describe("spark and compare draw a hostile colour word as the default colour", (
       return renderToStaticMarkup(React.createElement(DhDocument, { doc }));
     };
     expect(draw()).toContain("--compare-opt:var(--c1)");
-    for (const h of HOSTILE.filter((x) => x !== "")) { const styles = [...draw(h).matchAll(/style="([^"]*)"/g)].map((m) => m[1]); expect(styles.join(" ")).not.toMatch(/h\.example|url\(|\/\//); expect(styles[0]).toMatch(/^--compare-opt:var\(--[a-z0-9-]+\)$/); }   // (the text is also in data-c: an attribute, escaped by React)
+    for (const h of HOSTILE.filter((x) => x !== "")) { const styles = [...draw(h).matchAll(/style="([^"]*)"/g)].map((m) => m[1]); expect(styles.join(" ")).not.toMatch(/h\.example|url\(|\/\//); const opt = styles.find((s) => s.startsWith("--compare-opt")); expect(opt).toMatch(/^--compare-opt:var\(--[a-z0-9-]+\)$/); }   // (the text is also in data-c: an attribute, escaped by React)
   });
 });
 

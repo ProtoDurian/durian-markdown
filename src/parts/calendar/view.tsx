@@ -3,7 +3,10 @@ import { SelectorRow } from "../kit/selector";
 // a legend that switches calendars, a popover for every event, a swipe on a phone, keys on a desktop. Our own code:
 // dates and zones with Intl, the events already expanded at build time (tools/calendar.ts, under the document budget).
 import {useDh} from "../../react/context";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// pass 21k: what the grid is laid out by (the hour height, phone or not, the box's width) is read before the browser paints, so no frame is drawn
+// with the width known and the view not yet switched (the time grid stood 42 px taller for a frame on a phone)
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { MONTHS, MONTHS_LONG, WEEKDAYS, dateWords, dayIso, dayNum, hm, wall, weekdayOf, zoneLabel } from "../kit/places";
 import { repeatWords, type CalSpec } from "./model";
 import { usePop } from "../kit/places-pop";
@@ -34,18 +37,18 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
   const [host, setHost] = useState({ w: 800, h: 600 });
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [hourH, setHourH] = useState(HOUR_DEFAULT);   // --calendar-hour-h, read once the page is live
-  useEffect(() => { const v = parseFloat(getComputedStyle(root.current!).getPropertyValue("--calendar-hour-h")); if (v > 20 && v < 200) setHourH(v); }, []);
+  useIsoEffect(() => { const v = parseFloat(getComputedStyle(root.current!).getPropertyValue("--calendar-hour-h")); if (v > 20 && v < 200) setHourH(v); }, []);
 
   // the phone opens in a 3-day view; the reader's own zone is offered when it differs
   useEffect(() => {
     try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (z && z !== spec.tz) setReaderTz(z); } catch {}
   },[spec.tz]);
-  useEffect(()=>{
+  useIsoEffect(()=>{
     if(!width)return;
     const narrow=width<640;setPhone(narrow);
     setView(v=>narrow&&v==="week"?"3day":!narrow&&v==="3day"?"week":v);
   },[width]);
-  useEffect(() => {
+  useIsoEffect(() => {
     const el = root.current; if (!el) return;
     const read = () => { const r = el.getBoundingClientRect(); setHost({ w: Math.round(r.width), h: Math.round(r.height) }); };
     read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
@@ -271,7 +274,7 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
         </div>
       ) : null}
       {body}
-      <p className="cal-hint">Arrows move by a day or a week · d w m l change the view · t is today{phone ? " · swipe to move" : ""}</p>
+      <p className="cal-hint">Arrows move by a day or a week · d w m l change the view · t is today<span className="cal-swipe"> · swipe to move</span></p>
       {pop.node}
     </div>
   );

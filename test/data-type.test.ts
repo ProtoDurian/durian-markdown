@@ -16,9 +16,9 @@ const ROOT = join(import.meta.dir, "..");
 const theme = readFileSync(join(ROOT, "src/ui/theme.css"), "utf8"), site = readFileSync(join(ROOT, "example/site.css"), "utf8"), layer = readFileSync(join(ROOT, "src/styles/data-type.css"), "utf8");
 
 test("one token and one @font-face name the data face; the file and its OFL notice are shipped", () => {
-  expect(theme).toMatch(/--font-data: "DMD Data", system-ui/);
+  expect(theme).toMatch(/--font-data: "DMD Data", "DMD Data Fallback Arial".*system-ui/);
   for (const css of [theme, site]) {
-    const faces = [...css.matchAll(/@font-face \{ font-family: "DMD Data"; font-style: normal; font-weight: 100 900; font-display: swap; src: url\("fonts\/([^"]+)"\)/g)];
+    const faces = [...css.matchAll(/@font-face \{ font-family: "DMD Data"; font-style: normal; font-weight: 100 900; font-display: optional; src: url\("fonts\/([^"]+)"\)/g)];
     expect(faces.length).toBe(1); // ONE face: swapping it is one line
     expect(existsSync(join(ROOT, "example/fonts", faces[0][1]))).toBe(true);
   }
@@ -72,5 +72,5 @@ test("the data layer: only the four sizes, only the face's weights, tokens for c
   expect(css.lastIndexOf("styles/data-type.css")).toBeGreaterThan(css.lastIndexOf("dh.css (the package"));
   expect(css).toContain(".dh-doc .chart");
   expect(css).toMatch(/--fs-s: var\(--fs-d3\)/);
-  expect(css).not.toMatch(/@font-face/); // the package still loads no font
+  expect(css).not.toMatch(/@font-face[^}]*url\(/); // the package still loads no font (its local()-only fallback faces fetch nothing, pass 21k)
 });

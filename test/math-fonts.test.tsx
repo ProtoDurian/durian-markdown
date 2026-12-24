@@ -14,7 +14,7 @@ test("the example supplies real KaTeX WOFF2 faces and their licence; the package
  }
  const licence=readFileSync(join(root,"example/fonts/OFL-KaTeX.txt"),"utf8");
  expect(licence).toContain("SIL OPEN FONT LICENSE Version 1.1");expect(licence).toContain("Khan Academy");expect(licence).toContain("Reserved Font Name");
- expect(buildCss()).not.toContain("@font-face");
+ expect(buildCss()).not.toMatch(/@font-face[^}]*url\(/);
  expect(JSON.parse(readFileSync(join(root,"package.json"),"utf8")).files).not.toContain("example");
  for(const doc of["ADOPT.md","THEME.md","SPEC.md"])expect(readFileSync(join(root,doc),"utf8"),doc).toContain("KaTeX_Main");
 });

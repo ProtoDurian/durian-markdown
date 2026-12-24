@@ -350,7 +350,7 @@ export class HydrationOrder {
           if (x.isIntersecting && !x.target.hasAttribute("data-dh-shown")) { if (!late.has(x.target)) late.set(x.target, setTimeout(() => { late.delete(x.target); if (!x.target.hasAttribute("data-dh-shown")) x.target.setAttribute("data-dh-shown", "late"); }, PART_LATE_MS)); }
           else { const t = late.get(x.target); if (t) { clearTimeout(t); late.delete(x.target); } }
         } });
-        for (const fig of root.querySelectorAll("figure.part")) if (fig.querySelector(":scope > .dh-turn")) seen.observe(fig);
+        if (typeof root.querySelectorAll === "function") for (const fig of root.querySelectorAll("figure.part")) if (fig.querySelector(":scope > .dh-turn")) seen.observe(fig);
         this.off.push(() => { seen.disconnect(); for (const t of late.values()) clearTimeout(t); });
       }
       // a log line's "Show span" speaks to a trace that may be far away and still asleep: it wakes, and hears it again

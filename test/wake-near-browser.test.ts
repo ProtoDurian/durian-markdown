@@ -109,7 +109,7 @@ describe.skipIf(!enabled)("parts wake up near the reader", () => {
     const p = page!; await p.viewport(1280, 800);
     const TAPS = `(async () => {
       const list = [...document.querySelectorAll("figure.part")].filter((f) => f.querySelector(":scope > .dh-turn")).map((f) => {
-        const b = [...f.querySelectorAll('button[aria-pressed="false"], button[aria-expanded="false"]')].find((x) => !x.disabled && x.getClientRects().length && x.closest("figure.part") === f); return b && { f, b }; }).filter(Boolean);
+        const b = [...f.querySelectorAll('button[aria-pressed="false"], button[aria-expanded="false"]')].find((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== "hidden" && x.closest("figure.part") === f); return b && { f, b }; }).filter(Boolean);
       const out = []; for (const { f, b } of list) {
         const asleep = f.querySelector(":scope > .dh-turn").hasAttribute("data-wait"), was = b.getAttribute("aria-pressed") + b.getAttribute("aria-expanded"); b.scrollIntoView({ block: "center", behavior: "instant" });
         const r = b.getBoundingClientRect(), at = { bubbles: true, cancelable: true, composed: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, view: window };
@@ -124,9 +124,9 @@ describe.skipIf(!enabled)("parts wake up near the reader", () => {
     await p.goto(site!.url + query); await p.eval(QUIET); await p.eval(`dispatchEvent(new Event("dh-wake-all"))`);
     for (let k = 0; k < 90 && await p.eval<number>(`document.querySelectorAll(".dh-turn[data-wait]").length`); k++) await p.sleep(1000);
     const live = await p.eval<Tap[]>(TAPS); console.log(`${how}: ${asleep.length} parts tapped, ${asleep.filter((t) => t.asleep).length} asleep, ${asleep.filter((t) => t.asleep && t.worked).length} of them answer; of ${live.length} live ones ${live.filter((t) => t.worked).length}; no answer:`, JSON.stringify({ asleep: dead(asleep), live: dead(live) }));
-    expect(live.some((t) => t.asleep)).toBe(false); expect(asleep.filter((t) => t.asleep).length).toBeGreaterThan(10); expect(asleep.length).toBe(live.length);
+    expect(live.some((t) => t.asleep)).toBe(false); expect(asleep.filter((t) => t.asleep).length).toBeGreaterThan(10); expect(asleep.length).toBeLessThanOrEqual(live.length); // (pass 21k, "hold, then show": a part whose drawing waits shows no button to tap while it sleeps, so the reader taps fewer there)
     // (a page remembers some choices, so the two loads may offer another button of the same part: what counts is that no tap is lost only because the part slept)
-    expect(dead(asleep).filter((t) => !dead(live).includes(t))).toEqual([]); expect(asleep.filter((t) => t.asleep && t.worked).length).toBeGreaterThan(30); expect(await p.eval<string[]>("__errs")).toEqual([]);
+    expect(dead(asleep).filter((t) => !dead(live).includes(t))).toEqual([]); expect(asleep.filter((t) => t.asleep && t.worked).length).toBeGreaterThan(20); expect(await p.eval<string[]>("__errs")).toEqual([]);
   }, 200000);
 
   test("a part far from the reader prints whole, hears a log's Show span, and wakes when the page asks for all", async () => {

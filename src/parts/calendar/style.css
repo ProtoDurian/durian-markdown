@@ -114,5 +114,5 @@
 
 .cal-static{padding:12px}.cal-static h3{margin:0;font:600 15px/1.4 var(--font-sans)}.cal-static-list{font:400 13px/1.5 var(--font-sans)}
 /* p21k: the all-day bands of both views while the width is not known (view.tsx `both`): the stage's width shows the one the part will use (a week from 640 px, the phone's 3 days under it) */
-.cal-band-narrow { display: none; }
-@container (max-width: 639.49px) { .cal-band-narrow { display: block; } .cal-band-wide { display: none; } }
+.cal-band-narrow, .cal-swipe { display: none; }   /* the phone's band and the hint's swipe words show by the part's width, from the first paint */
+@container (max-width: 639.49px) { .cal-band-narrow { display: block; } .cal-band-wide { display: none; } .cal-swipe { display: inline; } }

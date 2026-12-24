@@ -206,9 +206,9 @@ describe("column dots: an unlit dot is the role's own colour in both themes; a l
 describe("the middle dot (U+00B7) draws clearly ('Jump(·, 32)' in a table)", () => {
   test("Poppins takes U+00B7 alone from the self-hosted IBM Plex Mono, at every Poppins weight, declared after the Poppins faces", () => {
     for (const [w, f] of [[300, 400], [400, 400], [500, 500], [600, 600]]) {
-      const face = `@font-face { font-family: "Poppins"; font-style: normal; font-weight: ${w}; font-display: swap; src: url("fonts/ibmplexmono-${f}-latin.woff2") format("woff2"); unicode-range: U+00B7; }`;
+      const face = `@font-face { font-family: "Poppins"; font-style: normal; font-weight: ${w}; font-display: optional; src: url("fonts/ibmplexmono-${f}-latin.woff2") format("woff2"); unicode-range: U+00B7; }`;
       expect(css).toContain(face);
-      expect(css.indexOf(face)).toBeGreaterThan(css.indexOf(`font-family: "Poppins"; font-style: normal; font-weight: ${w}; font-display: swap; src: url("fonts/poppins-${w}-latin.woff2")`));
+      expect(css.indexOf(face)).toBeGreaterThan(css.indexOf(`font-family: "Poppins"; font-style: normal; font-weight: ${w}; font-display: optional; src: url("fonts/poppins-${w}-latin.woff2")`));
     }
   });
 });

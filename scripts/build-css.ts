@@ -4,7 +4,7 @@
 // - :root, html and body rules apply to .dh-doc instead (so the theme tokens live on the document, not the page);
 //   a dark rule applies when the page or the document says dark: <html data-theme="dark"> or <div class="dh-doc" data-theme="dark">.
 // - every other selector gets ".dh-doc " in front.
-// - the site's own chrome (header, navigation, page columns) and @font-face rules are left out: fonts are the host's
+// - the site's own chrome (header, navigation, page columns) and @font-face rules are left out (except the local()-only fallback faces, which fetch nothing): fonts are the host's
 //   (map --font-sans, --font-mono and --font-display), so the package never fetches a font.
 // - src/styles/dh.css (the package's own rules, variants and the reduced-motion rules) is added as written.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -60,6 +60,8 @@ function transform(css: string, dropChrome: boolean): string {
   const out: string[] = [];
   for (const r of rules(css.replace(/\/\*[\s\S]*?\*\//g, ""))) {
     const p = r.prelude;
+    // pass 21k: a face that is only local() (the metric-matched fallbacks of theme.css) fetches nothing and goes through: the stacks name it, and a host that declares its own web fonts then has the fallbacks too
+    if (p.startsWith("@font-face") && !/url\(/.test(r.body) && /local\(/.test(r.body)) { out.push(`${p} {${r.body}}`); continue; }
     if (p.startsWith("@font-face") || p.startsWith("@import") || p.startsWith("@charset")) continue;
     if (p.startsWith("@keyframes") || p.startsWith("@property")) { out.push(`${p} {${r.body}}`); continue; }
     if (p.startsWith("@media") || p.startsWith("@supports") || p.startsWith("@container") || p.startsWith("@layer")) {

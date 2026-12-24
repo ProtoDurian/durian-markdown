@@ -81,6 +81,43 @@
 @container stgbox (min-width: 380px) { .eng-plan-ssr[data-ew="356"] { display: none; } .eng-plan-ssr[data-ew="380"] { display: block; } }
 @container stgbox (min-width: 500px) { .eng-plan-ssr[data-ew="380"] { display: none; } .eng-plan-ssr[data-ew="730"] { display: block; } }
 @container stgbox (min-width: 1063px) { .eng-plan-ssr[data-ew="730"] { display: none; } .eng-plan-ssr[data-ew="1178"] { display: block; } }
+/* pass 21k: the key row under the picture before the plan comes (svg.tsx ServerKeys): one row per distinct key of the 14 plans, and the
+   one of the plan the browser will pick at this width shows (screenPlanWidth's thresholds; generated with it, keep them in step) */
+.eng-ck-ssrs { container: engck / inline-size; }
+.eng-ck-ssr { display: none; }
+@container engck (max-width: 311.98px) { .eng-ck-ssr.ck-286 { display: block; } }
+@container engck (min-width: 312px) and (max-width: 325.98px) { .eng-ck-ssr.ck-312 { display: block; } }
+@container engck (min-width: 326px) and (max-width: 340.98px) { .eng-ck-ssr.ck-326 { display: block; } }
+@container engck (min-width: 341px) and (max-width: 355.98px) { .eng-ck-ssr.ck-341 { display: block; } }
+@container engck (min-width: 356px) and (max-width: 379.98px) { .eng-ck-ssr.ck-356 { display: block; } }
+@container engck (min-width: 380px) and (max-width: 414.98px) { .eng-ck-ssr.ck-380 { display: block; } }
+@container engck (min-width: 415px) and (max-width: 499.98px) { .eng-ck-ssr.ck-458 { display: block; } }
+@container engck (min-width: 500px) and (max-width: 601.98px) { .eng-ck-ssr.ck-551 { display: block; } }
+@container engck (min-width: 602px) and (max-width: 729.98px) { .eng-ck-ssr.ck-664 { display: block; } }
+@container engck (min-width: 730px) and (max-width: 799.98px) { .eng-ck-ssr.ck-730 { display: block; } }
+@container engck (min-width: 800px) and (max-width: 879.98px) { .eng-ck-ssr.ck-800 { display: block; } }
+@container engck (min-width: 880px) and (max-width: 967.98px) { .eng-ck-ssr.ck-880 { display: block; } }
+@container engck (min-width: 968px) and (max-width: 1062.98px) { .eng-ck-ssr.ck-968 { display: block; } }
+@container engck (min-width: 1063px) { .eng-ck-ssr.ck-1178 { display: block; } }
+@media print { .eng-ck-ssrs { display: none; } }
+/* pass 21k: before the plan comes, the caption carries the step's notes; a plan that draws them itself drops them (svg.tsx ownSsr0).
+   The server marks the widths whose plan owns them (data-own, of the 14 SSR_W) and its notes are hidden where the browser will pick
+   such a plan (screenPlanWidth's thresholds, as the key row above; the caption box is as wide as the picture's box) */
+.stg-capbox[data-own] { container: stgcap / inline-size; }
+@container stgcap (max-width: 311.98px) { .stg-capbox[data-own~="286"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 312px) and (max-width: 325.98px) { .stg-capbox[data-own~="312"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 326px) and (max-width: 340.98px) { .stg-capbox[data-own~="326"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 341px) and (max-width: 355.98px) { .stg-capbox[data-own~="341"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 356px) and (max-width: 379.98px) { .stg-capbox[data-own~="356"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 380px) and (max-width: 414.98px) { .stg-capbox[data-own~="380"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 415px) and (max-width: 499.98px) { .stg-capbox[data-own~="458"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 500px) and (max-width: 601.98px) { .stg-capbox[data-own~="551"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 602px) and (max-width: 729.98px) { .stg-capbox[data-own~="664"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 730px) and (max-width: 799.98px) { .stg-capbox[data-own~="730"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 800px) and (max-width: 879.98px) { .stg-capbox[data-own~="800"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 880px) and (max-width: 967.98px) { .stg-capbox[data-own~="880"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 968px) and (max-width: 1062.98px) { .stg-capbox[data-own~="968"] .eng-note-ssr { display: none; } }
+@container stgcap (min-width: 1063px) { .stg-capbox[data-own~="1178"] .eng-note-ssr { display: none; } }
 /* pass 21k: the box holds the height of the plan the client will draw (ui/hold.ts, svg.tsx stageBands); the server's plan, which may be
    another width's (the nearest of 6), sits inside that height, whole and centred (the picture is the same shape or a little smaller;
    the live plan fills the box when the stage wakes). Only where the server wrote the bands (.dh-var). */

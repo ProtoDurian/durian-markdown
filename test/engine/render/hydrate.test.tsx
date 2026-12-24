@@ -63,11 +63,11 @@ test("the server's widths are plans the client picks itself (phones 320 to 430 p
   }
 });
 
-test("the server draws the camera buttons too, off until the live plan, so the bar keeps its height when the stage hydrates", () => {
+test("the server draws the camera buttons too, in their live look (pass 21k: a press before the plan is replayed), so the bar keeps its height and look when the stage hydrates", () => {
   const { c } = counted();
   const html = renderToString(<EngineStage compiled={c} ui={UI.en} />);
   const ctl = html.match(/<span class="stg-ctl"[^]*?<\/span>/)?.[0] ?? "";
-  expect(ctl.match(/<button[^>]*disabled=""/g)?.length).toBe(3);
+  expect(ctl.match(/<button/g)?.length).toBe(3); expect(ctl).not.toContain('disabled=""');
 });
 
 test("before its plan the stage draws both hints and the CSS shows the phone's short one where the plan will be a phone plan", () => {

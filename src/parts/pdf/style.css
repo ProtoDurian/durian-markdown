@@ -30,6 +30,8 @@
 .pv-pn input { width: 52px; height: 32px; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; -moz-appearance: textfield; appearance: textfield; }
 .pv-pn input::-webkit-outer-spin-button, .pv-pn input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pv-zoom { min-width: 4ch; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* the label is as wide as the widest it can be (100% to 400%: the digits are all one width) in every state, so the toolbar wraps the same before the file is read (the server draws 100%) and after (the real fit) */
+.pv-zoom::after { content: "100%"; display: block; height: 0; overflow: hidden; visibility: hidden; }
 .pv-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .pv-find input { flex: 1 1 160px; min-width: 120px; height: 34px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; }
 .pv-count { font-size: 12.5px; color: var(--muted); min-width: 6ch; }

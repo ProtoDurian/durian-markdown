@@ -162,6 +162,27 @@ that frames its documents declares the room on the frame in its own CSS, and the
 The two values assume the document sits directly in the frame's padding box. If the document has its own left padding
 or margin, add it to `--dh-bleed-l` and twice to `--dh-bleed-w`. The browser's own measure (frame-box.ts) gives the same
 numbers once it runs, so a wrong value shows only for the moment before; a page with no frame declares nothing.
+
+### Drawings that wait for their part (0.12.0)
+
+A part whose drawing depends on its width (a chart, a sankey, a diagram, a phone's calendar view) has its final size from the first paint, and its drawing shows once the part is live at the reader's width. Nothing is redrawn in view. What this means for a host:
+
+- **The page runs the script:** nothing to do. Parts wake ahead of the reader, so a normal scroll never meets an empty frame.
+- **The page never runs the script** (server HTML only): render it static (the `static` setting of `DhDocument`, or `static: true` in the front matter). Otherwise those drawings show only after 8 seconds.
+- **Print, and pages without script** (`<noscript>`, scripting off): the server's drawing shows at once.
+- **The browser's own page search** finds a waiting drawing's words only once its part is live.
+
+### Page fonts: nothing re-wraps when they arrive (0.12.0)
+
+The package loads no web font: the host declares its own `@font-face` rules (the example in `example/site.css` declares Poppins, IBM Plex Mono and the data face). The package adds fallback faces with the measures of those fonts: one per system (Arial on Windows, macOS and iOS; Roboto on Android; Liberation Sans or DejaVu Sans on Linux). The stacks `--font-sans`, `--font-mono` and `--font-data` list them right after the web font.
+
+The one setting is `font-display` in the host's own `@font-face`:
+
+- **`optional` (recommended, used by the example and the docs site):** the browser uses the page font only when it is there at once, so preload it (`<link rel="preload" as="font" type="font/woff2" crossorigin>`). Otherwise the matched fallback stays for that page view, and nothing re-wraps in front of the reader. The next page has the font from the cache.
+- **`swap`:** the page font always shows once it arrives. About 1 document in 10 then moves by one line in that moment on a slow first visit, because a fallback matches the font's widths on average, not letter by letter.
+
+The maths faces (KaTeX) and the translation faces stay `swap`: they have no matched fallback.
+
 ### Expanded media and SPA routers
 
 By default, opening an expanded video or gallery adds one history entry at the same URL. Back closes it. Close,

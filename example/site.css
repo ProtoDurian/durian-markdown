@@ -3,15 +3,15 @@
    assets/fonts (SIL OFL 1.1, licences there). The package itself loads no font (ADOPT.md): a host maps --font-sans.
    The regular faces are preloaded, and the page column is held hidden until they load, 1 s at most (example/font-hold.ts
    ends the hold early), so text does not move when its face swaps in. */
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 300; font-display: swap; src: url("fonts/poppins-300-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/poppins-400-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/poppins-500-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/poppins-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 300; font-display: optional; src: url("fonts/poppins-300-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: optional; src: url("fonts/poppins-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: optional; src: url("fonts/poppins-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: optional; src: url("fonts/poppins-600-latin.woff2") format("woff2"); }
 /* the data face (numbers and data text): one variable file, latin subset, tabular figures; swap = this one line (theme.css names the family "DMD Data") */
-@font-face { font-family: "DMD Data"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/inter-var-latin.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/ibmplexmono-400-latin.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/ibmplexmono-500-latin.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/ibmplexmono-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "DMD Data"; font-style: normal; font-weight: 100 900; font-display: optional; src: url("fonts/inter-var-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: optional; src: url("fonts/ibmplexmono-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: optional; src: url("fonts/ibmplexmono-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: optional; src: url("fonts/ibmplexmono-600-latin.woff2") format("woff2"); }
 /* KaTeX's local faces for native MathML; OFL-KaTeX.txt is beside the unmodified WOFF2 files. */
 @font-face { font-family: "KaTeX_AMS"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/KaTeX_AMS-Regular.woff2") format("woff2"); }
 @font-face { font-family: "KaTeX_Caligraphic"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/KaTeX_Caligraphic-Bold.woff2") format("woff2"); }

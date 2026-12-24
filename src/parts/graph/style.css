@@ -114,6 +114,9 @@
 .gr-zoom button:hover { background: var(--surface-2); color: var(--acc-ink); }
 .gr-zoom svg { width: 16px; height: 16px; }
 .gr-hint { margin: 8px 4px 0; font-size: var(--fs-xs); color: var(--muted); }
+/* the hint's words follow the pointer by CSS, so the server's first paint already has the box (one line or two) the woken part has */
+.gr-hint-t { display: none; }
+@media (pointer: coarse) { .gr-hint-m { display: none; } .gr-hint-t { display: inline; } }
 
 /* the side list */
 .gr-side { font-size: var(--fs-s); color: var(--ink-2); min-width: 0; }

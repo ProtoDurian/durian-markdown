@@ -42,9 +42,9 @@ body {
   background-attachment: fixed;
   overflow-wrap: break-word;
 }
-body.lang-zh-Hans { --font-sans: "Poppins", "Noto Sans SC", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, monospace; font-family: var(--font-sans); }
-body.lang-hi { --font-sans: "Poppins", "Noto Sans Devanagari", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
-body.lang-bn { --font-sans: "Poppins", "Noto Sans Bengali", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Noto Sans Bengali", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
+body.lang-zh-Hans { --font-sans: "Poppins", "Poppins Fallback Arial", "Poppins Fallback Roboto", "Poppins Fallback DejaVu", "Noto Sans SC", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Plex Mono Fallback Menlo", "Plex Mono Fallback Consolas", "Plex Mono Fallback Courier", "Noto Sans SC", ui-monospace, monospace; font-family: var(--font-sans); }
+body.lang-hi { --font-sans: "Poppins", "Poppins Fallback Arial", "Poppins Fallback Roboto", "Poppins Fallback DejaVu", "Noto Sans Devanagari", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Plex Mono Fallback Menlo", "Plex Mono Fallback Consolas", "Plex Mono Fallback Courier", "Noto Sans Devanagari", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
+body.lang-bn { --font-sans: "Poppins", "Poppins Fallback Arial", "Poppins Fallback Roboto", "Poppins Fallback DejaVu", "Noto Sans Bengali", system-ui, sans-serif; --font-display: var(--font-sans); --font-mono: "IBM Plex Mono", "Plex Mono Fallback Menlo", "Plex Mono Fallback Consolas", "Plex Mono Fallback Courier", "Noto Sans Bengali", ui-monospace, monospace; font-family: var(--font-sans); --w-body: 400; }
 a { color: var(--acc-ink); text-underline-offset: 3px; }
 a:hover { color: var(--acc-text, var(--acc)); }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }

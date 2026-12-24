@@ -22,7 +22,7 @@ import { useSpeed } from "../../ui/speed";
 import { useVoice, VoiceLine } from "../../ui/voice";
 import { bandTooLongBy, useBandTooLong } from "../../ui/band"; // 21g 11a: the caption band inside the frame
 import { useStepLink } from "../../ui/step-link"; // 21g: one outside row may drive this stage
-import { screenPlanWidth, PRINT_W, followBy } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
+import { screenPlanWidth, PRINT_W, followBy, SSR_W } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
 import { atSizes, funnelTextMetrics, funnelWordBox, measureAt, poppinsAt } from "./font";
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
@@ -970,6 +970,20 @@ function ServerPlans({ c, k, held }: { c: Compiled; k: number; held: false | "" 
   if (typeof window !== "undefined") throw NEVER;
   return <>{ssrPlans(c, k, held)}</>;
 }
+/** pass 21k: the key row under the picture before the plan comes (server only, as ServerPlans). Which plan the browser draws at a box
+ *  width is screenPlanWidth's choice among the 14 SSR_W, and whether that plan has a key row (and which words) differs from plan to
+ *  plan, so the server writes one row per distinct key and engine.css shows the one of the plan the browser will pick at the box's
+ *  width (ck-<W>, the same thresholds; the row is as wide as the box): the live ChipKey then draws the same words at the same width. */
+function ServerKeys({ c, k }: { c: Compiled; k: number }) {
+  if (typeof window !== "undefined") throw NEVER;
+  const n = c.model.steps.length, groups: { ws: number[]; p: ReturnType<Compiled["plan"]>; sig: string }[] = [];
+  for (const W of SSR_W) {
+    const p = c.plan(W), sig = p.key ? JSON.stringify(Array.from({ length: Math.max(1, n) }, (_, i) => p.key!(i + 1))) : "";
+    const g = groups.find((x) => x.sig === sig); if (g) g.ws.push(W); else groups.push({ ws: [W], p, sig });
+  }
+  if (!groups.some((g) => g.sig && g.sig !== "[[]]" && /"s"/.test(g.sig))) return null;
+  return <div className="eng-ck-ssrs">{groups.map((g, i) => <div key={i} className={["eng-ck-ssr", ...g.ws.map((W) => "ck-" + W)].join(" ")}><ChipKey plan={g.p} k={k} n={n} /></div>)}</div>;
+}
 /** hydrate: the screen widths the server draws a stage at: the plans the client picks (screenPlanWidth) for a 320, 375, 390
  *  and 414 to 430 px phone, a 768 px tablet and a desktop page (box 286, 341, 356, 380, 730, 1178), 6 of the 14 SSR_W; between
  *  them the CSS shows the nearest narrower one (engine.css, data-ew), until the live plan comes. Each stage drew 15 plans: 19 MB of
@@ -1003,7 +1017,7 @@ export function heldStyle(c: Compiled, opts: { animation3d?: "available"; static
 export function flatInThreeBox(s: { auto: boolean; only: boolean; probed: boolean; ok: boolean; still: boolean; mode3: boolean; plan: boolean }): string {
   return s.auto && s.probed && !s.ok && !s.still && !s.mode3 && s.plan ? `stg-plan stg-plan-h3 dh-hold dh-var${s.only ? "" : " dh-rm"}` : "";
 }
-const ssrPlans = (c: Compiled, k: number, held: false | "" | " dh-rm" = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held !== false && i < ENG_SSR_W.length ? `stg-plan stg-plan-ssr eng-plan-ssr dh-var${held}` : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /><ChipKey plan={p} k={k} n={c.model.steps.length} /></div>; });
+const ssrPlans = (c: Compiled, k: number, held: false | "" | " dh-rm" = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held !== false && i < ENG_SSR_W.length ? `stg-plan stg-plan-ssr eng-plan-ssr dh-var${held}` : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} />{i === ENG_SSR_W.length && <ChipKey plan={p} k={k} n={c.model.steps.length} />}</div>; });
 /** B1 finish (router pass): the numbered key under the picture. A line's words that had no free spot by their line are drawn there
  *  as a small number (in the picture, which is aria-hidden); here they are real text, in number order, for the current step. The
  *  keys of every step are laid in one cell, hidden, so the tallest keeps its room and stepping never moves the page. */
@@ -1079,6 +1093,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // first measure is no update to the dehydrated boundary (React would drop the server's HTML and draw the empty fallback)
   const [ownSsr, setOwnSsr] = useState(false);
   const serverPlans = useMemo(() => <Suspense fallback={null}><ServerPlans c={c} k={k} held={held ? (held.rm ? " dh-rm" : "") : false} /></Suspense>, [c]);
+  const serverKeys = useMemo(() => <Suspense fallback={null}><ServerKeys c={c} k={k} /></Suspense>, [c]);
   const ssr = useMemo(() => (w || !ownSsr ? null : ssrPlans(c, k)), [c, w, ownSsr]);
 
   // stepping: blend from the step shown to the next; the camera glides with it
@@ -1245,6 +1260,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // readers), so a key of the fill alone read yellow beside lines that are not
   // a step inside a scene of its own (SPEC 6.12): a chip in the bar names it
   const inside = sceneOf(c, k);
+  // pass 21k: before the plan, the caption carries the step's notes; a plan that draws them itself (words "own": a sheet in its narrow
+  // wrap, a grid, lanes) drops them, so the caption would shrink once live. The server writes the widths whose plan owns them
+  // (data-own, of the 14 SSR_W screenPlanWidth picks from) and engine.css hides the server's notes there
+  const ownSsr0 = typeof window === "undefined" && !plan ? SSR_W.filter((x) => c.plan(x).words === "own").join(" ") || undefined : undefined;
   const notes = plan?.words === "own" ? [] : (c.motions[k]?.events ?? []).filter((e): e is Extract<Event, { k: "note" | "foot" }> => e.k === "note" || e.k === "foot");
   goRef.current = (k) => go(k); msRef.current = (k) => (mode3 ? stepMs(c, k) : stepTiming(c, plan, Math.max(1, k - 1), k).ms) / speed;
   const phone = !!plan?.phone;
@@ -1252,7 +1271,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const hint3 = (active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom";
   // pass 21k: a scene that opens in 3D holds the 3D box's height; where the browser cannot draw 3D (no WebGL, a failed start) the flat plan is drawn
   // inside that same height, at the top, instead of shrinking the box to the flat plan's own height (reduced motion: the dh-rm bands hold the flat height)
-  const hold3 = !!flatInThreeBox({ auto: auto3, only: only3, probed, ok: ok3, still: st.on, mode3, plan: !!plan });
+  // (pass 21k: a scene that opens in 3D keeps its held 3D box until the 3D check has run too: drawn flat at its own aspect for that frame it
+  // stood up to 400 px taller)
+  const hold3cls = flatInThreeBox({ auto: auto3, only: only3, probed: true, ok: probed && ok3, still: st.on, mode3, plan: !!plan }), hold3 = !!hold3cls;
   // the same scene's rows around the box keep their height too: the 3D button stays as an empty place, and the 3D hint (three lines on a phone) keeps its room
   // under the flat hint, so nothing in the part moves when the browser says it has no 3D
   const gone3 = auto3 && probed && !ok3 && !st.on;
@@ -1282,26 +1303,27 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
       </div>
       <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
-        : plan ? <div className={hold3 ? flatInThreeBox({ auto: auto3, only: only3, probed, ok: ok3, still: st.on, mode3, plan: !!plan }) : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
+        : plan ? <div className={hold3 ? hold3cls : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
       </div>
-      {n > 0 && bandIn && <div className="stg-capbox stg-band" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"}>
-        <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}`}>{" "}{marked(x.words)}</span>)}</p>
+      {n > 0 && bandIn && <div className="stg-capbox stg-band" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
+        <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
         {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
         <VoiceLine voice={voice} label={ui.readAloud} />
             </div>}
       {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
+      {!plan && !auto3 && serverKeys /* hydrate: the key row the browser's plan will have (ServerKeys) */}
       {noteTip.node}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
-      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : plan || mode3 ? hint : pre3 ? hint3 : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
+      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : pre3 && !mode3 ? hint3 : plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <>
           <div className="stg-foot">
             {!link.linked && <Controls ui={ui} i={k - 1} n={n} stepNames={m.steps.map(stepName)} onGo={(x) => go(x + 1)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} />}
-            {!bandIn && <div className="stg-capbox" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"}>
-                <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}`}>{" "}{marked(x.words)}</span>)}</p>
+            {!bandIn && <div className="stg-capbox" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
+                <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
                 {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
                 <VoiceLine voice={voice} label={ui.readAloud} />
               </div>}

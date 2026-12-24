@@ -192,7 +192,6 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
   const [hits, setHits] = useState<{ id: string; label: string; where: string }[]>([]);
   const [hitAt, setHitAt] = useState(0);
   const [searchMsg, setSearchMsg] = useState("");
-  const [touch, setTouch] = useState(false);
   const foundTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fitNext = useRef(false), wasCompact = useRef(false);
   const [hydrated, setHydrated] = useState(false);
@@ -202,7 +201,6 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
 
   // ---- load cytoscape when the part comes near (and only then)
   useEffect(() => {
-    setTouch(typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
     const root = rootRef.current!;
     let gone = false, io: IntersectionObserver | null = null;
     const start = async () => {
@@ -568,7 +566,6 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
   const toneOf = (id: string) => m.nodes.get(id)?.tone ?? m.groups.get(id)?.tone ?? "none";
   const tagItem = tagFor ? items.find((x) => x.id === tagFor) : null;
   const tagDeg = tagFor ? (info && info.id === tagFor ? [info.ins.reduce((s, l) => s + l.count, 0), info.outs.reduce((s, l) => s + l.count, 0)] : deg.get(tagFor) ?? [0, 0]) : [0, 0];
-  const hint = touch ? t.hintTouch : t.hintMouse;
   const ariaOf = (it: Item) => { const d = deg.get(it.id); return `${it.label}${it.kind === "folded" ? `, ${t.folded} ${t.group}, ${it.count} ${t.nodes}` : it.kind === "open" ? `, ${t.group}, ${it.count} ${t.nodes}` : ""}${it.group ? `, ${t.inGroup} ${labelOf(it.group)}` : ""}${d ? `, ${d[0]} in, ${d[1]} out` : ""}`; };
 
   return (
@@ -650,7 +647,7 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
           )}
         </aside>
       </div>
-      <p className="gr-hint" aria-hidden="true">{hint}</p>
+      <p className="gr-hint" aria-hidden="true"><span className="gr-hint-m">{t.hintMouse}</span><span className="gr-hint-t">{t.hintTouch}</span></p>
     </div>
   );
 }
