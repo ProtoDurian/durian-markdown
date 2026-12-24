@@ -29,6 +29,7 @@
 //   layout (a browser test: test/first-paint-final-browser.test.ts, and a unit test that the bands come from the same plan
 //   the live stage draws).
 import type { CSSProperties } from "react";
+import { atTableScale } from "../engine/charts/data-type";
 
 /** the container widths (px) a band may start at; the first is 0. The stage's plan switches (ui/stage.tsx SSR_W thresholds:
  *  312 326 341 356 380 415 500 602 730 800 880 968 1063), the widths where its drawing stops being 4 px wider than its box
@@ -68,6 +69,9 @@ export function holdAt(bands: readonly Band[], w: number, env: { vh: number } = 
 /** the bands for a function of the width: its value at each rung where it changes, read off the function's own a and b at
  *  that rung (`of(w)` gives { a, b } for any w; a band is written only where the pair differs from the one before) */
 export function bandsOf(of: (w: number) => { a: number; b: number }): Band[] {
+  return atTableScale(() => bandsAt(of)); // (at the width table's scale, as the server reads it: the first client render matches the server's, whatever the page's face probe found)
+}
+function bandsAt(of: (w: number) => { a: number; b: number }): Band[] {
   const out: Band[] = [];
   for (const from of LADDER) {
     const { a, b } = of(from === 0 ? 0 : from);

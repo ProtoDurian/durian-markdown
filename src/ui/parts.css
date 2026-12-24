@@ -720,3 +720,26 @@ li:has(.dh-mouse) { padding-block: .45em; }
 /* the same weight in all three bands, whatever a host page sets on the state player's text (measured with getComputedStyle: band-measure test) */
 .scn .scn-band .scn-cap, .scn .scn-band .scn-cap > span { font-weight: 500 !important; }
 .scn .scn-band .scn-cap strong { font-weight: 600 !important; }
+
+/* pass 21k, "hold, then show" (Kirin: "it always jumps when we first see it"). A part's box has its final size from the first paint (hold.css),
+   but what the server drew inside it is planned for a width it can not know (a chart at 640 px, a phone's calendar as a week) and the live part
+   redraws it. So the drawing in a held box stays hidden until the part is live and drawn at its real width (turn.tsx sets data-dh-shown), then
+   it fades in once, in place: nothing is redrawn in view. Hidden with visibility, so reading aids skip it and the page search can not find its
+   words until it is live. Shown at once with no script, in print, and on a static page (data-dh-static), whose server drawing is final.
+   Safety: a page whose script never starts shows the server drawing after 8 s (dh-late: the root never gets data-dh-live); once the script
+   runs, a part the reader has seen for 3 s that is still not live is shown as the server drew it (turn.tsx, data-dh-shown="late") and is not
+   redrawn while it is in view (it wakes out of view, or when the reader touches it). */
+@media (scripting: enabled) {
+  .dh-doc:not([data-dh-static]) figure.part:has(> .dh-turn):not([data-dh-shown]) :is(.dh-hold, .dh-var, [data-dh-held]) { visibility: hidden; }
+  /* the kinds whose whole content is drawn anew once live (a calendar's phone view, a compare matrix's one-option view, a graph's folds, a
+     diagram's layout, a terminal's first step, a map or a player that loads): the whole part waits, its box already final */
+  .dh-doc:not([data-dh-static]) figure.part:is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"]):has(> .dh-turn):not([data-dh-shown]) > :not(.dh-turn) { visibility: hidden; }
+  :root:not([data-dh-live]) .dh-doc:not([data-dh-static]) figure.part:has(> .dh-turn):not([data-dh-shown]) :is(.dh-hold, .dh-var, [data-dh-held]),
+  :root:not([data-dh-live]) .dh-doc:not([data-dh-static]) figure.part:is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"]):has(> .dh-turn):not([data-dh-shown]) > :not(.dh-turn) { animation: dh-late 0s 8s forwards; }
+  figure.part[data-dh-shown="live"] :is(.dh-hold, .dh-var, [data-dh-held]),
+  figure.part:is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"])[data-dh-shown="live"] > :not(.dh-turn) { animation: dh-show 0.14s ease-out; }
+}
+@media print { figure.part :is(.dh-hold, .dh-var, [data-dh-held]), figure.part > :not(.dh-turn) { visibility: visible !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { figure.part[data-dh-shown] :is(.dh-hold, .dh-var, [data-dh-held]), figure.part[data-dh-shown] > :not(.dh-turn) { animation: none; } }
+@keyframes dh-late { to { visibility: visible; } }
+@keyframes dh-show { from { opacity: 0; } to { opacity: 1; } }

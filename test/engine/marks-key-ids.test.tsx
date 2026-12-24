@@ -17,7 +17,10 @@ const ids = (h: string, cls: RegExp) => [...h.matchAll(/<button[^>]*>/g)].map((m
 for (const [kind, marks] of [["boxplot", "marks: [p95]"], ["boxplot", "marks: [p50, p95]"], ["violin", "marks: [p95]"], ["boxplot", ""]] as const) {
   test(`${kind} ${marks || "(no marks)"}: the note pin and its Notes key line share one id`, () => {
     const h = renderToStaticMarkup(<DhDocument doc={parse(page(chart(kind, marks)), { path: "p.dh.md" })} />);
-    const pins = ids(h, /data-note-mark/), keys = ids(h.slice(h.indexOf("chart-note-key")), /ca-key-line/);
+    // (p21k: the server HTML holds both notes keys until the part knows its width, and CSS shows one: the wide one goes with the
+    // drawing's tags; the narrow one numbers every annotation, the marks too, as pins: ann-ui.tsx AnnList `both`)
+    const wide = h.includes("dh-ann-wide") ? h.slice(h.indexOf("dh-ann-wide"), h.indexOf("dh-ann-narrow")) : h;
+    const pins = ids(h, /data-note-mark/), keys = ids(wide.slice(wide.indexOf("chart-note-key")), /ca-key-line/);
     expect(pins.length).toBe(1);
     expect(keys.length).toBeGreaterThan(0);
     for (const k of keys) expect(k).toBe(pins[0]);

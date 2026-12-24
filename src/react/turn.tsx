@@ -24,6 +24,35 @@ import { nextFrame, onSize, type Job } from "../ui/measure";
 /** view: the part as its Turn last drew it, with the page's settings (print draws a part still waiting from it) */
 type Entry = { key: string; box: HTMLElement | null; mark: HTMLElement | null; /** the part's own element in the server's HTML */ part?: Element | null; then?: () => void; /** its content is skipped by the browser (skip()); the call that shows it again */ show?: () => void; /** never skipped: that would change its height */ whole?: boolean; released: boolean; done: boolean; promise: Promise<void>; resolve: () => void; seq: number; view?: () => React.ReactNode };
 
+/** what a reader presses: a press on one of these that wakes its part sends the following click to it (pass 21k) */
+const PRESSABLE = "button, a[href], [role=button], [role=tab], [role=option], [role=checkbox], [role=radio], [role=switch], summary, label, input, select";
+/** a press and its click are one tap when they come this close */
+const PRESS_MS = 1500;
+/** a part the reader has seen this long and that is still not live shows the server's drawing (parts.css, "hold, then show") */
+const PART_LATE_MS = 3000;
+/** an element's box on the page (a scroll between a press and its click is no move) */
+const pageRect = (el: Element): DOMRect => { const r = el.getBoundingClientRect(); return new DOMRect(r.left + scrollX, r.top + scrollY, r.width, r.height); };
+/** pass 21k, "hold, then show" (parts.css): a live part's held drawing is shown once it is drawn at its real width: after the part has
+ *  hydrated, once two frames pass with no change inside it (its width is measured and it redraws in between), or after 1.5 s at most */
+export function showPart(mark: Element | null | undefined) {
+  const fig = mark?.closest?.("figure.part");
+  if (!fig || fig.getAttribute("data-dh-shown") === "live" || typeof requestAnimationFrame !== "function") return;
+  let quiet = 0; const t0 = Date.now();
+  const mo = typeof MutationObserver === "function" ? new MutationObserver(() => { quiet = 0; }) : null;
+  mo?.observe(fig, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: undefined });
+  const tick = () => { if (++quiet >= 3 || Date.now() - t0 > 1500) { mo?.disconnect(); fig.setAttribute("data-dh-shown", "live"); } else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+/** the page has its script: the held drawings wait for their parts (without this mark the CSS shows them after 3 s: a script that never started) */
+export function markLive() {
+  if (typeof document === "undefined" || document.documentElement.hasAttribute("data-dh-live")) return;
+  // a script that came after the no-script fallback (parts.css dh-late, 8 s) finds the server drawings shown: they stay as they are (the
+  // safety net's "late", so a part in view is not redrawn) rather than vanish when the page turns live
+  if (performance.now() >= LATE_CSS_MS) for (const f of document.querySelectorAll("figure.part:not([data-dh-shown])")) if (f.querySelector(":scope > .dh-turn")) f.setAttribute("data-dh-shown", "late");
+  document.documentElement.setAttribute("data-dh-live", "");
+}
+/** parts.css shows the server drawings this long after the page began when no script has started (dh-late) */
+const LATE_CSS_MS = 8000;
 /** The queue behind the hydration order. hydrateDocument() makes one; a host never needs to. */
 export class HydrationOrder {
   private entries = new Map<string, Entry>();
@@ -34,6 +63,8 @@ export class HydrationOrder {
   private io: IntersectionObserver | null = null;
   private pumpTimer: ReturnType<typeof setTimeout> | null = null;
   private off: (() => void)[] = [];
+  /** the control a press on a sleeping part landed on, so the click that follows goes to it (pass 21k) */
+  private pressed: { el: Element; at: number; r: DOMRect } | null = null;
   /** the reader was working the page until this time (performance.now()); parts off screen wait until it has passed */
   private activeUntil = 0;
   static QUIET_MS = 400;
@@ -163,7 +194,10 @@ export class HydrationOrder {
   private kick() { if (this.pumpTimer == null && !this.busy && !this.finished) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, 0); }
   private next(): Entry | undefined {
     // on screen first, in page order; then the parts close to the screen, nearest first; the rest stay as they are
-    const live = this.queue.filter((e) => !e.released).sort((a, b) => a.seq - b.seq), at = live.map((e) => this.away(e));
+    // (pass 21k: a part whose server drawing was shown by the safety net stays as it is while the reader can see it, so it is never redrawn
+    // in view: it wakes once it is out of view, or at once when the reader touches it, release())
+    const late = (e: Entry) => (e.part ?? e.mark?.closest?.("figure.part"))?.getAttribute?.("data-dh-shown") === "late" && this.away(e) === 0;
+    const live = this.queue.filter((e) => !e.released && !late(e)).sort((a, b) => a.seq - b.seq), at = live.map((e) => this.away(e));
     const on = at.indexOf(0);
     if (on >= 0) return live[on];
     if (!this.io || this.everything) return live[0]; // (with no observer nobody would say when the reader comes near)
@@ -266,9 +300,31 @@ export class HydrationOrder {
       const t = ev.target as Node | null;
       // a finger that lands on a page still scrolling fast is most likely the next swipe: a real tap also sends pointerup (a scroll never does)
       if (!t || this.flying && (ev.type === "touchstart" || ev.type === "pointerdown" && (ev as PointerEvent).pointerType === "touch")) return;
+      // a press names what it pressed (pass 21k): a part that wakes, or is waking, may lay itself out again under the finger (a phone's
+      // funnel draws taller slices than the server's), and the browser then sent the click to whatever sat there by then: 8 of 10 phone taps
+      // on a sleeping funnel opened another slice. If the pressed control has moved by the click, the click goes to it.
+      // (a pointerdown starts a press; its touchstart comes right after and is the same press; the mousedown a touch sends after the part has
+      // moved lands on whatever is under the finger then, so it is not a press. Places are on the page, not the window: a scroll moves nothing.)
+      if (ev.type === "pointerdown" || ev.type === "touchstart" && !(this.pressed && Date.now() - this.pressed.at < 300)) {
+        const el = (t as Element).closest?.(PRESSABLE); this.pressed = el ? { el, at: Date.now(), r: pageRect(el) } : null;
+      }
       const held = [...this.entries.values()].filter((e) => !e.released && (e.part ?? e.box)?.contains(t));
-      if (held.length) this.release(held[0]);
+      if (!held.length) return;
+      this.release(held[0]);
     };
+    const click = (ev: Event) => {
+      const p = this.pressed; this.pressed = null;
+      if (!p || Date.now() - p.at > PRESS_MS || !p.el.isConnected) return;
+      const now = (ev.target as Element | null)?.closest?.(PRESSABLE);
+      if (now === p.el || !root.contains(p.el)) return;
+      const r = pageRect(p.el); if (Math.abs(r.top - p.r.top) < 2 && Math.abs(r.left - p.r.left) < 2 && Math.abs(r.height - p.r.height) < 2 && Math.abs(r.width - p.r.width) < 2) return; // (nothing moved: the reader slid off it)
+      ev.preventDefault(); ev.stopImmediatePropagation(); (p.el as HTMLElement).click();
+    };
+    // (on the window, which sees the click before React does at the root)
+    const top = typeof window !== "undefined" && typeof window.addEventListener === "function" ? window : root;
+    top.addEventListener("click", click, { capture: true }); this.off.push(() => top.removeEventListener("click", click, { capture: true } as EventListenerOptions));
+    const cancel = () => { this.pressed = null; }; // (a press the browser took for a scroll is no tap)
+    root.addEventListener("pointercancel", cancel, { capture: true, passive: true }); this.off.push(() => root.removeEventListener("pointercancel", cancel, { capture: true } as EventListenerOptions));
     for (const type of ["pointerdown", "touchstart", "pointerup", "mousedown", "click", "focusin", "keydown"]) {
       root.addEventListener(type, now, { capture: true, passive: true });
       this.off.push(() => root.removeEventListener(type, now, { capture: true } as EventListenerOptions));
@@ -287,6 +343,16 @@ export class HydrationOrder {
       const scrolled = () => { this.scrolledAt = performance.now(); };
       window.addEventListener("scroll", scrolled, { passive: true }); this.off.push(() => window.removeEventListener("scroll", scrolled));
       const all = () => this.all(); window.addEventListener("dh-wake-all", all); this.off.push(() => window.removeEventListener("dh-wake-all", all));
+      // pass 21k, the safety of "hold, then show": a part the reader has seen for 3 s that is still not live shows the server's drawing
+      if (typeof IntersectionObserver === "function") {
+        const late = new Map<Element, ReturnType<typeof setTimeout>>();
+        const seen = new IntersectionObserver((es) => { for (const x of es) {
+          if (x.isIntersecting && !x.target.hasAttribute("data-dh-shown")) { if (!late.has(x.target)) late.set(x.target, setTimeout(() => { late.delete(x.target); if (!x.target.hasAttribute("data-dh-shown")) x.target.setAttribute("data-dh-shown", "late"); }, PART_LATE_MS)); }
+          else { const t = late.get(x.target); if (t) { clearTimeout(t); late.delete(x.target); } }
+        } });
+        for (const fig of root.querySelectorAll("figure.part")) if (fig.querySelector(":scope > .dh-turn")) seen.observe(fig);
+        this.off.push(() => { seen.disconnect(); for (const t of late.values()) clearTimeout(t); });
+      }
       // a log line's "Show span" speaks to a trace that may be far away and still asleep: it wakes, and hears it again
       const span = (ev: Event) => {
         const asleep = [...this.entries.values()].filter((e) => !e.done && e.part && e.box?.dataset?.dhPart === "trace");
@@ -368,7 +434,7 @@ function Wait({ id, order, mark, children }: { id: string; order: HydrationOrder
     const e = order.entry(id);
     if (!e.released) throw e.promise;
   }
-  useEffect(() => { order?.drawn(id); mark.current?.removeAttribute("data-wait"); }, [order, id, mark]);
+  useEffect(() => { order?.drawn(id); mark.current?.removeAttribute("data-wait"); showPart(mark.current); }, [order, id, mark]);
   return <>{children}</>;
 }
 
@@ -383,14 +449,14 @@ export function Turn({ children, of }: { children: React.ReactNode; of?: unknown
   if (order) order.entry(id).view = () => <DhContext.Provider value={dh}>{children}</DhContext.Provider>;
   const ref = useRef<HTMLSpanElement>(null), end = useRef<{ node: Node | null } | null>(null);
   useEffect(() => {
-    const m = ref.current;
+    const m = ref.current; markLive();
     if (m && !end.current) end.current = afterPart(m);
     if (order && m) { order.attach(id, m, !!end.current); return () => order.detach(id); }
   }, [order, id]);
   return (
     <>
       <span className="dh-turn" ref={ref} aria-hidden="true" data-wait="" />
-      <KeepHtml of={of} mark={ref} end={end} onFail={() => { order?.drawn(id); ref.current?.removeAttribute("data-wait"); }}>
+      <KeepHtml of={of} mark={ref} end={end} onFail={() => { order?.drawn(id); ref.current?.removeAttribute("data-wait"); ref.current?.closest?.("figure.part")?.setAttribute("data-dh-shown", "late"); }}>
         <Suspense fallback={null}><Wait id={id} order={order} mark={ref}>{children}</Wait></Suspense>
       </KeepHtml>
     </>

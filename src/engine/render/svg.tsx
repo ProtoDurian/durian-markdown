@@ -1272,9 +1272,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (
           <span className="stg-ctl" role="group" aria-label={ui.camera}>
-            <button type="button" className="stg-btn" onClick={() => zoomBy(0.8)} aria-label={ui.zoomOut} title={ui.zoomOut} disabled={!plan}>−</button>
-            <button type="button" className="stg-btn" onClick={() => zoomBy(1.25)} aria-label={ui.zoomIn} title={ui.zoomIn} disabled={!plan}>+</button>
-            <button type="button" className="stg-btn" onClick={() => (mode3 ? api3.current?.fit() : setUser({ ...all }))} disabled={!plan || (!mode3 && fitted)}>{ui.fitAll}</button>
+            {/* pass 21k: the zoom buttons look live from the first paint (the server has no plan; a press before it is live is replayed, turn.tsx) */}
+            <button type="button" className="stg-btn" onClick={() => plan && zoomBy(0.8)} aria-label={ui.zoomOut} title={ui.zoomOut}>−</button>
+            <button type="button" className="stg-btn" onClick={() => plan && zoomBy(1.25)} aria-label={ui.zoomIn} title={ui.zoomIn}>+</button>
+            <button type="button" className="stg-btn" onClick={() => plan && (mode3 ? api3.current?.fit() : setUser({ ...all }))} disabled={!!plan && !mode3 && fitted}>{ui.fitAll}</button>
             {user && !mode3 && <button type="button" className="stg-btn" onClick={() => setUser(null)}>{ui.backToStory}</button>}
           </span>
         )}

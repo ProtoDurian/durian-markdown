@@ -22,6 +22,9 @@ export const dataMeasure = (s: string, f: Font): number => (f === "mono" ? [...s
 /** p21k: a legend's rows are split by the TABLE's widths only (the face scale left out): the server's rows are the one truth, a browser whose face is a little wider keeps the
  *  same rows (the cells have 10 percent of room), it never makes a new row */
 export const tableMeasure = (m: (s: string, f: Font) => number): ((s: string, f: Font) => number) => (s, f) => m(s, f) / (faceScale || 1);
+/** p21k: `fn` at the width table's own scale (1), as the server has it: a box's held height (hold bands) is read this way on both sides, so the
+ *  first client render is the server's whatever scale the page's probe found (hydration); the probe only changes the drawing after */
+export function atTableScale<T>(fn: () => T): T { const s = faceScale; faceScale = 1; try { return fn(); } finally { faceScale = s; } }
 /** the browser's own measure of a few probe words in the family an element is drawn in, against the table: 1 when they agree (the data face is in), else the ratio (at most 1.5).
  *  A canvas cannot set tabular figures, which only widens the table's digits: a face that is Inter itself reads under 1 here. */
 export function probeScale(el: Element | null): number {

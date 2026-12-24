@@ -3,6 +3,8 @@
    the button, so a tap in it counts. How far it reaches is set per item (--tap-up, --tap-down: marks.tsx), less where another item is. */
 .chart-marks-group { position: static; }
 .chart-mark-key::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--tap-up, 0px)); bottom: calc(-1 * var(--tap-down, 0px)); }
+/* pass 21k: while its part sleeps, a legend item's tap area stays on its own box: the server cannot measure the legend's room, and a pad that reached into the plot took a phone's tap on the top funnel slice */
+figure.part:has(> .dh-turn[data-wait]) .chart-mark-key::after { top: 0; bottom: 0; }
 /* pass 19: the legend wins over the data marks it overlaps (the strip under a one-row key), so its tap area is the full 44 px; a data mark keeps the rest of its column */
 .chart-mark-key { z-index: 4; }
 /* a hidden item: its words are struck lightly (the drawing dims it: .xy-off), the button shows no tint */

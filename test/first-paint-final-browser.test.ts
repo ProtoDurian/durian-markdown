@@ -29,9 +29,10 @@ afterAll(async () => { await page?.close(); site?.close(); });
  *  in the commit that makes it 0, and the test fails while any name is left. */
 const PENDING: string[] = [];
 type Moved = { doc: string; part: number; kind: string; html: number; woken: number; clip: number };
-test.skipIf(!enabled)("every part's server HTML has its final height: nothing moves when it wakes (360, 480, 656, 900, 1280)", async () => {
+test.skipIf(!enabled)("every part's server HTML has its final height: nothing moves when it wakes (360, 390, 412, 480, 656, 900, 1024, 1280)", async () => {
   const p = page!, moved: Record<string, Moved[]> = {}, clipped: Record<string, Moved[]> = {}; let parts = 0; const kinds: Record<string, { parts: number; moved: number; clipped: number }> = {};
-  for (const [w, h, mobile] of [[360, 800, true], [480, 800, true], [656, 728, true], [900, 800, false], [1280, 800, false]] as const) {
+  const WIDTHS = [[360, 800, true], [390, 844, true], [412, 915, true], [480, 800, true], [656, 728, true], [900, 800, false], [1024, 768, false], [1280, 800, false]] as const;
+  for (const [w, h, mobile] of WIDTHS.filter(([w]) => !process.env.DH_JUMP_W || process.env.DH_JUMP_W.split(",").includes(String(w)))) { // (DH_JUMP_W=360,480 narrows the widths while working)
     await p.viewport(w, h, mobile); await p.goto(site!.url);
     await p.eval(`new Promise((res, rej) => { const s = Date.now(), t = () => (dispatchEvent(new Event("dh-wake-all")), document.readyState === "complete" && !document.querySelector(".dh-turn[data-wait]")) ? res(true) : Date.now() - s > 120000 ? rej(new Error("not awake")) : setTimeout(t, 300); t(); })`);
     await p.eval("document.fonts.ready.then(() => true)"); await p.sleep(3000);

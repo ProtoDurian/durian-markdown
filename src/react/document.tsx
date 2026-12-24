@@ -149,7 +149,7 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
   usePauseAway(root); // hydrate: a figure off the screen keeps its CSS animations still
   return (
     <DhContext.Provider value={settings}><SpeedScope>
-      <div ref={root} className={cx("dh-doc", p.className)} data-dh-variant={p.variant} data-theme={p.theme} data-dh-motion={p.motion === "off" ? "off" : undefined}>
+      <div ref={root} className={cx("dh-doc", p.className)} data-dh-variant={p.variant} data-theme={p.theme} data-dh-motion={p.motion === "off" ? "off" : undefined} data-dh-static={settings.static !== undefined ? "" : undefined}>
         <Blocks blocks={doc.blocks} />
       </div>
     </SpeedScope></DhContext.Provider>

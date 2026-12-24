@@ -173,7 +173,9 @@ export function ChartCanvas(p: CanvasProps) {
   useEffect(() => {
     let dead = false;
     const probe = () => { if (!dead) setFaces(probeScale(box.current?.querySelector(".chart-svg") ?? box.current)); };
-    probe(); (document.fonts?.ready ?? Promise.resolve()).then(probe);
+    // (p21k: only once the page's fonts are in: probed earlier, a slow page read its fallback face, and every chart that woke after it drew
+    // its first render at that scale while the server drew at 1: "hydration failed" on a busy page)
+    (document.fonts?.ready ?? Promise.resolve()).then(probe);
     return () => { dead = true; };
   }, []);
   // p21k: every size that follows from the width is ONE pure function (sizesAt), the one the server also asks for each width band (canvasHeightAt)
