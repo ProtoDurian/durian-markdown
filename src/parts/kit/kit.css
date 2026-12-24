@@ -225,11 +225,16 @@
 @media (max-width: 560px) { .dh-band { font-size: 14px; } }
 @media print { .dh-band { break-before: avoid; } }
 /* a phone's readout slot (popover.tsx: PopSlot): in the part's flow under its drawing, its height kept; the card in it is in flow, full width */
-.dh-pop-slot { display: none; box-sizing: border-box; position: relative; flex-direction: column; margin: 10px 0 0; }
-@media (max-width: 559px), (pointer: coarse) { .dh-pop-slot { display: flex; } } /* where a card reads in a slot: the markup always holds it, so the page is the same height before and after the script starts */
+.dh-pop-slot { display: none; box-sizing: border-box; position: relative; margin: 10px 0 0; }
+@media (max-width: 559px), (pointer: coarse) { .dh-pop-slot { display: grid; } } /* where a card reads in a slot: the markup always holds it, so the page is the same height before and after the script starts */
 /* a plot taller than the screen: while a card is open the slot is stuck to the bottom of the screen (solid, a soft edge on top) as long as the chart is on screen, and rests in its place under the plot once the plot's end is in view; the page never moves on a tap */
-.dh-pop-slot[data-tall]:not(:empty) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); padding-top: 8px; box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
-.dh-pop-slot:empty::before { content: attr(data-hint); color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; } /* only a quiet line until a card opens in it; its height is the tallest card's (popover.tsx) */
+.dh-pop-slot[data-tall]:has(> .dh-pop-slotted) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); padding-top: 8px; box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
+/* p21k: the slot is ONE grid cell: the quiet hint line, the likeliest tallest cards (hidden, popover.tsx PopSlot: the browser lays them out, so the slot is as tall as the tallest card at first paint,
+   server HTML and woken part alike) and the open card (in the slot by a portal) all sit in it; the hint goes while a card is open */
+.dh-pop-slot > *, .dh-pop-slot::before, .dh-pop-ghosts > * { grid-area: 1 / 1; }
+.dh-pop-slot::before { content: attr(data-hint); align-self: start; color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; }
+.dh-pop-slot:has(> .dh-pop-slotted)::before { visibility: hidden; }
+.dh-pop-ghosts { display: grid; visibility: hidden; pointer-events: none; min-width: 0; }
 .dh-pop-slot > .dh-pop.dh-pop-slotted, .dh-pop.dh-pop-ghost { position: static; width: auto; max-width: none; margin: 0; max-height: 50dvh; overflow-x: hidden; overflow-y: auto; animation: none; scrollbar-width: thin; }
 /* pass 21j (Kirin: a grey bar along the readout card's bottom edge): the card never scrolls sideways, and in the slot it has no arrow (the arrow stuck out past its edge and made the box scroll) */
 .dh-pop-slotted::after, .dh-pop-ghost::after { display: none; }

@@ -34,7 +34,7 @@ describe("a sankey's card opens on a mouse hover", () => {
     for (let i = 0; i < 100; i++) { if (await q<number>(`document.querySelectorAll(".sankey .sk-node").length`) > 0) break; await page!.sleep(50); }
     await page!.sleep(500);
     const centre = (sel: string, n: number) => q<{ x: number; y: number }>(`(()=>{const e=document.querySelectorAll(${JSON.stringify(sel)})[${n}];e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
-    const card = () => q<string | null>(`(()=>{const c=document.querySelector('.dh-pop');return c?c.querySelector('.dh-pop-title').textContent:null;})()`);
+    const card = () => q<string | null>(`(()=>{const c=document.querySelector('.dh-pop:not(.dh-pop-ghost)');return c?c.querySelector('.dh-pop-title').textContent:null;})()`);
     const move = async (p: { x: number; y: number }) => { await page!.mouse("mouseMoved", p.x - 8, p.y - 8, "none", 0); await page!.mouse("mouseMoved", p.x, p.y, "none", 0); await page!.sleep(700); };
     // a node (the first one: the rectangle drawn, which the card is named after)
     await move(await centre(".sankey .sk-node .sk-rect", 0));

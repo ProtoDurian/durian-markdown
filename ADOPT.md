@@ -142,6 +142,26 @@ while it hydrates should wrap that update in `React.startTransition`: React swit
 has hydrated to client rendering (its error 424), which throws the server's drawing away. The queue finds a part by a block with no height, class
 `dh-turn`, that sits at the top of the part inside its frame.
 
+### A framed box around the document (0.12.0)
+
+On a phone (560 px and under) three kinds of part reach from edge to edge: an animation's stage (and the state, class and
+ER diagrams drawn through it), the calculator under a chart, and a wide table. With no frame they reach the page's edges.
+Inside a **framed box** (any ancestor with a visible left and right border: a card, a bordered pane) they reach the frame's
+inner edges, less 4 px. The browser measures that frame once the page has loaded; the server cannot see it. So a host
+that frames its documents declares the room on the frame in its own CSS, and the first paint already has the final width
+(without it, these parts change width, and their height with it, when the page loads: 10 to 90 px on a phone):
+
+```css
+/* the frame around a document; P = the frame's left (and right) padding, here 12px */
+.my-frame {
+  --dh-bleed-l: 8px;                  /* P - 4px: from the document's left edge to 4px inside the frame's border */
+  --dh-bleed-w: calc(100% + 16px);    /* the document's width + 2 * (P - 4px) */
+}
+```
+
+The two values assume the document sits directly in the frame's padding box. If the document has its own left padding
+or margin, add it to `--dh-bleed-l` and twice to `--dh-bleed-w`. The browser's own measure (frame-box.ts) gives the same
+numbers once it runs, so a wrong value shows only for the moment before; a page with no frame declares nothing.
 ### Expanded media and SPA routers
 
 By default, opening an expanded video or gallery adds one history entry at the same URL. Back closes it. Close,

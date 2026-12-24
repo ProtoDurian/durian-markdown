@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePopover } from "../kit/view";
 import type { PartViewProps } from "../types";
 import { cssWord } from "../../safety";
+import { dataMeasure } from "../../engine/charts/data-type";
 import type { Cell, CompareData, CompareMatrix, Row } from "./part";
 
 /** the part's own words (the renderer's shared words come from `ui`) */
@@ -23,6 +24,11 @@ const word = (k: string) => (W as Record<string, string>)[k] ?? k;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** the stage width under which the matrix is narrow */
 export const COMPARE_NARROW = 560;
+/** p21k: the width the full matrix needs: the criteria column (its longest name in one line, never under 120 px) and 112 px for each option: a phone narrower than this opens on one option at a time */
+export function compareNeed(c: CompareMatrix): number {
+  const crit = Math.max(120, ...c.rows.map((r) => Math.ceil(dataMeasure(r.name, "chip")) + 20));
+  return crit + c.options.length * 112 + 2;
+}
 
 const Icon = ({ kind }: { kind: "yes" | "no" | "partial" }) => (
   <svg className="cmp-ico" data-k={kind} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -84,15 +90,17 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
   const compare = data.compare;
   // the reader's own pick (null until they press All or One), then the fence's view=, then the phone's own choice
   const [picked, setPicked] = useState<"table" | "single" | null>(null);
-  const [overflows, setOverflows] = useState(false);   // measured on the full matrix: it does not fit the phone
   const [opt, setOpt] = useState(compare && compare.pick >= 0 ? compare.pick : 0);
   const [edge, setEdge] = useState<"none" | "start" | "mid" | "end">("none");
   const [more, setMore] = useState<"" | "l" | "r" | "lr">("");   // the chip row: where more options are out of sight
-  const tabs = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null), holdRef = useRef<HTMLDivElement>(null);
   const pop = usePopover(host, ui.close);
   const narrow = stage.width > 0 && stage.width < COMPARE_NARROW;
-  const view = picked ?? (compare?.viewSet ? compare.view : narrow && overflows ? "single" : "table");
+  // p21k: whether the full matrix fits a phone is a pure function (the width its columns need against the width it has), the same on the server and in the browser
+  const need = compare ? compareNeed(compare) : 0, overflows = narrow && need > stage.width;
+  const view = picked ?? (compare?.viewSet ? compare.view : overflows ? "single" : "table");
   const single = view === "single" && narrow;
+  useEffect(() => { holdRef.current?.toggleAttribute("inert", !single); });   // (the chips are out of the tab order while their row has no room)
   const full = useRef(true);
   full.current = !single;
   const measure = useCallback(() => {
@@ -100,7 +108,6 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
     if (s) {
       const max = s.scrollWidth - s.clientWidth;
       setEdge(max < 3 ? "none" : s.scrollLeft < 3 ? "start" : s.scrollLeft > max - 3 ? "end" : "mid");
-      if (full.current) setOverflows(max >= 3);   // only the full matrix says whether it fits
     }
   }, []);
   const measureTabs = useCallback(() => {
@@ -113,7 +120,6 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
     if (ro && scroller.current) ro.observe(scroller.current);
     return () => ro?.disconnect();
   }, [measure, single, view, stage.width]);
-  useEffect(() => { if (!narrow) setOverflows(false); }, [narrow]);
   // the chip row: bring the chosen option into view (sideways only: the page never jumps) and keep the fades current
   useEffect(() => {
     const t = tabs.current;
@@ -142,17 +148,17 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
   return (
     <div className="cmp dh-pop-host" ref={host} data-view={single ? "single" : "table"} data-narrow={narrow ? "1" : undefined} data-edge={edge}>
       {data.title && <div className="cmp-title" data-dh-slot="title">{data.title}</div>}
-      {narrow && options.length > 1 && (
+      {options.length > 1 && (   // p21k: drawn on the server and in the first client render for every width; CSS (style.css: container query) shows it under COMPARE_NARROW
         <div className="cmp-ctls">
           <SelectorRow className="cmp-switch dh-pill" role="group" aria-label={W.view} data-dh-slot="switch">
             <button type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
             <button type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
           </SelectorRow>
-          {single && (
+          <div className="cmp-tabs-hold" data-off={(picked ?? (compare?.viewSet ? compare.view : null)) === "table" ? "" : undefined} ref={holdRef} style={{ ["--cmp-need" as string]: `${(picked ?? (compare?.viewSet ? compare.view : null)) === "single" ? 99999 : need}px` }}>
             <SelectorRow className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs" rowRef={tabs} data-more={more || undefined} onScroll={measureTabs}>
               {options.map((o, i) => <button type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
             </SelectorRow>
-          )}
+          </div>
         </div>
       )}
       <div className="cmp-wrap">

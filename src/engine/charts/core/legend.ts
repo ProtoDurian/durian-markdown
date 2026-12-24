@@ -19,6 +19,7 @@ import { FIXED_FROM, KEY_GAP, LEGEND_MAX, LINE_PX, keyNo, TAP_PX, buttonRows, le
 import { buildKey, keyPrims } from "../xy/shared";
 import type { XyModel } from "../xy/model";
 import type { ChartSpec, ColourScale, CoreCtx, LegendIn, LegendItem, LegendOpts, LegendOut, Mark, Prim, Rect } from "./types";
+import { tableMeasure } from "../data-type";
 
 /** `Mark.series` of the "Show all" button */
 export const SHOW_ALL = -2;
@@ -97,7 +98,8 @@ type LayoutCtx = Pick<Ctx, "measure"> & { phone?: boolean };
 /** the height of a column of `n` rows (22 px each; 44 px each on a phone, so every button has a 44 px tap height) */
 export const columnH = (n: number, phone: boolean): number => legendH(n, phone, COL_ROW);
 /** flow the items in rows (top, bottom) or one column (right); "Show all" last. On a phone a legend of more than one row gives each row a 44 px slot. */
-function layout(items: LegendItem[], width: number, at: "top" | "bottom" | "right", ctx: LayoutCtx, showAll: boolean, anyHidden = false): { cells: Cell[]; h: number; w: number; plain: number } {
+function layout(items: LegendItem[], width: number, at: "top" | "bottom" | "right", ctx0: LayoutCtx, showAll: boolean, anyHidden = false): { cells: Cell[]; h: number; w: number; plain: number } {
+  const ctx: LayoutCtx = { ...ctx0, measure: tableMeasure(ctx0.measure) }; // p21k: rows by the table's widths, the same on the server and in the browser
   const all: (LegendItem | null)[] = [...items, ...(showAll ? [null] : [])], phone = !!ctx.phone;
   const cells: Cell[] = [], words = (it: LegendItem): string => trim(it.label);
   // p21e: a cell is as wide as its widest words (`room`), so an item whose words get shorter when it hides keeps its place, and so do the rest

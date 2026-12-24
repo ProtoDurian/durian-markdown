@@ -6,6 +6,7 @@
 // named "leaving" has a thick edge, "gone" is faint, the remainder is muted.
 import type { ChartDraw, ChartSpec, Prim, Rect, Tone } from "../../types";
 import { type DrawCtx, optN, cats, key, num, roleOf } from "./common";
+import { tableMeasure } from "../data-type";
 
 const TONE: Record<string, Tone> = { kept: "good", added: "accent", removed: "bad" };
 type Cell = { group: string; tone: Tone | null; role: string | null; lit: boolean; dim: boolean };
@@ -70,7 +71,8 @@ function draw(spec: ChartSpec, values: number[][], rect: Rect, ctx: DrawCtx): Pr
   return prims;
 }
 /** the height the key under the grid takes at this width */
-function legendRowsHeight(groups: string[], ctx: DrawCtx, w: number, column = false): number {
+function legendRowsHeight(groups: string[], ctx0: DrawCtx, w: number, column = false): number {
+  const ctx = { ...ctx0, measure: tableMeasure(ctx0.measure) }; // p21k: rows by the table's widths
   if (column) return groups.length * 18;
   let x = 4, rows = groups.length ? 1 : 0;
   for (const g of groups) { const t = ctx.measure(`${g} 000`, "sub") + 34; if (x + t > w && x > 4) { x = 4; rows++; } x += t; }

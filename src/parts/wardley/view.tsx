@@ -2,7 +2,8 @@
 // the same before and after the script runs. A step builds the map up; `evolve` under a step moves the component along
 // its dashed arrow; `highlight` rings one. A phone lays the map out at the width it has (300 px at least; narrower, it scrolls in its own box). Static draws one
 // step whole.
-import React, { useId, useMemo } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { bandsOf, holdStyle } from "../../ui/hold";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Lines, Stepper, cx, newAt, shownAt, stepKeys, useSteps } from "../kit/view";
 import { ease, lerp, placeAt, useStepGlide } from "../kit/tween";
@@ -14,6 +15,17 @@ import { WM, layoutWardley } from "./layout";
 // page was parsed, and a render (every step click) must never spend it
 const scratch = () => new Budget(partLimitsOf(), null, null, "the wardley part");
 
+/** p21k: the drawing's height in a box room px wide (the card less its border and the box's side padding): the viewBox's width follows the room under `WM.w`, the svg fills the inner box (never under its own minimum, never over 1.5 times the map's width) at the viewBox's aspect */
+export function wardleyHeightAt(spec: WardleySpec, room: number): number {
+  const L = layoutWardley(spec, scratch(), Math.min(WM.w, room));
+  return Math.min(L.w * 1.5, Math.max(room, L.minW)) * WM.h / L.w;
+}
+/** p21k: the drawing's height bands: a + b * (the box's width) on each rung, b read from the height 8 px further */
+export const wardleyBands = (spec: WardleySpec) => bandsOf((cw) => { const w = Math.max(240, cw), h0 = wardleyHeightAt(spec, w), h1 = wardleyHeightAt(spec, w + 8), b = Math.round(((h1 - h0) / 8) * 1e4) / 1e4; return { a: Math.round((h0 - b * w) * 100) / 100, b }; });
+/** p21k: the "swipe" line's height (its CSS: 2 + 14 + 8 px) at a box width: there while the map is wider than its box (it keeps its least width), else none */
+export const HINT_H = 24;
+export const wardleyHintBands = (spec: WardleySpec) => bandsOf((cw) => ({ a: layoutWardley(spec, scratch(), Math.min(WM.w, Math.max(240, cw))).minW > Math.max(240, cw) ? HINT_H : 0, b: 0 }));
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 export default function WardleyView({ data: spec, ui, static: stp, stage }: PartViewProps<WardleySpec>) {
   const id = useId().replace(/:/g, "");
   // the width inside the box (the card's 1 px border and the box's 8 px side padding, each side): a phone lays the map out at that width (MUST 5, rc.3 review)
@@ -35,13 +47,18 @@ export default function WardleyView({ data: spec, ui, static: stp, stage }: Part
     const was = placeAt(glide.start, (s) => atStep(k, s)), wasMoved = atStep(k, glide.from), x = lerp(was.x, to.x, gt), y = lerp(was.y, to.y, gt);
     return { x, y, moved: to.moved || wasMoved.moved, ev: to.ev ?? wasMoved.ev, dx: x - to.x, dy: y - to.y, tm: to.moved };
   };
+  // p21k: the server writes the drawing's height by the box's width (bands, hold.ts); the browser keeps them
+  const bands = useMemo(() => (typeof window === "undefined" ? holdStyle(wardleyBands(spec)) : undefined), [spec]);
+  const hintBands = useMemo(() => (typeof window === "undefined" ? holdStyle(wardleyHintBands(spec)) : undefined), [spec]);
+  const root = useRef<HTMLDivElement>(null), [held, setHeld] = useState(false);
+  useIsoEffect(() => { if (root.current?.querySelector("[data-dh-held]")) setHeld(true); }, []);
   const lit = new Set(spec.highlights.filter((q) => n < 2 || q.step === i).map((q) => q.id));
   const stageW = (w - l - r) / 4;
   return (
-    <div className="dh-dg dh-wardley" data-dh-static={st.sx.on || undefined} tabIndex={n > 1 ? 0 : undefined} onKeyDown={stepKeys(st, n)}>
+    <div ref={root} className="dh-dg dh-wardley" data-dh-static={st.sx.on || undefined} tabIndex={n > 1 ? 0 : undefined} onKeyDown={stepKeys(st, n)}>
       <div className="dh-box" data-dh-slot="box">
-        <div className="dh-inner" style={{ minWidth: `${L.minW}px`, maxWidth: `${w * 1.5}px` }}>
-          <svg className="dh-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title || "Wardley map"} style={{ aspectRatio: `${w} / ${h}` }}>
+        <div className="dh-cbox"><div className="dh-inner" style={{ minWidth: `${L.minW}px`, maxWidth: `${w * 1.5}px` }}>
+          <svg className={`dh-svg${held || bands ? " dh-hold" : ""}`} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title || "Wardley map"} suppressHydrationWarning data-dh-held={bands ? "" : undefined} style={{ aspectRatio: `${w} / ${h}`, ...bands, ...(held || bands ? { height: "var(--dh-h)" } : {}) }}>
             <defs><marker id={`${id}-a`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" className="wm-evolve-head" /></marker></defs>
             {STAGES.map((s, k) => (
               <g key={s} data-dh-slot="stage">
@@ -87,9 +104,10 @@ export default function WardleyView({ data: spec, ui, static: stp, stage }: Part
               <g key={k} data-dh-slot="note" className="wm-note"><rect x={L.notes[k].x} y={L.notes[k].y - 14} width={L.notes[k].w} height={L.notes[k].lines.length * 15 + 8} rx={5} /><Lines lines={L.notes[k].lines} x={L.notes[k].x + 6} y={L.notes[k].y} lh={15} anchor="start" /></g>
             ))}
           </svg>
-        </div>
+        </div></div>
       </div>
-      {(stage.width <= 0 || L.minW > room) && <p className="wardley-hint">{ui.hintDiagram ?? "↔ Swipe to see the whole drawing"}</p>}
+      {/* p21k: the line is always drawn (the server's first paint and the first client render agree); the box width picks its height (hold bands). A client-only render (no server HTML) draws it only when the map is wider than its box. */}
+      <p className="wardley-hint dh-hold" suppressHydrationWarning style={hintBands} data-dh-held={hintBands ? "" : undefined} hidden={!(held || bands) && !(L.minW > room)} aria-hidden={L.minW > room ? undefined : true}>{ui.hintDiagram ?? "↔ Swipe to see the whole drawing"}</p>
       <Stepper n={n} titles={titles} st={st} ui={ui} />
     </div>
   );

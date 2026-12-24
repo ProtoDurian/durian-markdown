@@ -44,7 +44,7 @@ test.skipIf(!enabled)("the card title equals the stage name exactly, and its hyp
   await load(1378);
   await q(`document.querySelector('[data-hit="stage:1"]').click()`); await page!.sleep(900);
   const r = await q<{ found: boolean; text: string; tab: string; w: number; ref: number; stage: string }>(`(() => {
-    const pop = document.querySelector('.dh-pop'); const all = pop ? [...pop.querySelectorAll('*')] : [];
+    const pop = document.querySelector('.dh-pop:not(.dh-pop-ghost)'); const all = pop ? [...pop.querySelectorAll('*')] : [];
     const el = all.find((e) => e.children.length === 0 && (e.textContent || '').includes('sign-up'));
     if (!el) return { found: false, text: '', tab: '', w: 0, ref: 0, stage: '' };
     const cs = getComputedStyle(el), s = document.createElement('span');
@@ -62,7 +62,7 @@ test.skipIf(!enabled)("the card title equals the stage name exactly, and its hyp
 for (const w of [390, 1378]) test.skipIf(!enabled)(`at ${w}: the note pin opens its popup with the note's text exactly`, async () => {
   await load(w);
   await q(`document.querySelector('[data-hit="ann:0"]').click()`); await page!.sleep(900);
-  const text = await q<string>(`(document.querySelector('.dh-pop') || {}).textContent || ''`);
+  const text = await q<string>(`(document.querySelector('.dh-pop:not(.dh-pop-ghost)') || {}).textContent || ''`);
   expect(text).toContain("Most people leave at the sign-up form.");
   expect(text).toContain("Biggest drop");
 }, 60000);

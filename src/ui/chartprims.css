@@ -64,6 +64,11 @@
 .ca-pointer-dot.ca-un{fill:var(--chart-ann-line)}
 .ca-pointer-cell{stroke-width:2}
 .ca-pointer-cell.ca-un{stroke:var(--chart-ann-pin)}
+/* p21k: until the drawing has measured its width the page holds BOTH notes keys (ann-ui.tsx AnnList `both`); the chart's own width (the dh-box
+   container) shows the one the drawing will use: under ANN_PIN_W (560) the pins' key, else the plain one (the width is the floor of the box's
+   width: under 560 means under 560 in the stylesheet) */
+.dh-ann-narrow { display: none; }
+@container dh (max-width: 559.99px) { .dh-ann-narrow { display: block; } .dh-ann-wide { display: none; } }
 /* ---- xy/xy.css ---- */
 .xy-grid{stroke:var(--grid);stroke-width:1;fill:none}
 .xy-grid-x{stroke-dasharray:2 4}

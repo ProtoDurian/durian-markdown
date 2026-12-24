@@ -118,6 +118,7 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
     "--headless=new", "--no-sandbox", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
     `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, ...(opts.scrollbars ? [] : ["--hide-scrollbars"]),
     // keep the profile small: no component, model or safe-browsing downloads, no crash reporter, capped caches
+    ...(process.env.DH_NO_WEBGL ? ["--disable-3d-apis", "--disable-webgl"] : []), // a browser with no WebGL (pass 21k: the flat fallback of a 3D scene holds the 3D box's height)
     "--no-first-run", "--no-default-browser-check", "--disable-component-update", "--disable-background-networking",
     "--disable-default-apps", "--disable-extensions", "--disable-sync", "--disable-breakpad", "--disable-crash-reporter",
     "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-gpu-shader-disk-cache",

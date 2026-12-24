@@ -66,8 +66,8 @@ const marks = (n: number) => q<{ key: string; box: R; words: R[]; names: R[]; ba
   out.push({key,box:rect(m),words,names,bars,chart:rect(svg.closest('.chart, .ck')||svg.parentElement),avoid:[...(svg.closest('.chart, .ck')||svg.parentElement).querySelectorAll('.chart-mark-key, svg [data-key^="key:"], svg text[data-key^="t:"], button:not(.chart-mark), input, select, summary')].filter((e)=>!e.closest('.dh-pop, .dh-pop-slot')).map(rect).filter((r)=>r.r>r.l&&r.b>r.t),slot:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?rect(e):null;})(),plot:rect(svg),slotH:(()=>{const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})(),others:[...document.querySelectorAll('.chart')].filter((c)=>c!==(svg.closest('.chart, .ck')||svg.parentElement)).map(rect),pts});}
  return out;})()`);
 /** the dots of the open card: how many, and how many have a colour of their own (an inline background) */
-const dots = (n: number) => q<{ n: number; coloured: number; off: string[] }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop .dh-pop-dot')],paint=new Set();for(const e of document.querySelectorAll('svg.chart-svg')[${n}].querySelectorAll('rect,path,circle,polygon')){const cs=getComputedStyle(e);paint.add(cs.fill);paint.add(cs.stroke);}return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length,off:d.map((e)=>getComputedStyle(e).backgroundColor).filter((c)=>!paint.has(c))};})()`);
-const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
+const dots = (n: number) => q<{ n: number; coloured: number; off: string[] }>(`(()=>{const d=[...document.querySelectorAll('.dh-pop:not(.dh-pop-ghost) .dh-pop-dot')],paint=new Set();for(const e of document.querySelectorAll('svg.chart-svg')[${n}].querySelectorAll('rect,path,circle,polygon')){const cs=getComputedStyle(e);paint.add(cs.fill);paint.add(cs.stroke);}return {n:d.length,coloured:d.filter((e)=>e.style.background!=='').length,off:d.map((e)=>getComputedStyle(e).backgroundColor).filter((c)=>!paint.has(c))};})()`);
+const popup = () => q<R | null>(`(()=>{const c=document.querySelector('.dh-pop:not(.dh-pop-ghost)');if(!c)return null;const r=c.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})()`);
 const hits = (a: R, b: R, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 const pick = <T,>(a: T[]): T[] => (a.length <= 3 ? a : [a[0], a[Math.floor(a.length / 2)], a[a.length - 1]]);
 for (const [w, mobile] of [[1378, false], [390, true]] as const) {
@@ -103,7 +103,7 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
         tallest = Math.max(tallest, card.b - card.t);
         // round 4 rule A: on a phone the card is in the readout slot, in the chart's flow, directly under its plot, inside the chart box; the slot's height does not change when the card opens
         if (mobile) {
-          const sl = await q<{ inSlot: boolean; slot: R | null; h: number }>(`(()=>{const c=document.querySelector('.dh-pop');const s=c&&c.closest('.dh-pop-slot');return {inSlot:!!s,slot:s?(()=>{const r=s.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})():null,h:s?s.getBoundingClientRect().height:0};})()`);
+          const sl = await q<{ inSlot: boolean; slot: R | null; h: number }>(`(()=>{const c=document.querySelector('.dh-pop:not(.dh-pop-ghost)');const s=c&&c.closest('.dh-pop-slot');return {inSlot:!!s,slot:s?(()=>{const r=s.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};})():null,h:s?s.getBoundingClientRect().height:0};})()`);
           expect(sl.inSlot, `${name} ${m.key}: the card is in the readout slot`).toBe(true);
           expect(sl.slot!.t >= m.plot.b - 1, `${name} ${m.key}: the slot (top ${sl.slot!.t}) is under the plot (bottom ${m.plot.b})`).toBe(true);
           expect(sl.slot!.t >= m.chart.t && sl.slot!.b <= m.chart.b + 1, `${name} ${m.key}: the slot is inside the chart's box`).toBe(true);
@@ -121,8 +121,7 @@ for (const [w, mobile] of [[1378, false], [390, true]] as const) {
       }
       // the slot keeps the height of the chart's own tallest card, so a card opens with nothing moving (within 4 px)
       if (mobile) { const h = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e?e.getBoundingClientRect().height:0;})()`); if (name === "sunburst") expect(h, `${name}: the slot holds at least the card tested`).toBeGreaterThanOrEqual(tallest - 4); else expect(Math.abs(h - tallest), `${name}: the slot is ${h} px, the tallest card ${tallest} px`).toBeLessThanOrEqual(4); }
-      // round 5: the server's markup already holds the slot at (about) that height, so the script starting moves the page by a few px at most
-      if (mobile) { const est = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return +(e.getAttribute('data-est')||0);})()`); const h2 = await q<number>(`(()=>{const svg=document.querySelectorAll('svg.chart-svg')[${n}];const e=(svg.closest('.chart, .ck')||svg.parentElement).querySelector('.dh-pop-slot');return e.getBoundingClientRect().height;})()`); expect(Math.abs(h2 - est), `${name}: the server reserved ${est} px, the slot is ${h2} px`).toBeLessThanOrEqual(12); }
+      // p21k: the server's markup holds the slot with its one hidden tallest card (no estimate number): the first assertion above is the same check against the real cards
     }, 120000);
   }
 }
@@ -174,7 +173,7 @@ describe("a map's card on a phone", () => {
     expect(at, "a pin").not.toBeNull();
     await page!.sleep(300);
     await page!.touch("touchStart", [at!]); await page!.touch("touchEnd", []); await page!.sleep(700);
-    const r = await q<{ inSlot: boolean; card: R | null; pins: R[] }>(`(()=>{const rc=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};};const c=document.querySelector('.dh-pop');return {inSlot:!!c&&!!c.closest('.dh-pop-slot'),card:c?rc(c):null,pins:[...document.querySelectorAll('.map-pin')].map(rc)};})()`);
+    const r = await q<{ inSlot: boolean; card: R | null; pins: R[] }>(`(()=>{const rc=(e)=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};};const c=document.querySelector('.dh-pop:not(.dh-pop-ghost)');return {inSlot:!!c&&!!c.closest('.dh-pop-slot'),card:c?rc(c):null,pins:[...document.querySelectorAll('.map-pin')].map(rc)};})()`);
     expect(r.card, "a card opened").not.toBeNull();
     expect(r.inSlot, "the card is in the slot").toBe(true);
     for (const p of r.pins) expect(hits(r.card!, p), "the card is over a pin " + JSON.stringify(p)).toBe(false);

@@ -30,7 +30,16 @@ export interface AnnItem { label: string; when?: string; text?: string; kind?: s
  *  `ann:<i>` is the id of its pin in the drawing.
  *  p21j `pins` (the drawing is under 560 px wide): every annotation is a numbered pin in the drawing and an entry of the "Notes:" key, in the
  *  drawing's order and with its number (`lead`: the `marks:` before them, `base` of them). */
-export function AnnList({ anns, base = 0, pins = false, lead = [], said = {} }: { anns: AnnItem[]; base?: number; pins?: boolean; lead?: AnnItem[]; said?: Record<number, string> }) {
+export function AnnList({ anns, base = 0, pins = false, lead = [], said = {}, both = false, saidNarrow = {} }: { anns: AnnItem[]; base?: number; pins?: boolean; lead?: AnnItem[]; said?: Record<number, string>; both?: boolean; saidNarrow?: Record<number, string> }) {
+  // p21k: until the drawing has measured its width (the server HTML and the first client render) BOTH keys are drawn and the part's own
+  // width picks one by CSS (ann-ui.css: the container query at ANN_PIN_W), so the key's rows are in the HTML from the start and nothing moves
+  // when the part wakes; once the width is known only the key in force stays
+  // (the keys sit in a `dh-cbox` container whose width is the chart's: the same box before and after the width is known)
+  if (!anns.length && !(both || pins ? lead.length : 0)) return null;
+  if (both) return <div className="dh-cbox"><div className="dh-ann-wide"><AnnKey anns={anns} base={base} pins={false} lead={lead} said={{}} /></div><div className="dh-ann-narrow"><AnnKey anns={anns} base={base} pins lead={lead} said={saidNarrow} /></div></div>;
+  return <div className="dh-cbox"><AnnKey anns={anns} base={base} pins={pins} lead={lead} said={said} /></div>;
+}
+function AnnKey({ anns, base, pins, lead, said }: { anns: AnnItem[]; base: number; pins: boolean; lead: AnnItem[]; said: Record<number, string> }) {
   const every = pins ? [...lead, ...anns] : anns;
   if (!every.length) return null;
   let n = 0;

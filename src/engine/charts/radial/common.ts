@@ -3,6 +3,7 @@
 // cell, so the renderer can glide a primitive from the numbers of step k-1 to those of step k.
 import type { ChartCtx, ChartSpec, Font, Prim, Rect } from "../../types";
 import { fmtValue } from "../../../parts/chart-kinds/fmt";
+import { tableMeasure } from "../data-type";
 
 export type DrawCtx = ChartCtx;
 export const TAU = Math.PI * 2;
@@ -72,7 +73,8 @@ export function fit(measure: DrawCtx["measure"], s: string, w: number, font: Fon
 }
 export interface LegendEntry { id: string; label: string; role: string | null; dashed?: boolean }
 /** a key: a dot and a label per entry, in rows (one column when `cols` is 1); returns the prims and the height used */
-export function legend(entries: LegendEntry[], r: Rect, cols: number, ctx: DrawCtx, pitch = 20): { prims: Prim[]; h: number } {
+export function legend(entries: LegendEntry[], r: Rect, cols: number, ctx0: DrawCtx, pitch = 20): { prims: Prim[]; h: number } {
+  const ctx = { ...ctx0, measure: tableMeasure(ctx0.measure) }; // p21k: columns by the table's widths (the server's and the browser's are the same)
   const prims: Prim[] = [], colW = Math.min(r.w / cols, Math.max(...entries.map((e) => ctx.measure(e.label, "sub"))) + 36), rows = Math.ceil(entries.length / cols);
   entries.forEach((e, i) => {
     const c = i % cols, row = Math.floor(i / cols), x = r.x + c * colW, y = r.y + row * pitch + pitch / 2;
@@ -82,7 +84,7 @@ export function legend(entries: LegendEntry[], r: Rect, cols: number, ctx: DrawC
 }
 /** how many legend columns fit: as many as the widest label allows (at most `max`) */
 export function legendCols(labels: string[], w: number, ctx: DrawCtx, max = 3): number {
-  const widest = Math.max(0, ...labels.map((l) => ctx.measure(l, "sub"))) + 26;
+  const m = tableMeasure(ctx.measure), widest = Math.max(0, ...labels.map((l) => m(l, "sub"))) + 26;
   return Math.max(1, Math.min(max, Math.floor(w / widest), labels.length));
 }
 /** a number written in the chart's own lines (`opts` keeps text), or the default */

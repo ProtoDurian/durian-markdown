@@ -997,6 +997,12 @@ export function heldStyle(c: Compiled, opts: { animation3d?: "available"; static
     return { style: p.style, rm };
   } catch { return undefined; }
 }
+/** pass 21k: the class of the flat plan's box when a scene that opens in 3D is drawn flat (no WebGL, a failed 3D start): it keeps the server's held height
+ *  (dh-hold, the 3D box's) with the plan at its top; "" when the box takes the plan's own height as any 2D stage does. A scene that may only be 3D (`3d only`)
+ *  has no reduced-motion bands (dh-rm), a scene that opens in 3D has: reduced motion holds the flat height there. */
+export function flatInThreeBox(s: { auto: boolean; only: boolean; probed: boolean; ok: boolean; still: boolean; mode3: boolean; plan: boolean }): string {
+  return s.auto && s.probed && !s.ok && !s.still && !s.mode3 && s.plan ? `stg-plan stg-plan-h3 dh-hold dh-var${s.only ? "" : " dh-rm"}` : "";
+}
 const ssrPlans = (c: Compiled, k: number, held: false | "" | " dh-rm" = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held !== false && i < ENG_SSR_W.length ? `stg-plan stg-plan-ssr eng-plan-ssr dh-var${held}` : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /><ChipKey plan={p} k={k} n={c.model.steps.length} /></div>; });
 /** B1 finish (router pass): the numbered key under the picture. A line's words that had no free spot by their line are drawn there
  *  as a small number (in the picture, which is aria-hidden); here they are real text, in number order, for the current step. The
@@ -1244,6 +1250,12 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const phone = !!plan?.phone;
   const bandIn = n > 0 && (st.on || !capLong); // static has no foot: its caption is always in the band
   const hint3 = (active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom";
+  // pass 21k: a scene that opens in 3D holds the 3D box's height; where the browser cannot draw 3D (no WebGL, a failed start) the flat plan is drawn
+  // inside that same height, at the top, instead of shrinking the box to the flat plan's own height (reduced motion: the dh-rm bands hold the flat height)
+  const hold3 = !!flatInThreeBox({ auto: auto3, only: only3, probed, ok: ok3, still: st.on, mode3, plan: !!plan });
+  // the same scene's rows around the box keep their height too: the 3D button stays as an empty place, and the 3D hint (three lines on a phone) keeps its room
+  // under the flat hint, so nothing in the part moves when the browser says it has no 3D
+  const gone3 = auto3 && probed && !ok3 && !st.on;
   const pre3 = !probed && auto3 && !st.on; // pass 21k: a scene that opens in 3D draws its 3D hint (and its 3D button) from the server, as the box is the 3D box's size
   const hint = mode3 ? hint3 : phone ? ui.hintShort ?? ui.hintOff : active ? ui.hintOn : ui.hintOff;
   const noteTip = useLinkedNotes(root, `${k}:${w}:${cam.x}:${cam.y}:${cam.w}:${cam.h}`, !st.on && !mode3);
@@ -1255,6 +1267,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
         {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: keyPaint(id, r.colour).fill, border: `2px solid ${keyPaint(id, r.colour).line}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: keyPaint(id, r.colour).line }} />{r.label}</span>)}</span>}
+        {gone3 && !only3 && <button type="button" className="scn-mode" disabled tabIndex={-1} aria-hidden="true" style={{ visibility: "hidden" }}>3D</button>}
         {(probed ? ok3 : want3) && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (
@@ -1266,9 +1279,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
           </span>
         )}
       </div>
-      <div className={plan && !mode3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
+      <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
-        : plan ? <div className="stg-plan"><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
+        : plan ? <div className={hold3 ? flatInThreeBox({ auto: auto3, only: only3, probed, ok: ok3, still: st.on, mode3, plan: !!plan }) : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
       </div>
       {n > 0 && bandIn && <div className="stg-capbox stg-band" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"}>
@@ -1280,7 +1293,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
       {noteTip.node}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
-      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{plan || mode3 ? hint : pre3 ? hint3 : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
+      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : plan || mode3 ? hint : pre3 ? hint3 : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <>

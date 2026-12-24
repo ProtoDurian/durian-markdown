@@ -39,9 +39,8 @@
 /* the Turn button is new: a thumb-sized target on a phone (a narrow box, or a coarse pointer) */
 @container (max-width: 600px) { .flame-turn { min-height: 44px; min-width: 44px; } }
 @media (pointer: coarse) { .flame-turn { min-height: 44px; min-width: 44px; } }
-/* before the page is hydrated a phone-sized box holds the height the down layout will take (the server wrote it); 100cqw is the stage's width */
-@container (max-width: 585px) { .flame[data-reserve] .flame-box { min-height: clamp(0px, calc((100cqw - var(--fl-need)) * 1000), var(--fl-down-h)); } }
 @media (prefers-reduced-motion: reduce) { .fl-frame, .fl-rect, .fl-label { transition: none; } }
 [data-dh-motion="off"] .fl-frame, [data-dh-motion="off"] .fl-rect, [data-dh-motion="off"] .fl-label, .flame[data-dh-static] * { transition: none; animation: none; }
 @media print { .flame-turn, .flame-bar, .flame .part-hint { display: none; } .fl-frame, .fl-rect, .fl-label { transition: none; } }
 @media (pointer:coarse) { .flame-search input { font-size:16px; } }
+.flame-box.dh-hold { overflow-y: hidden; } /* p21k: the box has its height from the first paint (hold.ts); turned or zoomed, the part drops the hold (below) */

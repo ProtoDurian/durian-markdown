@@ -2,6 +2,7 @@ import { SelectorRow } from "../kit/selector";
 import { TapField } from "../kit/tap";
 // The log view (pass 11, DESIGN 8.3): levels coloured by token, a LogQL filter box (reader queries on their own budget),
 // level chips, and the author's highlights (a lit edge, a reason chip, a list that jumps to each).
+import { useDh } from "../../react/context";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { filterEntries, type Entry } from "./logql";
 import { Budget } from "../../core/budget";
@@ -72,7 +73,7 @@ const ALL_ON = { debug: true, info: true, warn: true, error: true };
 const MODE_SET = new Set<string>(TIME_MODES);
 
 export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
-  const {sx}=useSteps(0,stp);
+  const {sx}=useSteps(0,stp), dh = useDh();
   const uid = useId();
   const rootEl = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(d.filter);
@@ -188,7 +189,7 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
           const hl = lit(e); const cut = e.time ? e.raw.indexOf(e.time) + e.time.length : 0;
           const body = e.raw.slice(cut).replace(/^\s+/, ""); const shift = e.raw.length - body.length;
           return (
-            <li key={e.n} tabIndex={0} aria-describedby={hl.length?hl.map(({i:hi})=>`${uid}line-${e.n}-h${hi}`).join(' '):undefined} onClick={ev=>{if(hl.length&&!(ev.target as HTMLElement).closest('button'))openNote(hl[0].i,e.n,ev.currentTarget);}} onKeyDown={ev=>{if(ev.target===ev.currentTarget&&hl.length&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openNote(hl[0].i,e.n,ev.currentTarget);}}} data-trace={e.fields.trace} data-span={e.fields.span} className={`lg-line lv-${e.level ?? "info"}${hl.length ? ` is-lit tone-${hl[0].h.colour}` : ""}`} data-n={e.n} data-hl={hl.length ? hl[0].h.colour : undefined}>
+            <li key={e.n} tabIndex={0} aria-describedby={hl.length?hl.map(({i:hi})=>`${uid}line-${e.n}-h${hi}`).join(' '):undefined} onClick={ev=>{if(hl.length&&!(ev.target as HTMLElement).closest('button'))openNote(hl[0].i,e.n,ev.currentTarget);}} onKeyDown={ev=>{if(ev.target===ev.currentTarget&&hl.length&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openNote(hl[0].i,e.n,ev.currentTarget);}}} data-trace={e.fields.trace} data-span={e.fields.span} data-trace-linked={e.fields.span && dh.traced?.(e.fields.span, e.fields.trace) ? "1" : undefined} className={`lg-line lv-${e.level ?? "info"}${hl.length ? ` is-lit tone-${hl[0].h.colour}` : ""}`} data-n={e.n} data-hl={hl.length ? hl[0].h.colour : undefined}>
               <span className="lg-no" data-dh-slot="time">{e.n}{e.last && e.last !== e.n ? `–${e.last}` : ""}</span>
               {hl.map(({ h, i: hi }) => <button key={hi} id={`${uid}line-${e.n}-h${hi}`} type="button" className={`lg-why tone-${h.colour}`} aria-label={`Highlight H${num[hi]}: ${h.why}`} aria-expanded={note===hi&&activeLine===e.n} onClick={ev => {if(note===hi&&activeLine===e.n)closeNote();else openNote(hi,e.n,ev.currentTarget);}}>H{num[hi]}</button>)}
               {e.time ? <span className="lg-time"><span className="lg-t-full">{timeText(e)}</span><span className="lg-t-short">{mode === "as-written" ? shortTime(e.time) : timeText(e)}</span></span> : null}

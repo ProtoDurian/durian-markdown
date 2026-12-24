@@ -85,6 +85,9 @@
    another width's (the nearest of 6), sits inside that height, whole and centred (the picture is the same shape or a little smaller;
    the live plan fills the box when the stage wakes). Only where the server wrote the bands (.dh-var). */
 .eng-plan-ssr.dh-var > .eng-svg { width: auto !important; max-width: 100% !important; height: var(--dh-h) !important; margin-inline: auto !important; }
+/* pass 21k: a scene that opens in 3D, on a browser that cannot draw 3D: the flat plan sits at the top of the box the server held (the 3D box's
+   height; the dh-rm bands under reduced motion), as large as fits, the blank below it */
+.eng .stg-plan-h3 > .eng-svg { display: block; width: auto !important; height: auto !important; max-width: 100% !important; max-height: var(--dh-h) !important; margin-inline: auto !important; }
 
 /* hydrate: before a stage has its plan it draws both hints (svg.tsx); the short one shows where its plan will be a phone
    plan (under 480: a drawing box under 500 px, the hint line 24 px narrower), so the line keeps its length on hydration */

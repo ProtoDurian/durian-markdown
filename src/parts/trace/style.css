@@ -78,3 +78,4 @@
 @media print { .trace-bar, .trace-legend, .trace-mini, .trace .part-hint { display: none; } .tr-row, .tr-arrow, .tr-bar { transition: none; } }
 .trace-chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .trace .chart-title { overflow-wrap: anywhere; }
+.trace-box.dh-hold { overflow-y: hidden; } /* p21k: the box has its height from the first paint (hold.ts) */

@@ -83,3 +83,15 @@ test("a static fence on a live page holds its height as any part does; a page th
   expect(live).toContain("eng-plan-ssr dh-var"); expect(live).toMatch(/--dh-a\d+:|--dh-b\d+:/);
   expect(whole).not.toContain("dh-var"); expect(whole).not.toMatch(/--dh-b\d+:/);
 });
+
+test("a scene that opens in 3D, drawn flat (no WebGL, a failed 3D start), keeps the 3D box's held height with the plan at its top; reduced motion keeps its flat bands", async () => {
+  const { flatInThreeBox } = await import("../src/engine/render/svg");
+  const s = { auto: true, only: false, probed: true, ok: false, still: false, mode3: false, plan: true };
+  expect(flatInThreeBox(s)).toBe("stg-plan stg-plan-h3 dh-hold dh-var dh-rm");
+  expect(flatInThreeBox({ ...s, only: true })).toBe("stg-plan stg-plan-h3 dh-hold dh-var"); // 3d only: no reduced-motion bands
+  for (const off of [{ auto: false }, { probed: false }, { ok: true }, { still: true }, { mode3: true }, { plan: false }]) expect(flatInThreeBox({ ...s, ...off })).toBe("");
+  // the CSS: the plan sits at the top of the held height, as large as fits; a held box is dh-hold (height) inside the stage's container, dh-rm picks the flat bands under reduced motion
+  const css = readFileSync(join(import.meta.dir, "../src/engine/render/engine.css"), "utf8");
+  expect(css).toMatch(/\.stg-plan-h3 > \.eng-svg \{[^}]*max-height: var\(--dh-h\)/);
+  expect(readFileSync(join(import.meta.dir, "../src/ui/hold.css"), "utf8")).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.dh-hold\.dh-rm/);
+});

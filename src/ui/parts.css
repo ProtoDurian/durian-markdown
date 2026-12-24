@@ -170,6 +170,8 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .chart { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-sm); }
 .chart-title { font-weight: 600; color: var(--ink); margin-bottom: 8px; }
 .chart-canvas { position: relative; height: 280px; }
+/* p21k: a box in a hold container (hold.css) has the height its bands say at every width: the same specificity as .chart-canvas's own height (and the phone rule below) must not win */
+.dh-cbox > .dh-hold { height: var(--dh-h); }
 .chart-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .cc { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
 .cc-label { font-weight: 500; color: var(--ink); }
@@ -397,7 +399,7 @@ li:has(.dh-mouse) { padding-block: .45em; }
   /* --page-w: the page's width without a scrollbar (100vw would count the scrollbar); --bleed-l: where the part's
      column starts on the screen (a column need not be centred). Both set by anim.tsx. Until then (the server's page; no
      load shift, SPEC 6.14) a centred column is assumed, moved by --col-skew: half of what a container adds on its left
-     only (a human-only segment's rule and padding). --bleed-w (anim.tsx, pass 21i): inside a framed box, the frame's inside; --dh-bleed-l/-w (frame-box.ts) the same for a part not yet live */
+     only (a human-only segment's rule and padding). A host with a framed box declares --dh-bleed-l and --dh-bleed-w in its own CSS on the frame (pass 21k: the first paint is then already the room the browser measures later; the measure gives the same numbers). --bleed-w (anim.tsx, pass 21i): inside a framed box, the frame's inside; --dh-bleed-l/-w (frame-box.ts) the same for a part not yet live */
   .scn { display: flex; flex-direction: column; width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); max-width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); margin-left: calc(-1 * var(--bleed-l, var(--dh-bleed-l, calc(50vw - 50% + var(--col-skew, 0px))))); margin-right: 0; border-radius: 0; border-inline: 0; box-shadow: none; }
   .human { --col-skew: 10.5px; }
   .scn > .scn-stage { order: -1; }

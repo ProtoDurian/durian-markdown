@@ -94,8 +94,8 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
   const [narrow, setNarrow] = useState(false), [ready, setReady] = useState(false), slotEl = useRef<HTMLElement | null>(null), [hasSlot, setHasSlot] = useState(false);
   // the slot keeps the height of the tallest card this part can show (zero jumps): each mark's data is noted as it is bound, the likeliest tallest few are drawn out of sight at the slot's width
   // (never painted: measured in the same pass and dropped) and the biggest height is the slot's minimum
-  const known = useRef(new Map<string, PopData>()), planned = useRef(""), ghostBox = useRef<HTMLDivElement>(null);
-  const [ghosts, setGhosts] = useState<PopData[]>([]), [slotH, setSlotH] = useState(0), [tall, setTall] = useState(false); // tall: this card's slot would be off the screen when it opens, so it sticks to the screen's bottom
+  const known = useRef(new Map<string, PopData>());
+  const [tall, setTall] = useState(false); // tall: this card's slot would be off the screen when it opens, so it sticks to the screen's bottom
   const estimate = () => estimateOf(known.current);
   const slot = useCallback((el: HTMLElement | null) => { slotEl.current = el; setHasSlot(!!el); }, []);
   useLayoutEffect(() => {
@@ -105,30 +105,16 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     check(); setReady(true); mq.addEventListener?.("change", check);
     return () => mq.removeEventListener?.("change", check);
   }, [host]);
-  // the slot's width is kept, not read on every render: this effect runs after each one, and the read made the browser lay out the whole page
-  const slotW = useRef(0), [, setSized] = useState(0);
-  useEffect(() => {
-    const el = slotEl.current; if (!narrow || !hasSlot || !el) return;
-    return onSize(el, () => { const w = Math.round(el.clientWidth); return () => { if (w !== slotW.current) { slotW.current = w; setSized((n) => n + 1); } }; });
-  }, [narrow, hasSlot]);
-  useLayoutEffect(() => {
-    if (!narrow || !hasSlot || !slotEl.current) return;
-    const w = (slotW.current ||= Math.round(slotEl.current.clientWidth)), all = [...known.current.values()];
-    const score = (d: PopData) => (d.rows?.length ?? 0) * 2 + (d.meta && !d.rows?.length ? 1 : 0) + (typeof d.text === "string" ? Math.ceil(d.text.length / 36) : d.text ? 6 : 0) + (d.hint ? 1 : 0) + (d.actions?.length ? 2 : 0) + Math.ceil(d.title.length / 36);
-    const top = all.sort((a, b) => score(b) - score(a)).slice(0, 8), key = `${all.length}|${w}|${top.map(score).join(",")}|${top.map((d) => d.title).join("/")}`;
-    if (planned.current === key) return;
-    planned.current = key; setGhosts(top);
-  });
-  useLayoutEffect(() => {
-    if (!ghosts.length) return;
-    const measure: Job = () => {
-      let h = 0; for (const c of Array.from(ghostBox.current?.children ?? [])) h = Math.max(h, c.getBoundingClientRect().height);
-      return () => { if (h > 0) { const est = estimateOf(known.current); setSlotH(Math.abs(h - est) <= 4 ? est : Math.ceil(h)); } setGhosts([]); };
-    };
-    // the first time before the page paints (zero jumps); again at a new width, with every other part's
-    if (slotH) return nextFrame(measure);
-    runJobs([measure]);
-  }, [ghosts]);
+  // p21k: the slot's height is the tallest card's, laid out by the browser at first paint: PopSlot draws the likeliest tallest cards hidden and stacked in one grid cell
+  // (kit.css), so the server HTML and the woken part hold the same height with no estimate and no measure. The cards are picked once, from what the marks bound in the
+  // first render (the server's own), and kept; nothing here depends on the width.
+  const top = useRef<PopData[]>([]);
+  const topCards = (): PopData[] => {
+    if (top.current.length || !known.current.size) return top.current;
+    // the one likeliest tallest card (by the height estimate; the browser then lays it out exactly): one copy keeps the page's HTML small (about 1 percent of the Format page)
+    const tallest = [...known.current.values()].map(slotData).sort((x, y) => estimateCard(y) - estimateCard(x))[0];
+    return (top.current = [tallest]);
+  };
   const [chh, setChh] = useState(0); // the card's own height, for the choice of the side that has room
   const [cw, setCw] = useState(0); // the card's own width (it is as wide as its words, up to --tip-max-w): the spot is worked out from it before the first paint
   const timer = useRef<number>(0);
@@ -207,14 +193,9 @@ export function usePopover(host: React.RefObject<HTMLElement | null>, closeLabel
     const r = slotEl.current.getBoundingClientRect();
     setTall(r.bottom > innerHeight - 4);
   }, [openedId, slotted]);
-  const ghostNode = ghosts.length && slotEl.current ? (
-    <div ref={ghostBox} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: slotW.current || slotEl.current.clientWidth, visibility: "hidden", pointerEvents: "none" }}>
-      {ghosts.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={slotData(g)} head body={!!(slotData(g).rows?.length || slotData(g).meta || slotData(g).text)} closeLabel={closeLabel} hide={hide} /></div>)}
-    </div>
-  ) : null;
   const shown = cardNode && slotted ? createPortal(cardNode, slotEl.current!) : cardNode;
-  const node = ghostNode ? <>{shown}{ghostNode}</> : shown;
-  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH, estimate, ready, slotNode: () => slotEl.current, tall };
+  const node = shown;
+  return { bind, node, hide, showAt, openId: open?.id ?? null, slot, slotOn: narrow, slotH: 0, estimate, topCards, ready, slotNode: () => slotEl.current, tall };
 }
 /** what is in a card: the title (with a close button on a phone), the words or rows, the hint, the actions. One piece for the open card and for the ghosts that size a phone's slot. */
 function CardBody({ d, head, body, closeLabel, hide }: { d: PopData; head: boolean; body: boolean; closeLabel: string; hide: () => void }) {
@@ -296,7 +277,13 @@ function spot(o: NonNullable<Open>, cw: number, ch: number): { side: "above" | "
 
 /** the readout slot of a phone (p21g round 4): an empty box in the part's own flow, right under its drawing, with its height kept, so a card opens in it without moving anything and
  *  never covers a mark, a label, a legend, a control or the text. A part puts it under its plot: <PopSlot pop={pop} />. Rendered only where the card reads in a slot (a narrow part or a touch screen). */
-export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; slotH: number; estimate: () => number; ready: boolean; tall: boolean }; hint?: string }) {
-  const h = pop.slotH || pop.estimate();
-  return <div className="dh-pop-slot" data-dh-slot="readout" data-hint={pop.ready ? hint : undefined} data-est={pop.estimate() || undefined} data-tall={pop.tall || undefined} ref={pop.slot} style={h ? { minHeight: h } : undefined} />;
+export function PopSlot({ pop, hint = "Tap a mark for its numbers" }: { pop: { slot: (el: HTMLElement | null) => void; topCards: () => PopData[]; ready: boolean; tall: boolean }; hint?: string }) {
+  const cards = pop.topCards();
+  // p21k: the likeliest tallest cards, hidden and stacked in the slot's one grid cell: the slot is as tall as the tallest, from the first paint (kit.css)
+  return (
+    <div className="dh-pop-slot" data-dh-slot="readout" data-hint={hint} data-tall={pop.tall || undefined} ref={pop.slot}>
+      {cards.length ? <div className="dh-pop-ghosts" aria-hidden="true">{cards.map((g, k) => <div key={k} className="dh-pop dh-pop-slotted dh-pop-ghost"><CardBody d={g} head body={!!(g.rows?.length || g.meta || g.text)} closeLabel="" hide={noop} /></div>)}</div> : null}
+    </div>
+  );
 }
+const noop = () => {};

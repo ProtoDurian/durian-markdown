@@ -81,7 +81,8 @@ async function open(w: number) {
   await p.sleep(500);
 }
 const read = (nth: number) => `(() => { const c = document.querySelectorAll(".cmp")[${nth}]; const r = (e) => e.getBoundingClientRect();
-  const sw = c.querySelector(".cmp-switch"), tabs = c.querySelector(".cmp-tabs"), chips = tabs ? [...tabs.querySelectorAll("button")] : [];
+  /* p21k: the controls are always in the HTML (CSS hides what the width does not need): one that takes no room is not there for the reader */ const vis = (e) => (e && r(e.closest(".cmp-ctls")).height > 0 && (!e.closest(".cmp-tabs-hold") || r(e.closest(".cmp-tabs-hold")).height > 0) ? e : null);
+  const sw = vis(c.querySelector(".cmp-switch")), tabs = vis(c.querySelector(".cmp-tabs")), chips = tabs ? [...tabs.querySelectorAll("button")] : [];
   const cs = (e, p) => getComputedStyle(e)[p];
   return { view: c.getAttribute("data-view"), switchText: sw ? [...sw.querySelectorAll("button")].map((b) => b.textContent) : null, pressed: sw ? [...sw.querySelectorAll("button")].map((b) => b.getAttribute("aria-pressed")) : null,
     cols: c.querySelectorAll("thead th.cmp-opt").length, oneRow: chips.length > 0 && new Set(chips.map((b) => Math.round(r(b).top))).size === 1,

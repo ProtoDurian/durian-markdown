@@ -71,19 +71,19 @@ describe.skipIf(!enabled)("the funnel on a phone, in Chrome", () => {
     }, 60000);
   }
 
-  test("a stage's card in the slot is its name and ONE line of numbers (no rows), the slot is as tall as the tallest card (within 8 px) and the server's estimate matches it, at every phone width, and does not change when a card opens", async () => {
+  test("a stage's card in the slot is its name and ONE line of numbers (no rows), the slot is as tall as the tallest card (within 8 px), at every phone width, and does not change when a card opens", async () => {
     for (const w of WIDTHS) {
       await load(w, false);
-      const slot0 = await q<number>(`document.querySelector('.dh-pop-slot').getBoundingClientRect().height`), est = await q<number>(`+document.querySelector('.dh-pop-slot').getAttribute('data-est')`);
+      const slot0 = await q<number>(`document.querySelector('.dh-pop-slot').getBoundingClientRect().height`);
       expect(slot0, "the card is compact: far under the 121 px of a card with four rows").toBeLessThan(80);
-      expect(Math.abs(est - slot0), `at ${w}: estimate ${est}, slot ${slot0}`).toBeLessThanOrEqual(8);
+      // p21k: the slot's height is the browser's layout of its one hidden tallest card (there is no estimate number any more): the check against the tallest real card below says the same
       let tallest = 0;
       for (let i = 0; i < 5; i++) {
         const at = await q<{ x: number; y: number }>(`(() => { const e = document.querySelectorAll('.ck .chart-mark[data-hit^="stage:"]')[${i}]; e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); const r = e.getBoundingClientRect(); return { x: r.left + 24, y: r.top + r.height / 2 }; })()`);
         await page!.sleep(200); await page!.touch("touchStart", [at]); await page!.touch("touchEnd", []); await page!.sleep(500);
-        const c = await q<{ card: number; slot: number } | null>(`(() => { const c = document.querySelector('.dh-pop'), s = document.querySelector('.dh-pop-slot'); return c && s.contains(c) ? { card: c.getBoundingClientRect().height, slot: s.getBoundingClientRect().height } : null; })()`);
+        const c = await q<{ card: number; slot: number } | null>(`(() => { const c = document.querySelector('.dh-pop:not(.dh-pop-ghost)'), s = document.querySelector('.dh-pop-slot'); return c && s.contains(c) ? { card: c.getBoundingClientRect().height, slot: s.getBoundingClientRect().height } : null; })()`);
         expect(c, `a card opened in the slot at ${w}, stage ${i}`).not.toBeNull();
-        const words = await q<{ rows: number; text: string }>(`(() => { const c = document.querySelector('.dh-pop'); return { rows: c.querySelectorAll('.dh-pop-row').length, text: c.textContent.replace(/×/g, '').trim() }; })()`);
+        const words = await q<{ rows: number; text: string }>(`(() => { const c = document.querySelector('.dh-pop:not(.dh-pop-ghost)'); return { rows: c.querySelectorAll('.dh-pop-row').length, text: c.textContent.replace(/×/g, '').trim() }; })()`);
         expect(words.rows, "no rows in the phone's card").toBe(0);
         if (i) expect(words.text, `stage ${i}`).toMatch(/^.+\d[\d,]* · [\d.]+% of the first · [\d.]+% dropped$/);
         else expect(words.text).toMatch(/48,200 · 100% of the first$/);

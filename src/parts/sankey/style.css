@@ -34,3 +34,4 @@
 .sankey-box.is-pre-phone { display: none; }
 .sankey-box.is-pre-phone svg { width: 100%; height: auto; max-width: 100%; }
 @container (max-width: 600px) { .sankey-box.is-pre-wide { display: none; } .sankey-box.is-pre-phone { display: block; } }
+.sankey-box.dh-hold { overflow-y: hidden; } /* p21k: the box has its height from the first paint (hold.ts); the drawing is clipped to it */

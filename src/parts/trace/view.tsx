@@ -3,7 +3,8 @@ import { SelectorRow } from "../kit/selector";
 // (popover card, colours, search, number words, and the Flame view itself). Fold a span with its arrow; search by name,
 // service or value; drag over the mini map to zoom a stretch; hover, tap or focus a span for its card (attributes, logs);
 // a `log` part on the same page whose lines carry trace= and span= fields links both ways.
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { holdStyle } from "../../ui/hold";
 import { fmtLen, lenOf, searchSpans, traceToFlame, type Span, type TraceSpec } from "./part";
 import { fmtNum, pct } from "../flame/part";
 import { lengthSpot } from "./layout";
@@ -34,6 +35,9 @@ const niceStep = (range: number, target: number) => {
 };
 const fit = (s: string, room: number) => (room < 3 ? "" : s.length > room ? s.slice(0, Math.max(1, room - 1)) + "…" : s);
 
+/** p21k: the drawing's height: the axis, a row each (a phone puts the name on a line above the bar, so a row is 20 px taller), and 6 px; the phone class is the box's width under 560 (a rung of the ladder) */
+export const traceHeight = (rows: number, phone: boolean, barH = 18): number => (phone ? 44 : 28) + rows * (barH + (phone ? 30 : 10)) + 6;
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 export function TraceView({ spec, error, ui, stage, static: stp }: { spec: TraceSpec | null; error: string | null; ui: Ui; stage: PartStage; static?: string | false }) {
   const w = T(ui), w11 = W11(ui);
   const host = useRef<HTMLDivElement>(null);
@@ -52,6 +56,11 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
   }, []);
   const width = boxW > 0 ? Math.max(200, boxW) : Math.max(240, (stage.width || 760) - (stage.width > 0 && stage.width <= 600 ? 26 : 34));
   const still = useSteps(0, stp).sx.on;
+  // p21k: the server writes the drawing box's height by the card's width (a phone and a wide drawing differ); the browser keeps it (the first rows are the same)
+  const rowsAtStart = useMemo(() => { if (!spec || spec.errors.length) return 0; let n = 0, skip = Infinity; const f0 = new Set<number>(); if (spec.open > 0) for (const sp of spec.spans) if (sp.depth === spec.open - 1 && spec.children[sp.id].length) f0.add(sp.id); for (const id of spec.order) { const sp = spec.spans[id]; if (sp.depth > skip) continue; skip = Infinity; n++; if (f0.has(id) && spec.children[id].length) skip = sp.depth; } return n; }, [spec]);
+  const bands = useMemo(() => (typeof window === "undefined" && spec && !spec.errors.length && spec.spans.length ? holdStyle([{ from: 0, a: traceHeight(rowsAtStart, true) }, { from: 560, a: traceHeight(rowsAtStart, false) }]) : undefined), [spec, rowsAtStart]);
+  const [held, setHeld] = useState(false);
+  useIsoEffect(() => { if (host.current?.querySelector("[data-dh-held]")) setHeld(true); }, []);
   const [barH, setBarH] = useState(18);
   const [view, setView] = useState<"waterfall" | "flame">("waterfall");
   const [q, setQ] = useState("");
@@ -322,7 +331,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
           </svg>
           }
           {!still && range && <p className="flame-found">{w.showing} +{rel(lo)} to +{rel(hi)}{unit}</p>}
-          <div className="trace-box" ref={box}>
+          <div className="dh-cbox"><div className={`trace-box${held || bands ? " dh-hold" : ""}`} ref={box} suppressHydrationWarning style={bands} data-dh-held={bands ? "" : undefined}>
             <svg width={svgW} height={height} viewBox={`0 0 ${svgW} ${height}`} role="tree" aria-label={spec.title || w.trace} onKeyDown={still ? undefined : rowKey}>
               <defs><clipPath id={`${clipId}c`}><rect x={labelW} y={0} width={plotW} height={height} /></clipPath></defs>
               <g className="tr-axis" aria-hidden="true">
@@ -370,7 +379,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
                 );
               })}
             </svg>
-          </div>
+          </div></div>
           {!still && <PopSlot pop={pop} />}
           {!still && <p className="part-hint">{w.hint}</p>}
           <details className="chart-table"><summary>{ui.table}</summary>

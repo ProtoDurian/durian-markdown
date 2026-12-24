@@ -1,6 +1,7 @@
 // The frame of a category/value chart (bar, line, area, candlestick) and a number/number chart (scatter, bubble):
 // room for the key, the value axes and the category labels, the scales, and the grid, ticks and labels as primitives.
 // Keys of the decor are fixed names (`g:y:<tick>`), so a step that moves the scale glides.
+import { tableMeasure } from "../data-type";
 import type { Prim, Rect, Font } from "../../types";
 import { oneLine } from "../kinds/funnel";
 import { linearScale, logScale, tickText, allWhole, clip, keyOf, type Scale } from "../axis";
@@ -88,8 +89,9 @@ function key(ser: Ser): string { return keyOf(ser.name) || `s${ser.i}`; }
 export interface KeyItem { i: number; label: string; role: string; shape: "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "more"; line: string; marker: string; rect: Rect; hidden: boolean }
 export function keyLayout(items: Omit<KeyItem, "rect">[], width: number, ctx: Ctx): { items: KeyItem[]; h: number } {
   const out: KeyItem[] = []; let x = 0, y = 0, rowH = LINE_PX + 2;
+  const measure = tableMeasure(ctx.measure); // p21k: rows by the table's widths only: the server's rows are the one truth
   for (const it of items) {
-    const w = 22 + ctx.measure(it.label, "sub") * 1.1 + 14;
+    const w = 22 + measure(it.label, "sub") * 1.1 + 14;
     if (x > 0 && x + w > width) { x = 0; y += rowH; }
     out.push({ ...it, rect: { x, y, w: Math.min(w, width), h: rowH } });
     x += w;

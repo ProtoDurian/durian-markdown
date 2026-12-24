@@ -110,6 +110,8 @@ export interface DhSettings {
   animation3d?: "available";
   /** the build's narration audio by part (src/node/narrate.ts); a part with no entry has no speaker button */
   narration?: import("../core/narration-part").NarrationManifest;
+  /** p21k: whether a log line (its span and trace ids) belongs to a span of a trace part of this page: the log draws its "Show span" button from the first paint (the trace part marks the line once it is awake) */
+  traced?: (span: string, trace: string | undefined) => boolean;
 }
 export const DhContext = createContext<DhSettings | null>(null);
 export function useDh(): DhSettings {

@@ -221,11 +221,13 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
       </div>
     );
   } else {
-    const hasAllDay = days.some((d) => allDayOf(d).length);
+    const hasAllDay = days.some((d) => allDayOf(d).length), both = !width && view === "week";
+    const bandOf = (ds: string[]) => (ds.some((d) => allDayOf(d).length) ? <div className="cal-band" style={{ gridTemplateColumns: `48px repeat(${ds.length}, minmax(0, 1fr))` }}><span className="cal-bl">all day</span>{ds.map((d) => <div key={d} className="cal-bc">{allDayOf(d).map((it) => evButton({ ...it, key: `${it.key}-${d}` }, "cal-allday", undefined, <b>{spec.events[it.e].title}</b>))}</div>)}</div> : null);
     body = (
       <div className="cal-tg" data-dh-slot="grid" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="cal-head" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))` }}><span />{days.map((d) => dayHead(d))}</div>
-        {hasAllDay ? <div className="cal-band" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))` }}><span className="cal-bl">all day</span>{days.map((d) => <div key={d} className="cal-bc">{allDayOf(d).map((it) => evButton({ ...it, key: `${it.key}-${d}` }, "cal-allday", undefined, <b>{spec.events[it.e].title}</b>))}</div>)}</div> : null}
+        {/* p21k: until the width is known (the server's HTML, the first client render) a week's all-day band and the 3-day band a phone opens with are both drawn and the stage's width shows one (style.css), so the band is there from the first paint */}
+        {both ? <><div className="cal-band-wide">{bandOf(days)}</div><div className="cal-band-narrow">{bandOf([0, 1, 2].map((k) => addDays(cursor, k)))}</div></> : hasAllDay ? bandOf(days) : null}
         <div className="cal-scroll" ref={scroller}>
           <div className="cal-body" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))`, height: 24 * hourH }}>
             <div className="cal-hours">{Array.from({ length: 24 }, (_, h) => <span key={h} className="hour" data-dh-slot="hour" style={{ top: h * hourH }}>{h ? `${String(h).padStart(2, "0")}:00` : ""}</span>)}</div>
@@ -260,12 +262,12 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
           {views.map((v) => <button key={v} type="button" className="cal-btn" aria-pressed={view === v} onClick={() => { pop.close(); setView(v); }}>{VIEW_LABEL[v]}</button>)}
         </SelectorRow>
       </div>
-      {(calendarsShown.length > 0 || readerTz) ? (
+      {(calendarsShown.length > 0 || spec.tz) ? ( /* p21k: the zone label is drawn from the first paint (the reader's own zone is only an extra option once known), so nothing appears when the part wakes */
         <div className="cal-opts">
           <SelectorRow className="cal-legend" role="group" aria-label="Calendars">
             {calendarsShown.map((c) => <button key={c.id} type="button" className={`cal-chipbtn pl-${c.colour}`} aria-pressed={!off.includes(c.id)} onClick={() => setOff((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id]))}><i />{c.name}</button>)}
           </SelectorRow>
-          {readerTz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option><option value={readerTz}>{readerTz} (yours)</option></select></label> : null}
+          {spec.tz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option>{readerTz ? <option value={readerTz}>{readerTz} (yours)</option> : null}</select></label> : null}
         </div>
       ) : null}
       {body}

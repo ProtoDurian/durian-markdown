@@ -52,7 +52,7 @@
 .cmp-star { flex: none; display: inline-flex; width: 16px; height: 16px; color: var(--good); }
 .cmp-star svg { width: 100%; height: 100%; }
 /* one row: the All | One switch (a joined, squared control with a raised thumb) and, with One, the options as pills that slide sideways */
-.cmp-ctls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); min-width: 0; }
+.cmp-ctls { display: none; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); min-width: 0; }
 .cmp-tabs { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: var(--s-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 1px; }
 .cmp-tabs::-webkit-scrollbar { display: none; }
 .cmp-tabs button { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--ctl-radius, var(--r-pill)); border: 1px solid var(--line-2); background: var(--ctl-bg, var(--surface-2)); color: var(--ctl-ink, var(--ink)); font: 500 var(--fs-s) var(--font-sans); white-space: nowrap; cursor: pointer; }
@@ -88,3 +88,10 @@
 @media (pointer: coarse), (max-width: 600px) {
   .cmp-tabs button { min-height: 44px; }
 }
+/* p21k: the All | One row is in the server HTML at every width and shown under COMPARE_NARROW (560 px) by the part's own width, so the
+   page never moves when the part wakes (the width is the stage's rounded client width: under 559.5 px) */
+@container (max-width: 559.49px) { .cmp-ctls { display: flex; } }
+/* p21k: the option chips' row of the One view is in the HTML from the first paint (the phone's choice of One or All is a pure function of the width: view.tsx compareNeed): it takes
+   room while the box is narrower than --cmp-need (and 8 px of the row gap), else none */
+.cmp-tabs-hold { flex: 1 0 100%; min-width: 0; overflow: hidden; max-height: clamp(0px, calc((var(--cmp-need, 0px) - 100cqw) * 1000), 300px); margin-top: calc(var(--s-2) * -1 + clamp(0px, calc((var(--cmp-need, 0px) - 100cqw) * 1000), var(--s-2))); }
+.cmp-tabs-hold[data-off] { display: none; }

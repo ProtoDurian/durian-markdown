@@ -3,13 +3,15 @@
 // that runs top to bottom. Static draws one step whole.
 // The drawing is as wide as the card holds (innerWidth), the end columns keep the room their labels need (found from where
 // the columns really sit). Full labels wrap on backing plates, with their positions planned across every step.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Stepper, colBase, stepKeys, useSteps, usePopover } from "../kit/view";
 import { PopSlot } from "../kit/popover";
 import type { PartViewProps } from "../types";
 import { flowShare, nodeLabel, type SankeySpec } from "./part";
 import { pathOf, LABEL_PX, innerWidth } from "./layout";
 import { labelledLayout, type Measure } from "./labels";
+import { dataMeasure } from "../../engine/charts/data-type";
+import { LADDER, bandsOf, holdStyle } from "../../ui/hold";
 
 const num = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 /** the part's own words (the renderer's shared words come from `ui`) */
@@ -17,28 +19,32 @@ const W = { hint: "Hover or tap a flow or a node.", cannot: "This sankey cannot 
 /** before the first measure (the server's HTML) the reader's width is not known: a wide drawing and a phone drawing are both made, and
  *  CSS shows the one that fits the card (container query, 600 px). A phone reader's first paint is then already the right shape. */
 const FIRST_WIDTH = 760, PHONE_FIRST_WIDTH = 358;
+const SANKEY_MEASURE: Measure = (text: string) => dataMeasure(text, "chip");
+/** p21k: the height of the drawing at a box width w (the width the layout is planned for) */
+export const sankeyHeightAt = (spec: SankeySpec, w: number): number => labelledLayout(spec, Math.max(240, Math.floor(w)), SANKEY_MEASURE).layout.height;
+/** p21k: the height bands of the drawing box: the tallest the plan is over a rung's range (a drawing taller than its band would be clipped) */
+export function sankeyBands(spec: SankeySpec) {
+  return bandsOf((from) => {
+    const i = LADDER.indexOf(from as (typeof LADDER)[number]), lo = from === 0 ? 240 : from, hi = Math.max(lo, (LADDER[i + 1] ?? 1401) - 1);
+    return { a: Math.max(sankeyHeightAt(spec, lo), sankeyHeightAt(spec, hi)), b: 0 };
+  });
+}
 
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 export default function SankeyView({ data: spec, ui, static: stp, stage }: PartViewProps<SankeySpec>) {
   const host = useRef<HTMLDivElement>(null);
   const nSteps = spec.steps.length, st = useSteps(nSteps, stp, spec.steps), step = nSteps > 1 ? st.i : Infinity;
   const [hover, setHover] = useState<{ kind: "flow" | "node"; k: number } | null>(null);
   const pop = usePopover(host, ui.close);
-  const [measure, setMeasure] = useState<Measure>(() => (text: string) => text.length * LABEL_PX);
-  useEffect(() => {
-    // one measure, made once the page's font is there (a measure with the stand-in font, then another with the real one, drew every label twice)
-    let active = true;
-    const update = () => {
-      if (!active || !host.current) return;
-      const ctx = document.createElement("canvas").getContext("2d");
-      if (!ctx) return;
-      ctx.font = "500 12px " + getComputedStyle(host.current).getPropertyValue("--font-sans");
-      setMeasure(() => (text: string) => ctx.measureText(text).width);
-    };
-    if (!document.fonts || document.fonts.status === "loaded") update();
-    else void document.fonts.ready.then(update);
-    return () => { active = false; };
-  }, []);
+  // p21k: ONE measure, the same on the server and in the browser: the data face's table at the label's size and weight (12 px, 500: the page's sans IS the data face,
+  // styles/data-type.css), so the labels wrap the same and the diagram has the same height before and after the part wakes (it was a canvas measure of the loaded font).
+  const measure = SANKEY_MEASURE;
   const pre = !stage.width;
+  // p21k: the server writes the bands (the box's height by the card's width); the browser leaves them as they are (the same style prop is not written again)
+  const bands = useMemo(() => (typeof window === "undefined" && !spec.errors.length && spec.flows.length ? holdStyle(sankeyBands(spec)) : undefined), [spec]);
+  // (the hold class is kept by the part once it has seen the server's bands, in the same pass as the width: the class never drops out of a redraw)
+  const [held, setHeld] = useState(false);
+  useIsoEffect(() => { if (host.current?.querySelector("[data-dh-held]")) setHeld(true); }, []);
   const plans = useMemo(() => {
     if (spec.errors.length || !spec.flows.length) return null;
     const widths = pre ? [innerWidth(FIRST_WIDTH), innerWidth(PHONE_FIRST_WIDTH)] : [innerWidth(stage.width)];
@@ -54,10 +60,10 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
   return (
     <div className={`sankey dh-pop-host${lay.vertical ? " is-vertical" : ""}`} ref={host} data-dh-static={st.sx.on || undefined} tabIndex={nSteps > 1 ? 0 : undefined} onKeyDown={stepKeys(st, nSteps)}>
       {spec.title && <div className="sankey-title">{spec.title}</div>}
-      {plans.map((planned, drawn) => {
+      <div className="dh-cbox">{plans.map((planned, drawn) => {
       const lay = planned.layout;
       return (
-      <div key={drawn} className={pre ? `sankey-box ${drawn ? "is-pre-phone" : "is-pre-wide"}` : "sankey-box"}>
+      <div key={drawn} className={`${pre ? `sankey-box ${drawn ? "is-pre-phone" : "is-pre-wide"}` : "sankey-box"}${held || bands ? " dh-hold" : ""}`} suppressHydrationWarning style={bands} data-dh-held={bands ? "" : undefined}>
         <svg width={lay.width} height={lay.height} viewBox={`0 0 ${lay.width} ${lay.height}`} role="group" aria-label={spec.title || "Sankey"}>
           <g className="sankey-links">
             {lay.links.map((l) => {
@@ -94,7 +100,7 @@ export default function SankeyView({ data: spec, ui, static: stp, stage }: PartV
         </svg>
       </div>
       );
-      })}
+      })}</div>
       <PopSlot pop={pop} />
       <Stepper n={nSteps} titles={spec.steps} st={st} ui={ui} />
       {!st.sx.on && <p className="sankey-hint">{W.hint}</p>}

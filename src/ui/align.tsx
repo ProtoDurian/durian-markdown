@@ -151,7 +151,8 @@ export function Alignment({ spec, ui }: { spec: AlignSpec; ui: Ui }) {
         ) : null}
       </div>
       </div>
-      {wide ? <p className="al-more">{ui.hintGrid ?? "↔ Swipe the grid to see all of it"}</p> : null}
+      {/* p21k: the line is in the first paint at every width; its height is 0 until the grid is wider than its box (the same rule the phone's CSS sets the grid's own width by: tiers.css) */}
+      <div className="dh-cbox"><p className="al-more" aria-hidden={wide ? undefined : true} style={{ "--al-need": `${(spec.arrows ? 42 : 30) + nx * colMin - 2}px` } as React.CSSProperties}>{ui.hintGrid ?? "↔ Swipe the grid to see all of it"}</p></div>
       <NoteBar picked={picked} any={any} ui={ui} />
     </div>
   );

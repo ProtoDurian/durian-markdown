@@ -4,7 +4,7 @@
 // buttons show and hide a series, static and print draw one step whole with no motion and no popovers, reduced motion draws
 // the end state. The numbers still come from the old evaluator (core/chart11.ts) through ./legacy.ts, so formulas, steps,
 // formats and the calculator layout mean what they meant. `ChartCanvas` is the drawing alone; the chart-kinds part uses it too.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChartSpec, Rect } from "../types";
 import { chartMeta, type ChartControl } from "../../core/chart";
 import { fmtValue, EMPTY_EXT } from "../../core/chart11";
@@ -28,6 +28,7 @@ import { useLegend, startHidden } from "./legend-state";
 import { AnnList, useAnnSwitch } from "./ann-ui";
 import { ANN_PIN_W } from "./xy/frame";
 import { useLinkedNotes } from "../../parts/kit/linked-notes";
+import { LADDER, bandsOf, holdStyle, type Band } from "../../ui/hold";
 
 type Pop = ReturnType<typeof usePopover>;
 /** the width a chart is drawn at before the first measure (the server's HTML) */
@@ -69,6 +70,18 @@ export function stepExtra(steps: Step[], w: number, baseOf: (s: Step) => number,
   return extra;
 }
 
+/** p21k: the words of each annotation pin as a phone draws them ("Team target · 20"), read from one phone-size drawing. The notes key of a
+ *  narrow chart has them, and the server HTML draws that key (CSS shows it under ANN_PIN_W) so the rows are there from the first paint.
+ *  Empty when the chart has no annotations (nothing is drawn then). */
+export function pinWords(spec: ChartSpec, values: number[][], o: { max?: number[][]; legacy?: any; at?: number }): Record<number, string> {
+  try {
+    const kinds = isKindsChart(spec.kind), w0 = 360, need = kinds ? kindWidth(spec) : null;
+    const h = kinds ? kindHeight(spec, w0) : heightOf(spec, o.legacy, true);
+    const b = atSizes(true, () => buildChart(spec, values, { x: 0, y: 0, w: Math.max(w0, need ?? 0), h }, { phone: true, pins: true, look: "stage", oneLine: true, measure: dataMeasure, step: 0, prev: null, max: o.max ?? [], lit: [], at: o.at } as any));
+    return Object.fromEntries(b.marks.flatMap((m) => (m.said !== undefined && /^ann:\d+$/.test(m.key) ? [[Number(m.key.slice(4)), m.said] as const] : [])));
+  } catch { return {}; }
+}
+
 // ------------------------------------------------------------------ the drawing: primitives, glide, marks
 export interface CanvasProps {
   spec: ChartSpec; values: number[][];
@@ -93,6 +106,50 @@ export interface CanvasProps {
   onPins?: (on: boolean, said?: Record<number, string>) => void;
   /** the part's own node: marks sit inside it (the popover's host) */
 }
+/** p21k: everything about a chart's size that follows from the width w it is drawn at: the phone and pin classes, the part's own height
+ *  `h`, the width the drawing needs `W` (a calendar wider than its room), and a stepped chart's room. ONE pure function, used by the
+ *  drawing at its real width and by the server for each width band (hold: `canvasHeightAt`), so the two cannot drift apart. */
+export function sizesAt(p: Pick<CanvasProps, "spec" | "height" | "legacy" | "at" | "steps">, w: number) {
+  const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
+  // p21j: under ANN_PIN_W an annotation is its mark and a numbered pin; its words are in the key under the chart (ann-ui.tsx)
+  const pins = w < ANN_PIN_W;
+  const h = p.height ?? (kinds ? kindHeight(p.spec, w) : heightOf(p.spec, p.legacy, phone));
+  const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
+  // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
+  let extra: number | undefined;
+  try { extra = p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, pins, look: "stage", oneLine: true, measure: dataMeasure, at: p.at } as any)) : undefined; } catch { extra = undefined; }
+  return { phone, pins, kinds, h, need, W, keepH: extra === undefined ? undefined : h + extra };
+}
+/** the drawing at the sizes of `sizesAt` (primitives, marks, the height it asks for); `prev` the numbers before (the glide) */
+export function buildAt(p: Pick<CanvasProps, "spec" | "values" | "max" | "lit" | "step" | "at">, s: { phone: boolean; pins: boolean; W: number; h: number; keepH?: number }, prev: number[][] | null) {
+  try { return atSizes(s.phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: s.W, h: s.h }, { phone: s.phone, pins: s.pins, look: "stage", oneLine: true, measure: dataMeasure, step: p.step ?? 0, prev, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH: s.keepH } as any), error: "" })); } // phone sizes scoped (review 2)
+  catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
+}
+/** p21k: the bands of a chart's canvas box: for each ladder rung the tallest the drawing is anywhere in the rung's range (at its start and its
+ *  last px), or, when it is as tall as it is wide (a phone's radar: `fit`), a + 1 * w. The first rung is read from 200 px (a narrow phone), the last
+ *  up to 1400, every 8 px between (4 px under 312). A drawing taller than its band would be clipped, so a rung takes the larger of its two ends; one that is shorter keeps room under it. */
+export function chartBands(p: Parameters<typeof canvasHeightAt>[0]): Band[] | undefined {
+  try {
+    return bandsOf((from) => {
+      const i = LADDER.indexOf(from as (typeof LADDER)[number]), lo = from === 0 ? 200 : from, hi = Math.max(lo, (LADDER[i + 1] ?? 1401) - 1);
+      // most drawings are flat or exactly as tall as wide over a rung: three reads say so; any other rung is read every 8 px (4 under 312)
+      const mid = Math.floor((lo + hi) / 2), h3 = hi > lo ? [lo, mid, hi].map((w) => canvasHeightAt(p, w)) : [canvasHeightAt(p, lo)];
+      const flat = h3.every((h) => Math.abs(h - h3[0]) < 0.5), lin = hi > lo && Math.abs(h3[1] - h3[0] - (mid - lo)) < 0.5 && Math.abs(h3[2] - h3[0] - (hi - lo)) < 0.5;
+      if (flat) return { a: h3[0], b: 0 };
+      if (lin) return { a: h3[0] - lo, b: 1 };
+      const ws = [lo]; for (let w = lo + (from === 0 ? 4 : 8); w < hi; w += from === 0 ? 4 : 8) ws.push(w); if (hi > lo) ws.push(hi);
+      const hs = ws.map((w) => canvasHeightAt(p, w));
+      return ws.length > 1 && hs.every((h, k) => Math.abs(h - hs[0] - (ws[k] - lo)) < 0.5) ? { a: hs[0] - lo, b: 1 } : { a: Math.max(...hs), b: 0 };
+    });
+  } catch { return undefined; }
+}
+/** p21k: the px height of a chart's canvas box at the width w: what `ChartCanvas` sets as its height, for any w (the server asks it for each width band) */
+export function canvasHeightAt(p: Pick<CanvasProps, "spec" | "values" | "max" | "lit" | "step" | "height" | "legacy" | "at" | "steps">, w: number): number {
+  const s = sizesAt(p, w);
+  return chartH(s.h, buildAt(p, s, null)) + (s.need && s.need > w ? 14 : 0);
+}
+
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 export function ChartCanvas(p: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(FIRST_WIDTH);
@@ -102,10 +159,11 @@ export function ChartCanvas(p: CanvasProps) {
     runJobs([set]);
     return onSize(el, set);
   }, []);
-  const phone = w < PHONE_W, kinds = isKindsChart(p.spec.kind);
-  // p21j: under ANN_PIN_W an annotation is its mark and a numbered pin; its words are in the key under the chart (ann-ui.tsx)
-  const pins = w < ANN_PIN_W;
-  const told = useRef<string>("false{}");
+  // p21k: the server's markup holds the box's height (data-dh-held); known once mounted, until then the first render is the server's
+  const [held, setHeld] = useState(false);
+  useIsoEffect(() => { setHeld(!!box.current?.hasAttribute("data-dh-held")); }, []);
+  const bands = useMemo(() => (typeof window === "undefined" ? chartBands(p) : undefined), []);
+  const told = useRef<string>(""); // p21k: "" so the first effect always tells the frame (it keeps both notes keys until then)
   // the face really drawn is probed once the page is up and again when its fonts are in: with the data face loaded the scale is exactly 1 (the table is its widths), so
   // nothing moves; a host that has not loaded it draws a wider system face and the words are planned for it. Hydration-safe: the state starts at 1 (the server's measure), the
   // probe only runs in an effect after hydration, and a probe that reads 1 again is no state change (no re-render, no layout shift). The module's scale is this chart's own at
@@ -118,17 +176,11 @@ export function ChartCanvas(p: CanvasProps) {
     probe(); (document.fonts?.ready ?? Promise.resolve()).then(probe);
     return () => { dead = true; };
   }, []);
+  // p21k: every size that follows from the width is ONE pure function (sizesAt), the one the server also asks for each width band (canvasHeightAt)
+  const { phone, pins, kinds, h, need, W, keepH } = sizesAt(p, w);
   const meas = dataMeasure;
-  const h = p.height ?? (kinds ? kindHeight(p.spec, w) : heightOf(p.spec, p.legacy, phone));
-  const need = kinds ? kindWidth(p.spec) : null, W = Math.max(w, need ?? 0);
   const prev = useRef<number[][] | null>(null);
-  // pass 19 TAGS: a stepped chart's height: this step's own (0.10.0's) plus the most room any step needs over its own, scanned once per width
-  const extra = useMemo(() => { try { return p.steps && p.steps.length > 1 && p.height === undefined ? atSizes(phone, () => stepExtra(p.steps!, W, (s) => (kinds ? kindHeight(s.spec, w) : heightOf(s.spec, p.legacy, phone)), { phone, pins, look: "stage", oneLine: true, measure: meas, at: p.at } as any)) : undefined; } catch { return undefined; } }, [p.steps, W, w, phone, pins, p.at, meas, kinds, p.legacy, faces]);
-  const keepH = extra === undefined ? undefined : h + extra;
-  const built = useMemo(() => {
-    try { return atSizes(phone, () => ({ ...buildChart(p.spec, p.values, { x: 0, y: 0, w: W, h }, { phone, pins, look: "stage", oneLine: true, measure: meas, step: p.step ?? 0, prev: prev.current, max: p.max ?? [], lit: p.lit ?? [], at: p.at, keepH } as any), error: "" })); } // phone sizes scoped (review 2)
-    catch (e) { return { prims: [], marks: [] as PMark[], h: undefined as number | undefined, error: e instanceof Error ? e.message : String(e) }; }
-  }, [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, pins, p.at, meas, keepH, faces]);
+  const built = useMemo(() => buildAt(p, { phone, pins, W, h, keepH }, prev.current), [p.spec, p.values, p.max, p.lit, p.step, W, h, phone, pins, p.at, meas, keepH, faces]);
   // pfix: a legend that needs more room than 0.10.0's grows the chart (the plot keeps its size)
   const H = chartH(h, built);
   // p21j: told with the laptop tags' words of every pin (the key under the chart says "Team target · 20", not "y = 20")
@@ -137,6 +189,10 @@ export function ChartCanvas(p: CanvasProps) {
   useEffect(() => { prev.current = p.values; }, [p.values]);
   // a calendar wider than its room starts at its newest week
   useEffect(() => { const el = box.current; if (el && need && need > w) el.scrollLeft = el.scrollWidth; }, [p.spec.kind, need, w]);
+  // p21k: the band is the drawing's height by the server's measure of its words. If the browser's real face draws it taller (a legend that wraps
+  // one row more), the box grows to the drawing for this size, never clips it: the rare mismatch shows as a jump, not as a missing row.
+  const [grow, setGrow] = useState<{ key: string; px: number }>({ key: "", px: 0 });
+  useIsoEffect(() => { const el = box.current, key = `${W}|${H}`; if (!el || !held || grow.key === key) return; const d = H - el.clientHeight; if (d > 1) setGrow({ key, px: Math.ceil(el.offsetHeight + d) }); });
   const drawn = useGlide(built.prims, p.animate, 520, `${W}|${phone}|${pins}|${faces}`); // width, not height: a style switch (bars to funnel) changes the height and must still glide
   // a mark the arrow keys skip is not drawn, except a tree's "up" (the centre of a sunburst: a tap there goes up one level)
   // p21j: and no mark (a pin's 24 px hit box at the right edge of the plot) reaches past the drawing, or the canvas scrolls sideways by those px (Kirin's test, 5b)
@@ -144,7 +200,11 @@ export function ChartCanvas(p: CanvasProps) {
     .map((m) => (m.rect.x + m.rect.w > W || m.rect.x < 0 ? { ...m, rect: clampX(m.rect, W) } : m));
   const lit = useMemo(() => new Set((p.lit ?? []).map((c) => c)), [p.lit]);
   return (
-    <div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}`} ref={box} style={{ height: H + (need && need > w ? 14 : 0) }}>
+    // p21k: the canvas box has its final height from the first paint: the server writes its height bands (hold.ts: --dh-a/--dh-b by the
+    // container's width, picked by CSS) and the box then keeps them; a drawing taller than its band is clipped, a shorter one has room below.
+    // Drawn without the server (no data-dh-held), the box is as tall as the drawing, as before. suppressHydrationWarning: the server's
+    // style and class are kept as they are; the first client render writes the inline height they replace.
+    <div className="dh-cbox"><div className={`chart-canvas${need && need > w ? " chart-scroll" : ""}${held || bands ? " dh-hold" : ""}`} ref={box} suppressHydrationWarning {...(bands ? { "data-dh-held": "", style: holdStyle(bands) } : held ? (grow.key === `${W}|${H}` ? { style: { minHeight: grow.px } } : {}) : { style: { height: H + (need && need > w ? 14 : 0) } })}>
       <div className="chart-frame" style={{ width: W, height: H }}>
         <svg className="chart-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.label} data-dh-slot="chart-svg" xmlns="http://www.w3.org/2000/svg">
           <Prims drawn={drawn} phone={phone} lit={lit} />
@@ -152,7 +212,7 @@ export function ChartCanvas(p: CanvasProps) {
         {built.error && <div className="cw-error" role="alert">{built.error}</div>}
         {p.interactive && <Marks marks={marks} pop={p.pop} onMark={p.onMark} hidden={p.hidden} prims={built.prims} />}
       </div>
-    </div>
+    </div></div>
   );
 }
 
@@ -210,7 +270,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const calcData = useMemo(() => (calc && !lg ? evalChart11(spec, used, 0) : null), [calc, lg, spec, used]);
   const calcOut = calcData ?? data;
   const annSw = useAnnSwitch(data.ext.anns.length > 0, data.ext.annOn !== false);
-  const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
+  const [pins, setPins] = useState<boolean | null>(null); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words; p21k: null until the drawing has measured its width (both keys are drawn)
   const [said, setSaid] = useState<Record<number, string>>({});
   // a step that changes the legend's `hidden:` sets the list when the step changes (not on every redraw, so the reader's own clicks stay)
   const stepHidden = useRef<string>(JSON.stringify(data.ext.legend?.hidden ?? []));
@@ -233,6 +293,8 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
   const extra = useMemo(() => (cspec && lg ? Object.fromEntries(Object.entries(cspec.opts).filter(([k, v]) => lg.spec.opts[k] !== v)) : {}), [cspec, lg]);
   const steps = useMemo(() => (nSteps > 1 && !sx.on ? Array.from({ length: nSteps }, (_, k) => { try { const g = chartFrom(spec, start, k); return g && !g.error ? { spec: { ...g.spec, opts: { ...g.spec.opts, ...extra } }, values: g.values } : null; } catch { return null; } }).filter((x): x is { spec: ChartSpec; values: number[][] } => !!x) : undefined), [spec, nSteps, sx.on, JSON.stringify(extra)]);
   const maxNow = useMemo(() => (maxv && lg ? maxv.map((r, s) => r.map((x, j) => (Number.isFinite(lg.values[s]?.[j]) ? Math.max(x, lg.values[s][j]) : x))) : undefined), [maxv, lg]);
+  // p21k: the narrow notes key is drawn from the first paint, so its words are read from a phone-size drawing while the width is not yet known
+  const saidNarrow = useMemo(() => (pins === null && cspec && lg && data.ext.anns.length > 0 ? pinWords(cspec, lg.values, { max: maxNow, legacy: spec }) : {}), [pins === null, cspec, lg, maxNow]);
   const host = useRef<HTMLDivElement>(null);
   useBreakout(host, !!calc);
   const pop = usePopover(host, ui.close);
@@ -265,7 +327,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {tg && !sx.on && !data.error && <ScaleToggle log={logNow} onChange={setLogOn} w={pw} />}
       {(!sx.on || (stp === undefined && !sx.print)) && annSw.node}
       {data.error && !calc && <div className="cw-error">{data.error}</div>}
-      {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} plain={pins} />}
+      {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} plain={pins === true} />}
       {nSteps > 1 && !sx.on && (
         <div className="chart-steps">
           <Controls ui={ui} i={step} n={nSteps} stepNames={titles} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { if (step >= nSteps - 1) setStep(0); setPlaying(true); } }} />
@@ -307,7 +369,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
           )}
         </div>
       </details>}
-      <AnnList anns={data.ext.anns} pins={pins} said={said} />
+      <AnnList anns={data.ext.anns} pins={pins === true} said={said} both={pins === null} saidNarrow={saidNarrow} />
       {noteTip.node}
       {pop.node}
     </div>

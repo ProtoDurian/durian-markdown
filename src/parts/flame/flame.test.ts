@@ -73,7 +73,7 @@ test("SVG text, direction, complete static state and phone scroll box", async ()
  const stage = { width: 390, theme: "light" as const, motion: "off" as const, report: () => {} };
  const html = renderToStaticMarkup(React.createElement(Flame, {spec:fl(C),error:null,ui:UI.en,stage}));
  expect((html.match(/data-dh-slot="frame"/g)??[]).length).toBe(4);
- expect(html).toContain(">request</text>");expect(html).toContain('class="flame-box"');
+ expect(html).toContain(">request</text>");expect(html).toContain('class="flame-box');
  const still = renderToStaticMarkup(React.createElement(Flame, {spec:fl(C),error:null,ui:UI.en,stage,static:""}));
  expect(still).not.toContain('type="search"');expect(still).not.toContain('class="flame-bar"');
  expect((still.match(/data-dh-slot="frame"/g)??[]).length).toBe(4);

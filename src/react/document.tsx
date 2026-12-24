@@ -22,6 +22,14 @@ import { SpeedScope } from "../ui/speed";
 import { NarrationScope } from "../ui/voice";
 import { partKey } from "../core/narration-part";
 
+/** p21k: the log lines that a trace part of the page answers (the same rule the trace part's own scan uses: its trace id when both name one, then the span's key or name) */
+export function tracedOf(blocks: Block[]): ((span: string, trace: string | undefined) => boolean) | undefined {
+  const specs: { trace: string; names: Set<string> }[] = [];
+  const walk = (bs: Block[]) => { for (const b of bs as any[]) { if (b.type === "trace" && b.data?.spans) specs.push({ trace: b.data.trace ?? "", names: new Set(b.data.spans.flatMap((x: any) => [x.key, x.name])) }); else if (Array.isArray(b.items)) for (const it of b.items) if (Array.isArray(it.body)) walk(it.body); } };
+  walk(blocks);
+  return specs.length ? (span, trace) => specs.some((t) => (!trace || !t.trace || trace === t.trace) && t.names.has(span)) : undefined;
+}
+
 
 export interface DocumentProps {
   doc: Document;
@@ -131,7 +139,8 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
     engine: p.engine,
     animation3d: p.animation3d,
     narration: p.narration,
-  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d, p.narration]);
+    traced: tracedOf(p.doc.blocks),
+  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d, p.narration, p.doc.blocks]);
 
   const { doc } = p;
   // a table wider than its box: its hidden side fades and a line under it says to swipe (0.7.0-rc.3)

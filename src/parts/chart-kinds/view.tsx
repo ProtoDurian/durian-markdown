@@ -12,7 +12,7 @@ import { fmtValue } from "./fmt";
 import { pct as pctText, FUNNEL_STYLES, type FunnelStyle, type View } from "./compute";
 import { SelectorRow } from "../kit/selector";
 import type { ChartKindsData } from "./part";
-import { ChartCanvas } from "../../engine/charts/page";
+import { ChartCanvas, pinWords } from "../../engine/charts/page";
 import { specOfView, numbersOf, crumbs, treeHint, fmtOf as kindFmt } from "../../engine/charts/kinds";
 
 import type { PMark } from "../../engine/charts/build";
@@ -63,7 +63,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
   const legend = useLegend(startIds);
   // marks: (p50, p95, mean) draw as annotations too, so a chart with only marks gets the switch
   const [said, setSaid] = useState<Record<number, string>>({});
-  const [pins, setPins] = useState(false); // p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
+  const [pins, setPins] = useState<boolean | null>(null); // p21k: null until the drawing has measured its width (both notes keys are drawn); p21j: the drawing is under ANN_PIN_W wide: its annotations are numbered pins and the key has all their words
   const annSw = useAnnSwitch((cur?.anns?.length ?? 0) > 0 || data.steps.some((s) => !!s.view && "marks" in s.view && (s.view.marks?.length ?? 0) > 0), data.annOn !== false);
   const stepNames = JSON.stringify(cur?.legend?.hidden ?? []);
   const lastNames = useRef(JSON.stringify(data.steps[0]?.legend?.hidden ?? []));
@@ -96,6 +96,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
     return out;
   }, [data]);
   const noteTip = useLinkedNotes(host, drawn, !st.sx.on || (stp === undefined && !st.sx.print), false, "", pop);
+  const saidNarrow = useMemo(() => (pins === null && drawn && ((cur?.anns?.length ?? 0) > 0 || (v && "marks" in v && (v.marks?.length ?? 0) > 0)) ? pinWords(drawn.spec, drawn.values, { max: maxv }) : {}), [pins === null, drawn, maxv]); // p21k: the narrow notes key is drawn from the first paint
   if (data.errors.length || !cur || !v || !drawn) return <div className="ck"><div className="cw-error">{W.cannot} {data.errors[0]?.msg ?? "it has no data"}</div></div>;
   const t = tableOf(v), tree = v.kind === "treemap" || v.kind === "sunburst";
   const path = tree ? crumbs(v, zoom) : [];
@@ -112,7 +113,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       </div>
       <PopSlot pop={pop} />
       {tree && <p className="ck-hint">{treeHint(v)}</p>}
-      <Stepper n={n} titles={titles} st={st} ui={ui} plain={pins} />
+      <Stepper n={n} titles={titles} st={st} ui={ui} plain={pins === true} />
       {v.kind === "funnel" && (!st.sx.on || (stp === undefined && !st.sx.print)) && (
         <SelectorRow className="ck-style" role="group" aria-label={W.style} data-dh-slot="funnel-style">
           <span className="ck-style-label" aria-hidden="true">{W.style}</span>
@@ -120,7 +121,7 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
         </SelectorRow>
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}
-      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} pins={pins} said={said} lead={cur.view && "marks" in cur.view ? markNotes(cur.view) : undefined} />
+      <AnnList anns={cur.anns ?? []} base={cur.view && "marks" in cur.view ? cur.view.marks?.length ?? 0 : 0} pins={pins === true} said={said} both={pins === null} saidNarrow={saidNarrow} lead={cur.view && "marks" in cur.view ? markNotes(cur.view) : undefined} />
       {noteTip.node}
       <details className="chart-table"><summary>{ui.table || W.table}</summary>
         <div className="table-wrap"><table><thead><tr>{t.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody></table></div>
