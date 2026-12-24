@@ -169,6 +169,7 @@ A part whose drawing depends on its width (a chart, a sankey, a diagram, a phone
 
 - **The page runs the script:** nothing to do. Parts wake ahead of the reader, so a normal scroll never meets an empty frame.
 - **The page never runs the script** (server HTML only): render it static (the `static` setting of `DhDocument`, or `static: true` in the front matter). Otherwise those drawings show only after 8 seconds.
+- **The diff with no React** (`renderDiffHtml` + `hydrate()`): `hydrate()` shows the parts' drawings at once (they never go live). With no script at all they show after 8 seconds; `partStatic` draws them static.
 - **Print, and pages without script** (`<noscript>`, scripting off): the server's drawing shows at once.
 - **The browser's own page search** finds a waiting drawing's words only once its part is live.
 

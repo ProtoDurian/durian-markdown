@@ -20,6 +20,7 @@ const SLOW: Record<string, number> = {
   "./test/cdp.test.ts": 44, "./test/match-engine-llm.test.ts": 42, "./test/p18-lane-a2-browser.test.tsx": 41,
   "./test/engine/css-sinks-engine.test.tsx": 38, "./test/media-loader-browser.test.ts": 37,
   "./test/pdf-edit-browser.test.ts": 32, "./test/diff/view-split-browser.test.ts": 32,
+  "./test/late-net-browser.test.ts": 90,
 };
 const roots = ["test", "src/parts", "src/node"];
 const files: string[] = [];

@@ -38,6 +38,8 @@ export function hydrate(el: Element): () => void {
     }
   };
   root.addEventListener("click", onClick);
+  // 0.12.0 release review: no part here goes live (no React), so a held drawing ("hold, then show", parts.css) shows the server's at once
+  for (const f of root.querySelectorAll("figure.part:not([data-dh-shown])")) if (f.querySelector(":scope > .dh-turn")) f.setAttribute("data-dh-shown", "late");
   root.setAttribute("data-hydrated", "1");
   return () => { root.removeEventListener("click", onClick); root.removeAttribute("data-hydrated"); };
 }

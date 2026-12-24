@@ -43,16 +43,21 @@ export function showPart(mark: Element | null | undefined) {
   const tick = () => { if (++quiet >= 3 || Date.now() - t0 > 1500) { mo?.disconnect(); fig.setAttribute("data-dh-shown", "live"); } else requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
-/** the page has its script: the held drawings wait for their parts (without this mark the CSS shows them after 3 s: a script that never started) */
-export function markLive() {
-  if (typeof document === "undefined" || document.documentElement.hasAttribute("data-dh-live")) return;
+/** the document has its script: its held drawings wait for their parts (without this mark the CSS shows them after 8 s: a script that never
+ *  started). The mark is on the part's own document (.dh-doc), not the page: a second document on the page that never hydrates keeps its net */
+export function markLive(mark: Element | null | undefined) {
+  const doc = mark?.closest?.(".dh-doc");
+  if (!doc || doc.hasAttribute("data-dh-live")) return;
   // a script that came after the no-script fallback (parts.css dh-late, 8 s) finds the server drawings shown: they stay as they are (the
-  // safety net's "late", so a part in view is not redrawn) rather than vanish when the page turns live
-  if (performance.now() >= LATE_CSS_MS) for (const f of document.querySelectorAll("figure.part:not([data-dh-shown])")) if (f.querySelector(":scope > .dh-turn")) f.setAttribute("data-dh-shown", "late");
-  document.documentElement.setAttribute("data-dh-live", "");
+  // safety net's "late", so a part in view is not redrawn) rather than vanish when the document turns live. Only where the net has really
+  // shown them (its animation finished): a document put on the page later (a host's client-side page) starts its own 8 s and still holds
+  if (performance.now() >= LATE_CSS_MS) for (const f of doc.querySelectorAll("figure.part:not([data-dh-shown])")) if (f.querySelector(":scope > .dh-turn") && netShown(f)) f.setAttribute("data-dh-shown", "late");
+  doc.setAttribute("data-dh-live", "");
 }
 /** parts.css shows the server drawings this long after the page began when no script has started (dh-late) */
 const LATE_CSS_MS = 8000;
+/** the no-script net (dh-late) has shown this part's drawing: its animation has finished (a browser with no getAnimations: by the page's age alone) */
+const netShown = (f: Element) => typeof f.getAnimations !== "function" || f.getAnimations({ subtree: true }).some((a) => (a as CSSAnimation).animationName === "dh-late" && a.playState === "finished");
 /** The queue behind the hydration order. hydrateDocument() makes one; a host never needs to. */
 export class HydrationOrder {
   private entries = new Map<string, Entry>();
@@ -449,7 +454,7 @@ export function Turn({ children, of }: { children: React.ReactNode; of?: unknown
   if (order) order.entry(id).view = () => <DhContext.Provider value={dh}>{children}</DhContext.Provider>;
   const ref = useRef<HTMLSpanElement>(null), end = useRef<{ node: Node | null } | null>(null);
   useEffect(() => {
-    const m = ref.current; markLive();
+    const m = ref.current; markLive(m);
     if (m && !end.current) end.current = afterPart(m);
     if (order && m) { order.attach(id, m, !!end.current); return () => order.detach(id); }
   }, [order, id]);
