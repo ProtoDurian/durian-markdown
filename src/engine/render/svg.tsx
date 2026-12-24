@@ -988,6 +988,8 @@ function ServerKeys({ c, k }: { c: Compiled; k: number }) {
  *  and 414 to 430 px phone, a 768 px tablet and a desktop page (box 286, 341, 356, 380, 730, 1178), 6 of the 14 SSR_W; between
  *  them the CSS shows the nearest narrower one (engine.css, data-ew), until the live plan comes. Each stage drew 15 plans: 19 MB of
  *  HTML on the 87-stage sample page. */
+/** an element's inner width as the CSS reads it in a container query: fractional (clientWidth rounds), when it has no border or padding to take off */
+export function exactWidth(el: HTMLElement): number { const r = el.getBoundingClientRect().width; return Math.abs(r - el.clientWidth) < 1 ? r : el.clientWidth; }
 export const ENG_SSR_W = [286, 341, 356, 380, 730, 1178] as const;
 /** pass 21k: the stage's height from the first paint. The box (.stg-box-wrap) is as tall as the plan the client will lay out at the
  *  box's width: width * view.h / view.w of plan(screenPlanWidth(width)), the same aspect ratio EngineStage gives its live box
@@ -1082,7 +1084,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   useEffect(() => {
     const el = box.current; if (!el) return;
     // hydrate: a stage with no width on its first measure (hidden) draws the server's plans itself, as before, so no boundary stays dehydrated
-    const set = () => { const cw = el.clientWidth; if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); wantFollow.current = false; setT(1); setUser(null); } return nw; }); } };
+    // (pass 21k: the exact width, not clientWidth: that rounds, and a framed box 311.9 px wide took the 312 plan while the CSS (container queries, the
+    // held height) read it as under 312: 26 px shorter once live)
+    const set = () => { const cw = exactWidth(el); if (cw <= 0) setOwnSsr(true); if (cw > 0 && !window.matchMedia?.("print").matches) { const nw = screenPlanWidth(cw); setSpx(cw); setW((old) => { if (old && old !== nw) { cancelAnimationFrame(raf.current); wantFollow.current = false; setT(1); setUser(null); } return nw; }); } };
     set();
     let ro: ResizeObserver | null = null;
     try { ro = new ResizeObserver(() => requestAnimationFrame(set)); ro.observe(el); } catch { addEventListener("resize", set); }

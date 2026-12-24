@@ -33,6 +33,7 @@ import { LADDER, bandsOf, holdStyle, type Band } from "../../ui/hold";
 type Pop = ReturnType<typeof usePopover>;
 /** the width a chart is drawn at before the first measure (the server's HTML) */
 export const FIRST_WIDTH = 640;
+const exactWidth = (el: HTMLElement): number => { const r = el.getBoundingClientRect().width; return Math.abs(r - el.clientWidth) < 1 ? r : el.clientWidth; };
 const PHONE_W = 480;
 // p21g TYPE: a chart's words are measured in the data face at the size and weight they are drawn at (data-type.ts: the table made from the face, tabular
 // figures), on the server and in the browser alike: the first drawing and the one after the fonts load are the same, nothing moves. (It used to measure the
@@ -163,7 +164,7 @@ export function ChartCanvas(p: CanvasProps) {
   const [sized, setSized] = useState(false);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const set: Job = () => { const now = Math.max(120, Math.floor(el.clientWidth || FIRST_WIDTH)); return () => { setW(now); setSized(true); }; };
+    const set: Job = () => { const now = Math.max(120, Math.floor(exactWidth(el) || FIRST_WIDTH)); /* exact: clientWidth rounds up across a band edge */ return () => { setW(now); setSized(true); }; };
     runJobs([set]);
     return onSize(el, set);
   }, []);
