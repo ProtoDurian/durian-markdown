@@ -14,9 +14,18 @@ type R = { x: number; y: number; w: number; h: number };
 const meets = (a: R, b: R) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 type Pts = [number, number][];
 /** render2: the distance from pt to a polyline */
-const segDist = (pts: Pts, x: number, y: number) => { let d = Infinity; for (let j = 1; j < pts.length; j++) { const [x0, y0] = pts[j - 1], [x1, y1] = pts[j], dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L)) : 0; d = Math.min(d, Math.hypot(x - x0 - u * dx, y - y0 - u * dy)); } return d; };
+// (pass 21k: each segment's start, its vector and its squared length are made once per polyline, not for every point asked; the same arithmetic)
+const segs = new WeakMap<Pts, Float64Array>();
+const segDist = (pts: Pts, x: number, y: number) => {
+  let a = segs.get(pts);
+  if (!a) { a = new Float64Array(Math.max(0, pts.length - 1) * 5); for (let j = 1; j < pts.length; j++) { const o = (j - 1) * 5, x0 = pts[j - 1][0], y0 = pts[j - 1][1], dx = pts[j][0] - x0, dy = pts[j][1] - y0; a[o] = x0; a[o + 1] = y0; a[o + 2] = dx; a[o + 3] = dy; a[o + 4] = dx * dx + dy * dy; } segs.set(pts, a); }
+  let d = Infinity;
+  for (let o = 0; o < a.length; o += 5) { const x0 = a[o], y0 = a[o + 1], dx = a[o + 2], dy = a[o + 3], L = a[o + 4], u = L ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L)) : 0, ex = x - x0 - u * dx, ey = y - y0 - u * dy, q = ex * ex + ey * ey; if (q < d) d = q; }
+  return Math.sqrt(d);
+};
 /** render2: does a polyline run through r (shrunk by 1)? */
-const through = (pts: Pts, r: R, m = 1) => { const x0 = r.x + m, y0 = r.y + m, x1 = r.x + r.w - m, y1 = r.y + r.h - m; for (let j = 1; j < pts.length; j++) { const [ax, ay] = pts[j - 1], [bx, by] = pts[j]; let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay; let ok = true; for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]] as [number, number][]) { if (p === 0) { if (q < 0) { ok = false; break; } continue; } const t = q / p; if (p < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; } } if (ok && t1 > t0) return true; } return false; };
+// (pass 21k: the four clips of a segment are made without an array each, the arithmetic is the same: this ran millions of times a stage)
+const through = (pts: Pts, r: R, m = 1) => { const x0 = r.x + m, y0 = r.y + m, x1 = r.x + r.w - m, y1 = r.y + r.h - m; for (let j = 1; j < pts.length; j++) { const ax = pts[j - 1][0], ay = pts[j - 1][1], bx = pts[j][0], by = pts[j][1]; let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay; let ok = true; for (let k = 0; k < 4; k++) { const p = k === 0 ? -dx : k === 1 ? dx : k === 2 ? -dy : dy, q = k === 0 ? ax - x0 : k === 1 ? x1 - ax : k === 2 ? ay - y0 : y1 - ay; if (p === 0) { if (q < 0) { ok = false; break; } continue; } const t = q / p; if (p < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; } } if (ok && t1 > t0) return true; } return false; };
 type Wire = Extract<Item, { k: "path" }>;
 /** pass 21b r4: a words chip reads as its own line's label when that line is the nearest to it and within 16 px (drop-off inside its
  *  van, the van's border between it and its line, is 16 px off) */
@@ -186,7 +195,7 @@ export function chipsOffTitles(items: Item[], model: Model, last: number, width:
 // With no such place within 38 px of its line it stays where it was (nothing gets worse).
 
 /** the gap between a polyline and a rect (0 when it runs through it) */
-const ptRect = (x: number, y: number, r: R) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+const ptRect = (x: number, y: number, r: R) => { const gx = Math.max(r.x - x, 0, x - r.x - r.w), gy = Math.max(r.y - y, 0, y - r.y - r.h); return Math.sqrt(gx * gx + gy * gy); };
 export const rectGap = (pts: Pts, r: R) => { if (through(pts, r, 0)) return 0; let d = Infinity; for (const [x, y] of pts) d = Math.min(d, ptRect(x, y, r)); for (const [cx, cy] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]] as [number, number][]) d = Math.min(d, segDist(pts, cx, cy)); return d; };
 const clearOf = (pts: Pts, r: R, m: number) => through(pts, r, -m) || [pts[0], pts[pts.length - 1]].some(([x, y]) => x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 8 && y < r.y + r.h + 8);
 
@@ -268,12 +277,18 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     // the chip stays by its line: within 38 px of it; a chip on its OWN line, with no such place, may go to 52 px
     const onOwnLine = through(wirePts(line), box, 0);
     const cand: { r: R; d: number }[] = [];
+    // pass 21k: a place farther than 42 px from the line's bounding box is farther than 42 px from the line (neither branch below takes it): skipped
+    // without measuring, 7 x 49 x 49 places a chip
+    const lp = wirePts(line); let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const [px, py] of lp) { if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; }
     for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
       const [x, y] = along(f);
       for (let dy = -64; dy <= 64; dy += 4) for (let dx = -96; dx <= 96; dx += 4) {
         const r = { x: Math.max(PAD, Math.min(width - PAD - box.w, x - box.w / 2 + dx)), y: y - CH / 2 + dy, w: box.w, h: box.h };
         // router pass (B1 finish): how far the chip's edge is from its line (a wide chip beside an upright line has its middle far off)
-        const d = rectGap(wirePts(line), r);
+        const gx = Math.max(bx0 - (r.x + r.w), r.x - bx1, 0), gy = Math.max(by0 - (r.y + r.h), r.y - by1, 0);
+        if (gx * gx + gy * gy > 42 * 42 + 1e-6) continue;
+        const d = rectGap(lp, r);
         if (d <= 28) cand.push({ r, d: Math.hypot(dx, dy * 1.4) + Math.abs(f - 0.5) * 30 });
         // pass 21b: so may a chip on a card's border (a key's "two wheels" under a 24 px gap: the room is 4 px lower, 30 px off)
         else if (d <= 42 && (onOwnLine || onRim4)) cand.push({ r, d: 1000 + d });
@@ -424,12 +439,14 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
     const twin = lines.find((p) => p.id === it.bar?.["edge-line"]); // pass 21b r4: a chip with a twin's words (chipsOffLines)
     const ownLine = twin ?? (byWords.length ? byWords : mine).slice().sort((a, b) => segDist(wirePts(a), cx0, cy0) - segDist(wirePts(b), cx0, cy0))[0];
     if (!ownLine) continue;
-    const others = (k: number) => chipIdx.filter((j) => j !== i).map((j) => out[j]).filter((o) => o.k === "box" && shownAt(o, k)) as R[];
-    const words = (k: number): R[] => out.flatMap((t, j) => {
+    // (pass 21k: made once per step for this chip: nothing in `out` changes while its places are tried, and `free` asked for them again for every place)
+    const othersAt = new Map<number, R[]>(), wordsAt = new Map<number, R[]>();
+    const others = (k: number): R[] => { let v = othersAt.get(k); if (!v) othersAt.set(k, v = chipIdx.filter((j) => j !== i).map((j) => out[j]).filter((o) => o.k === "box" && shownAt(o, k)) as R[]); return v; };
+    const words = (k: number): R[] => { let v = wordsAt.get(k); if (!v) wordsAt.set(k, v = out.flatMap((t, j) => {
       if (t.k !== "text" || own.has(j) || !shownAt(t, k) || !t.s) return [];
       const tw = measure(t.s, t.f), x = t.anchor === "middle" ? t.x - tw / 2 : t.anchor === "end" ? t.x - tw : t.x;
       return [{ x: x - 2, y: t.y - 13, w: tw + 4, h: 17 }];
-    });
+    })); return v; };
     let gap = 0, strict = true;
     // pass 21b r4: a twin keeps 4 px off every card's edge here too (its border is drawn 1.6 px either side), as in chipsOffLines
     const rimNear = (r: R, k: number) => { const p = { x: r.x - RIM, y: r.y - RIM, w: r.w + 2 * RIM, h: r.h + 2 * RIM };

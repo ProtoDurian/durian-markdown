@@ -7,7 +7,7 @@
 }
 :root[data-theme="dark"] { --weather-hot: var(--c5); --weather-cold: var(--c6); --weather-rain: var(--c6); --weather-sun: var(--c3); --weather-moon: var(--c4); }
 
-.wx { font-family: var(--font-sans); color: var(--ink); }
+.wx { font-family: var(--font-sans); color: var(--ink); container: wxbox / inline-size; }   /* pass 21k: wxbox, for .wx-hint-po below */
 .wx-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 12px 14px 8px; }
 .wx-place { font-size: 16px; }
 .wx-place span { color: var(--muted); font-size: 14px; }
@@ -43,6 +43,7 @@
 .wx-plot text { font: 600 12px var(--font-sans); fill: var(--ink); }
 .wx-hbars li { gap: 4px; }
 .wx-hint { margin: 0; padding: 4px 14px 0; font: 400 12px/1.4 var(--font-sans); color: var(--muted); }
+@container wxbox (width > 640px) { .wx-hint-po { display: none; } }   /* a hint only the phone's wider day columns (112 px, view.tsx COL_DAY_PHONE) call for */
 .wx-foot { margin: 0; padding: 6px 14px; font: 400 12px/1.4 var(--font-sans); color: var(--muted); border-top: 1px solid var(--line); }
 .wx-scroll:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: -2px; }
 /* icons */

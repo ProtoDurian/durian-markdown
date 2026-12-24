@@ -8,7 +8,7 @@
 //      at load, 2 minutes of a slow phone's work for parts most readers never see, and each then went on measuring itself;
 //   4. a part the reader touches, clicks, focuses or types in works at once (React replays the event once it is live);
 //   4b. pass 21k: when the page has been quiet for a while (the opening done, nobody scrolling, touching or typing), the parts still
-//      asleep wake up too, nearest to the window first, a few at a time with a pause between (IDLE_*), each in an idle moment of the browser
+//      asleep and within 2 screens above or 3 below the window wake up too (IDLE_REACH, never the whole page), nearest first, a few at a time with a pause between (IDLE_*), each in an idle moment of the browser
 //      (requestIdleCallback), so most are awake when the reader arrives and what the reader meets was drawn before (nothing wakes in their
 //      view). It never runs while the page opens, scrolls, flies or is touched, and it gives way to every part the reader comes near;
 //   5. pass 21d: while the reader is working the page (a wheel, a finger on the glass, a drag, a key, a scroll), the parts
@@ -41,6 +41,10 @@ export class HydrationOrder {
   static AHEAD = { above: 1, below: 2 };
   /** pass 21k, waking ahead of the reader: it starts this long after the parts near the reader are all awake and the page is settled;
    *  then wakes IDLE_BURST parts (one per idle moment) and rests IDLE_PAUSE ms; the reader's last scroll, touch or key must be IDLE_QUIET ms ago */
+  /** how far from the window the idle sweep goes, in screens (not the whole page: the Format page's 200 parts woke again, 16.7 s to open became 116 s) */
+  static IDLE_REACH = { above: 2, below: 3 };
+  /** the switch, OFF: measured on the phone setting it still cost the slider about 10 ms per change (69-75 vs 64-67 ms), so only the parts near the reader wake, as in 0.12.0; the reserved heights alone cure the jump. true turns the bounded idle sweep on */
+  static IDLE = false;
   static IDLE_AFTER = 2500;
   static IDLE_QUIET = 800;
   static IDLE_BURST = 3;
@@ -197,10 +201,18 @@ export class HydrationOrder {
     if (e.done) this.wait();
   }
 
-  /** pass 21k: the sleeping part nearest to the window, above or below (a part in a closed tab or fold is not reachable: it wakes when opened) */
+  /** pass 21k: the sleeping part nearest to the window, above or below, within IDLE_REACH screens of it (a part in a closed tab or fold is not
+   *  reachable: it wakes when opened). Asked each time, so the reach follows the reader to where they settle. */
   private nearest(): Entry | undefined {
     let best: Entry | undefined, least = Infinity;
-    for (const e of this.queue) { if (e.released || !e.mark) continue; const d = this.away(e); if (d !== Infinity && (d < least || (d === least && best && e.seq < best.seq))) { best = e; least = d; } }
+    const { above, below } = HydrationOrder.IDLE_REACH;
+    for (const e of this.queue) {
+      if (e.released || !e.mark) continue;
+      const d = this.away(e); if (d === Infinity) continue;
+      const under = e.mark.getBoundingClientRect().top >= innerHeight;
+      if (d > innerHeight * (under ? below : above)) continue;
+      if (d < least || (d === least && best && e.seq < best.seq)) { best = e; least = d; }
+    }
     return best;
   }
   /**
@@ -209,7 +221,7 @@ export class HydrationOrder {
    * a part coming near) puts it off: pump() runs first and the sweep only ever gets the queue when it has nothing near to do.
    */
   private sweepSoon() {
-    if (this.sweepT || this.busy || this.finished || this.everything || !this.io || !this.settled || typeof window === "undefined") return;
+    if (!HydrationOrder.IDLE || this.sweepT || this.busy || this.finished || this.everything || !this.io || !this.settled || typeof window === "undefined") return;
     const now = performance.now(); if (!this.calmSince) this.calmSince = now;
     const rest = this.burst >= HydrationOrder.IDLE_BURST ? HydrationOrder.IDLE_PAUSE : 0;
     const wait = Math.max(this.calmSince + HydrationOrder.IDLE_AFTER - now, rest, this.activeUntil + HydrationOrder.IDLE_QUIET - now, this.scrolledAt + HydrationOrder.IDLE_QUIET - now, 0);

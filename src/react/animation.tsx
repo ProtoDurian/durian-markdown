@@ -16,7 +16,7 @@ export function AnimationPart({ block }: { block: AnimationBlock }) {
   if (mode !== "old") {
     const t = tryEngine(block);
     const fence = staticOfAttr(block.attrs?.static);
-    if (t.c) return <EngineStage compiled={t.c} ui={ui} animation3d={animation3d} srText={block.llm ?? undefined} static={fence !== undefined ? fence : docStatic} />;
+    if (t.c) return <EngineStage compiled={t.c} ui={ui} animation3d={animation3d} srText={block.llm ?? undefined} static={fence !== undefined ? fence : docStatic} pageStatic={docStatic !== undefined && docStatic !== false} />;
     if (mode === "new") return <div className="dh-error" role="alert">{t.err}</div>;
   }
   if (block.stage) {

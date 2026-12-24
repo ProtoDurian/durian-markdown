@@ -116,7 +116,12 @@ export default function WeatherView({ data: spec, static: stp, stage }: PartView
   // "Swipe" shows when the columns are wider than the part (the part's width is known after the first measure)
   const n = spec.rows.length;
   const need = spec.kind === "day" ? n * (stage.width > 640 ? COL_DAY : COL_DAY_PHONE) + Math.max(0, n - 1) * GAP + PAD : n * COL_HOUR + PAD;
-  const wide = need > 360, swipe = stage.width > 0 && stage.width < need;
+  const swipe = stage.width > 0 && stage.width < need;
+  // pass 21k: whether the "swipe" line is in the part must not wait for the part's measured width (the server draws it with no width: 3 days at 108 px
+  // columns fit a 360 px part, at 112 px they do not, so the line was drawn and then dropped on waking). It is drawn when it can be needed at any width;
+  // a part that needs it only with the phone's columns (up to 640 px wide) hides it by CSS from 641 px (style.css, .wx-hint-po)
+  const needAt = (col: number) => (spec.kind === "day" ? n * col + Math.max(0, n - 1) * GAP + PAD : n * COL_HOUR + PAD);
+  const showHint = needAt(COL_DAY_PHONE) > 360 || needAt(COL_DAY) > 360, phoneOnly = !(needAt(COL_DAY) > 360);
   const box = useRef<HTMLDivElement>(null);
   void useIso;
   const head = spec.place || spec.title || WORDS.fallback;
@@ -129,7 +134,7 @@ export default function WeatherView({ data: spec, static: stp, stage }: PartView
       <div className="wx-scroll" ref={box} tabIndex={0} role="group" aria-label={spec.kind === "day" ? WORDS.forecast : WORDS.hourly}>
         <Forecast spec={spec} units={units} />
       </div>
-      {wide ? <p className="wx-hint" style={{ visibility: swipe ? "visible" : "hidden" }} aria-hidden={swipe ? undefined : true}>{WORDS.swipe}</p> : null}
+      {showHint ? <p className={phoneOnly ? "wx-hint wx-hint-po" : "wx-hint"} style={{ visibility: swipe ? "visible" : "hidden" }} aria-hidden={swipe ? undefined : true}>{WORDS.swipe}</p> : null}
       <p className="wx-foot">{WORDS.foot}{live ? WORDS.footLive : ""}</p>
     </div>
   );

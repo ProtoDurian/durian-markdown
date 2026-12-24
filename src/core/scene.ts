@@ -987,7 +987,10 @@ export interface SendGeom { show: string; label: string; cc: number; path: numbe
 export interface Frame { tight?: boolean; boxes: Box[]; edges: Edge[]; bounds: Rect; camera: Rect; layers: Layer[]; bands: boolean; levels: number; spread: boolean; focus: number | null; look: number[] | null; size: SizeName; marks: Mark[]; sends: SendGeom[]; touched: number[]; families: Family[]; phone?: boolean; view?: CamView; part?: number[] }
 
 // text width: Latin about 7.3 per character at 13px, CJK about 13, Indic scripts about 8.6
-const chW = (ch: string) => { const c = ch.codePointAt(0)!; return c >= 0x2e80 ? 13 : c >= 0x0900 && c <= 0x0dff ? 8.6 : /[A-Z@#%&mwMW]/.test(ch) ? 8.6 : /[ilj.,:;'|!]/.test(ch) ? 3.8 : 7.1; };
+const chWOf = (ch: string) => { const c = ch.codePointAt(0)!; return c >= 0x2e80 ? 13 : c >= 0x0900 && c <= 0x0dff ? 8.6 : /[A-Z@#%&mwMW]/.test(ch) ? 8.6 : /[ilj.,:;'|!]/.test(ch) ? 3.8 : 7.1; };
+// pass 21k: the width of an ASCII character is looked up (made from chWOf itself, so the numbers cannot differ): a stage's layout asks it millions of times
+const ASCII_W = Array.from({ length: 128 }, (_, c) => chWOf(String.fromCharCode(c)));
+const chW = (ch: string) => { const c = ch.charCodeAt(0); return c < 128 ? ASCII_W[c] : chWOf(ch); };
 export function textW(s: string, size = 13): number {
   work(1 + s.length);
   let w = 0;

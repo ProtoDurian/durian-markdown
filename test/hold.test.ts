@@ -56,3 +56,10 @@ test("the container class is dh-cbox: dh-box is the folder parts' own (kit.css) 
   expect(holdCss()).toContain(".dh-cbox { container: dh / inline-size; }");
   expect(holdCss()).not.toContain("dh-box");
 });
+test("reduced-motion bands: --dh-ra and --dh-rb names, the class dh-rm, and a sheet that takes them under the media query", () => {
+  const p = holdProps([{ from: 0, a: 560 }], "var", [{ from: 0, a: 0, b: 0.4 }, { from: 560, a: 0, b: 0.3 }]);
+  expect(p.className).toBe("dh-var dh-rm");
+  expect({ ...p.style }).toEqual({ "--dh-a0": "560px", "--dh-b0": "0", "--dh-ra0": "0px", "--dh-rb0": "0.4", "--dh-rb560": "0.3" } as object);
+  expect(holdCss()).toContain("@media (prefers-reduced-motion: reduce) {\n.dh-var.dh-rm, .dh-hold.dh-rm, .dh-hold-min.dh-rm {");
+  expect(holdProps([{ from: 0, a: 1 }]).className).not.toContain("dh-rm");
+});

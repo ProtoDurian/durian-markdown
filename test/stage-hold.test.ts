@@ -67,3 +67,19 @@ test("a 3D scene's server HTML draws the 3D hint and the 3D button (they are in 
   expect(html).toContain("scn-mode");
   expect(html).not.toContain("eng-hint-wide");
 });
+
+test("a scene that opens in 3D also writes the flat plan's bands for reduced motion (that reader never gets the 3D box); a 3D-only scene does not", () => {
+  const render = (name: string) => renderToString(React.createElement(TurnContext.Provider, { value: null }, React.createElement(DhDocument, { doc: parse(fixture(name)) })));
+  const auto = render("68-3d-a-message-through-a-router-in-segments");
+  expect(auto).toMatch(/eng-plan-ssr dh-var dh-rm/); expect(auto).toMatch(/--dh-ra0:/);
+  const only = render("65-3d-kubernetes-cluster-to-container");
+  expect(only).not.toContain("dh-rm"); expect(only).not.toContain("--dh-ra0");
+});
+
+test("a static fence on a live page holds its height as any part does; a page that is static as a whole holds nothing (nothing wakes there, and the print page's server time stays low)", () => {
+  const F = "`".repeat(3), md = `---\ntitle: t\n---\n\n${F}animation layout=graph static\nperson u "reader"\nbox web "web server"\ncylinder db "database"\n@step The reader asks for a page.\nu -> web "GET /"\n@step The server reads a row.\nweb -> db "SELECT"\n${F}\n`;
+  const live = renderToString(React.createElement(TurnContext.Provider, { value: null }, React.createElement(DhDocument, { doc: parse(md) })));
+  const whole = renderToString(React.createElement(TurnContext.Provider, { value: null }, React.createElement(DhDocument, { doc: parse(md.replace("title: t", "title: t\nstatic: true")) })));
+  expect(live).toContain("eng-plan-ssr dh-var"); expect(live).toMatch(/--dh-a\d+:|--dh-b\d+:/);
+  expect(whole).not.toContain("dh-var"); expect(whole).not.toMatch(/--dh-b\d+:/);
+});

@@ -67,5 +67,40 @@
 @container dh (min-width: 1100px) { .dh-var, .dh-hold, .dh-hold-min { --dh-a: var(--dh-ea28); --dh-b: var(--dh-eb28); } }
 @container dh (min-width: 1174px) { .dh-var, .dh-hold, .dh-hold-min { --dh-a: var(--dh-ea29); --dh-b: var(--dh-eb29); } }
 @container dh (min-width: 1178px) { .dh-var, .dh-hold, .dh-hold-min { --dh-a: var(--dh-ea30); --dh-b: var(--dh-eb30); } }
+@media (prefers-reduced-motion: reduce) {
+.dh-var.dh-rm, .dh-hold.dh-rm, .dh-hold-min.dh-rm {
+  --dh-ea0: var(--dh-ra0); --dh-eb0: var(--dh-rb0);
+  --dh-ea1: var(--dh-ra282, var(--dh-ea0)); --dh-eb1: var(--dh-rb282, var(--dh-eb0));
+  --dh-ea2: var(--dh-ra286, var(--dh-ea1)); --dh-eb2: var(--dh-rb286, var(--dh-eb1));
+  --dh-ea3: var(--dh-ra312, var(--dh-ea2)); --dh-eb3: var(--dh-rb312, var(--dh-eb2));
+  --dh-ea4: var(--dh-ra326, var(--dh-ea3)); --dh-eb4: var(--dh-rb326, var(--dh-eb3));
+  --dh-ea5: var(--dh-ra341, var(--dh-ea4)); --dh-eb5: var(--dh-rb341, var(--dh-eb4));
+  --dh-ea6: var(--dh-ra356, var(--dh-ea5)); --dh-eb6: var(--dh-rb356, var(--dh-eb5));
+  --dh-ea7: var(--dh-ra380, var(--dh-ea6)); --dh-eb7: var(--dh-rb380, var(--dh-eb6));
+  --dh-ea8: var(--dh-ra400, var(--dh-ea7)); --dh-eb8: var(--dh-rb400, var(--dh-eb7));
+  --dh-ea9: var(--dh-ra415, var(--dh-ea8)); --dh-eb9: var(--dh-rb415, var(--dh-eb8));
+  --dh-ea10: var(--dh-ra454, var(--dh-ea9)); --dh-eb10: var(--dh-rb454, var(--dh-eb9));
+  --dh-ea11: var(--dh-ra458, var(--dh-ea10)); --dh-eb11: var(--dh-rb458, var(--dh-eb10));
+  --dh-ea12: var(--dh-ra480, var(--dh-ea11)); --dh-eb12: var(--dh-rb480, var(--dh-eb11));
+  --dh-ea13: var(--dh-ra500, var(--dh-ea12)); --dh-eb13: var(--dh-rb500, var(--dh-eb12));
+  --dh-ea14: var(--dh-ra547, var(--dh-ea13)); --dh-eb14: var(--dh-rb547, var(--dh-eb13));
+  --dh-ea15: var(--dh-ra551, var(--dh-ea14)); --dh-eb15: var(--dh-rb551, var(--dh-eb14));
+  --dh-ea16: var(--dh-ra560, var(--dh-ea15)); --dh-eb16: var(--dh-rb560, var(--dh-eb15));
+  --dh-ea17: var(--dh-ra602, var(--dh-ea16)); --dh-eb17: var(--dh-rb602, var(--dh-eb16));
+  --dh-ea18: var(--dh-ra640, var(--dh-ea17)); --dh-eb18: var(--dh-rb640, var(--dh-eb17));
+  --dh-ea19: var(--dh-ra660, var(--dh-ea18)); --dh-eb19: var(--dh-rb660, var(--dh-eb18));
+  --dh-ea20: var(--dh-ra664, var(--dh-ea19)); --dh-eb20: var(--dh-rb664, var(--dh-eb19));
+  --dh-ea21: var(--dh-ra720, var(--dh-ea20)); --dh-eb21: var(--dh-rb720, var(--dh-eb20));
+  --dh-ea22: var(--dh-ra730, var(--dh-ea21)); --dh-eb22: var(--dh-rb730, var(--dh-eb21));
+  --dh-ea23: var(--dh-ra800, var(--dh-ea22)); --dh-eb23: var(--dh-rb800, var(--dh-eb22));
+  --dh-ea24: var(--dh-ra880, var(--dh-ea23)); --dh-eb24: var(--dh-rb880, var(--dh-eb23));
+  --dh-ea25: var(--dh-ra900, var(--dh-ea24)); --dh-eb25: var(--dh-rb900, var(--dh-eb24));
+  --dh-ea26: var(--dh-ra968, var(--dh-ea25)); --dh-eb26: var(--dh-rb968, var(--dh-eb25));
+  --dh-ea27: var(--dh-ra1063, var(--dh-ea26)); --dh-eb27: var(--dh-rb1063, var(--dh-eb26));
+  --dh-ea28: var(--dh-ra1100, var(--dh-ea27)); --dh-eb28: var(--dh-rb1100, var(--dh-eb27));
+  --dh-ea29: var(--dh-ra1174, var(--dh-ea28)); --dh-eb29: var(--dh-rb1174, var(--dh-eb28));
+  --dh-ea30: var(--dh-ra1178, var(--dh-ea29)); --dh-eb30: var(--dh-rb1178, var(--dh-eb29));
+}
+}
 .dh-hold { height: var(--dh-h); }
 .dh-hold-min { min-height: var(--dh-h); }

@@ -6,7 +6,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { check, parse } from "../../src/index";
 import { DhDocument } from "../../src/react/index";
-import { bandTooLong } from "../../src/ui/band";
+import { bandTooLong, bandTooLongBy } from "../../src/ui/band";
 import { BAND_WARN_CHARS, longCaptionWarnings } from "../../src/core/band-warn";
 
 const render = (md: string, engine?: "new" | "old") => renderToString(React.createElement(DhDocument, { doc: parse(md, { path: "t.dh.md", engine }) as any, engine } as any));
@@ -82,9 +82,11 @@ describe("sequence", () => {
 });
 
 describe("the 3-line limit and doccheck", () => {
-  test("the server's guess: over 240 characters is more than 3 lines on a phone", () => {
+  test("where a caption sits is a pure function of its length: over BAND_LONG_CHARS (100) it sits below, at every width", () => {
     expect(bandTooLong(["short"])).toBe(false);
-    expect(bandTooLong(["x".repeat(241)])).toBe(true);
+    expect(bandTooLong(["x".repeat(100)])).toBe(false);
+    expect(bandTooLong(["x".repeat(101)])).toBe(true);
+    expect(bandTooLongBy([100, 12])).toBe(false); expect(bandTooLongBy([12, 101])).toBe(true);
   });
   test("doccheck warns over about 90 characters, once per step, and not under it", () => {
     expect(longCaptionWarnings(["x".repeat(BAND_WARN_CHARS)], 1)).toEqual([]);

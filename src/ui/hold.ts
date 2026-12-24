@@ -78,21 +78,24 @@ export function bandsOf(of: (w: number) => { a: number; b: number }): Band[] {
 }
 
 /** the custom properties for the bands: a (and b) only where it starts or changes (hold.css carries a rung's values on to the next) */
-export function holdStyle(bands: readonly Band[]): CSSProperties {
+export function holdStyle(bands: readonly Band[], prefix = ""): CSSProperties {
   const style: Record<string, string> = {};
   let la = "", lb = "";
   for (const x of checkBands(bands)) {
     const a = typeof x.a === "number" ? `${num(x.a, 2)}px` : x.a.css, b = num(x.b ?? 0, 5);
-    if (a !== la) style[`--dh-a${x.from}`] = a; // a and b are written apart: a rung that changes only one keeps the other
-    if (b !== lb) style[`--dh-b${x.from}`] = b;
+    if (a !== la) style[`--dh-${prefix}a${x.from}`] = a; // a and b are written apart: a rung that changes only one keeps the other
+    if (b !== lb) style[`--dh-${prefix}b${x.from}`] = b;
     la = a; lb = b;
   }
   return style as CSSProperties;
 }
 
-/** className and style for the block that holds its height (true: min-height, not height; "var": only --dh-h, for a rule of the kind's own) */
-export function holdProps(bands: readonly Band[], how: boolean | "var" = false): { className: string; style: CSSProperties } {
-  return { className: how === "var" ? "dh-var" : how ? "dh-hold-min" : "dh-hold", style: holdStyle(bands) };
+/** className and style for the block that holds its height (true: min-height, not height; "var": only --dh-h, for a rule of the kind's own).
+ *  `reduced`: other bands for a reader who asked for reduced motion (a scene that opens in 3D holds the 3D box, and the flat plan under
+ *  reduced motion: that reader never gets the 3D box). The block then has the class dh-rm too, and the style carries --dh-ra<from>, --dh-rb<from>. */
+export function holdProps(bands: readonly Band[], how: boolean | "var" = false, reduced?: readonly Band[]): { className: string; style: CSSProperties } {
+  const className = how === "var" ? "dh-var" : how ? "dh-hold-min" : "dh-hold";
+  return { className: reduced ? `${className} dh-rm` : className, style: { ...holdStyle(bands), ...(reduced ? holdStyle(reduced, "r") : {}) } };
 }
 
 /** src/ui/hold.css: what the ladder needs once. Written by `bun scripts/hold-css.ts`; test/hold.test.ts keeps the file equal to this. */
@@ -109,6 +112,9 @@ export function holdCss(): string {
   LADDER.forEach((_, i) => lines.push(i ? `  ${ea(i)}: var(--dh-a${LADDER[i]}, var(${ea(i - 1)})); ${eb(i)}: var(--dh-b${LADDER[i]}, var(${eb(i - 1)}));` : `  ${ea(0)}: var(--dh-a0); ${eb(0)}: var(--dh-b0);`));
   lines.push(`  --dh-a: var(${ea(0)}); --dh-b: var(${eb(0)}); --dh-h: calc(var(--dh-a) + var(--dh-b) * 100cqw);`, "}");
   LADDER.forEach((from, i) => { if (i) lines.push(`@container dh (min-width: ${from}px) { ${sel} { --dh-a: var(${ea(i)}); --dh-b: var(${eb(i)}); } }`); });
-  lines.push(".dh-hold { height: var(--dh-h); }", ".dh-hold-min { min-height: var(--dh-h); }", "");
+  // reduced motion: a block with .dh-rm takes the bands written as --dh-ra<from> and --dh-rb<from> (every rung it uses is written there)
+  lines.push("@media (prefers-reduced-motion: reduce) {", `${sel.split(", ").map((x) => x + ".dh-rm").join(", ")} {`);
+  LADDER.forEach((_, i) => lines.push(i ? `  ${ea(i)}: var(--dh-ra${LADDER[i]}, var(${ea(i - 1)})); ${eb(i)}: var(--dh-rb${LADDER[i]}, var(${eb(i - 1)}));` : `  ${ea(0)}: var(--dh-ra0); ${eb(0)}: var(--dh-rb0);`));
+  lines.push("}", "}", ".dh-hold { height: var(--dh-h); }", ".dh-hold-min { min-height: var(--dh-h); }", "");
   return lines.join("\n");
 }

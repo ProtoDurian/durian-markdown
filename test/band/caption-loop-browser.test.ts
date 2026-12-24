@@ -98,7 +98,8 @@ describe.skipIf(!withBrowser)("hydration never removes a document", () => {
         below += r.below; inside += r.inside;
       }
       expect(bad).toEqual([]);
-      expect(below).toBeGreaterThan(0);  // both places are used: the spacings really cross the line
-      expect(inside).toBeGreaterThan(0);
+      // pass 21k: where a caption sits no longer depends on its width (a pure function of its length, ui/band.ts): the spacings cannot cross a line any more,
+      // so what is checked is that the document survives every spacing and that the part has its (one) place
+      expect(below + inside).toBeGreaterThan(0);
     }, 180000);
 });
