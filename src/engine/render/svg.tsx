@@ -31,7 +31,8 @@ import { curvePoints } from "./route";
 import { modelAt as sceneModelAt } from "../core/scenes";
 import { parseMarks, plainOf, runsOfLines } from "./marks";
 import { rotOf } from "../charts/rot"; // eng-stagebars: a chart word turned along a ring's radius
-import { ThreeHost, threeOf, canThree, type ThreeApi } from "./three-host";
+import { ThreeHost, threeOf, canThree, THREE_H, type ThreeApi } from "./three-host";
+import { bandsOf, holdProps, type Band } from "../../ui/hold"; // pass 21k: the stage has its final height from the first paint
 import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a container's heading rides with the view (v0.7.0 149ccb8)
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
@@ -965,16 +966,32 @@ const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(p
 // those plans out again (each stage used to lay out and hydrate 15: 87 stages took minutes on a slow phone). The
 // stage puts its live plan in their place once it has measured its width. No HTML-string sink (the strict entry).
 const NEVER: Promise<never> = new Promise<never>(() => {});
-function ServerPlans({ c, k }: { c: Compiled; k: number }) {
+function ServerPlans({ c, k, held }: { c: Compiled; k: number; held: boolean }) {
   if (typeof window !== "undefined") throw NEVER;
-  return <>{ssrPlans(c, k)}</>;
+  return <>{ssrPlans(c, k, held)}</>;
 }
 /** hydrate: the screen widths the server draws a stage at: the plans the client picks (screenPlanWidth) for a 320, 375, 390
  *  and 414 to 430 px phone, a 768 px tablet and a desktop page (box 286, 341, 356, 380, 730, 1178), 6 of the 14 SSR_W; between
  *  them the CSS shows the nearest narrower one (engine.css, data-ew), until the live plan comes. Each stage drew 15 plans: 19 MB of
  *  HTML on the 87-stage sample page. */
 export const ENG_SSR_W = [286, 341, 356, 380, 730, 1178] as const;
-const ssrPlans = (c: Compiled, k: number) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className="stg-plan stg-plan-ssr eng-plan-ssr" data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /><ChipKey plan={p} k={k} n={c.model.steps.length} /></div>; });
+/** pass 21k: the stage's height from the first paint. The box (.stg-box-wrap) is as tall as the plan the client will lay out at the
+ *  box's width: width * view.h / view.w of plan(screenPlanWidth(width)), the same aspect ratio EngineStage gives its live box
+ *  (boxAspect). That is b on each band of the ladder (a is 0); the plan switches (SSR_W thresholds) are on the ladder (test/hold.test.ts).
+ *  A scene that opens in 3D (a fence's `3d`, on a browser with WebGL) is as tall as the 3D box instead (THREE_H, the viewport's).
+ *  The server draws only ENG_SSR_W's plans (the page's size), so the one it shows sits inside the held box (engine.css, letterboxed). */
+export function boxAspect(c: Compiled, plan: Plan): number { const v = stageView(c, plan, viewOf(plan)); return v.h / v.w; }
+export function stageBands(c: Compiled, opts: { animation3d?: "available"; static?: boolean } = {}): Band[] {
+  if (threeOf(c, opts.animation3d).auto && !opts.static) return [{ from: 0, a: THREE_H, b: 0 }];
+  // the drawing is max(w, min(W, w + 4)) wide (its style: a plan of width W is never scaled down by less than 4 px) and as tall as that times
+  // b: so a + b * w with a = 4b below W - 4 (4 px wider than the box), a = W * b and no slope from W - 4 to W (W wide), a = 0 from W on
+  return bandsOf((w) => { const W = screenPlanWidth(w), b = Math.round(boxAspect(c, c.plan(W)) * 1e5) / 1e5; return w < W - 4 ? { a: 4 * b, b } : w < W ? { a: W * b, b: 0 } : { a: 0, b }; });
+}
+/** the box's style on the server: its bands; a stage whose plan has no usable height keeps the height it has (nothing is held, nothing breaks) */
+export function heldStyle(c: Compiled, opts: { animation3d?: "available"; static?: boolean }): React.CSSProperties | undefined {
+  try { return holdProps(stageBands(c, opts)).style; } catch { return undefined; }
+}
+const ssrPlans = (c: Compiled, k: number, held = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held && i < ENG_SSR_W.length ? "stg-plan stg-plan-ssr eng-plan-ssr dh-var" : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} /><ChipKey plan={p} k={k} n={c.model.steps.length} /></div>; });
 /** B1 finish (router pass): the numbered key under the picture. A line's words that had no free spot by their line are drawn there
  *  as a small number (in the picture, which is aria-hidden); here they are real text, in number order, for the current step. The
  *  keys of every step are laid in one cell, hidden, so the tallest keeps its room and stepping never moves the page. */
@@ -1006,10 +1023,10 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   const [user, setUser] = useState<Rect | null>(null);
   const [active, setActive] = useState(false);
   // 3D (`3d`, `3d only` on the fence): the server and a browser with no WebGL draw 2D; with WebGL the stage switches to render/three.ts
-  const { want: want3, only: only3, auto: auto3 } = threeOf(c, animation3d), [ok3, setOk3] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
+  const { want: want3, only: only3, auto: auto3 } = threeOf(c, animation3d), [ok3, setOk3] = useState(false), [probed, setProbed] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
   useEffect(() => {
     // Available means no WebGL probe or import before a reader asks, even on a page with many scenes.
-    const ok = want3 && (!auto3 || canThree(only3)); setOk3(ok); setMode(ok && auto3 ? "3d" : "2d");
+    const ok = want3 && (!auto3 || canThree(only3)); setOk3(ok); setProbed(true); setMode(ok && auto3 ? "3d" : "2d");
   }, [c, animation3d]);
   const switchMode = () => {
     if (mode === "3d") { setMode("2d"); return; }
@@ -1017,6 +1034,8 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   };
   const mode3 = mode === "3d" && !st.on;
   const box = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
+  // pass 21k: the server writes the box's height for every width (stageBands); the browser keeps the server's HTML as it is
+  const held = typeof window === "undefined" ? heldStyle(c, { animation3d, static: st.on }) : undefined;
   // 21g 11a: the caption sits in a band under the picture, inside the frame; a caption over 3 lines keeps its old place under the controls
   const capBox = useRef<HTMLDivElement>(null);
   // 21g: on the diff page one shared row drives this stage (step-link.ts). The link counts steps from 0, this stage from 1.
@@ -1043,7 +1062,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   // hydrate: the server's plans stay the server's (ServerPlans); one element for the stage's life, so an update before the
   // first measure is no update to the dehydrated boundary (React would drop the server's HTML and draw the empty fallback)
   const [ownSsr, setOwnSsr] = useState(false);
-  const serverPlans = useMemo(() => <Suspense fallback={null}><ServerPlans c={c} k={k} /></Suspense>, [c]);
+  const serverPlans = useMemo(() => <Suspense fallback={null}><ServerPlans c={c} k={k} held={!!held} /></Suspense>, [c]);
   const ssr = useMemo(() => (w || !ownSsr ? null : ssrPlans(c, k)), [c, w, ownSsr]);
 
   // stepping: blend from the step shown to the next; the camera glides with it
@@ -1214,7 +1233,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
   goRef.current = (k) => go(k); msRef.current = (k) => (mode3 ? stepMs(c, k) : stepTiming(c, plan, Math.max(1, k - 1), k).ms) / speed;
   const phone = !!plan?.phone;
   const bandIn = n > 0 && (st.on || !capLong); // static has no foot: its caption is always in the band
-  const hint = mode3 ? ((active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom") : phone ? ui.hintShort ?? ui.hintOff : active ? ui.hintOn : ui.hintOff;
+  const hint3 = (active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom";
+  const pre3 = !probed && auto3 && !st.on; // pass 21k: a scene that opens in 3D draws its 3D hint (and its 3D button) from the server, as the box is the 3D box's size
+  const hint = mode3 ? hint3 : phone ? ui.hintShort ?? ui.hintOff : active ? ui.hintOn : ui.hintOff;
   const noteTip = useLinkedNotes(root, `${k}:${w}:${cam.x}:${cam.y}:${cam.w}:${cam.h}`, !st.on && !mode3);
   const fitted = cam.x <= whole.x + 0.5 && cam.y <= whole.y + 0.5 && cam.x + cam.w >= whole.x + whole.w - 0.5 && cam.y + cam.h >= whole.y + whole.h - 0.5;
   return (
@@ -1224,7 +1245,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
         {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: keyPaint(id, r.colour).fill, border: `2px solid ${keyPaint(id, r.colour).line}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: keyPaint(id, r.colour).line }} />{r.label}</span>)}</span>}
-        {ok3 && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
+        {(probed ? ok3 : want3) && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
         {!st.on && (
           <span className="stg-ctl" role="group" aria-label={ui.camera}>
@@ -1235,7 +1256,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
           </span>
         )}
       </div>
-      <div className={plan && !mode3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 ? { aspectRatio: `${view.w} / ${view.h}` } : undefined} suppressHydrationWarning>
+      <div className={plan && !mode3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 ? { aspectRatio: `${view.w} / ${view.h}` } : held} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
         : plan ? <div className="stg-plan"><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
@@ -1249,7 +1270,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d 
       {noteTip.node}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
-      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
+      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{plan || mode3 ? hint : pre3 ? hint3 : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <>

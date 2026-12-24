@@ -70,7 +70,8 @@ describe.skipIf(!enabled)("parts wake up near the reader", () => {
       if (Math.abs(b.y - a.y) > 2) moved.push(`step ${k}: ${Math.round(b.y - a.y)} px, ${a.waits - b.waits} woke`);
     }
     const held = await p.eval<number[]>("__held"); console.log(`no scroll anchoring: ${woke} parts woke, corrections in px:`, JSON.stringify(held));
-    expect(moved).toEqual([]); expect(woke).toBeGreaterThan(5); expect(held.length).toBeGreaterThan(0);
+    expect(moved).toEqual([]); expect(woke).toBeGreaterThan(5);
+    // pass 21k: parts now wake at their final height, so the page has little or nothing left to correct (it was: held.length > 0, a correction for every part that grew or shrank)
   }, 240000);
 
   // The browser skips the content of a sleeping part far away (content-visibility), at the height it has: nothing may move, and it must be whole again before it is seen

@@ -7,6 +7,10 @@
 //      further away stays the server's HTML until the reader comes near it (pass 21j): the Format page's 200 parts all woke up
 //      at load, 2 minutes of a slow phone's work for parts most readers never see, and each then went on measuring itself;
 //   4. a part the reader touches, clicks, focuses or types in works at once (React replays the event once it is live);
+//   4b. pass 21k: when the page has been quiet for a while (the opening done, nobody scrolling, touching or typing), the parts still
+//      asleep wake up too, nearest to the window first, a few at a time with a pause between (IDLE_*), each in an idle moment of the browser
+//      (requestIdleCallback), so most are awake when the reader arrives and what the reader meets was drawn before (nothing wakes in their
+//      view). It never runs while the page opens, scrolls, flies or is touched, and it gives way to every part the reader comes near;
 //   5. pass 21d: while the reader is working the page (a wheel, a finger on the glass, a drag, a key, a scroll), the parts
 //      off screen wait until 400 ms after the last of it: hydrating one is a long task (an animation lays out its scene),
 //      and it made a map's zoom or pinch stutter while the rest of the page was still waking up. On-screen parts still go.
@@ -35,6 +39,12 @@ export class HydrationOrder {
   static QUIET_MS = 400;
   /** how far from the window a part wakes up, in screens */
   static AHEAD = { above: 1, below: 2 };
+  /** pass 21k, waking ahead of the reader: it starts this long after the parts near the reader are all awake and the page is settled;
+   *  then wakes IDLE_BURST parts (one per idle moment) and rests IDLE_PAUSE ms; the reader's last scroll, touch or key must be IDLE_QUIET ms ago */
+  static IDLE_AFTER = 2500;
+  static IDLE_QUIET = 800;
+  static IDLE_BURST = 3;
+  static IDLE_PAUSE = 1500;
   /** draws the waiting parts for print; returns the stop function (react/hydrate.tsx has it: this file has no React DOM) */
   protected print(): () => void { return () => {}; }
   /** wake every part, near or not (all()) */
@@ -46,6 +56,11 @@ export class HydrationOrder {
   private flying = false;
   private started = 0;
   private root: Element | null = null;
+  /** pass 21k: the idle sweep (sweepSoon): its pending callback, the time the near parts were last all awake, how many it woke in this burst, the last window scroll */
+  private sweepT: { stop: () => void } | null = null;
+  private calmSince = 0;
+  private burst = 0;
+  private scrolledAt = 0;
 
   /** the entry for one part (made when its Suspense boundary first renders) */
   entry(key: string): Entry {
@@ -79,7 +94,7 @@ export class HydrationOrder {
     if (this.settling != null) clearTimeout(this.settling);
     this.settling = setTimeout(() => {
       const known = [...this.entries.values()].filter((e) => e.mark?.hasAttribute?.("data-wait")).length;
-      if ((this.root?.querySelectorAll?.(".dh-turn[data-wait]").length ?? 0) > known) this.settle(); else this.settled = true;
+      if ((this.root?.querySelectorAll?.(".dh-turn[data-wait]").length ?? 0) > known) this.settle(); else { this.settled = true; this.kick(); }
     }, 3000);
   }
   detach(key: string) { const e = this.entries.get(key); if (e) { this.unlook(e); e.show?.(); } e?.mark?.removeAttribute?.("data-wait"); if (e) { e.mark = null; e.box = null; } }
@@ -159,13 +174,18 @@ export class HydrationOrder {
   private pump() {
     if (this.busy || this.finished) return;
     const e = this.next();
-    if (!e) { if (this.entries.size && !this.queue.length) this.finished = true; return; }
+    if (!e) { if (this.entries.size && !this.queue.length) this.finished = true; else this.sweepSoon(); return; }
+    this.calmSince = 0; this.burst = 0;
     if (this.flying) return; // (landed() starts it again)
     const now = performance.now();
     if (now < this.activeUntil && !this.near(e)) {
       if (this.pumpTimer == null) this.pumpTimer = setTimeout(() => { this.pumpTimer = null; this.pump(); }, this.activeUntil - now + 16);
       return;
     }
+    this.start(e);
+  }
+  /** the part goes now (pump, and the idle sweep): the next waits until it has drawn itself */
+  private start(e: Entry) {
     this.busy = true;
     this.current = e;
     this.release(e);
@@ -175,6 +195,41 @@ export class HydrationOrder {
     const t = setTimeout(go, 2000);
     this.wait = () => setTimeout(go, 0);
     if (e.done) this.wait();
+  }
+
+  /** pass 21k: the sleeping part nearest to the window, above or below (a part in a closed tab or fold is not reachable: it wakes when opened) */
+  private nearest(): Entry | undefined {
+    let best: Entry | undefined, least = Infinity;
+    for (const e of this.queue) { if (e.released || !e.mark) continue; const d = this.away(e); if (d !== Infinity && (d < least || (d === least && best && e.seq < best.seq))) { best = e; least = d; } }
+    return best;
+  }
+  /**
+   * pass 21k: nothing is near the reader. After IDLE_AFTER ms of that, with the page settled and nobody working it, wake the nearest sleeping
+   * part in an idle moment of the browser; IDLE_BURST of them, then a rest of IDLE_PAUSE ms. Whatever the reader does (a scroll, a touch, a key,
+   * a part coming near) puts it off: pump() runs first and the sweep only ever gets the queue when it has nothing near to do.
+   */
+  private sweepSoon() {
+    if (this.sweepT || this.busy || this.finished || this.everything || !this.io || !this.settled || typeof window === "undefined") return;
+    const now = performance.now(); if (!this.calmSince) this.calmSince = now;
+    const rest = this.burst >= HydrationOrder.IDLE_BURST ? HydrationOrder.IDLE_PAUSE : 0;
+    const wait = Math.max(this.calmSince + HydrationOrder.IDLE_AFTER - now, rest, this.activeUntil + HydrationOrder.IDLE_QUIET - now, this.scrolledAt + HydrationOrder.IDLE_QUIET - now, 0);
+    let off = () => {};
+    const run = () => {
+      this.sweepT = null;
+      if (this.busy || this.finished || this.everything || !this.io) return;
+      const t = performance.now();
+      // not quiet (the reader is scrolling, flying, touching): try again when the page has been quiet for IDLE_QUIET ms
+      if (this.flying || t < this.activeUntil + HydrationOrder.IDLE_QUIET || t < this.scrolledAt + HydrationOrder.IDLE_QUIET || document.visibilityState === "hidden" || document.readyState !== "complete") { this.sweepSoon(); return; }
+      const e = this.nearest(); if (!e) return;
+      if (rest) this.burst = 0;
+      this.burst++; this.start(e);
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void }).requestIdleCallback;
+    const timer = setTimeout(() => {
+      if (!ric) { run(); return; }
+      const h = ric.call(window, run, { timeout: 4000 }); off = () => (window as unknown as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback?.(h);
+    }, wait);
+    this.sweepT = { stop: () => { clearTimeout(timer); off(); this.sweepT = null; } };
   }
 
   /** the parts not drawn yet (their server HTML still stands): print draws these from their views (react/hydrate.tsx) */
@@ -217,6 +272,8 @@ export class HydrationOrder {
       let y0 = window.scrollY, t0 = 0;
       const speed = () => { const y = window.scrollY, at = performance.now(), dt = at - t0; if (dt < 12) return; if (dt < 250 && !this.flying && fast(y - y0, dt)) { this.flying = true; landed(); } y0 = y; t0 = at; };
       window.addEventListener("scroll", speed, { passive: true }); this.off.push(() => window.removeEventListener("scroll", speed));
+      const scrolled = () => { this.scrolledAt = performance.now(); };
+      window.addEventListener("scroll", scrolled, { passive: true }); this.off.push(() => window.removeEventListener("scroll", scrolled));
       const all = () => this.all(); window.addEventListener("dh-wake-all", all); this.off.push(() => window.removeEventListener("dh-wake-all", all));
       // a log line's "Show span" speaks to a trace that may be far away and still asleep: it wakes, and hears it again
       const span = (ev: Event) => {
@@ -240,6 +297,7 @@ export class HydrationOrder {
   stop() {
     if (this.skipping != null) clearTimeout(this.skipping);
     if (this.settling != null) clearTimeout(this.settling);
+    this.sweepT?.stop();
     this.io?.disconnect(); this.io = null;
     for (const f of this.off) f();
     this.off = [];

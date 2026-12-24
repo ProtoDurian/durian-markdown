@@ -73,13 +73,18 @@
 
 /* hydrate: the server's plans of a stage (svg.tsx ENG_SSR_W, data-ew): 6 screen widths, not stage.css's 14 (data-w). The box
    shows the widest one its width reaches, at the width where the client's own plan (screenPlanWidth) reaches it; print and
-   the default hiding are stage.css's (.stg-plan-ssr, data-print). */
+   the default hiding are stage.css's (.stg-plan-ssr, data-print). Pass 21k: the 730 plan, the first of the wide plans, shows from
+   500 (where the client's own plan turns wide: 551), not from 730: a tablet or a fold saw the tall phone plan till then. */
 .eng-plan-ssr[data-ew="286"] { display: block; }
 @container stgbox (min-width: 341px) { .eng-plan-ssr[data-ew="286"] { display: none; } .eng-plan-ssr[data-ew="341"] { display: block; } }
 @container stgbox (min-width: 356px) { .eng-plan-ssr[data-ew="341"] { display: none; } .eng-plan-ssr[data-ew="356"] { display: block; } }
 @container stgbox (min-width: 380px) { .eng-plan-ssr[data-ew="356"] { display: none; } .eng-plan-ssr[data-ew="380"] { display: block; } }
-@container stgbox (min-width: 730px) { .eng-plan-ssr[data-ew="380"] { display: none; } .eng-plan-ssr[data-ew="730"] { display: block; } }
+@container stgbox (min-width: 500px) { .eng-plan-ssr[data-ew="380"] { display: none; } .eng-plan-ssr[data-ew="730"] { display: block; } }
 @container stgbox (min-width: 1063px) { .eng-plan-ssr[data-ew="730"] { display: none; } .eng-plan-ssr[data-ew="1178"] { display: block; } }
+/* pass 21k: the box holds the height of the plan the client will draw (ui/hold.ts, svg.tsx stageBands); the server's plan, which may be
+   another width's (the nearest of 6), sits inside that height, whole and centred (the picture is the same shape or a little smaller;
+   the live plan fills the box when the stage wakes). Only where the server wrote the bands (.dh-var). */
+.eng-plan-ssr.dh-var > .eng-svg { width: auto !important; max-width: 100% !important; height: var(--dh-h) !important; margin-inline: auto !important; }
 
 /* hydrate: before a stage has its plan it draws both hints (svg.tsx); the short one shows where its plan will be a phone
    plan (under 480: a drawing box under 500 px, the hint line 24 px narrower), so the line keeps its length on hydration */

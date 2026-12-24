@@ -27,6 +27,8 @@ function drawable3d(m: Model3): boolean {
   for (const t of Object.values(m.things ?? {})) if (t.layout && !DRAWN_3D.has(t.layout)) return false;
   return Object.values(m.scenes ?? {}).every(drawable3d);
 }
+/** the 3D box's height: a CSS expression of the viewport, not of the width. The server holds this height for a scene that opens in 3D (ui/hold.ts Calc); ThreeHost uses the same text. */
+export const THREE_H = { css: "max(320px, min(70vh, 620px))", at: ({ vh }: { vh: number }): number => Math.max(320, Math.min(0.7 * vh, 620)) };
 export const canThree = (only: boolean): boolean => typeof window !== "undefined" && (only || !reduced()) && hasWebGL();
 
 /** the 3D stage for step `k` of a compiled story; `onFail` when it cannot start (the caller goes back to 2D) */
@@ -51,7 +53,7 @@ export function ThreeHost({ c, k, apiRef, onFail, loading, speed = 1 }: { c: Com
   }, [c]);
   useEffect(() => { h.current?.step(k); }, [k]);
   return (
-    <div ref={host} className="scn3 eng-3d" role="img" aria-label={c.model.title || undefined} data-engine-3d="" style={{ position: "relative", width: "100%", height: "min(70vh, 620px)", minHeight: 320, background: "var(--surface-2)", borderRadius: 6 }}>
+    <div ref={host} className="scn3 eng-3d" role="img" aria-label={c.model.title || undefined} data-engine-3d="" style={{ position: "relative", width: "100%", height: THREE_H.css, background: "var(--surface-2)", borderRadius: 6 }}>
       {wait && <div className="scn3-loading">{loading ?? ""}</div>}
     </div>
   );

@@ -42,7 +42,7 @@
   .stg-ctl > .stg-btn { position: relative; overflow: visible; }
   .stg-ctl > .stg-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
 }
-.stg-box-wrap { width: 100%; container: stgbox / inline-size; }
+.stg-box-wrap { width: 100%; container: stgbox dh / inline-size; }   /* dh: the box's width is w of the height hold (ui/hold.ts, pass 21k) */
 .stg-plan { width: 100%; }
 .stg-svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* The server selects the same screen plan that the client uses (SSR_W in stage.tsx). */

@@ -57,7 +57,7 @@ test("the server paints one plan per width, in order, each laid out at its own w
 
 test("stage.css switches server drawings at the same widths as the browser", () => {
   const css = readFileSync(join(import.meta.dir, "../../src/ui/stage.css"), "utf8");
-  expect(css).toContain("container: stgbox / inline-size");
+  expect(css).toContain("container: stgbox dh / inline-size"); // pass 21k: the box is also the container of the height hold (dh, ui/hold.ts)
   expect(css).toContain(`.stg-plan-ssr[data-w="${SSR_W[0]}"] { display: block; }`);
   for (let i = 1; i < SSR_W.length; i++) expect(css).toContain(`@container stgbox (min-width: ${switchWidth(SSR_W[i - 1], SSR_W[i])}px) { .stg-plan-ssr[data-w="${SSR_W[i - 1]}"] { display: none; } .stg-plan-ssr[data-w="${SSR_W[i]}"] { display: block; } }`);
   expect(css).not.toMatch(/stg-plan-(wide|narrow)/);

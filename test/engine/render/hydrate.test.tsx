@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { compile } from "../../../src/engine/pipeline";
 import { EngineStage, ENG_SSR_W } from "../../../src/engine/render/svg";
 import { buildCss } from "../../../scripts/build-css";
-import { SSR_W, screenPlanWidth } from "../../../src/ui/stage";
+import { SSR_W, PRINT_W, screenPlanWidth } from "../../../src/ui/stage";
 import { UI } from "../../../src/ui/ui";
 import { fencesOf, ROOT } from "../parse/fixtures";
 import { useStandin } from "./standin";
@@ -27,10 +27,12 @@ const counted = () => {
 test("the server draws each of its plan widths once (6 screen widths and print, not 15), inside one whole Suspense boundary", () => {
   const { c, widths } = counted();
   const html = renderToString(<EngineStage compiled={c} ui={UI.en} />);
-  expect(widths.length).toBe(ENG_SSR_W.length + 1);
+  // pass 21k: the box's held height (svg.tsx stageBands) asks for the plan of each width the client may pick (the 14 of SSR_W: layouts, cached by width, no more drawings)
+  expect([...new Set(widths)].every((w) => (SSR_W as readonly number[]).includes(w) || w === PRINT_W)).toBe(true);
+  for (const w of ENG_SSR_W) expect(widths).toContain(w);
   expect(html.match(/stg-plan-ssr/g)?.length).toBe(ENG_SSR_W.length + 1);
   const box = html.slice(html.indexOf("stg-box-wrap"));
-  expect(box).toMatch(/^[^>]*><!--\$--><div class="stg-plan stg-plan-ssr eng-plan-ssr" data-ew="286"/); // a boundary the client can keep as it is
+  expect(box).toMatch(/^[^>]*><!--\$--><div class="stg-plan stg-plan-ssr eng-plan-ssr dh-var" data-ew="286"/); // a boundary the client can keep as it is
   expect(box).toContain('data-print="true"');
 });
 
@@ -53,8 +55,10 @@ test("the server's widths are plans the client picks itself (phones 320 to 430 p
   const css = buildCss();
   expect(css).toContain('.dh-doc .eng-plan-ssr[data-ew="286"] { display: block; }');
   for (let i = 1; i < ENG_SSR_W.length; i++) {
-    const at = ENG_SSR_W[i] === 1178 ? 1063 : ENG_SSR_W[i]; // where screenPlanWidth reaches the width
-    expect(screenPlanWidth(at)).toBe(ENG_SSR_W[i]); expect(screenPlanWidth(at - 1)).toBeLessThan(ENG_SSR_W[i]);
+    const at = ENG_SSR_W[i] === 1178 ? 1063 : ENG_SSR_W[i] === 730 ? 500 : ENG_SSR_W[i]; // where screenPlanWidth reaches the width
+    // pass 21k: the 730 plan, the first wide one, shows from 500 where the client's own plan turns wide (551), not from 730
+    if (ENG_SSR_W[i] === 730) { expect(screenPlanWidth(at)).toBe(551); expect(screenPlanWidth(at - 1)).toBe(458); } else {
+    expect(screenPlanWidth(at)).toBe(ENG_SSR_W[i]); expect(screenPlanWidth(at - 1)).toBeLessThan(ENG_SSR_W[i]); }
     expect(css).toContain(`@container stgbox (min-width: ${at}px) {\n.dh-doc .eng-plan-ssr[data-ew="${ENG_SSR_W[i - 1]}"] { display: none; }\n.dh-doc .eng-plan-ssr[data-ew="${ENG_SSR_W[i]}"] { display: block; }\n}`);
   }
 });
