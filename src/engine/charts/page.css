@@ -1,7 +1,7 @@
 /* The chart part's own rules (page.tsx): the SVG, the buttons over each mark, the round kinds' strokes. Tokens only. */
 .chart-canvas { position: relative; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .chart-frame { position: relative; max-width: none; }
-.chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-sans); }
+.chart-svg { display: block; overflow: visible; max-width: none; font-family: var(--font-data, var(--font-sans)); font-variant-numeric: tabular-nums; } /* p21g TYPE: chart words are the data face (data-type.ts) */
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
 .chart-mark { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 3px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (hover: hover) { .chart-mark:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } } /* no sticky tint after a tap */
@@ -22,8 +22,16 @@
 .xy-num.xy-on-dark { fill: var(--surface); }
 /* a mark with its own tap shape (a sunburst's arc): the box is clipped to the shape, so the hover and focus are painted on the shape too (an outline would be clipped); a helper shape (z 2) for an arc too thin for a finger lies over the big arcs (z 1) and under the thin arcs themselves (z 3): a tap near a thin arc counts for it, a tap on a thin arc is that arc */
 .chart-mark-shaped { border-radius: 0; touch-action: manipulation; }
+.chart-mark-at { position: absolute; width: 0; height: 0; pointer-events: none; } /* p21e: where a slice's card points (its middle) */
 .chart-mark-shaped:focus-visible { outline: none; background: color-mix(in oklab, var(--acc) 34%, transparent); }
 .chart-mark-shaped[aria-expanded="true"] { background: color-mix(in oklab, var(--acc) 22%, transparent); }
 .chart-mark-help { position: absolute; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) { .chart-mark-help { display: none; } } /* a mouse needs no bigger shape: the big arc under it keeps its hover and click (review S1) */
 .chart-mark-up { border-radius: 50%; }
+/* p21g TIPS: a line or area chart's hover shows a thin guide line at the hovered x (Vercel, Featurebase) in place of the tinted column; the card lists every series at that x */
+.chart-mark-guide::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--guide-x, 50%); width: 1px; margin-left: -.5px; background: var(--muted); opacity: 0; pointer-events: none; }
+@media (hover: hover) { .chart-mark-guide:hover { background: transparent; } .chart-mark-guide:hover::after { opacity: .7; } }
+.chart-mark-guide[aria-expanded="true"] { background: transparent; }
+.chart-mark-guide[aria-expanded="true"]::after, .chart-mark-guide:focus-visible::after { opacity: .7; }
+@media print { .chart-mark-guide::after { display: none; } }
+.chart-mark-day[aria-expanded="true"] { background: transparent; outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 3px; } /* the tapped day keeps a ring while its card is open (pass 21g) */

@@ -1,11 +1,12 @@
 {
   "name": "durian-markdown",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "description": "DurianMarkdown: Markdown with rich parts for people and a plain view for LLMs. The format, a pure parser, the LLM view, the checks and a React renderer.",
   "type": "module",
   "sideEffects": [
     "*.css",
-    "./src/core/stage*.ts"
+    "./src/core/stage*.ts",
+    "./src/diff/*.ts"
   ],
   "license": "MIT",
   "files": [
@@ -35,6 +36,16 @@
       "types": "./src/node/files.ts",
       "bun": "./src/node/files.ts",
       "import": "./dist/node/files.js"
+    },
+    "./narrate": {
+      "types": "./src/node/narrate.ts",
+      "bun": "./src/node/narrate.ts",
+      "import": "./dist/node/narrate.js"
+    },
+    "./diff": {
+      "types": "./src/diff/index.ts",
+      "bun": "./src/diff/index.ts",
+      "import": "./dist/diff/index.js"
     },
     "./react": {
       "types": "./src/react/index.tsx",
@@ -129,6 +140,11 @@
       "bun": "./src/react/map-tiles.ts",
       "import": "./dist/react/map-tiles.js"
     },
+    "./diff/view": {
+      "types": "./src/diff/view-index.ts",
+      "bun": "./src/diff/view-index.ts",
+      "import": "./dist/diff/view-index.js"
+    },
     "./react/map-providers": {
       "types": "./src/react/map-providers.ts",
       "bun": "./src/react/map-providers.ts",
@@ -153,14 +169,16 @@
     "names3d-motion": "bun example/build.tsx && bun scripts/names3d-motion-check.ts",
     "three-available": "bun scripts/three-available-check.tsx",
     "ix": "bun scripts/interactive-check.ts",
-    "bench": "bun scripts/bench.ts"
+    "bench": "bun scripts/bench.ts",
+    "test:shard": "bun scripts/test-shard.ts"
   },
   "peerDependencies": {
     "react": ">=18 <20",
     "react-dom": ">=18 <20",
     "leaflet": "1.9.4",
     "maplibre-gl": "6.19.0",
-    "@googlemaps/js-api-loader": "2.1.3"
+    "@googlemaps/js-api-loader": "2.1.3",
+    "kokoro-js": "1.2.1"
   },
   "dependencies": {
     "codehike": "1.1.0",
@@ -210,6 +228,12 @@
     },
     "@googlemaps/js-api-loader": {
       "optional": true
+    },
+    "kokoro-js": {
+      "optional": true
     }
+  },
+  "bin": {
+    "dh-narrate": "./src/node/narrate-cli.ts"
   }
 }

@@ -9,23 +9,34 @@
 /* ---- shared controls: Back | (Play) | slider + count | Next. Always one row under the stage, so stepping never moves them ---- */
 .ctl { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
 .ctl-mid { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ctl-range { flex: 1; min-width: 40px; accent-color: var(--acc); height: 22px; cursor: pointer; }
+.ctl-range { flex: 1; min-width: 40px; } /* the look: controls.css */
 .ctl-count { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; min-width: 3.6em; text-align: right; }
 .ctl-one { justify-content: flex-end; }
 .btn { font: 500 var(--fs-xs) var(--font-sans); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--acc); color: var(--acc-ink); }
 .btn:disabled { opacity: .4; cursor: default; }
+/* Replay: a play triangle with a bar at the start ("play it again from the start"), never a circular arrow, which reads as refresh */
+.btn-replay { display: inline-flex; align-items: center; gap: 7px; }
+.btn-replay-ico { flex: none; }
 .btn-go { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 .btn-go:hover:not(:disabled) { color: var(--on-acc); filter: brightness(1.08); }
 .btn-play { min-width: 6.4em; }
 .btn-play { position: relative; overflow: hidden; }
 /* the time left before Play takes the next step (owner feedback 17): a thin bar along the button foot */
+.ctl-tick-mask { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .ctl-tick { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--acc); transform-origin: left; animation: dh-ctl-tick linear forwards; pointer-events: none; }
 @keyframes dh-ctl-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .ctl-tick { display: none; } }
 .btn-speed { min-width: 3.4em; padding-left: 10px; padding-right: 10px; font-variant-numeric: tabular-nums; }
+/* narration (SPEC 4.2): under a narrated step's words, a speaker button (muted until a reader presses it) and a thin line that shows how far the voice is */
+.dh-voice { display: flex; align-items: center; gap: 10px; padding: 0 14px 8px; }
+.btn-voice { flex: none; display: inline-grid; place-items: center; min-width: 36px; height: 30px; padding: 0 8px; }
+.btn-voice[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc); }
+.dh-voice-line { flex: 1; display: block; height: 3px; border-radius: 2px; overflow: hidden; background: var(--line-2); opacity: .7; }
+.dh-voice-line[data-playing] { opacity: 1; }
+.dh-voice-bar { display: block; width: 100%; height: 100%; background: var(--acc); transform-origin: left; transform: scaleX(0); }
+@media print { .dh-voice { display: none !important; } }
 .btn-s { padding: 5px 12px; }
-.btn-quiet { border-style: dashed; color: var(--muted); }
 .btn-choice { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc-soft); }
 .cw-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--acc); color: var(--on-acc); font: 600 12px var(--font-mono); margin-right: 8px; flex: none; }
 .stack { display: grid; }
@@ -46,7 +57,7 @@
 .ch-mark { background: rgba(255, 177, 122, .16); box-shadow: inset 3px 0 #FFB27A; }
 .ch-add { background: var(--ch-12); box-shadow: inset 3px 0 var(--good); }
 .ch-del { background: var(--ch-11); box-shadow: inset 3px 0 var(--hot); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
-.cw-error { padding: 14px 16px; color: var(--hot); font: 400 13px var(--font-mono); background: var(--term); }
+.cw-error { padding: 14px 16px; color: var(--term-hot); font: 400 13px var(--font-mono); background: var(--term); }
 
 /* ---- code walk: Code Hike slideshow with a step slider ---- */
 .cw { border: 1px solid var(--term-line); border-radius: var(--r-l); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-sm); }
@@ -64,17 +75,17 @@
 .ide { border: 1px solid var(--term-line); border-radius: var(--r-l); overflow: hidden; background: var(--term); box-shadow: var(--shadow-sm); color: var(--term-ink); }
 .ide-chrome, .term-chrome { display: flex; align-items: center; gap: 12px; background: var(--ch-22); padding: 9px 12px; border-bottom: 1px solid var(--term-line); }
 .ide-title, .term-title { font: 500 12px var(--font-mono); color: var(--term-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ide-body { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(var(--rows) * 1.6 * 13px + 96px); }
+.ide-body { display: grid; grid-template-columns: minmax(170px, 34%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(var(--rows) * 1.6 * 13px + 96px); }
 .ide-side { border-right: 1px solid var(--term-line); overflow: auto; background: var(--term-2); padding-bottom: 8px; }
 .ide-side-head { font: 600 11px var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--term-faint); padding: 10px 12px 6px; }
 .ide-side ul, .fx-list { list-style: none; margin: 0; padding: 0; }
-.ide-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--term-ink); font: 400 12.5px var(--font-mono); padding: 4px 10px 4px calc(10px + var(--d) * 14px); cursor: pointer; text-align: left; white-space: nowrap; }
+.ide-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--term-ink); font: 400 12.5px var(--font-mono); padding: 4px 10px 4px calc(10px + min(var(--d), 3) * 14px + max(var(--d) - 3, 0) * 8px); cursor: pointer; text-align: left; white-space: nowrap; }
 .ide-row:hover { background: rgba(127,135,255,.12); }
 .ide-row.is-cur { background: rgba(127,135,255,.26); }
 .ide-name { overflow: hidden; text-overflow: ellipsis; }
 .ide-badge { margin-left: auto; }
 .ide-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.ide-tabs { display: flex; overflow-x: auto; background: var(--ch-22); border-bottom: 1px solid var(--term-line); scrollbar-width: thin; }
+.ide-tabs { display: flex; overflow-x: auto; background: var(--ch-22); border-bottom: 1px solid var(--term-line); scrollbar-width: none; }
 .ide-tab { display: inline-flex; align-items: center; border-right: 1px solid var(--term-line); }
 .ide-tab button { border: 0; background: none; color: var(--term-faint); font: 400 12.5px var(--font-mono); padding: 8px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .ide-tab.is-cur { background: var(--term); box-shadow: inset 0 2px var(--acc); } .ide-tab.is-cur button { color: var(--term-ink); }
@@ -83,9 +94,6 @@
 .ide-code { flex: 1; min-height: 0; } .ide-code .ch-pre { height: 100%; }
 .ide-steps { background: var(--surface); color: var(--ink-2); border-top: 1px solid var(--term-line); }
 .ide-step-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px 0; font-size: var(--fs-s); color: var(--ink); min-height: 40px; }
-.seg { margin-left: auto; display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; }
-.seg button { border: 0; background: var(--surface); color: var(--muted); font: 500 12px var(--font-sans); padding: 5px 12px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); }
 .ide-drawer { display: none; }
 @media (max-width: 640px) {
   /* the editor on a phone (format version 10): the tree above the file (a closed drawer when it is long), code at 14 px,
@@ -130,7 +138,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .fx-badge { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--font-sans); text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: var(--r-pill); margin-left: 4px; }
 .fx-badge b { font: 700 11px var(--font-mono); color: inherit; }
 .b-new { background: var(--good-soft); color: var(--good-ink); } .b-changed { background: var(--warn-soft); color: var(--warn-ink); }
-.b-removed { background: var(--bad-soft); color: var(--bad-ink); } .b-generated { background: var(--info-soft); color: var(--info-ink); } .b-conflict { background: var(--hot-soft); color: var(--hot); }
+.b-removed { background: var(--bad-soft); color: var(--bad-ink); } .b-generated { background: var(--info-soft); color: var(--info-ink); } .b-conflict { background: var(--hot-soft); color: var(--err-ink, var(--hot)); }
 .fx-row.is-removed { background: color-mix(in srgb, var(--bad-soft) 55%, transparent); }
 .fx-row.is-removed .fx-name { text-decoration: line-through; color: var(--muted); }
 .fx-note { color: var(--muted); font-size: var(--fs-xs); padding: 0 8px 4px 46px; flex-basis: 100%; }
@@ -162,12 +170,11 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .chart { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-sm); }
 .chart-title { font-weight: 600; color: var(--ink); margin-bottom: 8px; }
 .chart-canvas { position: relative; height: 280px; }
+/* p21k: a box in a hold container (hold.css) has the height its bands say at every width: the same specificity as .chart-canvas's own height (and the phone rule below) must not win */
+.dh-cbox > .dh-hold { height: var(--dh-h); }
 .chart-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .cc { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
 .cc-label { font-weight: 500; color: var(--ink); }
-.cc-slider { flex: 1 1 240px; } .cc-slider input { flex: 1; accent-color: var(--acc); min-width: 80px; }
-.cc-val { font: 600 13px var(--font-mono); color: var(--acc-ink); min-width: 2.4em; text-align: right; }
-.cc select { font: 500 13px var(--font-sans); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; background: var(--surface); color: var(--ink); }
 
 /* ---- inline: keys and mouse ---- */
 .dh-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; vertical-align: baseline; }
@@ -214,10 +221,12 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .ch-row:has(.ch-focus) .ch-ln { color: var(--term-ink); font-weight: 600; }
 
 /* mouse: one icon and the action */
-.dh-mouse { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
-.dh-mouse-act { font-weight: 600; color: var(--acc-ink); }
-/* the icon is about 2.6em tall; the pressed button is filled with the accent */
-.dh-mouse-icon { flex: none; width: auto; height: 2.6em; margin: -.3em 0; vertical-align: middle; overflow: visible; }
+.dh-mouse { white-space: nowrap; display: inline-flex; align-items: center; gap: 0; vertical-align: middle; }
+.dh-mouse-act { font-weight: 600; color: var(--acc-ink); margin-right: .3em; }
+/* the icon keeps its old size (2.6em); the room comes from spacing: the row padding below and the margin before the action */
+.dh-mouse-icon { flex: none; width: auto; height: 2.6em; margin: 0 .6em 0 0; vertical-align: middle; overflow: visible; }
+/* pass 21g: a list of mouse actions has room: each row gets its own space, so the icons never touch */
+li:has(.dh-mouse) { padding-block: .45em; }
 .dh-mouse-icon .mb { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
 .dh-mouse-icon .ml { stroke: var(--ink-2); stroke-width: 1.2; }
 .dh-mouse-icon .mo { fill: var(--surface); }
@@ -225,7 +234,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .dh-mouse-icon .mw { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.1; }
 .dh-mouse-icon .mw.mp { fill: var(--acc); stroke: var(--acc); }
 .dh-mouse-icon .mbadge { fill: var(--hot); }
-.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 10px var(--font-sans); }
+.dh-mouse-icon .mbadge-t { fill: var(--on-acc); font: 700 9px var(--font-sans); }
 .dh-mouse-icon .ma { stroke: var(--acc); fill: var(--acc); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dh-mouse-icon path.ma[fill="none"] { fill: none; }
 
@@ -237,6 +246,12 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 
 /* editor without tabs */
 .ide-crumbs { display: flex; align-items: center; gap: 8px; }
+/* pass 20 ANNOT: the file's name stays in view: the folders before it give way first, then the words "pinned at" (cut with …); the commit id stays whole */
+.ide-crumbs > .ide-dir { flex: 0 1000 auto; min-width: 1em; overflow: hidden; text-overflow: ellipsis; }
+.ide-crumbs > .ide-file { flex: 0 0 auto; max-width: 60%; min-width: 2em; overflow: hidden; text-overflow: ellipsis; color: var(--term-ink); }
+.ide-crumbs > .ide-pin { flex: 0 10 auto; display: flex; gap: 0.3em; white-space: nowrap; }
+.ide-pin > .ide-pin-w { flex: 0 1 auto; min-width: 0.8em; overflow: hidden; text-overflow: ellipsis; } /* (the words give way, the commit stays whole) */
+.ide-pin > .ide-sha { flex: none; }
 .ide-step-t { flex: 1; }
 
 /* ---- the caption under a stepped diagram ---- */
@@ -384,8 +399,8 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
   /* --page-w: the page's width without a scrollbar (100vw would count the scrollbar); --bleed-l: where the part's
      column starts on the screen (a column need not be centred). Both set by anim.tsx. Until then (the server's page; no
      load shift, SPEC 6.14) a centred column is assumed, moved by --col-skew: half of what a container adds on its left
-     only (a human-only segment's rule and padding) */
-  .scn { display: flex; flex-direction: column; width: var(--page-w, 100vw); max-width: var(--page-w, 100vw); margin-left: calc(-1 * var(--bleed-l, calc(50vw - 50% + var(--col-skew, 0px)))); margin-right: 0; border-radius: 0; border-inline: 0; box-shadow: none; }
+     only (a human-only segment's rule and padding). A host with a framed box declares --dh-bleed-l and --dh-bleed-w in its own CSS on the frame (pass 21k: the first paint is then already the room the browser measures later; the measure gives the same numbers). --bleed-w (anim.tsx, pass 21i): inside a framed box, the frame's inside; --dh-bleed-l/-w (frame-box.ts) the same for a part not yet live */
+  .scn { display: flex; flex-direction: column; width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); max-width: var(--bleed-w, var(--dh-bleed-w, var(--page-w, 100vw))); margin-left: calc(-1 * var(--bleed-l, var(--dh-bleed-l, calc(50vw - 50% + var(--col-skew, 0px))))); margin-right: 0; border-radius: 0; border-inline: 0; box-shadow: none; }
   .human { --col-skew: 10.5px; }
   .scn > .scn-stage { order: -1; }
   .scn-bar { border-bottom: 0; border-top: 1px solid var(--line); padding: 6px 8px 6px 14px; }
@@ -479,7 +494,7 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 .scn-only3d p { margin: 0 0 8px; color: var(--muted); }
 .scn-only3d ol { margin: 0; padding-left: 22px; }
 .scn-only3d li + li { margin-top: 4px; }
-.scn-only3d li.is-cur { font-weight: 600; color: var(--acc); }
+.scn-only3d li.is-cur { font-weight: 600; color: var(--acc-text, var(--acc)); }
 
 /* candlestick key: up is a light body with a good edge, down a solid bad body (never colour alone) */
 .candle-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -687,3 +702,47 @@ button.fx-line { cursor: pointer; } button.fx-line:hover { background: var(--sur
 
 /* Keep a part's drawing and its caption together whenever the figure fits on a sheet. */
 @media print { figure.part { break-inside: avoid; } figure.part .dh-static-steps { break-before: avoid; } }
+
+/* pass 21g, 11a: the caption band. The step's words sit right under the picture, inside the frame (.scn), above the hint line and the
+   control row. Its room is the tallest caption (the hidden copies share the grid cell), up to 3 lines (band.ts); past that the caption keeps
+   its old place under the hint line (data-band="below"). */
+.scn-band { background: var(--surface); }
+/* the same look in all three players (animation, state, sequence): no step badge (the control row says "2 / 4"), 15 px words (14 on a phone), weight 500, 10 px above and 8 below, 14 px each side */
+.scn-band .scn-cap { padding: 10px 14px 8px; font-size: 15px; line-height: 1.45; font-weight: 500; }
+@media (max-width: 560px) {
+  .scn > .scn-band { order: -1; } .scn-band .scn-cap { font-size: 14px; }
+  /* the title goes above the picture, so the order reads title, picture, caption, tools, controls (the colour key stays in its bar) */
+  .scn-bar:has(> .scn-ttl) { display: contents; }
+  .scn-bar > .scn-ttl { order: -2; flex: 0 0 auto; padding: 8px 14px 6px; font-weight: 600; background: var(--surface); }
+  .scn-bar:has(> .scn-ttl) > .scn-tools { align-self: stretch; padding: 6px 8px 6px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+}
+@media print { .scn-band { break-before: avoid; } }
+/* the same weight in all three bands, whatever a host page sets on the state player's text (measured with getComputedStyle: band-measure test) */
+.scn .scn-band .scn-cap, .scn .scn-band .scn-cap > span { font-weight: 500 !important; }
+.scn .scn-band .scn-cap strong { font-weight: 600 !important; }
+
+/* pass 21k, "hold, then show" (Kirin: "it always jumps when we first see it"). A part's box has its final size from the first paint (hold.css),
+   but what the server drew inside it is planned for a width it can not know (a chart at 640 px, a phone's calendar as a week) and the live part
+   redraws it. So the drawing in a held box stays hidden until the part is live and drawn at its real width (turn.tsx sets data-dh-shown), then
+   it fades in once, in place: nothing is redrawn in view. Hidden with visibility, so reading aids skip it and the page search can not find its
+   words until it is live. Shown at once with no script, in print, and on a static page (data-dh-page-static), whose server drawing is final.
+   Safety: a page whose script never starts shows the server drawing after 8 s (dh-late: its .dh-doc never gets data-dh-live); once the script
+   runs, a part the reader has seen for 3 s that is still not live is shown as the server drew it (turn.tsx, data-dh-shown="late") and is not
+   redrawn while it is in view (it wakes out of view, or when the reader touches it).
+   0.12.0 release review: the 8 s net is !important, so the "no motion" rules (reduced motion, motion="off", a static part's
+   `animation: none !important`) can not cancel it, and a part inside a static document (a diff's sides) is never hidden, even
+   when an outer document is not static. */
+@media (scripting: enabled) {
+  .dh-doc:not([data-dh-page-static]) figure.part:not([data-dh-page-static] *):has(> .dh-turn):not([data-dh-shown]) :is(.dh-hold, .dh-var, [data-dh-held]) { visibility: hidden; }
+  /* the kinds whose whole content is drawn anew once live (a calendar's phone view, a compare matrix's one-option view, a graph's folds, a
+     diagram's layout, a terminal's first step, a map or a player that loads): the whole part waits, its box already final */
+  .dh-doc:not([data-dh-page-static]) figure.part:not([data-dh-page-static] *):is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"]):has(> .dh-turn):not([data-dh-shown]) > :not(.dh-turn) { visibility: hidden; }
+  .dh-doc:not([data-dh-page-static]) figure.part:not(.dh-doc[data-dh-live] *):has(> .dh-turn):not([data-dh-shown]) :is(.dh-hold, .dh-var, [data-dh-held]),
+  .dh-doc:not([data-dh-page-static]) figure.part:not(.dh-doc[data-dh-live] *):is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"]):has(> .dh-turn):not([data-dh-shown]) > :not(.dh-turn) { animation: dh-late 0s 8s forwards !important; }
+  figure.part[data-dh-shown="live"] :is(.dh-hold, .dh-var, [data-dh-held]),
+  figure.part:is([data-dh-part="terminal"], [data-dh-part="compare"], [data-dh-part="calendar"], [data-dh-part="gantt"], [data-dh-part="graph"], [data-dh-part="er"], [data-dh-part="state"], [data-dh-part="class"], [data-dh-part="alignment"], [data-dh-part="map"], [data-dh-part="audio"], [data-dh-part="lottie"], [data-dh-part="pdf"], [data-dh-part="video"])[data-dh-shown="live"] > :not(.dh-turn) { animation: dh-show 0.14s ease-out; }
+}
+@media print { figure.part :is(.dh-hold, .dh-var, [data-dh-held]), figure.part > :not(.dh-turn) { visibility: visible !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { figure.part[data-dh-shown] :is(.dh-hold, .dh-var, [data-dh-held]), figure.part[data-dh-shown] > :not(.dh-turn) { animation: none; } }
+@keyframes dh-late { to { visibility: visible; } }
+@keyframes dh-show { from { opacity: 0; } to { opacity: 1; } }

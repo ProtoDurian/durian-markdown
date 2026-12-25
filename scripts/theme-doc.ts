@@ -51,7 +51,7 @@ for (const f of cssFiles) {
 for (const f of tsFiles) {
   const text = read(f);
   for (const m of text.matchAll(/["'`](--[a-z][\w-]*)["'`]/g)) use(m[1], f.split("/").pop()!.replace(/\.tsx?$/, "") + " (code)");
-  for (const m of text.matchAll(/--(c|series-)\$\{/g)) { const fam = m[1] === "c" ? ["", "-soft", "-ink"].flatMap((s) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--c${n}${s}`)) : [1, 2, 3, 4, 5].map((n) => `--series-${n}`); fam.forEach((t) => use(t, f.split("/").pop()!.replace(/\.tsx?$/, "") + " (code)")); }
+  for (const m of text.matchAll(/--(c|series-)\$\{/g)) { const fam = m[1] === "c" ? ["", "-soft", "-ink", "-on", "-mark"].flatMap((s) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--c${n}${s}`)) : [1, 2, 3, 4, 5].map((n) => `--series-${n}`); fam.forEach((t) => use(t, f.split("/").pop()!.replace(/\.tsx?$/, "") + " (code)")); }
 }
 const SHAPE = /^--(r-|shadow|ring|dur|ease|stagger|s-\d|gutter|band|measure|page-max|font|w-|fs-|lh-|ls-|col$)/;
 const isColour = (v = "") => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|var\(--/i.test(v);
@@ -97,7 +97,7 @@ by a variant (below). This file is made from the stylesheets by \`bun scripts/th
 - **Map a host theme:** set the tokens on \`.dh-doc\` in the host's CSS, after \`styles.css\`:
   \`.dh-doc { --acc: var(--host-accent); --surface: var(--host-card); }\` and the same under the host's dark selector.
 - **Fonts:** the package loads no font. \`--font-sans\`, \`--font-mono\` and \`--font-display\` name the host's fonts (the default lists
-  fall back to the system fonts). The composed stage measures its words with Poppins metrics: map \`--font-sans\` (or \`--stg-font\`) to Poppins, or a font of the same widths, else lines can run past their boxes. The package ships no font; its example self-hosts Poppins and IBM Plex Mono (SIL OFL 1.1).
+  fall back to the system fonts). The composed stage measures its words with Poppins metrics: map \`--font-sans\` (or \`--stg-font\`) to Poppins, or a font of the same widths, else lines can run past their boxes. **Data text** (charts, their cards, keys and notes, tables, compare, calculators, the data viewer) is set in \`--font-data\` (the example: DMD Data = Inter, a variable latin file with tabular figures) on the data scale \`--fs-d1\` to \`--fs-d4\` (12, 13, 14, 16 px) at weights 400, 500 and 600: a host maps \`--font-data\` to its own face (charts measure their words with the table in src/core/data-face.ts, made by \`bun scripts/gen-data-widths.ts\` from that face: give a face of Inter's widths, or regenerate the table), and headings and page prose keep \`--font-sans\` and \`--font-display\`. The package ships no font; its example self-hosts Poppins, Inter, IBM Plex Mono and the KaTeX maths faces (SIL OFL 1.1). Maths reads \`--math-font\` (default \`KaTeX_Main\` first): a host declares KaTeX_Main regular, italic, bold and bold-italic with local WOFF2 URLs, or maps that token to its own maths face. The example's OFL notices stay beside its font files; the package's stylesheet contains no font URLs.
 - The 3D stage and the charts read the tokens from their own element when they draw and again when \`data-theme\` changes on
   \`<html>\`; after changing tokens any other way, toggle \`data-theme\` or re-mount.
 

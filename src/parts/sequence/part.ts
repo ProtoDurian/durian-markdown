@@ -8,6 +8,7 @@
 //   cli --> dev: project written
 //   ```
 import { definePart } from "../types";
+import { longCaptionWarnings } from "../../core/band-warn";
 import { isSpace, scanLines, type Err, type StepInfo } from "../kit/text";
 import type { Budget } from "../../core/budget";
 
@@ -247,7 +248,7 @@ export function seqLlm(s: SeqSpec): string {
   return all.slice(0, e);
 }
 
-const ATTRS = ["id", "title", "steps", "static", "llm"];
+const ATTRS = ["id", "title", "steps", "static", "llm", "narrate", "voice"];
 export default definePart<SeqSpec>({
   name: "sequence",
   form: "fenced",
@@ -255,10 +256,10 @@ export default definePart<SeqSpec>({
   llmKind: "own",
   parse: (input, ctx) => {
     const s = parseSequence(input.body, input.bodyLine, input.attrs.title ?? "", input.attrs.steps === "each", ctx.limits, ctx.budget);
-    for (const k of Object.keys(input.attrs)) if (!ATTRS.includes(k)) s.attrs.push(`unknown attribute "${k}" (a sequence takes #id, title=..., steps=each and static=...)`);
+    for (const k of Object.keys(input.attrs)) if (!ATTRS.includes(k)) s.attrs.push(`unknown attribute "${k}" (a sequence takes #id, title=..., steps=each, static=..., narrate and voice=...)`);
     if (input.attrs.steps && input.attrs.steps !== "each") s.attrs.push(`steps=${input.attrs.steps} is not a word; write steps=each, or use @step lines`);
     return s;
   },
   llm: (s) => seqLlm(s),
-  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg }))],
+  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg })), ...longCaptionWarnings(s.steps.map((x) => x.title), undefined)],
 });

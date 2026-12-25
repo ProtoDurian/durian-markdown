@@ -1,3 +1,4 @@
+import { SelectorRow } from "../kit/selector";
 // The weather part's view (format version 11): day cards or an hour line, our own icons, and a units menu the reader
 // switches on the part itself. The fence's units are only the default; a host may pass its own default (DocumentView partOptions.weather.units); the
 // reader's choice is remembered in their browser (one store, shared by every weather part on the page; storage in try/catch).
@@ -9,7 +10,7 @@ import { useDh } from "../../react/context";
 import { WEEKDAYS, dateWords, weekdayOf } from "../kit/places";
 import type { WxRow, WxSpec } from "./part";
 import { SkyIcon } from "./icons";
-import { SKY_WORDS, STORAGE_KEY, numPressure, numRain, numTemp, numWind, pageStore, showPressure, showRain, showTemp, showWind, unitsShown, type Choice, type Units } from "./units";
+import { SKY_WORDS, STORAGE_KEY, numPressure, numRain, numTemp, numWind, documentUnitsStore, showPressure, showRain, showTemp, showWind, unitsShown, type Choice, type Units } from "./units";
 
 /** The host's default units: `partOptions={{ weather: { units: { temp: "f" } } }}` on the document (the reader's own choice still wins). Only the known unit words count. */
 function hostUnits(o: unknown): Choice | null {
@@ -87,10 +88,10 @@ export function UnitsMenu({ spec, units, onChoose }: { spec: WxSpec; units: Unit
   return (
     <div className="wx-units" role="group" aria-label={WORDS.units} data-dh-slot="units">
       {GROUPS.filter((g) => has[g.key]).map((g) => (
-        <div key={g.key} className="wx-ug" role="group" aria-label={g.label}>
+        <SelectorRow key={g.key} className="wx-ug" role="group" aria-label={g.label}>
           <span className="wx-ul" aria-hidden="true">{g.label}</span>
-          <span className="wx-seg">{g.options.map(([v, w]) => <button key={v} type="button" data-unit={`${g.key}:${v}`} aria-pressed={units[g.key] === v} onClick={() => onChoose(g.key, v)}>{w}</button>)}</span>
-        </div>
+          <span className="wx-seg dh-pill">{g.options.map(([v, w]) => <button key={v} type="button" data-unit={`${g.key}:${v}`} aria-pressed={units[g.key] === v} onClick={() => onChoose(g.key, v)}>{w}</button>)}</span>
+        </SelectorRow>
       ))}
     </div>
   );
@@ -100,21 +101,27 @@ const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export default function WeatherView({ data: spec, static: stp, stage }: PartViewProps<WxSpec>) {
   const sx = useStatic(stp, 0), live = !sx.on;
-  const wx = useDh().partOptions?.weather;
+  const settings = useDh(), wx = settings.partOptions?.weather;
+  const store = documentUnitsStore(settings.documentScope);
   const host = useMemo(() => hostUnits(wx), [wx]);
   // the reader's choice: read only when live (a static part and the server touch no storage)
-  const choice = useSyncExternalStore(pageStore.subscribe, live ? pageStore.get : () => NONE, () => NONE);
+  const choice = useSyncExternalStore(store.subscribe, live ? store.get : () => NONE, () => NONE);
   const units = useMemo(() => (live ? unitsShown(spec.units, host, choice) : spec.units), [live, spec.units, host, choice]);
   useEffect(() => {
     if (!live) return;
-    const on = (e: StorageEvent) => { if (e.key === STORAGE_KEY || e.key === null) pageStore.reload(); };
+    const on = (e: StorageEvent) => { if (e.key === STORAGE_KEY || e.key === null) store.reload(); };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
-  }, [live]);
+  }, [live, store]);
   // "Swipe" shows when the columns are wider than the part (the part's width is known after the first measure)
   const n = spec.rows.length;
   const need = spec.kind === "day" ? n * (stage.width > 640 ? COL_DAY : COL_DAY_PHONE) + Math.max(0, n - 1) * GAP + PAD : n * COL_HOUR + PAD;
-  const wide = need > 360, swipe = stage.width > 0 && stage.width < need;
+  const swipe = stage.width > 0 && stage.width < need;
+  // pass 21k: whether the "swipe" line is in the part must not wait for the part's measured width (the server draws it with no width: 3 days at 108 px
+  // columns fit a 360 px part, at 112 px they do not, so the line was drawn and then dropped on waking). It is drawn when it can be needed at any width;
+  // a part that needs it only with the phone's columns (up to 640 px wide) hides it by CSS from 641 px (style.css, .wx-hint-po)
+  const needAt = (col: number) => (spec.kind === "day" ? n * col + Math.max(0, n - 1) * GAP + PAD : n * COL_HOUR + PAD);
+  const showHint = needAt(COL_DAY_PHONE) > 360 || needAt(COL_DAY) > 360, phoneOnly = !(needAt(COL_DAY) > 360);
   const box = useRef<HTMLDivElement>(null);
   void useIso;
   const head = spec.place || spec.title || WORDS.fallback;
@@ -122,12 +129,12 @@ export default function WeatherView({ data: spec, static: stp, stage }: PartView
     <div className="dh-dg wx" data-dh-static={sx.on || undefined}>
       <div className="wx-head">
         <div className="wx-place"><b>{head}</b>{spec.place && spec.title ? <span> · {spec.title}</span> : null}</div>
-        {live ? <UnitsMenu spec={spec} units={units} onChoose={(k, v) => pageStore.choose(k, v)} /> : null}
+        {live ? <UnitsMenu spec={spec} units={units} onChoose={(k, v) => store.choose(k, v)} /> : null}
       </div>
       <div className="wx-scroll" ref={box} tabIndex={0} role="group" aria-label={spec.kind === "day" ? WORDS.forecast : WORDS.hourly}>
         <Forecast spec={spec} units={units} />
       </div>
-      {wide ? <p className="wx-hint" style={{ visibility: swipe ? "visible" : "hidden" }} aria-hidden={swipe ? undefined : true}>{WORDS.swipe}</p> : null}
+      {showHint ? <p className={phoneOnly ? "wx-hint wx-hint-po" : "wx-hint"} style={{ visibility: swipe ? "visible" : "hidden" }} aria-hidden={swipe ? undefined : true}>{WORDS.swipe}</p> : null}
       <p className="wx-foot">{WORDS.foot}{live ? WORDS.footLive : ""}</p>
     </div>
   );

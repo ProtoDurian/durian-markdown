@@ -155,3 +155,18 @@ describe("charts keep their words still and whole (eng-stagebars)", () => {
   });
 });
 
+
+// pass 19 (B1): the peak's words never sit on a grid line, a reference line or the limit, at any width
+describe("the peak's words keep off every horizontal line", () => {
+  for (const width of [1280, 700, 390]) for (const step of [1, 2, 3, 4]) {
+    test(`step ${step} at ${width}`, () => {
+      const f = frame(F22, width, step), lines = f.filter((p: any) => p.k === "path" && /^(g:y:|ref:|limit:line|peak:line)/.test(p.key)) as any[];
+      const ys = lines.map((p) => Number(/M[-\d.]+ ([-\d.]+)L/.exec(p.d)![1]));
+      for (const w of f.filter((p: any) => p.k === "text" && p.key.startsWith("peak:words")) as any[]) {
+        // a word's box: 11 px over its baseline to 3 px under
+        const bad = ys.filter((y) => y > w.y - 11 && y < w.y + 3);
+        expect(bad).toEqual([]);
+      }
+    });
+  }
+});

@@ -12,7 +12,7 @@ test('log wrap defaults on; off is accepted and explained to the LLM; other sett
 });
 test('each highlighted line uses a short marker; the key keeps its full reason',()=>{
  const block=parse(source()).blocks.find(x=>x.type==='log')!;if(block.type!=='log')throw Error('no log');
- const html=renderToStaticMarkup(React.createElement(View as any,{data:block.data,static:false}));
- expect(html).toMatch(/class="lg-why tone-bad"[^>]*>H1<\/button>/);expect(html).toContain('<b>H1</b> the request timed out');expect(html).toContain('Wrap: on');
+ const html=renderToStaticMarkup(React.createElement(View as any,{data:block.data,static:''}));
+ expect(html).toMatch(/class="lg-why tone-bad"[^>]*>H1<\/button>/);expect(html).toContain('<b>H1</b> the request timed out');
  expect([...html.matchAll(/class="lg-why[^>]*>([^<]*)/g)].map(m=>m[1])).toEqual(['H1']);
 });

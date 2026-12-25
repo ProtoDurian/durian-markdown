@@ -26,7 +26,7 @@ mkdirSync(OUT, { recursive: true });
 const r = await Bun.build({ entrypoints: entries, outdir: OUT, root: join(PKG, "src"), splitting: true, format: "esm", target: "browser", jsx: { runtime: "automatic", development: false },  minify: false, external, naming: { entry: "[dir]/[name].js", chunk: "chunks/[name]-[hash].js" }, define: { "process.env.NODE_ENV": "process.env.NODE_ENV" } });
 if (!r.success) { console.error(r.logs); process.exit(1); }
 // the server entry and the node entry (src/node/: files, which the browser never loads) run on Bun or Node: build them for that target
-const s = await Bun.build({ entrypoints: [join(PKG, "src/server.ts"), join(PKG, "src/node/files.ts")], outdir: OUT, root: join(PKG, "src"), format: "esm", target: "node", jsx: { runtime: "automatic", development: false },  external, naming: { entry: "[dir]/[name].js" } });
+const s = await Bun.build({ entrypoints: [join(PKG, "src/server.ts"), join(PKG, "src/node/files.ts"), join(PKG, "src/node/narrate.ts")], outdir: OUT, root: join(PKG, "src"), format: "esm", target: "node", jsx: { runtime: "automatic", development: false },  external, naming: { entry: "[dir]/[name].js" } });
 if (!s.success) { console.error(s.logs); process.exit(1); }
 writeFileSync(join(OUT, "styles.css"), buildCss());
 console.log(`dist: ${r.outputs.length + s.outputs.length} files, styles.css`);

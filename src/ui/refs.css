@@ -76,6 +76,10 @@
 .dh-ix { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--ix-frame-border); border-radius: var(--ix-frame-radius); min-width: 0; }
 .dh-ix-title { font-weight: var(--w-strong); color: var(--ink); }
 .dh-ix-frame { display: block; width: 100%; border: 0; background: transparent; }
+/* p21k: the frame's place is its declared height from the first paint (the fallback, the frame and the page after the frame starts all fill it) */
+.dh-ix-box { position: relative; min-width: 0; overflow: hidden; }
+.dh-ix-box > .dh-ix-slot, .dh-ix-box > .dh-ix-fallback { position: absolute; inset: 0; }
+.dh-ix-box > .dh-ix-fallback { overflow: auto; }
 .dh-ix-fallback > :first-child { margin-top: 0; }
 .dh-ix-fallback > :last-child { margin-bottom: 0; }
 .dh-ix-chip { align-self: flex-start; display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ix-off-chip); border: 1px solid var(--line); color: var(--ix-off-ink); font-size: 12px; }

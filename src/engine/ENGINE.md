@@ -14,7 +14,7 @@ the integrator). This file is the grammar the parser implements and the contract
 ## 2. Format 12
 
 ````
-```animation [3d | 3d only] [look=stage|classic] [size=s|m|l] [pace=slow|fast] [static]
+```animation [3d | 3d only] [look=stage|classic] [size=s|m|l] [pace=slow|fast|<time>] [static]
 title: Name | note
 layout: lanes                      (the stage's layout; default: lanes when there is a `##`, else graph)
 role name c3: words                (a role of this block: its colour here, its words in the colour key; before the first thing)
@@ -73,7 +73,7 @@ ids is words                       (any state fact may be written in the setup: 
 | `note: words`, `foot [(tone)]: words` | `note` / `foot` |
 | `split id into a b ...`, `merge ids into id`, `drop ids [at id]` | events on tokens |
 | `focus <region>\|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]` | camera and depth |
-| `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow\|fast` | as named |
+| `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow\|fast\|<time>` | as named |
 | any word a layout registers in `words.step` | `layout` fact, handed to that layout |
 
 - Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and parts (`returns.Jul..Dec`: a chart's categories).
@@ -104,6 +104,30 @@ the same states (`test/engine/parse/migrate-compile.test.ts`). Where DESIGN sect
 
 `title layout show hide at in is text tone dim clear light say note foot split merge drop focus zoom lift put enter
 leave layers then pace all plain off from into`.
+
+### 2.4 Drawn connector geometry
+
+When a graph data container grows to hold its items, its relations are routed against the actual plan rectangles,
+using facing sides and straight runs or rounded orthogonal elbows. Ports from the old open queue walls are not
+reused on a full container frame. The shared graph router snaps small port drift onto the span both facing sides
+share; without such a span it keeps a proper orthogonal jog. State, class and ER use that shared graph geometry too.
+A send's travelling dot disappears when it reaches an arrowhead, in static and reduced-motion output as well.
+Headless sends may retain a dot when it is clear of words. Camera framing and event timing are unchanged.
+
+Second pass (pass 21g, wires2):
+- A line routed by a group's layout whose far end that layout does not place (orders, in the services group, -> the
+  order events queue the root draws taller) is routed by the engine when the far end is not drawn where the old graph
+  put it (`layouts/graph/legacy.ts` `routes`, its `to` rect).
+- The engine router (`render/route.ts`) keeps a line and its arrowhead off the frame's words that are not its ends'
+  own (`wordsOf`; a container's heading: host A -> the router's queue ran into the word "router"). A one-corner line
+  slid along its side pays 0.2 per px off the side's middle, so it leaves the middle when that is as free. A step
+  between facing sides also tries its start 8 and 16 px either way along the side, so its first leg keeps off a line
+  that already leaves there. Every free straight spot of a shared span is tried, not the first three.
+- The core router (`core/route.ts`): a line that went round (both ends on one side), or found no clean simple way, first
+  tries a step between the facing sides whose first leg runs in a free gap between the things in its way
+  (`gapCandidates`: class Order -> Clock on a phone). Lengthening a short head never moves a line into, or within 6 px
+  of, a container that holds neither end; when no lengthened head is clean and the head has no room, the first clean
+  simple way whose last leg holds the head is taken (router -> shard 3: down and into shard 3's side).
 
 ## 3. Lane contracts (one owner per folder; nobody edits another lane's files)
 

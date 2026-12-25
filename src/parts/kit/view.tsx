@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
+import { nextFrame, onSight, onSize, onWindow, runJobs, setMore, type Job } from "../../ui/measure";
+import { useStepLink } from "../../ui/step-link";
+import { useVoice, VoiceLine } from "../../ui/voice";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps } from "./static";
 import type { StaticProp } from "../types";
@@ -34,32 +37,49 @@ export function useSteps(n: number, stp: StaticProp, titles: string[] = []) {
   const sx = useStatic(stp, n, titles);
   useEffect(() => { if (sx.on) setPlaying(false); }, [sx.on]);
   const go = (k: number) => { setPlaying(false); setI(Math.max(0, Math.min(n - 1, k))); };
+  // 21g: on the diff page one shared row can drive this part (src/ui/step-link.ts); a kit part counts its steps from 0, as the link does
+  const link = useStepLink(n, titles, (k) => { setPlaying(false); setI(k); }, () => 0);
+  // 21g 11b: narration made at build time (SPEC 4.2); Play stays on a step until its line has been heard (+400 ms)
+  const voice = useVoice(i, speed, n > 1 && !sx.on && !link.linked);
+  const dwell = Math.max(KIT_DWELL / speed, voice?.hold(i) ?? 0);
   useEffect(() => {
     if (!playing) return;
-    const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), KIT_DWELL / speed);
+    const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), dwell);
     return () => window.clearTimeout(id);
-  }, [playing, n, i, speed]);
-  const play = () => { if (playing) { setPlaying(false); return; } setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion()); };
-  const dwell = KIT_DWELL / speed;
-  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell };
-  return { i, go, playing, play, sx, speed, cycleSpeed, dwell };
+  }, [playing, n, i, speed, dwell]);
+  const play = () => {
+    if (playing) { setPlaying(false); voice?.stop(); return; }
+    // Play on the first step stays on it, so its line is read now; elsewhere the step changes and its line follows
+    if (i === 0 && n > 1) voice?.speak();
+    setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion());
+  };
+  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false, voice: null };
+  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked, voice };
 }
 export type Steps = ReturnType<typeof useSteps>;
 
 export function StepTitle({ titles, index }: { titles: string[]; index: number }) {
   return <span className="dh-step-title">
-    {titles.map((title, i) => <span key={i} aria-hidden={i !== index || undefined} className={i === index ? undefined : "dh-step-hidden"}>{title}</span>)}
+    {titles.map((title, i) => <span key={i} data-band-room="" aria-hidden={i !== index || undefined} className={i === index ? undefined : "dh-step-hidden"}>{title}</span>)}
   </span>;
 }
 
-/** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all. */
-export function Stepper({ n, titles, st, ui, label }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string }) {
+/** The caption of the shown step: its number and its words. In the frame (pass 21g, 11a) it is the band right under the picture; static
+ * draws the chosen step's caption here too (the list of all steps stays under the control row's place). */
+export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui; inFrame?: boolean }>(function StepCap({ n, titles, st, ui, inFrame }, ref) {
   if (n < 2) return null;
-  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} />;
+  return <><div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div><VoiceLine voice={st.voice} label={ui.readAloud} /></>;
+});
+
+/** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.
+ * inFrame: the part draws its caption itself, in a band under its picture (StepCap), so only the control row (or the list) is here. */
+export function Stepper({ n, titles, st, ui, label, inFrame, plain }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean; plain?: boolean }) {
+  if (n < 2) return null;
+  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} plain={plain} />;
   return (
     <>
-      <div className="anim-cap dh-cap" aria-live="polite"><span className="cw-num" style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span><StepTitle titles={titles} index={st.i} /></div>
-      <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} />
+      {!inFrame && <StepCap n={n} titles={titles} st={st} ui={ui} />}
+      {!st.linked && <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} stepNames={titles} />}
     </>
   );
 }
@@ -79,19 +99,26 @@ export const Lines = ({ lines, x, y, lh, anchor = "middle", cls }: { lines: stri
 export { usePopover, type PopData } from "./popover";
 
 /** A sideways-scrolling row says so: sets data-more ("l", "r", "lr" or none) on the element, which kit.css fades. Follows scroll and resize. */
-export function useRowMore(ref: React.RefObject<HTMLElement | null>, dep?: unknown) {
+export function useRowMore(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current, win = el?.ownerDocument.defaultView;
     if (!el || !win) return;
-    const mark = () => {
+    const mark: Job = () => {
       const wide = el.scrollWidth > el.clientWidth + 2;
       const s = (wide && el.scrollLeft > 2 ? "l" : "") + (wide && el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "r" : "");
-      if (s) el.dataset.more = s; else delete el.dataset.more;
+      return () => setMore(el, s);
     };
-    el.addEventListener("scroll", mark, { passive: true });
-    const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(mark) : null;
-    ro?.observe(el); Array.from(el.children).forEach((c) => ro?.observe(c));
-    win.addEventListener("resize", mark); mark();
-    return () => { el.removeEventListener("scroll", mark); ro?.disconnect(); win.removeEventListener("resize", mark); };
-  }, [ref, dep]);
+    const scrolled = () => runJobs([mark]);
+    el.addEventListener("scroll", scrolled, { passive: true });
+    // A browser may defer offscreen layout/resize delivery. Refresh at the moment this row enters view too.
+    const offs = [onSize(el, mark), onSight(el, mark), onWindow(mark), nextFrame(mark)];
+    // the row's own children: watched as they come and go. (They were all watched afresh on every render, with a measure each time:
+    // a slider on the page made the browser lay out the whole page at every step.)
+    const kids = new Map<Element, () => void>();
+    const sync = () => { for (const [c, off] of kids) if (c.parentElement !== el) { off(); kids.delete(c); } for (const c of el.children) if (!kids.has(c)) kids.set(c, onSize(c, mark)); };
+    sync();
+    const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver(() => { sync(); nextFrame(mark); }) : null;
+    mo?.observe(el, { childList: true });
+    return () => { el.removeEventListener("scroll", scrolled); mo?.disconnect(); offs.forEach((f) => f()); kids.forEach((f) => f()); };
+  }, [ref]);
 }

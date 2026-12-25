@@ -1,8 +1,12 @@
+import { SelectorRow } from "../kit/selector";
 // The calendar part (the format): day, 3-day (the phone's), week, month and list views; Back, Today, Next, a date picker,
 // a legend that switches calendars, a popover for every event, a swipe on a phone, keys on a desktop. Our own code:
 // dates and zones with Intl, the events already expanded at build time (tools/calendar.ts, under the document budget).
 import {useDh} from "../../react/context";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// pass 21k: what the grid is laid out by (the hour height, phone or not, the box's width) is read before the browser paints, so no frame is drawn
+// with the width known and the view not yet switched (the time grid stood 42 px taller for a frame on a phone)
+const useIsoEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { MONTHS, MONTHS_LONG, WEEKDAYS, dateWords, dayIso, dayNum, hm, wall, weekdayOf, zoneLabel } from "../kit/places";
 import { repeatWords, type CalSpec } from "./model";
 import { usePop } from "../kit/places-pop";
@@ -33,18 +37,18 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
   const [host, setHost] = useState({ w: 800, h: 600 });
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [hourH, setHourH] = useState(HOUR_DEFAULT);   // --calendar-hour-h, read once the page is live
-  useEffect(() => { const v = parseFloat(getComputedStyle(root.current!).getPropertyValue("--calendar-hour-h")); if (v > 20 && v < 200) setHourH(v); }, []);
+  useIsoEffect(() => { const v = parseFloat(getComputedStyle(root.current!).getPropertyValue("--calendar-hour-h")); if (v > 20 && v < 200) setHourH(v); }, []);
 
   // the phone opens in a 3-day view; the reader's own zone is offered when it differs
   useEffect(() => {
     try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (z && z !== spec.tz) setReaderTz(z); } catch {}
   },[spec.tz]);
-  useEffect(()=>{
+  useIsoEffect(()=>{
     if(!width)return;
     const narrow=width<640;setPhone(narrow);
     setView(v=>narrow&&v==="week"?"3day":!narrow&&v==="3day"?"week":v);
   },[width]);
-  useEffect(() => {
+  useIsoEffect(() => {
     const el = root.current; if (!el) return;
     const read = () => { const r = el.getBoundingClientRect(); setHost({ w: Math.round(r.width), h: Math.round(r.height) }); };
     read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
@@ -220,11 +224,13 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
       </div>
     );
   } else {
-    const hasAllDay = days.some((d) => allDayOf(d).length);
+    const hasAllDay = days.some((d) => allDayOf(d).length), both = !width && view === "week";
+    const bandOf = (ds: string[]) => (ds.some((d) => allDayOf(d).length) ? <div className="cal-band" style={{ gridTemplateColumns: `48px repeat(${ds.length}, minmax(0, 1fr))` }}><span className="cal-bl">all day</span>{ds.map((d) => <div key={d} className="cal-bc">{allDayOf(d).map((it) => evButton({ ...it, key: `${it.key}-${d}` }, "cal-allday", undefined, <b>{spec.events[it.e].title}</b>))}</div>)}</div> : null);
     body = (
       <div className="cal-tg" data-dh-slot="grid" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="cal-head" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))` }}><span />{days.map((d) => dayHead(d))}</div>
-        {hasAllDay ? <div className="cal-band" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))` }}><span className="cal-bl">all day</span>{days.map((d) => <div key={d} className="cal-bc">{allDayOf(d).map((it) => evButton({ ...it, key: `${it.key}-${d}` }, "cal-allday", undefined, <b>{spec.events[it.e].title}</b>))}</div>)}</div> : null}
+        {/* p21k: until the width is known (the server's HTML, the first client render) a week's all-day band and the 3-day band a phone opens with are both drawn and the stage's width shows one (style.css), so the band is there from the first paint */}
+        {both ? <><div className="cal-band-wide">{bandOf(days)}</div><div className="cal-band-narrow">{bandOf([0, 1, 2].map((k) => addDays(cursor, k)))}</div></> : hasAllDay ? bandOf(days) : null}
         <div className="cal-scroll" ref={scroller}>
           <div className="cal-body" style={{ gridTemplateColumns: `48px repeat(${cols}, minmax(0, 1fr))`, height: 24 * hourH }}>
             <div className="cal-hours">{Array.from({ length: 24 }, (_, h) => <span key={h} className="hour" data-dh-slot="hour" style={{ top: h * hourH }}>{h ? `${String(h).padStart(2, "0")}:00` : ""}</span>)}</div>
@@ -249,26 +255,26 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
     <div className="cal" data-dh-part="calendar" ref={root} onKeyDown={onKey} tabIndex={-1}>
       {spec.title ? <div className="cal-title-line">{spec.title}</div> : null}
       <div className="cal-bar" data-dh-slot="toolbar">
-        <div className="cal-nav" role="group" aria-label="Move">
+        <SelectorRow className="cal-nav" role="group" aria-label="Move">
           <button type="button" className="cal-btn" onClick={() => { pop.close(); go(-1); }} aria-label="Back">←</button>
           <button type="button" className="cal-btn cal-today" onClick={() => { pop.close(); setCursor(todayIso); }}>Today</button>
           <button type="button" className="cal-btn" onClick={() => { pop.close(); go(1); }} aria-label="Next">→</button>
-        </div>
+        </SelectorRow>
         <label className="cal-pick"><span className="cal-title" aria-live="polite">{title}</span><input type="date" value={cursor} aria-label="Go to date" onChange={(e) => { if (e.target.value) { pop.close(); setCursor(e.target.value); } }} /></label>
-        <div className="cal-views" role="group" aria-label="View">
+        <SelectorRow className="cal-views" role="group" aria-label="View">
           {views.map((v) => <button key={v} type="button" className="cal-btn" aria-pressed={view === v} onClick={() => { pop.close(); setView(v); }}>{VIEW_LABEL[v]}</button>)}
-        </div>
+        </SelectorRow>
       </div>
-      {(calendarsShown.length > 0 || readerTz) ? (
+      {(calendarsShown.length > 0 || spec.tz) ? ( /* p21k: the zone label is drawn from the first paint (the reader's own zone is only an extra option once known), so nothing appears when the part wakes */
         <div className="cal-opts">
-          <div className="cal-legend" role="group" aria-label="Calendars">
+          <SelectorRow className="cal-legend" role="group" aria-label="Calendars">
             {calendarsShown.map((c) => <button key={c.id} type="button" className={`cal-chipbtn pl-${c.colour}`} aria-pressed={!off.includes(c.id)} onClick={() => setOff((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id]))}><i />{c.name}</button>)}
-          </div>
-          {readerTz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option><option value={readerTz}>{readerTz} (yours)</option></select></label> : null}
+          </SelectorRow>
+          {spec.tz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option>{readerTz ? <option value={readerTz}>{readerTz} (yours)</option> : null}</select></label> : null}
         </div>
       ) : null}
       {body}
-      <p className="cal-hint">Arrows move by a day or a week · d w m l change the view · t is today{phone ? " · swipe to move" : ""}</p>
+      <p className="cal-hint">Arrows move by a day or a week · d w m l change the view · t is today<span className="cal-swipe"> · swipe to move</span></p>
       {pop.node}
     </div>
   );

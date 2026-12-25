@@ -11,9 +11,6 @@
 .trace { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-sm); position: relative; }
 .trace svg { display: block; max-width: none; }
 .trace-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
-.trace-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
-.trace-seg button { min-height: 32px; padding: 0 14px; border: 0; background: transparent; color: var(--ink-2); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
-.trace-seg button[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); }
 .trace-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .trace-btn { min-height: 32px; min-width: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 500 var(--fs-xs) var(--font-sans); cursor: pointer; }
 .trace-btn[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc); color: var(--acc-ink); }
@@ -69,7 +66,7 @@
   .trace { padding: 12px; }
   .trace-bar .flame-search { flex: 1 1 100%; } .trace-bar .flame-search input { width: 100%; }
   .trace-tools { margin-left: 0; }
-  .trace-btn, .trace-seg button { min-height: 40px; } .trace-chip { min-height: 40px; }
+  .trace-btn { min-height: 40px; } .trace-chip { min-height: 40px; }
 }
 
 .trace { min-width: 0; }
@@ -81,3 +78,4 @@
 @media print { .trace-bar, .trace-legend, .trace-mini, .trace .part-hint { display: none; } .tr-row, .tr-arrow, .tr-bar { transition: none; } }
 .trace-chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .trace .chart-title { overflow-wrap: anywhere; }
+.trace-box.dh-hold { overflow-y: hidden; } /* p21k: the box has its height from the first paint (hold.ts) */

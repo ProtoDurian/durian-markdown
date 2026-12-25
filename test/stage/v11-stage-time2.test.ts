@@ -696,7 +696,7 @@ row job b "batch": waiting 0..3; +working 3..9; finished 9..12`;
       for (const t of words) {
         if (t.rotate) { const own = cells.find((c) => t.x - fontSize(t.f) * 0.72 >= c.x - 1 && t.x <= c.x + c.w + 1); expect(own).toBeDefined(); continue; } // on end inside its own cell
         const top = t.y - fontSize(t.f) * 0.72, half = measure(t.s, t.f) / 2;
-        const lead = leaders.find((l) => Math.abs(l.pts[1][1] - top) <= 2 && l.pts[0][0] >= t.x - half && l.pts[0][0] <= t.x + half && cells.some((c) => Math.abs(c.x + c.w / 2 - l.pts[0][0]) < 0.6 && Math.abs(c.y + c.h - l.pts[0][1]) < 0.6));
+        const lead = leaders.find((l) => Math.abs(l.pts[1][1] - top) <= 4 /* pass 20: 3 px above its word */ && l.pts[0][0] >= t.x - half && l.pts[0][0] <= t.x + half && cells.some((c) => Math.abs(c.x + c.w / 2 - l.pts[0][0]) < 0.6 && Math.abs(c.y + c.h - l.pts[0][1]) < 0.6));
         if (!lead) throw new Error(`${w}: "${t.s}" at ${t.x.toFixed(1)},${t.y} has no leader from its cell`);
         expect(lead.ink).toBe(t.s === "working" ? "role:job:line" : "line-2");
       }
@@ -724,7 +724,7 @@ row job e "printer": +print, fold, pack 0..6.5; paused 0.5 s 6.5..7; +work 23..2
       const inside = texts.find((t) => t.s === name && t.y > s.y && t.y < s.y + s.h);
       if (inside) continue;
       const under = texts.filter((t) => t.s === name && t.y > s.y + s.h);
-      const tied = under.some((t) => leaders.some((l) => Math.abs(l.pts[0][1] - (s.y + s.h)) < 0.6 && l.pts[0][0] >= s.x - 0.5 && l.pts[0][0] <= s.x + s.w + 0.5 && Math.abs(l.pts[1][1] - (t.y - fontSize(t.f) * 0.72)) <= 2 && Math.abs(l.pts[1][0] - t.x) <= measure(t.s, t.f) / 2));
+      const tied = under.some((t) => leaders.some((l) => Math.abs(l.pts[0][1] - (s.y + s.h)) < 0.6 && l.pts[0][0] >= s.x - 0.5 && l.pts[0][0] <= s.x + s.w + 0.5 && Math.abs(l.pts[1][1] - (t.y - fontSize(t.f) * 0.72)) <= 4 /* pass 20: the leader stops 3 px above its word (it touched the glyphs) */ && Math.abs(l.pts[1][0] - t.x) <= measure(t.s, t.f) / 2));
       if (!tied) throw new Error(`${w}: "${name}" (${s.x.toFixed(1)}..${(s.x + s.w).toFixed(1)}) is neither inside its bar nor tied to it`);
     }
   }

@@ -39,17 +39,24 @@ async function draw(view: any, spec: any, policy: Policy, fetcher: typeof fetch,
   const saved = Object.fromEntries(Object.keys(globals).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   for (const [k, v] of Object.entries(globals)) Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
   try {
+    // a tiny renderer: state is kept per hook slot, and a set during the effects draws once more (the PDF viewer waits
+    // for "near the screen" in an effect before it fetches)
+    const states: unknown[] = []; let slot = 0, dirty = false;
+    const useState = (v: any) => { const i = slot++; if (!(i in states)) states[i] = captions && v === -1 ? 0 : typeof v === "function" ? v() : v; return [states[i], (n: any) => { const next = typeof n === "function" ? n(states[i]) : n; if (next !== states[i]) { states[i] = next; dirty = true; } }]; };
     internals.ReactCurrentDispatcher.current = {
       useContext: () => ({ urlPolicy: policy }),
-      useState: (v: any) => [captions && v === -1 ? 0 : typeof v === "function" ? v() : v, () => {}],
+      useState,
       useRef: (v: any) => ({ current: v }),
       useEffect: (f: () => void | (() => void)) => effects.push(f),
+      useLayoutEffect: (f: () => void | (() => void)) => effects.push(f), useId: () => ":r0:", useReducer: (_r: unknown, v: any) => [v, () => {}],
       useMemo: (f: () => any) => f(), useCallback: (f: any) => f,
       useSyncExternalStore: (_s: unknown, get: () => unknown) => get(), // useStatic reads the print flag
     };
-    const tree = view({ data: spec });
+    const hooks = internals.ReactCurrentDispatcher.current;
+    let tree = view({ data: spec });
     internals.ReactCurrentDispatcher.current = previous;
-    for (const f of effects) { const c = f(); if (c) cleanups.push(c); }
+    for (const f of effects.splice(0)) { const c = f(); if (c) cleanups.push(c); }
+    if (dirty) { dirty = false; slot = 0; internals.ReactCurrentDispatcher.current = hooks; tree = view({ data: spec }); internals.ReactCurrentDispatcher.current = previous; for (const f of effects.splice(0)) { const c = f(); if (c) cleanups.push(c); } }
     for (let i = 0; i < 200; i++) await Promise.resolve();
     return tree;
   } finally {

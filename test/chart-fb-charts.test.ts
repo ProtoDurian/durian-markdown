@@ -9,7 +9,6 @@ import { parse, check } from "../src/index";
 import { compactNum } from "../src/core/compact-num";
 import { evalChart11 } from "../src/core/chart11";
 import { fmtValue } from "../src/parts/chart-kinds/fmt";
-import { stageLabel } from "../src/engine/charts/kinds/funnel";
 import { DhDocument } from "../src/react/index";
 
 const ROOT = join(import.meta.dir, "..");
@@ -55,37 +54,16 @@ describe("compact axes on a narrow chart (the value formats)", () => {
 });
 
 describe("the funnel", () => {
-  test("words go inside a wide band on one line, with the share on a wide chart", () => {
-    const l = stageLabel("Visited", "1,000", "100%", 600, 560, 640);
-    expect(l).toMatchObject({ name: "Visited", value: "1,000", share: "100%", anchor: "middle", x: 320 });
-    expect(l.stack).toBeUndefined();
-  });
-  test("a narrow chart has no share; a band too thin for its words puts them beside it, the name over the count", () => {
-    const inside = stageLabel("Visited", "1,000", "", 350, 300, 366);
-    expect(inside.anchor).toBe("middle");
-    const beside = stageLabel("Created", "8,700", "", 90, 40, 366);
-    expect(beside).toMatchObject({ anchor: "start", stack: true, name: "Created", value: "8,700" });
-    expect(beside.x).toBeGreaterThan(183 + 45);
-  });
-  test("a name too long for one line beside the band takes two, broken at a space; the second is cut only past the room, the count never is", () => {
-    const two = stageLabel("Created an account", "8,700", "", 90, 40, 366);
-    expect(two).toMatchObject({ stack: true, anchor: "start", name: "Created an", name2: "account", value: "8,700" });
-    const l = stageLabel("A very long stage name that cannot fit anywhere near here", "48,200", "", 40, 20, 366);
-    expect(l.stack).toBe(true);
-    expect(l.name2?.endsWith("…")).toBe(true);
-    expect(l.value).toBe("48,200");
-  });
-  test("a wide band with a long name keeps it inside with the name cut when there is no room beside", () => {
-    const l = stageLabel("A very long stage name that is longer than the band", "48,200", "", 340, 330, 366);
-    expect(l.anchor).toBe("middle"); expect(l.name.endsWith("…")).toBe(true); expect(l.value).toBe("48,200");
-  });
   const SRC = "# P\n\n```chart\nkind: funnel\ntitle: From visit to paid\ndata:\n  - [Visited the site, 48200]\n  - [Created an account, 8700]\n  - [Paid, 1350]\n```\n";
   const markup = () => renderToString(React.createElement(DhDocument, { doc: parse(SRC, { path: "f.dh.md" }) as any }));
-  test("the drawing: one band per stage, the drop in the gap between stages in words, every name and count as text", () => {
+  test("the drawing: one bar and leader per stage, one count and percent column, and the drop explained in the stage card", () => {
     const h = markup();
-    expect((h.match(/class="kd-fun /g) ?? []).length).toBe(3);
-    expect((h.match(/class="kd-drop"/g) ?? []).length).toBe(2);
-    expect(h).toContain("−82%"); // 8,700 of 48,200 fell 82%
+    expect((h.match(/class="kd-fun kd-b/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-lead"/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-val"/g) ?? []).length).toBe(3);
+    expect((h.match(/class="kd-st-share"/g) ?? []).length).toBe(3);
+    expect(h).not.toContain('class="kd-drop"');
+    expect(h).toContain("82% dropped out."); // 8,700 of 48,200 fell 82%; the accessible stage card retains it
     for (const w of ["Visited the site", "48,200", "Created an account", "8,700", "Paid", "1,350"]) expect(h).toContain(w);
   });
   test("a percent never carries a stray decimal (82%, not 82.0%)", () => { expect(markup()).not.toMatch(/\.0%/); });

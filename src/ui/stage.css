@@ -1,7 +1,7 @@
 /* the composed stage (site/src/stage.tsx). Every value comes from these tokens; roles from --cN (theme.css). */
 :root {
   --stg-bg: var(--surface); --stg-bar-bg: var(--surface-2); --stg-edge: var(--line); --stg-radius: 14px;
-  --stg-line-w: 1.6px; --stg-line-hot-w: 2.2px; --stg-dim: .38; --stg-off-line: .92; --stg-thick: 2.4px; --stg-hot-w: 3.2px; --stg-halo: rgba(15, 23, 42, .28);
+  --stg-line-w: 1.6px; --stg-line-hot-w: 2.2px; --stg-dim: .38; --stg-off-line: 1; --stg-thick: 2.4px; --stg-hot-w: 3.2px; --stg-halo: rgba(15, 23, 42, .28);
   --stg-dash: 6 4; --stg-fade: .25s; --stg-flow: 1.6s; --stg-gap: 10px; --stg-unknown: var(--muted);
   --stg-struck-fade: 1; --stg-struck-line: var(--bad); --stg-struck-w: 1.6px; --stg-cross-w: 2.6px; --stg-cross-fade: .6; --stg-corner-w: 3.6px; /* a corner x: the original's big bold x */ /* a crossed card: a large X in the struck line's colour */ /* struck words: in their tone (not faded: the originals), a line in the bad tone across them */
   --stg-note-line: var(--line); --stg-note-w: 1px; /* a step note strip's border: solid, one pixel, in the theme's line colour (a page may set its own) */
@@ -14,13 +14,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --stg-cell-line: #636F8E; } }
 :root[data-theme="dark"] { --stg-cell-line: #636F8E; }
 
-/* full width: the stage leaves the text column, up to --stg-max, centred on the page. The CSS does it before any script
- runs (the page paints at its final width: no jump on load); site/src/stage.tsx then sets the two variables exactly
- (100vw counts a classic scrollbar: then the figure is up to 15 px wider until the script runs, still 8 px inside the page;
- with a side column the text column sits 15rem + 48px right) */
-figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px); max-width: none; width: var(--stg-fig-w, max(100%, var(--stg-want))); margin-left: var(--stg-fig-ml, min(0px, 50% - var(--stg-want) / 2)); position: relative; z-index: 2; }
-@media (min-width: 1240px) { .page.has-side figure.part-animation:has(.stg) { margin-left: var(--stg-fig-ml, min(0px, 50% - var(--stg-want) / 2 - (15rem + 48px) / 2)); } }
-@media print { figure.part-animation:has(.stg) { width: auto; margin-left: 0; } }
+/* pass 21c round 2: the stage stays in its column, inside the card that holds the section, at every width (no full-width breakout: it lay over the card's border and the side nav) */
 .stg { background: var(--stg-bg); border: 1px solid var(--stg-edge); border-radius: var(--stg-radius); padding: var(--stg-gap) 0 calc(var(--stg-gap) + 2px); outline: none; }
 .stg:focus-visible { box-shadow: 0 0 0 3px var(--acc-soft); border-color: var(--acc); }
 .stg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 14px 6px; }
@@ -34,6 +28,7 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 .stg-play > span { grid-area: 1 / 1; }
 .stg-play > [aria-hidden="true"] { visibility: hidden; }
 .stg-play { position: relative; overflow: hidden; }
+.stg-tick-mask { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 /* the time left before Play takes the next step (owner feedback 17) */
 .stg-tick { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--acc); transform-origin: left; animation: dh-stg-tick linear forwards; pointer-events: none; }
 @keyframes dh-stg-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -42,7 +37,12 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 .stg-btn:disabled { opacity: .45; cursor: default; }
 .stg-btn:focus-visible, .stg-stepbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .stg-count { font: 12px var(--font-mono); color: var(--muted); min-width: 3.5em; text-align: right; }
-.stg-box-wrap { width: 100%; container: stgbox / inline-size; }
+@media screen and (pointer: coarse) {
+  .stg-ctl { padding-block: 6px; }
+  .stg-ctl > .stg-btn { position: relative; overflow: visible; }
+  .stg-ctl > .stg-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+}
+.stg-box-wrap { width: 100%; container: stgbox dh / inline-size; }   /* dh: the box's width is w of the height hold (ui/hold.ts, pass 21k) */
 .stg-plan { width: 100%; }
 .stg-svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* The server selects the same screen plan that the client uses (SSR_W in stage.tsx). */
@@ -65,7 +65,8 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 @container stgbox (min-width: 968px) { .stg-plan-ssr[data-w="880"] { display: none; } .stg-plan-ssr[data-w="968"] { display: block; } }
 @container stgbox (min-width: 1063px) { .stg-plan-ssr[data-w="968"] { display: none; } .stg-plan-ssr[data-w="1178"] { display: block; } }
 @media (max-width: 720px) { .stg-stepname { display: none; } }
-.stg-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 14px 0; padding: 0; }
+.stg-steps { display: flex; flex-wrap: nowrap; gap: 6px; list-style: none; margin: 8px 14px 0; padding: 0; }
+.dh-selector-line > .stg-steps[data-dh-selector] { max-width: calc(100% - 28px); }
 .stg-stepbtn { border: 1px solid var(--stg-btn-edge); background: var(--stg-btn-bg); color: var(--ink-2); border-radius: 999px; padding: 4px 11px; min-height: 30px; font: inherit; font-size: 12.5px; cursor: pointer; }
 /* a phone's step buttons are 32 px tall (the stage floor; WCAG 2.5.8 asks 24). After the base rule:
  the old 40 px rule above it never applied (same weight, earlier), so the buttons measured 30 */
@@ -143,6 +144,7 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
   .stg-btn { min-height: 32px; min-width: 34px; padding: 2px 8px; }   /* 32 px tall on a phone: the stage floor (WCAG 2.5.8 asks 24) */
   .stg-pause-symbol { display: none; }
   .stg-steps { gap: 4px; margin: 4px 8px 0; }
+  .dh-selector-line > .stg-steps[data-dh-selector] { max-width: calc(100% - 16px); }
   .stg-cap { margin: 6px 8px 0; font-size: 14px; line-height: 1.4; }
   .stg .dh-static-steps { margin: 6px 8px 0; }
   .stg .stg-bar .stg-title b { font-size: 14px; }
@@ -203,3 +205,15 @@ figure.part-animation:has(.stg) { --stg-want: min(var(--stg-max), 100vw - 32px);
 :root[data-theme="dark"] .stg-svg[data-fills~="c6"] { --c6-soft: var(--stg-f6-d); --c6-plane: var(--stg-f6-d); }
 :root[data-theme="dark"] .stg-svg[data-fills~="c7"] { --c7-soft: var(--stg-f7-d); --c7-plane: var(--stg-f7-d); }
 :root[data-theme="dark"] .stg-svg[data-fills~="c8"] { --c8-soft: var(--stg-f8-d); --c8-plane: var(--stg-f8-d); }
+
+/* pass 21g, 11a: the caption band. The caption sits at the foot of the picture, inside the frame (.stg), under .stg-box-wrap, so the
+   control row no longer stands between the picture and its words. It has its own room (the tallest caption, up to 3 lines: band.ts), so it
+   never covers the drawing. Past 3 lines the caption stays under the controls (data-band="below"). */
+.stg-band { border-top: 1px solid var(--stg-edge); margin-top: 6px; }
+.stg-band > .stg-cap { margin: 10px 14px 8px; color: var(--ink); font-weight: 500; line-height: 1.45; }
+.stg-band > .stg-cap .eng-step-title { font-weight: 600; }
+@media screen and (max-width: 560px) {
+  .stg-band { position: sticky; bottom: var(--stg-foot-h, 0px); z-index: 2; background: var(--stg-bg); }  /* over the sticky foot while a tall stage scrolls (p11) */
+  .stg-band > .stg-cap { font-size: 14px; }
+}
+@media print { .stg-band { position: static; } }

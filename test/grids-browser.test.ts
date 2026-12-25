@@ -63,7 +63,9 @@ beforeAll(async () => {
     await Bun.write(${JSON.stringify(join(dir, "body.html"))}, renderToString(React.createElement(DhDocument, { doc: parse(${JSON.stringify(MD)}) })));
     await Bun.write(${JSON.stringify(join(dir, "styles.css"))}, buildCss());`], { cwd: join(import.meta.dir, "..") });
   if (make.exitCode !== 0) throw new Error("the page was not made: " + make.stderr.toString().slice(0, 2000));
-  const body = await Bun.file(join(dir, "body.html")).text();
+  // (this page shows the server HTML and never runs the library: a host like that marks its page static (data-dh-page-static, as static: true
+  // does), so "hold, then show" does not keep its drawings hidden for a script that never comes; pass 21k)
+  const body = (await Bun.file(join(dir, "body.html")).text()).replace(/<div class="dh-doc"/, '<div class="dh-doc" data-dh-page-static=""');
   writeFileSync(join(dir, "page.css"), "body { margin: 0; } main { width: min(1100px, 100% - 32px); margin: 0 auto; }");
   writeFileSync(join(dir, "index.html"), `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>grids</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="page.css"></head><body><main>${body}</main></body></html>`);
   const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", css: "text/css" };

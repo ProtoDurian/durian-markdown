@@ -265,7 +265,9 @@ function emptyPart(name: string, attrs: Attrs, line: number, endLine: number, so
 function fencedPart(lines: string[], open: number, close: number, base: number, name: string, rest: string): PartNode {
   const { attrs, words: allWords } = parseAttrs(rest);
   // static (SPEC 4.1): the bare word static on any part is static="" (the finished state); it is never an animation's kind
-  const words = allWords.filter((w) => w !== "static"); if (allWords.includes("static") && attrs.static === undefined) attrs.static = "";
+  const words = allWords.filter((w) => w !== "static" && w !== "narrate"); if (allWords.includes("static") && attrs.static === undefined) attrs.static = "";
+  // narration (SPEC 4.2): the bare word narrate is narrate="" (this part is read aloud); it is never an animation's kind
+  if (allWords.includes("narrate") && attrs.narrate === undefined) attrs.narrate = "";
   // a folder part reads a bare word as a flag (```video loop: loop is "true")
   if (folderPart(name)) for (const w of words) if (!Object.hasOwn(attrs, w)) attrs[w] = "true";
   // format version 11 (SPEC 6.14): the bare word zoom gives an animation the reader's camera (pan, zoom, show everything)
@@ -328,6 +330,48 @@ export function columnWidthsProblem(raw: string | undefined, n: number): string 
 /** The share of each column: the author's widths= when it is right, else 1 each. */
 export function columnWidths(raw: string | undefined, n: number): number[] {
   return raw !== undefined && !columnWidthsProblem(raw, n) ? raw.split(":").map((w) => Number(w.trim())) : Array.from({ length: n }, () => 1);
+}
+/** :::columns layout words (0.11.0), in the terms of CSS grid and flex: gap, align, justify, wrap, min, max. Every one is optional. */
+export const COLUMN_GAPS = ["none", "small", "medium", "large"] as const;
+export const COLUMN_ALIGNS = ["start", "center", "end", "stretch"] as const;
+export const COLUMN_JUSTIFIES = ["start", "center", "end", "between"] as const;
+export const COLUMN_WRAPS = ["yes", "no"] as const;
+export interface ColumnLayout { gap?: string; align?: (typeof COLUMN_ALIGNS)[number]; justify?: (typeof COLUMN_JUSTIFIES)[number]; wrap?: (typeof COLUMN_WRAPS)[number]; min?: string; max?: string }
+const COLUMN_SIZE = /^([1-9]\d{0,2})(px|rem|ch)$/;
+/** What is wrong with one layout word of :::columns, or null. `has` tells which other words the author wrote. */
+function columnWordProblem(key: string, raw: string, attrs: Record<string, string>): string | null {
+  const one = (list: readonly string[]) => (list.includes(raw) ? null : `${key}="${raw}": write one of ${list.join(", ")}`);
+  switch (key) {
+    case "gap": return /^(\d|[1-9]\d)$/.test(raw) || COLUMN_GAPS.includes(raw as any) ? null : `gap="${raw}": write none, small, medium or large, or a whole number of pixels from 0 to 99 (gap=24)`;
+    case "align": return one(COLUMN_ALIGNS);
+    case "justify": return one(COLUMN_JUSTIFIES);
+    case "wrap": return one(COLUMN_WRAPS);
+    case "min": case "max": return COLUMN_SIZE.test(raw) ? null : `${key}="${raw}": write a width as a whole number and px, rem or ch (${key}=14rem)`;
+  }
+  return null;
+}
+/** What is wrong with the layout words of a :::columns (all of them, one message each). */
+export function columnLayoutProblems(attrs: Record<string, string>, hasWidths: boolean): string[] {
+  const out: string[] = [];
+  for (const k of ["gap", "align", "justify", "wrap", "min", "max"]) if (attrs[k] !== undefined) { const m = columnWordProblem(k, attrs[k], attrs); if (m) out.push(m); }
+  if (hasWidths && (attrs.min !== undefined || attrs.max !== undefined)) out.push(`widths= gives each column a share of the row, min= and max= give each a width of its own: use one of them`);
+  if (attrs.wrap === "no" && attrs.min !== undefined) out.push(`wrap=no keeps the columns on one row and min= lets them wrap: use one of them`);
+  return out;
+}
+/** The layout the author wrote, only the words that are right; undefined when there is none (an old page keeps the block it had). */
+export function columnLayout(attrs: Record<string, string>, hasWidths: boolean): ColumnLayout | undefined {
+  if (columnLayoutProblems(attrs, hasWidths).length) {
+    // a wrong combination drops the words that clash; a wrong word is dropped alone
+    const keep: Record<string, string> = {};
+    for (const k of ["gap", "align", "justify", "wrap", "min", "max"]) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) keep[k] = attrs[k];
+    if (hasWidths) { delete keep.min; delete keep.max; }
+    if (keep.wrap === "no") delete keep.min;
+    attrs = keep;
+  }
+  const l: ColumnLayout = {};
+  for (const k of ["gap", "min", "max"] as const) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) l[k] = attrs[k];
+  for (const k of ["align", "justify", "wrap"] as const) if (attrs[k] !== undefined && !columnWordProblem(k, attrs[k], attrs)) (l as any)[k] = attrs[k];
+  return Object.keys(l).length ? l : undefined;
 }
 /** A line `---` inside :::columns (outside a code fence) ends one column and starts the next. */
 export const COLUMN_BREAK = /^ {0,3}---\s*$/;
@@ -455,13 +499,13 @@ export function mouseSvg(act: string): string {
   const m = MOUSE_PRESS[act] ?? { press: "", badge: "" };
   const btn = (d: string, on: boolean) => `<path class="${on ? "mp" : "mo"}" d="${d}"/>`;
   const wheel = `<rect class="${m.press === "w" ? "mw mp" : "mw"}" x="9.6" y="6" width="2.8" height="5.4" rx="1.4"/>`;
-  const badge = m.badge === "2" ? `<circle class="mbadge" cx="25" cy="7.5" r="6.5"/><text class="mbadge-t" x="25" y="11" text-anchor="middle">2</text>`
+  const badge = m.badge === "2" ? `<circle class="mbadge" cx="27.2" cy="6.5" r="6.5"/><text class="mbadge-t" x="27.2" y="9.7" text-anchor="middle">2</text>`
     : m.badge === "scroll" ? `<path class="ma" d="M25 2.5l3.5 4h-7zM25 23.5l3.5-4h-7z"/>`
     : m.badge === "drag" ? `<path class="ma" d="M21.5 18h6M25.5 15l3 3-3 3" fill="none"/>`
     : m.badge === "drop" ? `<path class="ma" d="M25 13v8M22 18l3 3 3-3" fill="none"/>`
     : m.badge === "hover" ? `<path class="ma" d="M22 5q3 2.5 0 5M25.5 3q4.5 4.5 0 9" fill="none"/>`
     : m.badge === "select" ? `<path class="ma" d="M23 14h4M25 14v9M23 23h4" fill="none"/>` : "";
-  return `<svg class="dh-mouse-icon" data-act="${act}" viewBox="0 0 31 30" width="31" height="30" aria-hidden="true">${btn(MOUSE_L, m.press === "l")}${btn(MOUSE_R, m.press === "r")}${MOUSE_BODY}<line class="ml" x1="11" y1="3" x2="11" y2="13"/><line class="ml" x1="3" y1="13" x2="19" y2="13"/>${wheel}${badge}</svg>`;
+  return `<svg class="dh-mouse-icon" data-act="${act}" viewBox="0 0 36 30" width="36" height="30" aria-hidden="true">${btn(MOUSE_L, m.press === "l")}${btn(MOUSE_R, m.press === "r")}${MOUSE_BODY}<line class="ml" x1="11" y1="3" x2="11" y2="13"/><line class="ml" x1="3" y1="13" x2="19" y2="13"/>${wheel}${badge}</svg>`;
 }
 export function inlineToHtml(md: string): string {
   return mapOutsideCode(md, (t) => replaceBracketed(replaceBracketed(t, ":kbd[", (_, k: string) => `<span class="dh-keys" aria-label="${escHtml(chords(k).map((c) => keysOf(c).map((x) => KEY_NAMES[x.toLowerCase()] ?? x).join("+")).join(", then "))}">${chords(k).map((chord) => `<span class="dh-chord">${keysOf(chord).map((key) => `<kbd>${escHtml(KEY_GLYPHS[key.toLowerCase()] ?? key)}</kbd>`).join('<span class="dh-plus">+</span>')}</span>`).join('<span class="dh-then">then</span>')}</span>`), ":mouse[", (_, inner: string) => { const { act, target } = mouseParts(inner); return `<span class="dh-mouse">${mouseSvg(act)}<span class="dh-mouse-act">${escHtml(act)}</span>${target ? ` <b>${escHtml(target)}</b>` : ""}</span>`; }));
@@ -833,7 +877,7 @@ export const engineOf = (p: PartNode): EngineView | null => engineView(p, () => 
 
 // ---------- LLM view ----------
 const tok = (s: string) => Math.round(s.length / 4);
-const DISPLAY_ATTRS = ["id", "title"];
+const DISPLAY_ATTRS = ["id", "title", "narrate", "voice"]; // narrate and voice only change what a reader hears
 // the info string an LLM needs: the part name, its kind and the attributes that change meaning (repo=)
 function llmOpen(p: PartNode): string {
   const fence = p.open.match(FENCE_RE)![2];

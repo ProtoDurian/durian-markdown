@@ -15,12 +15,14 @@ export type GeoData = { world: Map<string, RegionPoly> | null; us: Map<string, R
 
 export const needsLand = (s:MapSpec)=>s.fills.length>0||s.globe;
 export const needsUs = (s:MapSpec)=>s.fills.some(f=>f.code.startsWith("US-"));
-/** Decode only the bundled boundaries needed by this part; also works during server rendering. */
-export function useGeo(spec:MapSpec,want:boolean):GeoData {
-  return useMemo(()=>!want||!needsLand(spec)?{world:null,us:null,failed:false}:{
+/** Decode only the bundled boundaries needed by this part; also works during server rendering. `globe`: the reader has switched this map
+ *  to the globe, which always draws the world's land (pass 21e: a map of arcs alone showed the Globe button, got no land and never started). */
+export function useGeo(spec:MapSpec,want:boolean,globe=false):GeoData {
+  const land=needsLand(spec)||globe;
+  return useMemo(()=>!want||!land?{world:null,us:null,failed:false}:{
     world:decodeRegions(WORLD_DATA,WORLD,WORLD_Q,spec.geoPointLimit),
     us:needsUs(spec)?decodeRegions(US_DATA,US_STATES,US_Q,spec.geoPointLimit):null,failed:false
-  },[spec,want]);
+  },[spec,want,land]);
 }
 
 // ---------- region paths ----------
@@ -51,9 +53,9 @@ export function regionD(poly: RegionPoly): string {
 export const geoTransform = (c: Camera, w: number, h: number): string => { const S = 256 * 2 ** c.zoom; return `translate(${(w / 2 - c.cx * S).toFixed(2)} ${(h / 2 - c.cy * S).toFixed(2)}) scale(${(S / U).toFixed(6)})`; };
 
 /** every fill's colour, one range for the whole map so a step never changes a colour */
-export function fillColours(fills: MFill[], r: Range, spec: MapSpec): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const f of fills) m.set(f.code, mixCss(mixOf(f.value, r, spec.scale)));
+export function fillColours(fills: MFill[], r: Range, spec: MapSpec, globe = false): Map<string, string> {
+  const m = new Map<string, string>(), ramp = globe ? "globe-heat" : "heat";
+  for (const f of fills) m.set(f.code, mixCss(mixOf(f.value, r, spec.scale), ramp));
   return m;
 }
 export const valueWords = (raw: string, unit: string) => (unit ? `${raw} ${unit}` : raw);
@@ -120,11 +122,11 @@ export function ArcDraw({ arc, g, on, tab, label, pl, anchor }: { arc: MArc; g: 
 }
 
 // ---------- the legend ----------
-export function ScaleLegend({ spec, range, lowIsNone }: { spec: MapSpec; range: Range; lowIsNone: boolean }) {
-  const sc = spec.scale, unit = sc.unit;
-  const sw = (v: number) => ({ background: mixCss(mixOf(v, range, sc)) });
+export function ScaleLegend({ spec, range, lowIsNone, globe = false }: { spec: MapSpec; range: Range; lowIsNone: boolean; globe?: boolean }) {
+  const sc = spec.scale, unit = sc.unit, ramp = globe ? "globe-heat" : "heat"; // the legend shows the colours of the map it sits under (the globe's ramp on a globe)
+  const sw = (v: number) => ({ background: mixCss(mixOf(v, range, sc), ramp) });
   const ends = sc.kind === "steps" ? binEdges(range, sc.bins) : null;
-  const stops = Array.from({ length: 9 }, (_, i) => mixCss(mixOf(range.lo + ((range.hi - range.lo) * i) / 8, range, sc))).join(", ");
+  const stops = Array.from({ length: 9 }, (_, i) => mixCss(mixOf(range.lo + ((range.hi - range.lo) * i) / 8, range, sc), ramp)).join(", ");
   return (
     <div className="map-scale-legend" data-dh-slot="scale" role="group" aria-label={`Scale${unit ? `, ${unit}` : ""}: ${fmtNum(range.lo)} to ${fmtNum(range.hi)}`}>
       {ends ? (

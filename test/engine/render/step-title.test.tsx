@@ -38,3 +38,13 @@ test("fmt12: the colour key shows each role's line colour too (a stroke beside i
   expect(key).toContain('class="eng-key-box"');
   expect(key).toMatch(/class="eng-key-line" style="[^"]*background:var\(--c3\)/);
 });
+
+test("pass 21h: a stage chart's key swatch is its bars' colour (light: the full colour and its edge); a role with no chart keeps the family key", () => {
+  const doc = (chart: boolean) => `---\nformat: 12\n---\n\n\`\`\`animation\nrole depot c2: the depot\nlayout: graph\ndepot sorted${chart ? " [chart bar] title=\"Parcels\"" : ": S"}\n${chart ? "x: 9h, 10h\nsorted = 6 8\n" : ""}@step One: Go.\n${chart ? "sorted = 6 8\n" : "light sorted\n"}\`\`\`\n`;
+  const key = (chart: boolean) => /<span class="eng-legend"[\s\S]*?the depot/.exec(renderToString(React.createElement(DhDocument, { doc: parse(doc(chart), { path: "c.dh.md" }) as any, engine: "new" })))?.[0] ?? "";
+  const withChart = key(true), without = key(false);
+  const bar = renderToString(React.createElement(DhDocument, { doc: parse(doc(true), { path: "c.dh.md" }) as any, engine: "new" }));
+  expect(withChart).toContain("background:var(--c2-bar,"); expect(withChart).toContain("var(--c2-mark-edge,");
+  expect(bar).toContain("--c2-bar"); // the bars themselves (atoms or inline) read the same token
+  expect(without).not.toContain("--c2-bar"); expect(without).toMatch(/eng-key-line" style="[^"]*background:var\(--c2\)/);
+});

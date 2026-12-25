@@ -4,38 +4,47 @@
 // hydrateDocument() also (format version 10): puts class `js` on <html> (the phone's first-paint rule in the styles needs
 // it: until an animation has measured its stage, a phone shows the stage empty rather than the server's wide drawing),
 // and hydrates the parts in the order the reader needs them (react/turn.tsx): on screen first, one per task, the one
-// scrolled to next, then page order; a part the reader touches at once.
+// scrolled to next, then those within two screens; a part the reader touches at once. A part further away stays the server's
+// HTML until the reader comes near it.
 import React from "react";
-import { hydrateRoot, createRoot, type Root } from "react-dom/client";
+import { hydrateRoot, createRoot, type Root, type HydrationOptions } from "react-dom/client";
 import type { Document } from "../types";
 import type { DocumentProps } from "./document";
 import { DhDocument } from "./index";
-import { HydrationOrder, TurnContext } from "./turn";
+import { HydrationOrder as Order, TurnContext } from "./turn";
 import { flushSync } from "react-dom";
 import { setPrinting } from "../parts/kit/static";
 
-export { HydrationOrder, TurnContext };
+export { TurnContext };
+/** The queue behind the hydration order (react/turn.tsx), which also prints the parts it still holds. A page of many documents makes one, gives it to
+ *  every root (TurnContext) and calls watch(). */
+export class HydrationOrder extends Order { protected override print() { return printUnseen(this); } }
 
 const markJs = () => { try { document.documentElement.classList.add("js"); } catch { /* no document */ } };
 
-export function hydrateDocument(el: Element, doc: Document, props: Omit<DocumentProps, "doc"> = {}): Root {
+/** Separate React roots need distinct identifierPrefix values, matching renderToString's option on the server.
+ * ParseOptions.idPrefix scopes authored anchors; this option separately scopes React's useId-generated controls. */
+export type DocumentHydrationOptions = Pick<HydrationOptions, "identifierPrefix" | "onRecoverableError">;
+export function hydrateDocument(el: Element, doc: Document, props: Omit<DocumentProps, "doc"> = {}, options: DocumentHydrationOptions = {}): Root {
   markJs();
   const order = new HydrationOrder();
-  const root = hydrateRoot(el, <TurnContext.Provider value={order}><DhDocument doc={doc} {...props} /></TurnContext.Provider>, { onRecoverableError: () => {} });
+  const root = hydrateRoot(el, <TurnContext.Provider value={order}><DhDocument doc={doc} {...props} /></TurnContext.Provider>, { ...options, onRecoverableError: options.onRecoverableError ?? (() => {}) });
   order.watch(el);
-  const offPrint = printUnseen(order);
   const unmount = root.unmount.bind(root);
-  root.unmount = () => { offPrint(); order.stop(); unmount(); };
+  root.unmount = () => { order.stop(); unmount(); };
   return root;
 }
 /**
  * Print (SPEC 4.1): every part prints whole and static, even one the reader never scrolled to. A part still waiting for
  * its turn shows the server's HTML (its first state, with controls); a hydration would finish after the page is printed.
  * So before the page prints, each part not drawn yet is drawn at once, static, into its own root just before its marker
- * (flushed now), and its server HTML is hidden; after printing both go back. hydrateDocument() calls this.
+ * (flushed now), and its server HTML is hidden; after printing both go back. The order's watch() calls this, so a host with an
+ * order of its own prints whole too (pass 21j: a part far from the reader waits for as long as the page is open). Once per order.
  */
-export function printUnseen(order: HydrationOrder): () => void {
+const prints = new WeakMap<Order, () => void>();
+export function printUnseen(order: Order): () => void {
   if (typeof window === "undefined") return () => {};
+  const on = prints.get(order); if (on) return on;
   let copies: { root: Root; box: HTMLElement; hid: [HTMLElement, string][] }[] = [];
   const before = () => {
     setPrinting(true); // the static hook reads print from here, so the copies draw their static state
@@ -65,7 +74,9 @@ export function printUnseen(order: HydrationOrder): () => void {
   };
   window.addEventListener("beforeprint", before);
   window.addEventListener("afterprint", after);
-  return () => { after(); window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
+  const off = () => { prints.delete(order); after(); window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
+  prints.set(order, off);
+  return off;
 }
 export function renderDocument(el: Element, doc: Document, props: Omit<DocumentProps, "doc"> = {}): Root {
   markJs();

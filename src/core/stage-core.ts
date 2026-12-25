@@ -22,6 +22,8 @@ export const FONT: Record<Font, { size: number; weight: number; mono?: boolean }
   title: { size: 13.5, weight: 500 }, body: { size: 12.5, weight: 400 }, sub: { size: 12, weight: 400 }, lane: { size: 12.5, weight: 500 }, // the defaults of the stage.css tokens --stg-fs-<font>, --stg-title-weight
   chip: { size: 11.5, weight: 500 }, big: { size: 21, weight: 600 }, mono: { size: 12, weight: 400, mono: true }, "small-b": { size: 11.5, weight: 600 },
 };
+/** pass 20 (C3): the straight run every arrow keeps before its tip: twice the head's length (a 10 px head and 10 px of line) */
+export const HEAD_RUN = 20;
 export const LINE_H: Record<Font, number> = { title: 18, body: 17, sub: 16, lane: 17, chip: 15, big: 28, mono: 16, "small-b": 15 };
 /** When an item shows: from step `from` to step `to` (1-based, inclusive; to 0 = to the end), emphasised in `hot` steps. */
 /** When an item shows, and (bar) the measurement hooks it carries: written as data-bar-<key> attributes (kind, id, label, role, edge, from, to, edge-label, column, axis, min, max, value). */

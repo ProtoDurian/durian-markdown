@@ -6,8 +6,9 @@
 }
 :root[data-theme="dark"] { --wardley-evolve: var(--acc); --wardley-band: var(--surface-2); --wardley-note-bg: var(--warn-soft); }
 
-.wardley-hint { margin: 0; padding: 2px 14px 8px; font: 500 12px var(--font-sans); color: var(--muted); display: none; }
-@container (max-width: 600px) { .wardley-hint { display: block; } }
+.wardley-hint { margin: 0; padding: 2px 14px 8px; font: 500 12px/14px var(--font-sans); color: var(--muted); box-sizing: border-box; }
+/* p21k: the line is in the first paint at every width; its height is 24 px (2 + 14 + 8) while the map is wider than its box, else 0 (hold.ts bands, view.tsx) */
+.wardley-hint.dh-hold { overflow: hidden; }
 .wm-band { fill: var(--wardley-band); opacity: .5; }
 .wm-band.is-alt { opacity: .9; }
 .wm-axis { font-size: 12px; fill: var(--muted); }

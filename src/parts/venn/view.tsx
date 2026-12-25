@@ -5,9 +5,10 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { Stepper, colBase, colInk, cx, newAt, shownAt, stepKeys, usePopover, useSteps } from "../kit/view";
+import { PopSlot } from "../kit/popover";
 import type { PartViewProps } from "../types";
 import { bits, regionText, regionWords, type VennSpec } from "./part";
-import { VENN, fitSetLabel, layoutVenn, regionDraw, type RegionDraw } from "./layout";
+import { VENN, clearSetLabel, fitSetLabel, layoutVenn, regionDraw, type RegionDraw } from "./layout";
 
 // a layout made while drawing pays from a budget of its own (made per spec): the page's budget was charged when the
 // page was parsed, and a render (every step click) must never spend it
@@ -43,7 +44,7 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
                 ? <circle key={k} cx={e.cx} cy={e.cy} r={e.rx} stroke={colBase(s.colour)} {...common} />
                 : <ellipse key={k} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} transform={`rotate(${(e.rot * 180) / Math.PI} ${e.cx} ${e.cy})`} stroke={colBase(s.colour)} {...common} />;
             })}
-            {sets.map((s, k) => { const fl = fitSetLabel(s.label, L.labels[k], L.w); return shownAt(s.step, i, n) && <text key={`l${k}`} x={fl.x} y={L.labels[k].y} textAnchor={fl.anchor} data-dh-slot="set-label" className="venn-set-label" fill={colInk(s.colour)}>{s.label}</text>; })}
+            {sets.map((s, k) => { const fl = clearSetLabel(s.label, { ...fitSetLabel(s.label, L.labels[k], L.w), y: L.labels[k].y }, L.shapes, k, L.w, L.h); return shownAt(s.step, i, n) && <text key={`l${k}`} x={fl.x} y={fl.y} textAnchor={fl.anchor} data-dh-slot="set-label" className="venn-set-label" fill={colInk(s.colour)}>{s.label}</text>; })}
             {spec.regions.map((r) => {
               if (!shownAt(r.step, i, n) || !sets.every((s, k) => !(r.mask & (1 << k)) || shownAt(s.step, i, n))) return null;
               const a = L.anchors.get(r.mask), d = draws.get(r.mask);
@@ -52,7 +53,10 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
               const lh = VENN.lh, y0 = a.y - ((total - 1) * lh) / 2 + 5;
               const title = regionWords(spec, r.mask), items = itemsOf(r.mask);
               const id = `r${r.mask}`;
-              const b = pop.bind(id, { title, text: <>{items.map((t, q) => <div key={q}>{t}</div>)}</> });
+              // the card: the region's name muted, then a row per name (a dot in the first set's colour); a counted region is one row
+      const role = sets.find((_, k) => r.mask & (1 << k))?.colour || undefined, rg = spec.regions.find((q) => q.mask === r.mask)!;
+      const rows = rg.count != null ? [{ label: rg.countWord || "Count", value: String(rg.count), role }] : rg.items.map((q) => ({ label: q.name, value: q.note ?? "", role }));
+      const b = pop.bind(id, { title, rows });
               return (
                 <g key={r.mask} className={cx("venn-region", hot === r.mask && "is-hot", newAt(r.step, i, n) && "is-new")} data-dh-slot="region" role="button" tabIndex={0}
                   aria-label={`${title}: ${items.join(", ")}`} data-pop-id={b["data-pop-id"]} aria-expanded={b["aria-expanded"]}
@@ -70,6 +74,7 @@ export default function VennView({ data: spec, ui, static: stp, stage }: PartVie
           </svg>
         </div>
       </div>
+      <PopSlot pop={pop} />
       <ul className="venn-legend" data-dh-slot="legend">
         {spec.regions.filter(r => !st.sx.on || shownAt(r.step, i, n)).sort((a, b) => bits(a.mask) - bits(b.mask)).map(r => {
           const visible = shownAt(r.step, i, n);

@@ -22,5 +22,5 @@ export function usePop(host:React.RefObject<HTMLElement|null>,enabled=true) {
       onPointerEnter:(e:React.PointerEvent)=>call("onPointerEnter",e),onPointerLeave:(e:React.PointerEvent)=>call("onPointerLeave",e),
       onPointerDown:(e:React.PointerEvent)=>call("onPointerDown",e),onFocus:(e:React.FocusEvent)=>call("onFocus",e),onBlur:(e:React.FocusEvent)=>call("onBlur",e),onClick:(e:React.MouseEvent)=>call("onClick",e)};
   };
-  return {anchor,show,close:base.hide,node:base.node,open:base.openId?records.current.get(base.openId)??null:null};
+  return {anchor,show,close:base.hide,node:base.node,base,open:base.openId?records.current.get(base.openId)??null:null};
 }

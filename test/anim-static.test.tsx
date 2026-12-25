@@ -64,7 +64,8 @@ describe("static (SPEC 4.1) on the graph engine", () => {
     expect(h).toContain('data-dh-static="true"');
     expect(h).toContain('data-static="1"');
     expect(h).toContain("dh-static-steps");
-    for (const word of ["scn-caps", "scn-tools", "scn-hint", 'aria-roledescription="animation"']) expect(h).not.toContain(word);
+    for (const word of ["scn-tools", "scn-hint", 'aria-roledescription="animation"']) expect(h).not.toContain(word);
+    expect(h).toContain("scn-band"); // 21g 11a: the chosen step's caption sits in the band, inside the frame
   });
   test("the fence's static= reaches the engine (before: the animation part passed no static at all)", () => {
     const h = page(" static=2", STEPS);

@@ -24,15 +24,15 @@ describe("wardley on a phone: laid out at the width it has", () => {
     const band = (L.w - L.l - 12) / 4; // neighbouring stage words never meet
     for (let k = 0; k + 1 < STAGES.length; k++) expect(band - textW(STAGES[k], 12) / 2 - textW(STAGES[k + 1], 12) / 2).toBeGreaterThan(4);
   });
-  test("the view: at a 390 phone's stage it draws at the room inside the box with no swipe hint; on a wide stage and on the server it keeps 640 (the server keeps its hint, which CSS shows only on a narrow stage)", () => {
+  test("the view: at a 390 phone's stage it draws at the room inside the box with no swipe hint; on a wide stage and on the server it keeps 640 (p21k: and on the server it has no hint either, so the page does not move when it wakes)", () => {
     const phone = view(358), wide = view(900), server = view(0);
-    expect(phone).toContain('viewBox="0 0 340 440"'); expect(phone).not.toContain("wardley-hint"); expect(phone).toContain("min-width:340px");
+    expect(phone).toContain('viewBox="0 0 340 440"'); expect(phone).toMatch(/wardley-hint[^>]*aria-hidden="true"/); /* p21k: the line is always drawn; its height is 0 here (hold bands) */ expect(phone).toContain("min-width:340px");
     expect(wide).toContain('viewBox="0 0 640 440"'); expect(server).toContain('viewBox="0 0 640 440"');
-    expect(server).toContain("wardley-hint");
+    expect(server).toMatch(/wardley-hint[^>]*aria-hidden="true"/); expect(server).toContain("--dh-a0:"); // p21k: the line is in the server's HTML and the box width picks its height (hold bands), so nothing appears or goes when it wakes
     expect(phone).toContain(">Customer<");
   });
   test("narrower than the least width, the map keeps the least width and says it scrolls", () => {
     const tiny = view(250);
-    expect(tiny).toContain(`viewBox="0 0 ${WARDLEY_MIN_W} 440"`); expect(tiny).toContain("wardley-hint");
+    expect(tiny).toContain(`viewBox="0 0 ${WARDLEY_MIN_W} 440"`); expect(tiny).toContain("wardley-hint"); expect(tiny).not.toMatch(/wardley-hint[^>]*aria-hidden/);
   });
 });

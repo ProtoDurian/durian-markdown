@@ -13,11 +13,12 @@ export function xyCss(): string {
     `.xy-off{opacity:.4}`,
     `.xy-dim{opacity:.35}`,
     `.xy-bubble{fill-opacity:.55;stroke-width:1.5}`,
-    `.xy-ann-fill{fill-opacity:.45}`,
-    `.xy-key-area{fill-opacity:.5}`, // charts2: an area key swatch is as faint as the area (paint.tsx draws an area at 0.5)
+    `.xy-ann-fill{fill-opacity:var(--ann-fill-o,.45)}`,
+    `.xy-key-area{fill-opacity:var(--band-o,.5)}`, // charts2: an area key swatch is as faint as the area (paint.tsx draws an area at 0.5)
     `.xy-gap{opacity:0}`,
     `.xy-heat.xy-empty{fill:none;stroke:var(--grid);stroke-dasharray:2 3}`,
-    `.xy-num.xy-on-hi{fill:var(--heat-lo)}`,
+    `.xy-num.xy-on-hi{fill:var(--heat-num-mid,var(--heat-lo))}`,
+    `.xy-num.xy-on-top{fill:var(--heat-num-top,var(--heat-lo))}`,
     `.xy-num.xy-on-lo{fill:var(--ink)}`,
     // a stage bar chart (stagebars.ts): a bar is the paint's line colour (the renderer puts it in --es), a reference line, the peak, the limit and a move are lines in the stage's inks
     `.xy-sb-bar{fill:var(--es)}`,
@@ -35,6 +36,14 @@ export function xyCss(): string {
     `.xy-sb-limit{stroke:var(--acc);stroke-width:2}`,
     `.xy-sb-move{stroke:var(--acc);stroke-width:2.5;color:var(--acc)!important}`,
     `.xy-sb-clear{stroke:var(--surface);stroke-width:6;stroke-dasharray:none}`,
+    // pass 21g (Kirin: "thinner, more slick"): a series line is 1.75 px with round ends and joins (a dashed one 1.5 px, a dotted one 2 px), a reference or
+    // band line (xy-ann) 1.25 px, a key's line 2 px, a marker's ring 1 px. The attribute width the painter writes (2.5) loses to these rules.
+    `.xy-line{stroke-width:1.75px;stroke-linecap:round;stroke-linejoin:round}`,
+    `.xy-line.xy-dashed{stroke-width:1.5px;stroke-dasharray:5 4}`,
+    `.xy-line.xy-dotted{stroke-width:var(--xy-dot-w,2px)}`,
+    `.xy-ann{stroke-width:1.25px;stroke-dasharray:4 4;stroke-linecap:round}`,
+    `path.xy-key{stroke-width:2px;stroke-linecap:round}`,
+    `circle.xy-marker{stroke-width:1px}`,
   ];
   for (let k = 0; k < LEVELS; k++) {
     const p = Math.round((k / (LEVELS - 1)) * 100);

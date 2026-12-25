@@ -461,11 +461,10 @@ describe("gantt: drawn", () => {
   test("before the first measure (width 0) it draws at a sensible width", () => {
     expect(count(draw(G, {}, undefined, 0), /data-dh-slot="task"/g)).toBe(5);
   });
-  test("each gantt's arrowhead has an id of its own", () => {
-    const ids = (html: string) => [...html.matchAll(/<marker id="(gtarrow[^"]*)"/g)].map((m) => m[1]);
-    const one = ids(draw(G))[0];
-    expect(one).toMatch(/^gtarrow/);
-    expect(one).not.toContain(":");
+  test("an arrow's head is a drawn triangle (the stage's shape), not a marker: nothing to give an id", () => {
+    const html = draw(G);
+    expect(html).not.toContain("<marker");
+    expect(count(html, /class="gt-arrowhead"/g)).toBe(5); // one head for each of the five `after` links in G
   });
   test("the grid's height follows the rows (a task row is 52 px, a section row 28)", () => {
     const g = get(G), l = layoutGantt(g, scheduleGantt(g, 0), 1000, null);

@@ -1,6 +1,6 @@
 // The diff part (format version 11): a real diff view for a unified diff (what `git diff` prints). Pure.
 //
-//   ```diff view=split
+//   ```diff view=split wrap=on
 //   diff --git a/src/a.ts b/src/a.ts
 //   --- a/src/a.ts
 //   +++ b/src/a.ts
@@ -11,23 +11,28 @@
 //
 // The parser reads files, hunks and lines with their line numbers. Word marks inside a changed line come from jsdiff
 // (BSD-3, at parse time), which only sees lines under a size cap and gets a hard edit limit, so two long one-line files
-// cost a count, not a hang. Every loop over the text is a hand scan that charges the part's budget.
-import { diffWordsWithSpace } from "diff";
+// cost a count, not a hang. Every loop over the text is a hand scan that charges the part's budget. The line and word diff code
+// (DLine, Hunk, the word marks, split pairs) lives in src/core/textdiff.ts, shared with the diff feature's raw view.
 import { definePart } from "../types";
 import { isSpace, type Err } from "../kit/text";
 import type { Budget } from "../../core/budget";
+import { markHunk, splitPairs, type DLine, type Hunk, type Lim } from "../../core/textdiff";
 
-export const DIFF_KEYS = ["id", "title", "view", "static", "llm"];
+// the types and split pairs moved to core/textdiff.ts; they are still exported from here
+export { splitPairs };
+export type { DLine, Hunk, Lim };
+
+export const DIFF_KEYS = ["id", "title", "view", "wrap", "static", "llm"];
 /** a run of unchanged lines longer than FOLD folds to KEEP lines at each end; a tap opens the middle */
 export const DIFF_FOLD = 10, DIFF_KEEP = 3;
 
-export interface DLine { k: " " | "+" | "-"; text: string; old: number | null; new: number | null; marks?: [number, number][] }   // marks: [from, to) in text
-export interface Hunk { oldStart: number; oldLen: number; newStart: number; newLen: number; head: string; lines: DLine[] }
 export interface DFile { oldName: string; newName: string; note: string; hunks: Hunk[] }
 export interface DiffData {
   title: string;
   /** "split" or "unified" when the fence fixes it; "" lets the part's own width decide */
   view: "" | "split" | "unified";
+  /** "on" or "off" when the fence fixes it; "" wraps on a wide part and not on a narrow one */
+  wrap: "" | "on" | "off";
   files: DFile[];
   adds: number;
   dels: number;
@@ -38,7 +43,6 @@ export interface DiffData {
   errors: Err[];
   warnings: Err[];
 }
-export interface Lim { diffLines: number; diffFiles: number; diffWordLine: number; diffWordTokens: number; diffEditLength: number }
 
 /** One row of the view: a line, a fold or a gap, or a hunk head. */
 export type DRow =
@@ -92,9 +96,12 @@ function nameOf(s: string): string {
 }
 
 export function parseDiff(body: string, baseLine: number, attrs: Record<string, string>, lim: Lim, budget?: Budget): DiffData {
-  const out: DiffData = { title: attrs.title ?? "", view: attrs.view === "split" || attrs.view === "unified" ? attrs.view : "", files: [], adds: 0, dels: 0, plain: false, src: "", errors: [], warnings: [] };
-  for (const k of Object.keys(attrs)) if (!DIFF_KEYS.includes(k)) out.errors.push({ line: baseLine - 1, msg: `unknown key "${k.slice(0, 40)}" (keys: title, view, static)` });
+  // wrap=on or wrap=off fixes it; anything else is refused below and reads as not set
+  const wrap = attrs.wrap === "on" || attrs.wrap === "off" ? attrs.wrap : "";
+  const out: DiffData = { title: attrs.title ?? "", view: attrs.view === "split" || attrs.view === "unified" ? attrs.view : "", wrap, files: [], adds: 0, dels: 0, plain: false, src: "", errors: [], warnings: [] };
+  for (const k of Object.keys(attrs)) if (!DIFF_KEYS.includes(k)) out.errors.push({ line: baseLine - 1, msg: `unknown key "${k.slice(0, 40)}" (keys: title, view, wrap, static)` });
   if (attrs.view && attrs.view !== "split" && attrs.view !== "unified") out.errors.push({ line: baseLine - 1, msg: "view= is split or unified" });
+  if (attrs.wrap !== undefined && !wrap) out.errors.push({ line: baseLine - 1, msg: "wrap= is on or off" });
   budget?.charge(1 + (body.length >> 4));
   if (!looksLikeDiff(body)) { out.plain = true; out.src = body; out.warnings.push({ line: baseLine - 1, msg: `this diff block has no "@@ -a,b +c,d @@" hunk, so it stays a plain code block` }); return out; }
   const stop = (line: number, msg: string, keep: boolean): DiffData => { out.errors.push({ line: baseLine + line - 1, msg }); out.plain = true; out.src = keep ? body : ""; out.files = []; out.adds = out.dels = 0; return out; };
@@ -154,60 +161,11 @@ export function parseDiff(body: string, baseLine: number, attrs: Record<string, 
       if (raw.startsWith("rename from ")) f.oldName = raw.slice(12);
     }
   }
-  for (const file of files) for (const hh of file.hunks) wordMarks(hh, lim, budget);
+  for (const file of files) for (const hh of file.hunks) markHunk(hh, lim, budget);
   out.files = files.filter((x) => x.hunks.length || x.note);
   out.adds = adds; out.dels = dels;
   return out;
 }
-
-// ---- word marks: pair the removed and added lines of one change block, line by line, and mark the words that differ ----
-/** the tokens of a line (a run of white space, a run of letters and digits, or one other character), counted up to `cap + 1` */
-function countTokens(s: string, cap: number): number {
-  let n = 0, i = 0;
-  const kind = (c: string) => (isSpace(c) ? 1 : (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c === "_" ? 2 : 0);
-  while (i < s.length && n <= cap) {
-    const k = kind(s[i]);
-    i++;
-    if (k) while (i < s.length && kind(s[i]) === k) i++;
-    n++;
-  }
-  return n;
-}
-function wordMarks(h: Hunk, lim: Lim, budget?: Budget) {
-  const L = h.lines;
-  for (let i = 0; i < L.length;) {
-    if (L[i].k !== "-") { i++; continue; }
-    let j = i; while (j < L.length && L[j].k === "-") j++;
-    let e = j; while (e < L.length && L[e].k === "+") e++;
-    const dels = j - i, adds = e - j;
-    if (adds > 0) for (let p = 0; p < Math.min(dels, adds); p++) markPair(L[i + p], L[j + p], lim, budget);
-    i = e;
-  }
-}
-function markPair(a: DLine, b: DLine, lim: Lim, budget?: Budget) {
-  if (a.text === b.text) return;
-  const la = a.text.length, lb = b.text.length;
-  budget?.charge(8 + ((la + lb) >> 4));
-  if (la > lim.diffWordLine || lb > lim.diffWordLine) return;   // too long to mark words: the line is marked whole
-  const ta = countTokens(a.text, lim.diffWordTokens), tb = countTokens(b.text, lim.diffWordTokens);
-  if (ta > lim.diffWordTokens || tb > lim.diffWordTokens) return;
-  budget?.charge((ta + tb) * 6);
-  const parts = diffWordsWithSpace(a.text, b.text, { maxEditLength: lim.diffEditLength });
-  if (!parts) return;
-  let pa = 0, pb = 0;
-  const ma: [number, number][] = [], mb: [number, number][] = [];
-  for (const p of parts) {
-    const n = p.value.length;
-    if (p.removed) { ma.push([pa, pa + n]); pa += n; }
-    else if (p.added) { mb.push([pb, pb + n]); pb += n; }
-    else { pa += n; pb += n; }
-  }
-  // nothing in common: marking every word says nothing more than the line colour
-  if (ma.length && ma.reduce((s, x) => s + x[1] - x[0], 0) < la) a.marks = real(a.text, ma);
-  if (mb.length && mb.reduce((s, x) => s + x[1] - x[0], 0) < lb) b.marks = real(b.text, mb);
-}
-// a mark that is only spaces is not a mark
-const real = (t: string, ms: [number, number][]) => ms.filter(([x, y]) => t.slice(x, y).trim() !== "");
 
 /** The rows of one file as the view draws them: hunk heads, gaps between hunks, long unchanged runs folded. Charges a step a line. */
 export function rowsOf(file: DFile, budget?: Budget): DRow[] {
@@ -232,21 +190,6 @@ export function rowsOf(file: DFile, budget?: Budget): DRow[] {
     flush();
     prevEnd = h.oldStart + h.oldLen;
   });
-  return out;
-}
-
-/** Split view: a removed block and the added block after it sit side by side. */
-export function splitPairs(lines: DLine[], budget?: Budget): [DLine | null, DLine | null][] {
-  const out: [DLine | null, DLine | null][] = [];
-  budget?.charge(1 + lines.length);
-  for (let i = 0; i < lines.length;) {
-    const l = lines[i];
-    if (l.k === " ") { out.push([l, l]); i++; continue; }
-    const dels: DLine[] = [], adds: DLine[] = [];
-    while (i < lines.length && lines[i].k === "-") dels.push(lines[i++]);
-    while (i < lines.length && lines[i].k === "+") adds.push(lines[i++]);
-    for (let p = 0; p < Math.max(dels.length, adds.length); p++) out.push([dels[p] ?? null, adds[p] ?? null]);
-  }
   return out;
 }
 

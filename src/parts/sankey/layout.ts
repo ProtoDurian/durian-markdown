@@ -13,19 +13,19 @@ export function layoutSankey(spec: SankeySpec, width: number, height: number, ve
   const nodes = spec.nodes.map((n) => ({ id: n.id }));
   const links = spec.flows.map((f) => ({ source: idx.get(f.from)!, target: idx.get(f.to)!, value: f.amount }));
   // along: the way the flow runs; cross: the way the nodes stack
-  const along = vertical ? height - oy - (margin.b ?? 22) : width - margin.l - margin.r, cross = vertical ? width : height;
+  const along = vertical ? height - oy - (margin.b ?? 22) : width - margin.l - margin.r, cross = vertical ? width - margin.l - margin.r : height;
   const g = d3sankey().nodeId((d: any) => d.index).nodeAlign(sankeyJustify).nodeWidth(nodeW).nodePadding(pad).iterations(SANKEY_ITERATIONS).extent([[0, 0], [along, cross]]);
   const r = g({ nodes: nodes.map((n) => ({ ...n })), links: links.map((l) => ({ ...l })) });
   const cols = Math.max(0, ...r.nodes.map((n: any) => n.depth)) + 1;
   const ox = vertical ? 0 : margin.l;
   const outNodes: LNode[] = r.nodes.map((n: any, k: number) => ({
     id: spec.nodes[k].id, label: spec.nodes[k].label, colour: spec.nodes[k].colour, col: n.depth, inV: (n.targetLinks ?? []).reduce((a: number, l: any) => a + l.value, 0), outV: (n.sourceLinks ?? []).reduce((a: number, l: any) => a + l.value, 0),
-    ...(vertical ? { x: n.y0, y: n.x0 + oy, w: n.y1 - n.y0, h: n.x1 - n.x0 } : { x: n.x0 + ox, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 }),
+    ...(vertical ? { x: n.y0 + margin.l, y: n.x0 + oy, w: n.y1 - n.y0, h: n.x1 - n.x0 } : { x: n.x0 + ox, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 }),
   }));
   const outLinks: LLink[] = r.links.map((l: any, i: number) => {
     const f = spec.flows[i];
     let d: string, mid: [number, number];
-    if (vertical) { const y0 = l.source.x1 + oy, y1 = l.target.x0 + oy, m = (y0 + y1) / 2; d = `M${l.y0},${y0}C${l.y0},${m} ${l.y1},${m} ${l.y1},${y1}`; mid = [(l.y0 + l.y1) / 2, m]; }
+    if (vertical) { const y0 = l.source.x1 + oy, y1 = l.target.x0 + oy, m = (y0 + y1) / 2, x0 = l.y0 + margin.l, x1 = l.y1 + margin.l; d = `M${x0},${y0}C${x0},${m} ${x1},${m} ${x1},${y1}`; mid = [(x0 + x1) / 2, m]; }
     else { const x0 = l.source.x1 + ox, x1 = l.target.x0 + ox, m = (x0 + x1) / 2; d = `M${x0},${l.y0}C${m},${l.y0} ${m},${l.y1} ${x1},${l.y1}`; mid = [m, (l.y0 + l.y1) / 2]; }
     return { i, d, width: Math.max(1, l.width), from: f.from, to: f.to, amount: f.amount, appear: f.appear, colour: spec.nodes[idx.get(f.from)!].colour, mid };
   });

@@ -18,6 +18,17 @@ import { ReferencePart } from "./reference";
 import { pageStatic } from "../parts/kit/static";
 import { useTableMore } from "./table-more";
 import { usePauseAway } from "./pause-away"; // hydrate
+import { SpeedScope } from "../ui/speed";
+import { NarrationScope } from "../ui/voice";
+import { partKey } from "../core/narration-part";
+
+/** p21k: the log lines that a trace part of the page answers (the same rule the trace part's own scan uses: its trace id when both name one, then the span's key or name) */
+export function tracedOf(blocks: Block[]): ((span: string, trace: string | undefined) => boolean) | undefined {
+  const specs: { trace: string; names: Set<string> }[] = [];
+  const walk = (bs: Block[]) => { for (const b of bs as any[]) { if (b.type === "trace" && b.data?.spans) specs.push({ trace: b.data.trace ?? "", names: new Set(b.data.spans.flatMap((x: any) => [x.key, x.name])) }); else if (Array.isArray(b.items)) for (const it of b.items) if (Array.isArray(it.body)) walk(it.body); } };
+  walk(blocks);
+  return specs.length ? (span, trace) => specs.some((t) => (!trace || !t.trace || trace === t.trace) && t.names.has(span)) : undefined;
+}
 
 
 export interface DocumentProps {
@@ -66,6 +77,8 @@ export interface DocumentProps {
   engine?: import("../engine/bridge").EngineMode;
   /** Offer 3D on animations, initially in 2D. WebGL loads only when opened; `3d only` keeps its default. */
   animation3d?: "available";
+  /** The narration the build made for this page (narrate() in durian-markdown/narrate): audio by part. A narrated stepped part then has a speaker button (muted until a reader presses it). Without it nothing is read aloud. */
+  narration?: import("../core/narration-part").NarrationManifest;
   className?: string;
 }
 
@@ -85,7 +98,7 @@ function Peek({ block }: { block: Block }) {
 }
 /** Draws a list of blocks with the components from context (containers use it for their content). */
 export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
-  const { components, slots } = useDh();
+  const { components, slots, narration } = useDh();
   return <>{blocks.map((b, i) => {
     if (b.type === "markdown") return <Md key={i} blocks={b.md} />;
     if (b.type === "error") return <slots.Error key={i} block={b} />;
@@ -94,14 +107,17 @@ export function Blocks({ blocks }: { blocks: Block[] }): React.ReactElement {
     if (b.type === "toc") return b.items.length ? <nav key={i} className={`toc-block toc-${b.scope}`} aria-label="Contents"><ol>{b.items.map((h, k) => <li key={k} className={`toc-${h.depth}`}><a href={`#${h.id}`}>{h.text}</a></li>)}</ol></nav> : null;
     if (b.type === "human") { const C = components.human; return C ? <C key={i} block={b} /> : <Fallback key={i} block={b} />; }
     const C = (b.type === "host" ? HostPart : components[b.type]) as React.ComponentType<{ block: Block }> | undefined;
-    const part = C ? <C block={b} /> : <Fallback block={b} />;
-    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
+    const said = narration?.[partKey(b as { id: string | null; type: string; line: number })];
+    const part = C ? (said ? <NarrationScope entries={said}><C block={b} /></NarrationScope> : <C block={b} />) : <Fallback block={b} />;
+    return <slots.Frame key={i} block={b}>{C && b.type !== "host" && b.type !== "tabs" && b.type !== "accordion" && b.type !== "columns" ? <Turn of={b}>{part}</Turn> : part}<Peek block={b} /></slots.Frame>;
   })}</>;
 }
 
 export function DocumentView(p: DocumentProps): React.ReactElement {
+  const documentScope = useRef({});
   const mediaTotal = useRef({ used: 0 });   // the loader bytes this document holds
   const settings = useMemo<DhSettings>(() => ({
+    documentScope: documentScope.current,
     ui: { ...UI.en, ...(p.ui ?? {}) } as Ui,
     urlPolicy: p.urlPolicy,
     history: p.history,
@@ -122,7 +138,9 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
     partOptions: p.partOptions,
     engine: p.engine,
     animation3d: p.animation3d,
-  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d]);
+    narration: p.narration,
+    traced: tracedOf(p.doc.blocks),
+  }), [p.ui, p.urlPolicy, p.history, p.loadMedia, p.mediaPrefixes, p.slots, p.components, p.blocks, p.inlines, p.llmPeek, p.demoteHeadings, p.static, p.interactive, p.doc.frontMatter, p.map, p.now, p.partOptions, p.engine, p.animation3d, p.narration, p.doc.blocks]);
 
   const { doc } = p;
   // a table wider than its box: its hidden side fades and a line under it says to swipe (0.7.0-rc.3)
@@ -130,11 +148,11 @@ export function DocumentView(p: DocumentProps): React.ReactElement {
   useTableMore(root, settings.ui.hintTable ?? "↔ Swipe the table to see all of it");
   usePauseAway(root); // hydrate: a figure off the screen keeps its CSS animations still
   return (
-    <DhContext.Provider value={settings}>
-      <div ref={root} className={cx("dh-doc", p.className)} data-dh-variant={p.variant} data-theme={p.theme} data-dh-motion={p.motion === "off" ? "off" : undefined}>
+    <DhContext.Provider value={settings}><SpeedScope>
+      <div ref={root} className={cx("dh-doc", p.className)} data-dh-variant={p.variant} data-theme={p.theme} data-dh-motion={p.motion === "off" ? "off" : undefined} data-dh-page-static={settings.static !== undefined ? "" : undefined}>
         <Blocks blocks={doc.blocks} />
       </div>
-    </DhContext.Provider>
+    </SpeedScope></DhContext.Provider>
   );
 }
 export default DocumentView;

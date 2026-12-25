@@ -30,7 +30,7 @@ export type Page = {
   shot: (file: string, clip?: { x: number; y: number; width: number; height: number }) => Promise<void>;
   viewport: (w: number, h: number, mobile?: boolean) => Promise<void>;
   dark: (on: boolean) => Promise<void>;
-  mouse: (type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, button?: "left" | "right" | "none", buttons?: number, modifiers?: number) => Promise<void>;
+  mouse: (type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, button?: "left" | "right" | "none", buttons?: number, modifiers?: number, /** when the hand did it, in seconds since 1970; without it, now */ timestamp?: number) => Promise<void>;
   drag: (x0: number, y0: number, x1: number, y1: number, opts?: { button?: "left" | "right"; modifiers?: number; steps?: number }) => Promise<void>;
   wheel: (x: number, y: number, dx: number, dy: number, modifiers?: number) => Promise<void>;
   key: (key: string, code?: string, keyCode?: number, modifiers?: number) => Promise<void>;
@@ -118,6 +118,7 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
     "--headless=new", "--no-sandbox", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
     `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, ...(opts.scrollbars ? [] : ["--hide-scrollbars"]),
     // keep the profile small: no component, model or safe-browsing downloads, no crash reporter, capped caches
+    ...(process.env.DH_NO_WEBGL ? ["--disable-3d-apis", "--disable-webgl"] : []), // a browser with no WebGL (pass 21k: the flat fallback of a 3D scene holds the 3D box's height)
     "--no-first-run", "--no-default-browser-check", "--disable-component-update", "--disable-background-networking",
     "--disable-default-apps", "--disable-extensions", "--disable-sync", "--disable-breakpad", "--disable-crash-reporter",
     "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-gpu-shader-disk-cache",
@@ -139,7 +140,9 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
   const callMs = Number(process.env.DH_CDP_CALL_MS ?? 120000);
   try {
     let wsUrl = "";
-    for (let i = 0; i < 100 && !wsUrl; i++) {
+    // a cold first start on a fresh CI runner (font cache, shader setup) can take well over 10 s; wait up to 30 s
+    const startMs = Number(process.env.DH_CDP_START_MS ?? 30000);
+    for (let i = 0; i < startMs / 100 && !wsUrl; i++) {
       await sleep(100);
       try {
         const list = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
@@ -193,8 +196,8 @@ export async function launch(port = 9333 + Math.floor(Math.random() * 500), opts
       async dark(on) {
         await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: on ? "dark" : "light" }] });
       },
-      async mouse(type, x, y, button = "none", buttons, modifiers = 0) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: buttons ?? buttonsDown, clickCount: type === "mouseMoved" ? 0 : 1, modifiers });
+      async mouse(type, x, y, button = "none", buttons, modifiers = 0, timestamp) {
+        await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: buttons ?? buttonsDown, clickCount: type === "mouseMoved" ? 0 : 1, modifiers, ...(timestamp ? { timestamp } : {}) });
       },
       async drag(x0, y0, x1, y1, opts = {}) {
         const button = opts.button ?? "left";

@@ -104,7 +104,8 @@ export function InteractivePart({ block, frameSrc }: InteractivePartProps) {
       }
       if (external && (!initialized || !d || typeof d !== "object" || Object.keys(d).length !== 1)) return;
       if (!d || typeof d !== "object" || typeof d.dhHeight !== "number" || !Number.isFinite(d.dhHeight)) return;
-      f.style.height = `${Math.max(IX_LIMITS.minHeight, Math.min(IX_LIMITS.maxHeight, Math.ceil(d.dhHeight)))}px`;
+      // p21k: the part has its declared height (or the default) from the first paint, so the page never moves when the frame starts: a frame that wants more scrolls inside it
+      // (the number still says the frame is alive)
       setState((s) => (s === "starting" ? "running" : s));
       running = true;
     };
@@ -130,8 +131,10 @@ export function InteractivePart({ block, frameSrc }: InteractivePartProps) {
   return (
     <div className="dh-ix" data-ix-state={state === "off" ? "starting" : state}>
       {block.title ? <div className="dh-ix-title">{block.title}</div> : null}
-      <div className="dh-ix-slot" ref={slot} />
-      {state === "off" ? <div className="dh-ix-fallback">{block.fallback.length ? <Md blocks={block.fallback} /> : <p>{block.alt}</p>}</div> : null}
+      <div className="dh-ix-box" style={{ height: block.height }}>
+        <div className="dh-ix-slot" ref={slot} />
+        {state === "off" ? <div className="dh-ix-fallback">{block.fallback.length ? <Md blocks={block.fallback} /> : <p>{block.alt}</p>}</div> : null}
+      </div>
     </div>
   );
 }

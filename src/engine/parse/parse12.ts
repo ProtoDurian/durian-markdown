@@ -1,6 +1,7 @@
 // Lane parse: format 12 text -> Model (../ENGINE.md section 2). Every refusal names the line and the fix.
 import type { ChartKind, ChartSpec, EngineSrc, Fact, Id, LayoutName, Model, Region, Relation, Shape, Thing, Tone } from "../types";
 import { CHART_KINDS, LAYOUTS, SHAPES, TONES } from "../types";
+import { paceTime, paceTimeOk, PACE_SAYS } from "../../core/pace"; // pass 19: pace takes a time
 import { layoutForWord } from "../layouts";
 import { blockParts } from "../layouts/block-parts"; // eng-blocks2
 import { goneMessage } from "../core/gone";
@@ -369,7 +370,7 @@ class P12 {
       case "leave": facts.push({ k: "leave", ...(rest ? { scene: rest } : {}), src: S }); return;
       case "layers": if (rest !== "apart" && rest !== "together") return bad(`layers is "layers apart" or "layers together"`), void 0; facts.push({ k: "layers", apart: rest === "apart", src: S }); return;
       case "then": facts.push({ k: "then", src: S }); return;
-      case "pace": if (!["slow", "normal", "fast"].includes(rest)) return bad(`pace is slow, normal or fast`), void 0; facts.push({ k: "pace", pace: rest as "slow", src: S }); return;
+      case "pace": { const ms = paceTime(rest); if (ms != null) { if (!paceTimeOk(ms)) return bad(PACE_SAYS), void 0; facts.push({ k: "pace", pace: "normal", ms, src: S }); return; } if (!["slow", "normal", "fast"].includes(rest)) return bad(PACE_SAYS), void 0; facts.push({ k: "pace", pace: rest as "slow", src: S }); return; }
       case "camera": {
         const ws = splitWords(rest); const f: Extract<Fact, { k: "camera" }> = { k: "camera", ids: "all", src: S }; const ids: string[] = [];
         for (const x of ws) { if (x === "close") f.close = true; else if (x === "far") f.far = true; else if (x.startsWith("turn=")) f.turn = x.slice(5); else if (x.startsWith("tilt=")) f.tilt = x.slice(5); else ids.push(x); }

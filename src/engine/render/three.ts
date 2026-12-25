@@ -18,6 +18,7 @@
 // - Labels: only who takes part (SPEC 6.11) while a step plays and for a moment after; then all.
 // - Packets: one send per `a -> b: words` event, at a fixed index, with one eased progress, so a packet never jumps.
 import type { CamView } from "../../core/camera";
+import { PACE_MIN_MS, PACE_MAX_MS, PACE_SCALE } from "../../core/pace";
 import { FAINT } from "../../core/story";
 import { mount3d as mountStage, type Item3, type Stage3, type View3 } from "../../ui/anim3d";
 import { modelAt, scenePath } from "../core/scenes";
@@ -115,7 +116,10 @@ export function viewAt(c: Compiled, plan0: Plan, k: number, o: ViewOpts = {}): V
   const prevScene = states[Math.max(0, kk - 1)].scene ?? null, changed = (sceneId ?? null) !== prevScene && kk > 0;
   let k0 = Math.max(0, Math.min(states.length - 1, o.from ?? kk));
   if ((states[k0].scene ?? null) !== (sceneId ?? null)) k0 = kk; // a step that enters or leaves a scene does not tween things across scenes
-  const t = clamp01(o.t ?? 1), te = ease(t);
+  const t = clamp01(o.t ?? 1);
+  // pass 21c: a step whose packets travel while its things or lines come, go or move: those first (sceneFirst3), then the packets
+  const sc = o.t !== undefined && t < 1 ? sceneFirst3(c, plan0, k0, kk) : 1, ts = sc < 1 ? clamp01(t / sc) : t, tm = sc < 1 ? clamp01((t - sc) / (1 - sc)) : t;
+  const te = ease(ts);
   const B = innerOf(states[kk]), A = innerOf(states[k0]), mo = motions[kk];
   const K = (id: Id) => keyBase + key(model, id);
   const layerB = (id: Id) => layerAt(model, B, id), layerA = (id: Id) => layerAt(model, A, id);
@@ -148,6 +152,11 @@ export function viewAt(c: Compiled, plan0: Plan, k: number, o: ViewOpts = {}): V
 
   const ids = model.order.filter((id) => (B.things[id]?.visible && rB[id]) || (A.things[id]?.visible && rA[id]));
   const items: Item3[] = [];
+  // pass 21c: when things and lines both go in one step, the lines go first (the first half of the change), then the things
+  const shown = (id: Id, st: StepState, r: Record<Id, Rect>) => !!(st.things[id]?.visible && r[id]) && closedBy(id, st) !== "hidden";
+  const relGoes = (id: Id) => { const rel = model.relations[id]; return !!(A.relations[id]?.visible && rA[rel.from] && rA[rel.to]) && !(B.relations[id]?.visible && rB[rel.from] && rB[rel.to]); };
+  const leaveSplit = ids.some((id) => shown(id, A, rA) && !shown(id, B, rB)) && Object.keys(model.relations).some(relGoes);
+  const goneItem = leaveSplit ? 1 - ease(clamp01((ts - 0.5) / 0.5)) : 1 - te, goneLine = leaveSplit ? 1 - ease(clamp01(ts / 0.5)) : 1 - te;
   const cc = (id: Id) => model.roles[model.things[id].role ?? ""]?.colour ?? 0;
   for (const id of ids) {
     const th = model.things[id];
@@ -173,7 +182,7 @@ export function viewAt(c: Compiled, plan0: Plan, k: number, o: ViewOpts = {}): V
       container, bare: container && ["array", "list"].includes(th.layout ?? ""), parent: parentId ? K(parentId) : null,
       tone: st.tone ? TONE[st.tone] : "plain", dim: st.dim, down: keyOf(th, st, "down") === "yes",
       x: lerp(ra.x, rb.x, te), y: lerp(ya, yb, te), w: lerp(ra.w, rb.w, te), h: lerp(ra.h, rb.h, te), L: lerp(La, Lb, te),
-      o: (inA && inB ? 1 : inB ? te : 1 - te) * lerp(fadeOf(A, La), fadeOf(B, Lb), te), depth: depthOf(model, B, id),
+      o: (inA && inB ? 1 : inB ? te : goneItem) * lerp(fadeOf(A, La), fadeOf(B, Lb), te), depth: depthOf(model, B, id),
       ...(lv != null ? { lv } : {}), ...(faint === "faint" ? { faint: FAINT } : {}), ...(lifted > 0.001 ? { lift: lifted } : {}),
     });
   }
@@ -216,11 +225,11 @@ export function viewAt(c: Compiled, plan0: Plan, k: number, o: ViewOpts = {}): V
     if (!vB && !vA) continue;
     if (!items.some((i) => i.key === K(rel.from)) || !items.some((i) => i.key === K(rel.to))) continue;
     const poly = polyOf(rel.id, rel.from, rel.to);
-    edges.push({ key: `rel:${rel.id}`, ...(poly ? { poly } : {}), from: K(rel.from), to: K(rel.to), style: rel.style === "dashed" ? "-->" : rel.style === "line" ? "--" : rel.style === "both" ? "<->" : "->", label: rel.label ?? "", implicit: false, cc: model.roles[rel.role ?? ""]?.colour ?? 0, o: vA && vB ? 1 : vB ? te : 1 - te });
+    edges.push({ key: `rel:${rel.id}`, ...(poly ? { poly } : {}), from: K(rel.from), to: K(rel.to), style: rel.style === "dashed" ? "-->" : rel.style === "line" ? "--" : rel.style === "both" ? "<->" : "->", label: rel.label ?? "", implicit: false, cc: model.roles[rel.role ?? ""]?.colour ?? 0, o: vA && vB ? 1 : vB ? te : goneLine });
   }
 
   // packets: one send per event, in its own beat, at a fixed index (so it never changes identity mid-step)
-  const NB = Math.max(1, mo?.beats ?? 1), local = (b: number) => clamp01(t * NB - b);
+  const NB = Math.max(1, mo?.beats ?? 1), local = (b: number) => clamp01(tm * NB - b);
   const sendsOut: View3["sends"] = sends.map((e) => {
     const lost = e.style === "lost";
     const p = k0 === kk && o.t === undefined ? 1 : clamp01((local(e.beat) - 0.12) / 0.88);
@@ -310,11 +319,42 @@ export function viewAt(c: Compiled, plan0: Plan, k: number, o: ViewOpts = {}): V
   return out;
 }
 
+/** pass 21c: how long the things' and lines' own change takes first, in a 3D step whose packets travel (ms at speed 1) */
+export const SCENE_FIRST_3D_MS = 500;
+/** pass 21c (as the 2D stage's stepTiming): the part of the step from `from` to `k` its things and lines take first: when a
+ * packet travels (a send) and a thing or a line comes, goes or moves, they come in before a packet leaves; else 1 (as before) */
+export function sceneFirst3(c: Compiled, plan0: Plan, from: number, k: number): number {
+  const { states, motions } = c, mo = motions[k];
+  if (k !== from + 1 || !states[k] || !states[from] || !mo?.events.some((e) => e.k === "send")) return 1;
+  let changes = (states[k].scene ?? null) !== (states[from].scene ?? null);
+  if (!changes) {
+    const sceneId = states[k].scene && c.model.scenes[states[k].scene!] ? states[k].scene! : null;
+    const model = sceneId ? modelAt(c.model, states[k]) : c.model, plan = sceneId && plan0.scene ? plan0.scene(sceneId) : plan0;
+    const inner = (s: StepState): StepState => (sceneId ? s.inner?.[sceneId] ?? s : s);
+    const A = inner(states[from]), B = inner(states[k]), rA = plan.rects(from), rB = plan.rects(k);
+    const same = (a?: Rect, b?: Rect) => (!a && !b) || (!!a && !!b && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5);
+    changes = model.order.some((id) => !!A.things[id]?.visible !== !!B.things[id]?.visible || (A.things[id]?.at ?? null) !== (B.things[id]?.at ?? null) || (B.things[id]?.visible && !same(rA[id], rB[id])))
+      || Object.keys(model.relations).some((id) => !!A.relations[id]?.visible !== !!B.relations[id]?.visible);
+  }
+  if (!changes) return 1;
+  const base = tweenMs(1, mo), first = mo.ms != null ? Math.min(SCENE_FIRST_3D_MS, base * 0.35) : SCENE_FIRST_3D_MS * (PACE_SCALE[mo.pace ?? "normal"] ?? 1);
+  return mo.ms != null ? first / base : first / (base + first);
+}
+/** pass 21c: a 3D step's whole length at a speed: tweenMs, and the things' own change first when sceneFirst3 asks for it */
+export function stepMs3(c: Compiled, plan: Plan, from: number, k: number, speed = 1): number {
+  const mo = c.motions[k], base = tweenMs(speed, mo), sc = sceneFirst3(c, plan, from, k);
+  return sc >= 1 || mo?.ms != null ? base : base / (1 - sc);
+}
+
 export interface Mounted3 { step(k: number): void; jump(k: number): void; dispose(): void; stage: Stage3; view(): View3 | null }
 
 /** the 3D stage for a compiled story, drawn in `el` (it fetches nothing: three.js is already in the page's 3D chunk) */
 /** how long a step's move takes at a speed (the Speed control: 0.5, 1, 1.5, 2): 760 ms at 1x, divided by the speed (eng-3d3) */
-export const tweenMs = (speed = 1): number => DUR / Math.max(0.25, speed || 1);
+export const tweenMs = (speed = 1, mo?: { pace?: string; ms?: number }): number => {
+  // (pass 19) the writer's pace reaches the glide: a time (`pace 1.5s`) is its length, the words scale the usual 760 ms (as the 2D stage's)
+  const base = mo?.ms != null ? Math.max(PACE_MIN_MS, Math.min(PACE_MAX_MS, mo.ms)) : DUR * (PACE_SCALE[mo?.pace ?? "normal"] ?? 1);
+  return base / Math.max(0.25, speed || 1);
+};
 
 export function mount3d(el: HTMLElement, c: Compiled, width: number, opts: { still?: boolean; labels?: "part" | "all"; /** the page's step speed, read at each step */ speed?: () => number } = {}): Mounted3 {
   const stage = mountStage(el, { pick: () => {}, user: () => {} }, { still: opts.still });
@@ -326,7 +366,7 @@ export function mount3d(el: HTMLElement, c: Compiled, width: number, opts: { sti
     k = Math.max(0, Math.min(c.states.length - 1, k));
     const from = cur; stop(); cur = k;
     if (opts.still || from === k) { draw(k, { quiet: false }); return; }
-    const t0 = performance.now(), dur = tweenMs(opts.speed?.()); // eng-3d3: the move follows the Speed control, as the 2D stage's does
+    const t0 = performance.now(), dur = stepMs3(c, plan, from, k, opts.speed?.()); // eng-3d3: the move follows the Speed control, as the 2D stage's does (pass 21c: things first, then packets)
     const tick = () => {
       if (gone) return;
       const t = clamp01((performance.now() - t0) / dur);

@@ -1,0 +1,55 @@
+/* The data type layer (pass 21g TYPE; Kirin: "text and numbers look very ugly"). Data text is set in the DATA face (--font-data, Inter by default:
+   quiet, narrow, tabular figures), headings and page prose stay Poppins. It is ONE layer, added last (scripts/build-css.ts), so a lane's own
+   sheet never fights it:
+   - the data blocks (charts with their cards, keys, notes and controls, tables, compare, the data viewer, stats tiles, the reader's selector)
+     take the face and the ONE data scale of theme.css (--fs-d1..d4 = 12 / 13 / 14 / 16 px) by re-pointing the type tokens inside them: --font-sans
+     and --font-display become the data face, --fs-xs / --fs-s / --fs-m become 13 / 14 / 16 px. Every rule that reads those tokens follows;
+   - weights are the ones the face has: 400 plain, 500 labels and percents, 600 values (no 300, no 700);
+   - every number is tabular (font-variant-numeric: tabular-nums); a big number is a little tight (--ls-data, --ls-data-xl);
+   - a heading inside a data block (the chart's title, compare's title) keeps Poppins through --font-head.
+   Tokens only; light and dark follow the theme. The chart's SVG words are sized and measured in code (engine/charts/data-type.ts). */
+.chart, .dh-pop:not(.glossary-card), .chart-tip, .cmp, .dx, .stats, .table-wrap, .ck, .dh-menu, .dh-selector-line, .am-flag-tip, .vm-tip, .spark-card, .dh-note-tip {
+  --font-sans: var(--font-data); --font-display: var(--font-data);
+  --fs-xs: var(--fs-d2); --fs-s: var(--fs-d3); --fs-m: var(--fs-d4);
+  --w-thin: 400; --w-body: 400;
+  font-family: var(--font-data); font-weight: 400;
+  /* NOT tabular here: Inter's tabular set also widens the hyphen (0.47 to 0.65 em), colon, comma and full stop, so "sign-up" read "sign - up" in a card title.
+     Words are set normally; numbers get tabular figures where they are drawn (the number classes below, the chart's SVG text, a right-aligned table column). */
+  font-variant-numeric: normal;
+}
+/* the numbers: tabular figures (equal-width digits that line up in columns) */
+.dh-pop-val, .dh-pop-row b, .stats-value, .stats-change, .chart-tip b, .cmp-num, .ck-st-val, .ck-wf-val, .table-wrap td[align="right"], .table-wrap td[style*="text-align: right"], .table-wrap td[style*="text-align:right"] { font-variant-numeric: tabular-nums; }
+/* the words in a chart's SVG (the SVG itself is tabular for its numbers): hyphens, commas and colons keep their ordinary width */
+.xy-cat, .kd-cat, .kd-st-name, .xy-keytext, .kd-keytext, .kd-keyt, .xy-title, .kd-title, .xy-ann, .xy-ann-chip, .xy-sb-tab, .xy-sb-ref { font-variant-numeric: normal; }
+/* headings inside a data block stay Poppins (page headings and prose are not data text) */
+.chart-title, .cmp-title, .dx-title, .ck-title { font-family: var(--font-head); }
+.chart-title { font-size: .9375rem; } /* a chart's title is a heading, not data text: Poppins 600 at the 15 px it always had (so a long title still fits one line on a phone) */
+
+/* numbers that were set in the monospace face (clumsy and wide): the data face with tabular figures, values at 600 */
+.pc-num, .pc-in-row dd, .pc-row-value, .pc-result-value, .pc-lab-v, .cmp-num, .stats-change { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.pc-line, .dx-table { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.pc-num { font-weight: 500; font-size: var(--fs-d3); }
+.pc-in-row dd, .pc-row-value, .pc-lab-v, .cmp-num { font-weight: 600; }
+.pc-result-value { font-weight: 600; letter-spacing: var(--ls-data-xl); }
+.pc-line { font-size: var(--fs-d2); line-height: 1.5; }
+.stats-change { font-size: var(--fs-d2); font-weight: 600; }
+.stats-value { font-family: var(--font-data); font-weight: 600; letter-spacing: var(--ls-data-xl); }
+.dx-table { font-size: var(--fs-d1); line-height: 1.45; }
+.dh-pop-val { letter-spacing: var(--ls-data); }
+
+/* labels 500, percents and meta muted at 500, small caps labels and chips on the 12 px step */
+.pc-lab, .pc-row-label, .pc-check, .pc-seg-b, .cmp-table th.cmp-crit, .stats-name { font-weight: 500; }
+.pc-unit, .pc-more, .pc-units-label, .pc-row-formula, .pc-result-formula, .cmp-lower, .stats-sub, .stats-note, .chart-note-key, .part-hint, .ck-hint { font-weight: 400; }
+.cmp-flag, .cmp-i, .dh-menu-h, .dh-menu-badge, .ctl-count, .dx .chip, .cmp-legend .cmp-i { font-size: var(--fs-d1); }
+.pc-seg > .pc-seg-b[aria-pressed="true"], .ck-seg > .ck-seg-b[aria-pressed="true"] { font-weight: 600; }
+.ck-st-val, .ck-wf-val, .ck-core-n, .ck-tile.has-head .ck-tn { font-weight: 600; }
+.ck-svg { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+/* a table: tabular figures, heads 600, cells plain; a numeric column can right-align itself (text-align on the cell) */
+.table-wrap th { font-weight: 600; letter-spacing: 0; }
+.table-wrap td { font-weight: 400; }
+
+/* cards (tooltips): the name of a row 500, its value 600, the meta line muted */
+.dh-pop-lbl { font-weight: 500; }
+.dh-pop-val { font-weight: 600; }
+.dh-pop-meta { font-weight: 500; }

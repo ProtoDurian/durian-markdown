@@ -41,6 +41,10 @@ button.dh-chip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2p
 .al-row { display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; text-align: right; color: var(--ink-2); font-weight: 600; font-size: var(--fs-xs); line-height: 1.25; overflow-wrap: anywhere; }
 .al-cell { display: flex; flex-direction: column; gap: 6px; min-height: 84px; padding: 5px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); }
 .al-more { margin: 6px 0 0; font: 500 12px var(--font-sans); color: var(--muted); }
+/* p21k: the "swipe" line is always drawn; it takes room only on a phone, and only while the grid (its min-width, --al-need) is wider than its box:
+   the height and the top margin go from 0 to their size over a 1 px change of the box's width, picked by CSS at first paint */
+.al-more { display: none; }
+@media (max-width: 520px) { .al-more { display: block; overflow: hidden; max-height: clamp(0px, calc((var(--al-need, 0px) - 100cqw) * 1000), 40px); margin-top: clamp(0px, calc((var(--al-need, 0px) - 100cqw) * 1000), 6px); } }
 .al-cell .dh-chip { padding-left: 8px; padding-right: 8px; }
 .al-cell-label { color: var(--muted); font: 600 11px/1.25 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
 .al-items { display: flex; flex-wrap: wrap; gap: 5px; }

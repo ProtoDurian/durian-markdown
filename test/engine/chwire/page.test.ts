@@ -152,7 +152,7 @@ describe("annotations and marks", () => {
   });
   test("a slice, a heat cell and a bar each answer with their own words", () => {
     const pie = drawn("kind: pie\nx: [a, b, c]\nseries:\n  - { name: h, data: [1, 2, 3] }\n", 400).marks;
-    expect(pie.map((m) => [m.key, m.title, m.text])).toEqual([["slice:0:0", "a", "1 · 17%"], ["slice:0:1", "b", "2 · 33%"], ["slice:0:2", "c", "3 · 50%"]]);
+    expect(pie.filter((m) => m.kind !== "key").map((m) => [m.key, m.title, m.text])).toEqual([["slice:0:0", "a", "1 · 17%"], ["slice:0:1", "b", "2 · 33%"], ["slice:0:2", "c", "3 · 50%"]]);
     const heat = drawn("kind: heatmap\nx: { values: [a, b] }\ny: { values: [r, s] }\nseries:\n  - name: v\n    data: [[1, 2], [3, null]]\n", 400).marks;
     expect(heat.map((m) => m.text)).toEqual(["1", "2", "3", "no value"]);
     expect(drawn(bars([5, 6]), 400).marks.map((m) => m.title)).toEqual(["c0", "c1"]);

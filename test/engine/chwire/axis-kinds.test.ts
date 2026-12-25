@@ -2,10 +2,10 @@
 // step, every mark inside the chart, no two value labels on top of each other, the LLM text unchanged, the popover words unchanged.
 import { describe, expect, test } from "bun:test";
 import { measure, setPhoneFont } from "../../../src/core/stage-core";
+import { funnelMeasure, funnelTextMetrics } from "../../../src/engine/render/font";
 import { llmText, type View } from "../../../src/parts/chart-kinds/compute";
 import { KINDS, kindBuild, kindHeight, specOfView } from "../../../src/engine/charts/kinds";
 import { numbersOf } from "../../../src/engine/charts/kinds/common";
-import { stageLabel } from "../../../src/engine/charts/kinds/funnel";
 import { nameWords } from "../../../src/engine/charts/kinds/axisframe";
 import type { Prim } from "../../../src/engine/types";
 import { fences, MINE } from "./axis-kinds-fences";
@@ -58,7 +58,8 @@ describe("the sample charts of the five kinds", () => {
       const b = build(v, w, f.views);
       for (const p of b.prims) {
         if (p.k === "rect" || p.k === "box") { expect(p.rect.x).toBeGreaterThanOrEqual(-1); expect(p.rect.x + p.rect.w).toBeLessThanOrEqual(w + 1); expect(p.rect.y).toBeGreaterThanOrEqual(-1); expect(p.rect.y + p.rect.h).toBeLessThanOrEqual(b.rect.h + 1); }
-        if (p.k === "text") { const tw = measure(p.lines[0], p.font), l = p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - tw : p.x - tw / 2; expect(l).toBeGreaterThanOrEqual(-1); expect(l + tw).toBeLessThanOrEqual(w + 1); }
+        // p21g TYPE: the funnel's words are the data face (render/font.ts funnelMeasure), not the stage's Poppins estimate
+        if (p.k === "text") { const tw = funnelTextMetrics(p.cls) ? funnelMeasure(p.lines[0], p.cls!) : measure(p.lines[0], p.font), l = p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - tw : p.x - tw / 2; expect(l).toBeGreaterThanOrEqual(-1); expect(l + tw).toBeLessThanOrEqual(w + 1); }
       }
     });
     test(`${f.name} step ${s + 1} at ${w}: no two value labels overlap`, () => {
@@ -79,7 +80,8 @@ describe("the sample charts of the five kinds", () => {
     const draw = KINDS.find((k) => k.kind === f.kind)!;
     expect(draw.llm(spec, values).join("\n")).toBe(llmText(f.kind, f.title, [{ errors: [], warnings: [], view: f.views[s] }]));
   });
-  for (const f of all) test(`${f.name}: the height is the same at every width of a class`, () => {
+  // a funnel is the exception: its legend wraps in rows that depend on the width, and it reserves exactly their height (test/engine/core-charts/p5-partition.test.ts)
+  for (const f of all.filter((x) => x.kind !== "funnel")) test(`${f.name}: the height is the same at every width of a class`, () => {
     const { spec } = specOfView(f.views[0]);
     expect(kindHeight(spec, 350)).toBe(kindHeight(spec, 479)); expect(kindHeight(spec, 640)).toBe(kindHeight(spec, 1280));
     expect(kindHeight(spec, 390)).toBe(kindHeight(spec, 1280));
@@ -159,15 +161,9 @@ describe("the popover words are the old ones", () => {
 });
 
 describe("the funnel's words (the stage label rule, as redesigned)", () => {
-  test("inside when they fit, beside the band when not, the count never cut", () => {
-    expect(stageLabel("Paid", "1,350", "2.8%", 400, 380, 640)).toMatchObject({ anchor: "middle", share: "2.8%" });
-    const side = stageLabel("A name that is far too long for the narrow band", "1,350", "2.8%", 60, 40, 640);
-    expect(side.stack).toBe(true); expect(side.value).toBe("1,350"); expect(side.anchor).toBe("start");
-    expect(stageLabel("A name that is far too long for the narrow band", "1,350", "", 60, 40, 200).value).toBe("1,350");
-  });
-  test("a stage's words keep their keys: name, val, then share and the drop", () => {
+  test("a stage's words keep their keys: name, val, share and the number leader", () => {
     const k = build(all.find((x) => x.kind === "funnel")!.views[0], 1280).prims.map((p) => p.key);
-    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:drop", "stage:3"]) expect(k).toContain(s);
+    for (const s of ["stage:0", "stage:0:name", "stage:0:val", "stage:0:share", "stage:0:lead", "stage:3"]) expect(k).toContain(s);
   });
 });
 

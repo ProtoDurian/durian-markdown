@@ -122,7 +122,8 @@ describe("line styles and markers", () => {
     expect(all.prims.some((p) => p.key === "l:Forecast")).toBe(true);
     expect(some.prims.some((p) => p.key === "l:Forecast")).toBe(false);
     expect(some.prims.some((p) => p.key === "l:This_year")).toBe(true);
-    expect(some.marks.filter((m) => m.kind === "key").length).toBe(3); // the button to show it again stays
+    expect(some.marks.filter((m) => m.kind === "key" && m.key !== "key:all").length).toBe(3); // the button to show it again stays
+    expect(some.marks.some((m) => m.key === "key:all")).toBe(true); // 0.11.0: and "Show all"
   });
 });
 

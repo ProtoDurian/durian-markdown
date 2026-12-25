@@ -116,3 +116,9 @@ g[data-arc]:focus-visible .ck-arc { stroke: var(--ink); stroke-width: 3; }
 [data-dh-motion="off"] .ck-bar, [data-dh-motion="off"] .ck-bx, [data-dh-motion="off"] .ck-viol, [data-dh-motion="off"] .ck-stage, [data-dh-motion="off"] .ck-wf, [data-dh-motion="off"] .ck-tile, [data-dh-motion="off"] .ck-arc { animation: none !important; }
 .ck[data-dh-static] * { transition: none !important; animation: none !important; }
 @container (max-width: 480px) { .ck-legend { margin-left: 0; } }
+
+/* funnel: the reader's style toggle (one row, never wraps; the kit's selector row sets the 32 px buttons) */
+.ck-style { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--fs-s); color: var(--muted); }
+/* the segmented switch (.ck-seg, equal columns and a sliding pill): ../../ui/controls.css */
+.ck-seg-b:focus-visible { outline: var(--focus-ring, 2px solid var(--acc)); outline-offset: var(--focus-offset, 2px); }
+@media print { .ck-style { display: none; } }

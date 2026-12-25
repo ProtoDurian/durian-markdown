@@ -5,6 +5,7 @@
 // Colours come from the page tokens (read from CSS); every word is an HTML label over the canvas, so it stays flat and readable.
 // Loaded only when a reader opens the 3D view (a dynamic import), so pages without it never fetch three.js.
 import * as THREE from "three";
+import { faceColours, isDark } from "./shade3d";
 import { gapOf, baseY as baseOf, heightOf, floorY, SLAB, planeY, PLANE_H, minElevation, MAX_ELEVATION } from "./geo3d";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DESIGN, CHIP, cut, type Layer, type Rect } from "../core/scene";
@@ -80,6 +81,8 @@ const TEXT_CLEAR = 20;
 
 // asked once per page, and the test context is given back at once (site/src/gl.ts)
 export function canWebGL(): boolean { return hasWebGL(); }
+/** what of <html> can change a colour token: its theme, palette, classes, and its own style less --page-w (the page's width, anim.tsx) */
+const themeOf = (): string => { const h = document.documentElement; return [h.dataset.theme, h.dataset.palette, h.className, (h.getAttribute("style") ?? "").replace(/--page-w:[^;]*;?\s*/g, "")].join("|"); };
 
 // still (format version 10): reduced motion in a 3D-only scene: each step is a still frame, the camera jumps
 export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: (active: boolean) => void }, opts: { still?: boolean } = {}): Stage3 {
@@ -129,7 +132,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     return new THREE.Color(probe.fillStyle as string);
   };
   let C: Record<string, THREE.Color> = {};
+  // away from the screen the stage draws nothing: it reads its colours when it comes near again
+  let stale = false;
   const readColours = () => {
+    if (!near && C.surface) { stale = true; return; }
+    stale = false;
     const names = ["surface", "surface-2", "surface-3", "line", "line-2", "ink", "muted", "faint", "acc", "acc-soft", "acc-softer", "good", "good-soft", "warn", "warn-soft", "hot", "hot-soft", "bad", "meter", "meter-track", ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((k) => [`c${k}`, `c${k}-soft`, `c${k}-plane`]), "scn-edge", "scn-frame-edge", "scn-acc-edge", "scn-good-edge", "scn-warn-edge", "scn-hot-edge", "scn-muted-edge"];
     C = Object.fromEntries(names.map((n) => [n, css(`--${n}`)]));
     // paint again with the new tokens (a theme or palette switch while the stage is open)
@@ -532,7 +539,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
         const dotC = it.cc ? C[`c${it.cc}`] : C.acc;
         const fill = k === "token" || k === "dot" ? dotC : t.fill, side = k === "token" || k === "dot" ? dotC.clone().lerp(C.ink, 0.25) : t.side;
         // box faces: +x, -x, +y (top), -y, +z, -z; cylinder: side, top, bottom
-        mats.forEach((m, i) => { m.color.copy(mats.length === 6 ? (i === 2 ? fill : side) : mats.length === 3 ? (i === 1 ? fill : side) : fill); m.opacity = op * (it.container ? 0.72 : 1); solid(m, m.opacity); });
+        // (pass 19, B20) the box's faces are shaded by where the light falls: top, front, left, right, back and bottom each their own (shade3d.ts); a token and a dot keep their one tint
+        const fc = k === "token" || k === "dot" ? null : faceColours(fill, t.line, C.ink, isDark(C.surface), it.container);
+        // box faces: +x (right), -x (left), +y (top), -y (bottom), +z (front), -z (back); cylinder: side, top, bottom
+        const faceOf = (i: number) => !fc ? (mats.length === 6 ? (i === 2 ? fill : side) : mats.length === 3 ? (i === 1 ? fill : side) : fill) : mats.length === 6 ? [fc.right, fc.left, fc.top, fc.bottom, fc.front, fc.back][i] : mats.length === 3 ? [fc.left, fc.top, fc.bottom][i] : fill;
+        mats.forEach((m, i) => { m.color.copy(faceOf(i)); m.opacity = op * (it.container ? 0.72 : 1); solid(m, m.opacity); });
         if (o.edge) { const em = o.edge.material as THREE.LineBasicMaterial; em.color.copy(hlt ? toneLine(hlt) : t.line); em.opacity = op; }
       }
       for (const e of o.extra) { const m = e.material as THREE.MeshBasicMaterial; m.color.copy(k === "pointer" ? C.hot : t.line.clone().lerp(t.fill, 0.35)); m.opacity = op; solid(m, op); }
@@ -1271,10 +1282,11 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
   const io = new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); if (visible) { dirty = true; if (!raf) raf = requestAnimationFrame(frame); } }); // hydrate: restart
   io.observe(host);
   // near the screen (one screen height above or below) the stage holds a context; far, it gives it back
-  const nio = new IntersectionObserver((es) => { near = es.some((e) => e.isIntersecting); if (near) dirty = true; else park(); }, { rootMargin: NEAR_MARGIN });
+  const nio = new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near) { dirty = true; if (stale) readColours(); } else park(); }, { rootMargin: NEAR_MARGIN });
   nio.observe(host);
   readColours();
-  const mo = new MutationObserver(readColours);
+  // (the page writes its own width on <html>, --page-w: that is a new style there, and no new colour)
+  let theme = themeOf(); const mo = new MutationObserver(() => { const now = themeOf(); if (now !== theme) { theme = now; readColours(); } });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette", "class", "style"] });
   const onTheme = () => readColours();
   document.addEventListener("dh-theme", onTheme);
@@ -1444,7 +1456,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
     root.updateMatrixWorld(true);
     const op = (m: THREE.Material | THREE.Material[]) => Math.max(...(Array.isArray(m) ? m : [m]).map((x) => (x as THREE.MeshBasicMaterial).opacity));
     const box = (b: THREE.Box3) => { const out: P2[] = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v3.set(x, y, z).project(cam); out.push({ x: (v3.x * 0.5 + 0.5) * W.w, y: (-v3.y * 0.5 + 0.5) * W.h }); } return out; };
-    const things: { key: number; id: string; name: string; kind: string; L: number; touched: boolean; c: P2[]; lab: { x: number; y: number; w: number; h: number } | null; op: number; cont?: boolean; parent?: number | null }[] = [];
+    const things: { key: number; id: string; name: string; kind: string; L: number; touched: boolean; c: P2[]; lab: { x: number; y: number; w: number; h: number } | null; op: number; cont?: boolean; parent?: number | null; faces?: string[] | null }[] = [];
     const hr = host.getBoundingClientRect();
     // where its words show on the stage, when they show
     const labOf = (el: HTMLElement) => { const r = el.getBoundingClientRect(), o = +(getComputedStyle(el).opacity || 1); return o > 0.5 && r.width > 0 && el.textContent?.trim() ? { x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height } : null; };
@@ -1454,7 +1466,7 @@ export function mount3d(host: HTMLElement, on: { pick: (p: Pick) => void; user: 
       const mo = ms.length ? Math.max(...ms.map((m) => op(m.material as any))) : 0;
       if (!ms.length || mo < (faint ? 0.001 : 0.3) || !ms.some((m) => m.visible)) continue;
       const b = new THREE.Box3(); ms.forEach((m) => b.expandByObject(m));
-      things.push({ key: it.key, id: it.id, name: it.label || it.id, kind: it.kind, L: it.L, touched: view.touched.includes(it.key), c: box(b), lab: labOf(o.label), op: +mo.toFixed(2), cont: !!it.container, parent: it.parent ?? null });
+      things.push({ key: it.key, id: it.id, name: it.label || it.id, kind: it.kind, L: it.L, touched: view.touched.includes(it.key), c: box(b), lab: labOf(o.label), op: +mo.toFixed(2), cont: !!it.container, parent: it.parent ?? null, faces: Array.isArray(o.body?.material) && o.body!.material.length === 6 ? (o.body!.material as THREE.MeshBasicMaterial[]).map((m) => "#" + m.color.getHexString()) : null });
     }
     const pl = planes.map((p, L) => ({ L, name: p.label.textContent ?? "", shown: p.mesh.visible && op(p.mesh.material as THREE.Material) > 0.2, c: box(new THREE.Box3().setFromObject(p.mesh)) })).filter((p) => p.shown);
     const still = (Object.keys(camNow) as (keyof typeof camNow)[]).every((k) => Math.abs(goal[k] - camNow[k]) < (k === "dist" || k.startsWith("t") ? 0.5 : 0.002));

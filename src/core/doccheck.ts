@@ -6,7 +6,7 @@ import { yamlParse, chargeYaml } from "../host/yaml";
 // Format version 3: parts are fenced blocks (```terminal ...) or containers (:::tabs ...); see SPEC.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "../host/fs";
 import { dirname, join, relative, resolve } from "../host/path";
-import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem } from "./dh-lib";
+import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem, columnLayoutProblems } from "./dh-lib";
 import { parseDefs } from "./expr";
 import { BudgetError, partBudget } from "./budget";
 import { chartRoom, briefJson } from "./chart";
@@ -21,6 +21,7 @@ import { diagramOf, isDiagram } from "./diagrams";
 import type { Doc, Issue, MdNode, Node, PartNode } from "./dh-lib";
 import { folderPart, folderCheck, folderLlmExempt } from "../parts/runtime";
 import { staticIssues, frontMatterStaticIssue } from "./static"; // static (SPEC 4.1)
+import { narrationIssues, frontMatterNarrationIssues } from "./narration-check"; // narration (SPEC 4.2)
 
 type Ctx = "page" | "part" | "segment" | "llm";
 const SEC_RE = /\*\*Security finding:\*\*/g;
@@ -79,11 +80,12 @@ function checkDoc(doc: Doc, src: string | undefined, issues: Issue[]) {
   let partsSeen = 0;
   for (const e of doc.defErrors ?? []) err(1, "part data", e);
   { const s = frontMatterStaticIssue(doc.fm); if (s) err(1, "part data", s); }
+  for (const m of frontMatterNarrationIssues(doc.fm)) err(1, "part data", m);
   if (doc.fm && "banner" in doc.fm) err(1, "part data", `banner was removed in format version 10: put the note in a callout under the title (> **Note:** ...), or drop it`);
   const visit = (nodes: Node[], ctx: Ctx) => {
     for (const n of nodes) {
       if (n.kind === "md") checkMd(n, ctx);
-      else if (n.kind === "part") { checkPart(n, ctx); for (const s of staticIssues(n)) (s.level === "error" ? err : warn)(s.line, "part data", s.msg); }
+      else if (n.kind === "part") { checkPart(n, ctx); for (const s of [...staticIssues(n), ...narrationIssues(n, doc.fm)]) (s.level === "error" ? err : warn)(s.line, "part data", s.msg); }
       else if (n.kind === "toc") { for (const k of Object.keys(n.attrs)) if (!["depth", "section"].includes(k)) err(n.line, "part data", `::toc takes depth=2..4 and section, not "${k}"`); if (n.attrs.depth && !/^[234]$/.test(n.attrs.depth)) err(n.line, "part data", `::toc depth is 2, 3 or 4`); }
     }
   };
@@ -255,7 +257,8 @@ function checkPartData(doc: Doc, p: PartNode, err: (l: number, m: string) => voi
       else if (p.items.length > MAX_COLUMNS) err(p.line, `columns has ${p.items.length} columns; at most ${MAX_COLUMNS} (they get too narrow to read): split it, or use a table or a comparison`);
       p.items.forEach((it, k) => { if (!it.nodes.length) err(it.line, `column ${k + 1} of ${p.items.length} is empty`); });
       const w = columnWidthsProblem(p.attrs.widths, p.items.length); if (w) err(p.line, `columns: ${w}`);
-      for (const a of Object.keys(p.attrs)) if (a !== "id" && a !== "widths" && a !== "llm") err(p.line, `columns takes #id and widths= only, not "${a}"`);
+      for (const m of columnLayoutProblems(p.attrs, p.attrs.widths !== undefined)) err(p.line, `columns: ${m}`);
+      for (const a of Object.keys(p.attrs)) if (!["id", "widths", "llm", "gap", "align", "justify", "wrap", "min", "max"].includes(a)) err(p.line, `columns takes #id, widths=, gap=, align=, justify=, wrap=, min= and max= only, not "${a}"`);
       break;
     }
   }

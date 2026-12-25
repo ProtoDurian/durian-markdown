@@ -6,7 +6,9 @@
 // node's name and value; with a node open, a click on it goes up one (mark `core`, which the arrow keys skip).
 // crumbs() and treeHint() come from ./treemap (the page asks either file).
 import type { Prim, Rect } from "../../types";
+import type { View } from "../../../parts/chart-kinds/compute";
 import { rotCls } from "../rot";
+import { textW } from "../../../parts/kit/text";
 import { sunburstLayout } from "../../../parts/chart-kinds/layout";
 import { ringPath, TAU, pt } from "../radial/common";
 import { crumbs, treeHint, ROOT_NAME, cut, fmtOf, layoutBudget, nodeData, toneProps } from "./treemap";
@@ -95,22 +97,49 @@ export function arcWord(name: string, measure: (s: string, font: "small-b") => n
   return null;
 }
 
+type SunView = Extract<View, { kind: "treemap" | "sunburst" }>;
+/** the arcs and the circle's place for a view in a rect (shared by the drawing and the annotation anchors) */
+function geom(v: SunView, rect: Rect, zoom?: number) {
+  const root = v.nodes[zoom ?? 0] ? zoom ?? 0 : 0, whole = v.nodes[root];
+  const size = Math.max(40, Math.min(rect.w, rect.h, MAX_SIZE)), cx = f1(rect.x + rect.w / 2), cy = f1(rect.y + rect.h / 2), R = size / 2 - 4, r0 = R * CORE;
+  let arcs: ReturnType<typeof sunburstLayout> = [];
+  try { arcs = sunburstLayout(v.nodes, root, v.depth, layoutBudget()); } catch { arcs = []; }
+  // charts2: the rings share the room by the levels the tree really has under the open node (depth: 3 on a two-level tree left the outer third empty)
+  const ring = (R - r0) / Math.max(1, Math.min(v.depth, ...(arcs.length ? [Math.max(...arcs.map((a) => a.ring))] : [v.depth])));
+  return { root, whole, cx, cy, R, r0, arcs, ring };
+}
+/** the view without the top-level groups the reader hid (by their order among the depth-1 nodes): the rest refill the circle */
+export function hideGroups(v: SunView, hidden: Set<number>): SunView {
+  if (!hidden.size) return v;
+  const top = v.nodes.filter((n) => n.depth === 1).map((n) => n.id), gone = new Set(top.filter((_, i) => hidden.has(i)));
+  if (!gone.size) return v;
+  const nodes = v.nodes.map((n) => ({ ...n }));
+  const root = nodes[0];
+  root.children = root.children.filter((c) => !gone.has(c));
+  root.value = root.children.reduce((a, c) => a + nodes[c].value, 0);
+  return { ...v, nodes };
+}
+/** where each named arc is (its middle), for the annotations' `on:` names; the first of two equal names wins */
+export function sunburstAnchors(v: SunView, rect: Rect, zoom?: number): Record<string, { x: number; y: number }> {
+  const g = geom(v, rect, zoom), out: Record<string, { x: number; y: number }> = {};
+  for (const a of g.arcs) {
+    const name = v.nodes[a.id].name; if (name in out) continue;
+    const rm = g.r0 + a.ring * g.ring - 1, [x, y] = pt(g.cx, g.cy, rm, (a.a0 + a.a1) / 2); // on the arc's outer edge, so a pin never covers its word
+    out[name] = { x: x, y: y };
+  }
+  return out;
+}
+
 export const sunburst: KindImpl = {
   kind: "sunburst",
   // charts2: a ring chart is as tall as it is wide, up to 460 px (never under 240), so no band is left empty above or below it; the width is the
   // room the page measured, so the height is the same at every tap
+  // pfix: 0.10.0's height; the legend of the top-level groups (below a narrow chart) grows the chart by its own room (core/polar-frame.ts carveLegend), so the ring keeps its size
   height: (_v, w) => Math.round(Math.max(240, Math.min(w, MAX_SIZE))),
   build(v, rect, ctx: KCtx): KBuilt {
     if (v.kind !== "sunburst") throw new Error("sunburst: not a sunburst view");
-    const root = v.nodes[ctx.zoom ?? 0] ? ctx.zoom ?? 0 : 0;
-    const whole = v.nodes[root];
+    const { root, whole, cx, cy, R, r0, arcs, ring } = geom(v, rect, ctx.zoom);
     const f = fmtOf(v);
-    const size = Math.max(40, Math.min(rect.w, rect.h, MAX_SIZE)), cx = f1(rect.x + rect.w / 2), cy = f1(rect.y + rect.h / 2), R = size / 2 - 4;
-    const r0 = R * CORE;
-    let arcs: ReturnType<typeof sunburstLayout> = [];
-    try { arcs = sunburstLayout(v.nodes, root, v.depth, layoutBudget()); } catch { arcs = []; }
-    // charts2: the rings share the room by the levels the tree really has under the open node (depth: 3 on a two-level tree left the outer third empty)
-    const ring = (R - r0) / Math.max(1, Math.min(v.depth, ...(arcs.length ? [Math.max(...arcs.map((a) => a.ring))] : [v.depth])));
     const prims: Prim[] = [], marks: KMark[] = [];
     for (const a of arcs) {
       const n = v.nodes[a.id], branch = n.children.length > 0;

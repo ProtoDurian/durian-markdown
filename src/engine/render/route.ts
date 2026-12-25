@@ -9,7 +9,10 @@
 //   in one frame, it keeps off the lines already drawn (no crossings where another way is free);
 // - it stops PORT_GAP short of each outline, so the arrowhead sits on the outline.
 // Output: an absolute SVG path (M, L, Q only), which pipeline.translatePath and the renderer's tween read.
-import type { Rect, Relation } from "../types";
+import type { Prim, Rect, Relation } from "../types";
+import { headCandidates } from "../../core/straight-head";
+import { LINE_H } from "../../core/stage-core";
+import { measureAt } from "./font";
 
 export const PORT_GAP = 3;     // a line stops this far from a shape
 export const FAN = 16;         // lines on one side sit about this far apart
@@ -93,7 +96,7 @@ function along(p: Pt, p2: Pt, q: Pt, q2: Pt, apart = 6): number {
 }
 const len = (pts: Pt[]) => pts.slice(1).reduce((a, q, i) => a + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0);
 
-function score(pts: Pt[], obst: Rect[], others: Pt[][]): { score: number; hard: number } {
+function scoreOf(pts: Pt[], obst: Rect[], others: Pt[][]): { score: number; hard: number } {
   let hard = 0, soft = 0;
   for (let i = 1; i < pts.length; i++) for (const o of obst) if (segHits(pts[i - 1], pts[i], o)) hard++;
   for (const ln of others) {
@@ -124,6 +127,13 @@ function simple(a: Rect, b: Rect, sa: Side, sb: Side, gaps: { xs: number[]; ys: 
       const mids = va ? gaps.ys.filter((g) => g > Math.min(pa.y, pb.y) + LEAD && g < Math.max(pa.y, pb.y) - LEAD) : gaps.xs.filter((g) => g > Math.min(pa.x, pb.x) + LEAD && g < Math.max(pa.x, pb.x) - LEAD);
       const mid = va ? (pa.y + pb.y) / 2 : (pa.x + pb.x) / 2;
       for (const m of [mid, ...mids.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))].slice(0, 7)) out.push(va ? [pa, { x: pa.x, y: m }, { x: pb.x, y: m }, pb] : [pa, { x: m, y: pa.y }, { x: m, y: pb.y }, pb]);
+      // pass 21g (wires2): the same step with its start slid along the side, 8 or 16 px either way, so its first leg keeps
+      // off a line that already leaves that side (orders -> order events ran 4 px beside orders -> orders database)
+      const fa = fanOffset(a, sa, { x: cx(b), y: cy(b) });
+      for (const d of [8, -8, 16, -16, -fa]) {
+        const p2 = port(a, sa, fa + d), jog = Math.abs(va ? pb.x - p2.x : pb.y - p2.y); if (Math.abs((va ? p2.x - pa.x : p2.y - pa.y)) < 4 || (jog > 0.5 && jog < JOG_MIN)) continue; // (never a jog under JOG_MIN: an S)
+        out.push(va ? [p2, { x: p2.x, y: mid }, { x: pb.x, y: mid }, pb] : [p2, { x: mid, y: p2.y }, { x: mid, y: pb.y }, pb]);
+      }
     } else {
       // U: both out the same way, around
       const ea = lead(pa, sa, 18), eb = lead(pb, sb, 18);
@@ -155,8 +165,8 @@ function sidePairs(a: Rect, b: Rect): [Side, Side][] {
 }
 
 // ------------------------------------------------------------------ the search (more corners, when nothing simple is free)
-function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][], area: Rect): Pt[] | null {
-  const s0 = lead(pa, sa), t0 = lead(pb, sb);
+function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][], area: Rect, endLead = LEAD, fixedEnd = false): Pt[] | null {
+  const s0 = lead(pa, sa), t0 = lead(pb, sb, endLead);
   const xs = new Set<number>([s0.x, t0.x]), ys = new Set<number>([s0.y, t0.y]);
   const M = CLEAR + 8;
   for (const o of obst) { xs.add(o.x - M); xs.add(o.x + o.w + M); ys.add(o.y - M); ys.add(o.y + o.h + M); }
@@ -170,7 +180,8 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
   const dist = new Map<string, number>(), prev = new Map<string, string>();
   const q: [number, string][] = [];
   const push = (d: number, k: string) => { q.push([d, k]); };
-  const start = `${key(si, sj)}:${vert(sa) ? 1 : 0}`;
+  const directions: Side[] = ["r", "b", "l", "t"];
+  const start = `${key(si, sj)}:${fixedEnd ? directions.indexOf(sa) : vert(sa) ? 1 : 0}`;
   dist.set(start, 0); push(0, start);
   const crossCost = (p: Pt, r: Pt) => others.reduce((a, ln) => a + ln.slice(1).reduce((b, w, k) => b + (cross(p, r, ln[k], w) ? 60 : 0) + along(p, r, ln[k], w) * 3, 0), 0);
   let steps = 0;
@@ -180,6 +191,9 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
     if (d > (dist.get(k) ?? Infinity)) continue;
     const [cell, dir] = k.split(":").map(Number), i = cell % W, j = Math.floor(cell / W);
     if (i === ti && j === tj) {
+      // A fixed terminal lead cannot be reached heading away from its port: that would double back over the lead,
+      // and simplify() would erase the extra headroom. Keep signed directions for these finishing searches.
+      if (fixedEnd && NORM[directions[dir]].x * NORM[sb].x + NORM[directions[dir]].y * NORM[sb].y > 0) continue;
       const pts: Pt[] = []; let cur: string | undefined = k;
       while (cur) { const c = +cur.split(":")[0]; pts.unshift({ x: X[c % W], y: Y[Math.floor(c / W)] }); cur = prev.get(cur); }
       return simplify([pa, ...pts, pb]);
@@ -188,8 +202,9 @@ function search(pa: Pt, sa: Side, pb: Pt, sb: Side, obst: Rect[], others: Pt[][]
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= Y.length) continue;
       const p = { x: X[i], y: Y[j] }, r = { x: X[ni], y: Y[nj] };
       if (!free(p, r)) continue;
-      const nd = dj !== 0 ? 1 : 0, nk = `${key(ni, nj)}:${nd}`;
-      const c = d + Math.hypot(r.x - p.x, r.y - p.y) + (nd !== dir ? 40 : 0) + crossCost(p, r);
+      const nd = fixedEnd ? di > 0 ? 0 : dj > 0 ? 1 : di < 0 ? 2 : 3 : dj !== 0 ? 1 : 0, nk = `${key(ni, nj)}:${nd}`;
+      if (fixedEnd && nd === (dir + 2) % 4) continue;
+      const c = d + Math.hypot(r.x - p.x, r.y - p.y) + ((fixedEnd ? nd % 2 !== dir % 2 : nd !== dir) ? 40 : 0) + crossCost(p, r);
       if (c < (dist.get(nk) ?? Infinity)) { dist.set(nk, c); prev.set(nk, k); push(c, nk); }
     }
   }
@@ -207,7 +222,9 @@ function simplify(pts: Pt[]): Pt[] {
 }
 
 // ------------------------------------------------------------------ the path
-/** a polyline with rounded corners, as absolute M, L and Q commands */
+/** a polyline with rounded corners, as absolute M, L and Q commands. The last corner leaves 10 px of the last leg straight
+ * (pass 21, as core/route.ts roundPts): with PORT_GAP that is 13 px into the head, not the head alone (7 + 3 before; the
+ * colour families' c2 -> van 2 on a phone) */
 export function roundedPath(pts: Pt[]): string {
   const f = (n: number) => +n.toFixed(1);
   if (pts.length < 2) return "M0 0";
@@ -215,7 +232,7 @@ export function roundedPath(pts: Pt[]): string {
   for (let i = 1; i < pts.length - 1; i++) {
     const p = pts[i - 1], c = pts[i], n = pts[i + 1];
     const l1 = Math.hypot(c.x - p.x, c.y - p.y), l2 = Math.hypot(n.x - c.x, n.y - c.y);
-    const r = Math.max(0, Math.min(RADIUS, (i === 1 ? l1 : l1 / 2) - 1, (i === pts.length - 2 ? l2 - 6 : l2 / 2) - 1));
+    const r = Math.max(0, Math.min(RADIUS, (i === 1 ? l1 : l1 / 2) - 1, (i === pts.length - 2 ? l2 - 9 : l2 / 2) - 1));
     const A = { x: c.x - ((c.x - p.x) / (l1 || 1)) * r, y: c.y - ((c.y - p.y) / (l1 || 1)) * r }, B = { x: c.x + ((n.x - c.x) / (l2 || 1)) * r, y: c.y + ((n.y - c.y) / (l2 || 1)) * r };
     d += `L${f(A.x)} ${f(A.y)}` + (r > 0.2 ? `Q${f(c.x)} ${f(c.y)} ${f(B.x)} ${f(B.y)}` : "");
   }
@@ -238,8 +255,31 @@ export function pathPoints(d: string): Pt[] {
   return out;
 }
 
+/** pass 20 (C2/C3): the points a drawn path really runs through: curves (C, Q) sampled, not cut short to their chord, so a
+ * moving dot rides on the line, a head points along its last stretch and words keep off the curve itself */
+export function curvePoints(d: string): Pt[] {
+  const out: Pt[] = [];
+  for (const m of d.matchAll(/([MLQHVCZ])([^MLQHVCZ]*)/g)) {
+    const n = m[2].trim() ? m[2].trim().split(/[\s,]+/).map(Number) : [];
+    const last = out[out.length - 1] ?? { x: 0, y: 0 };
+    if (m[1] === "M" || m[1] === "L") for (let i = 0; i + 1 < n.length; i += 2) out.push({ x: n[i], y: n[i + 1] });
+    else if (m[1] === "H") out.push({ x: n[0], y: last.y });
+    else if (m[1] === "V") out.push({ x: last.x, y: n[0] });
+    else if (m[1] === "Q" && n.length >= 4) { for (let k = 1; k <= 6; k++) { const u = k / 6, v = 1 - u; out.push({ x: v * v * last.x + 2 * v * u * n[0] + u * u * n[2], y: v * v * last.y + 2 * v * u * n[1] + u * u * n[3] }); } }
+    else if (m[1] === "C" && n.length >= 6) { for (let k = 1; k <= 16; k++) { const u = k / 16, v = 1 - u; out.push({ x: v * v * v * last.x + 3 * v * v * u * n[0] + 3 * v * u * u * n[2] + u * u * u * n[4], y: v * v * v * last.y + 3 * v * v * u * n[1] + 3 * v * u * u * n[3] + u * u * u * n[5] }); } }
+  }
+  // a sampled run that goes on in one direction (a straight C, the straight part of a curve) is one leg again: the words'
+  // spot finder looks for the longest legs
+  const pts = out.filter((p, i, a) => !i || Math.abs(p.x - a[i - 1].x) > 0.01 || Math.abs(p.y - a[i - 1].y) > 0.01), keep: Pt[] = [];
+  for (const p of pts) {
+    if (keep.length >= 2) { const a0 = keep[keep.length - 2], b0 = keep[keep.length - 1]; const c = (b0.x - a0.x) * (p.y - b0.y) - (b0.y - a0.y) * (p.x - b0.x), d = (b0.x - a0.x) * (p.x - b0.x) + (b0.y - a0.y) * (p.y - b0.y); if (d > 0 && Math.abs(c) <= 0.01 * Math.hypot(b0.x - a0.x, b0.y - a0.y) * Math.hypot(p.x - b0.x, p.y - b0.y)) { keep[keep.length - 1] = p; continue; } }
+    keep.push(p);
+  }
+  return keep;
+}
+
 /** A line from a to b around the other rects. Contract: render lane (ENGINE.md section 3). */
-export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): string {
+export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[], deferHead = false, words: Word[] = []): string {
   let others = framed.get(obstacles); if (!others) { others = []; framed.set(obstacles, others); }
   // the things in the way: not its ends, not what holds them (or is held by them), not a token's copy of an end
   const obst = obstacles.filter((o) => o !== a && o !== b && o.w > 2 && o.h > 2 && !inside(o, a) && !inside(o, b) && !inside(a, o) && !inside(b, o));
@@ -251,16 +291,35 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): strin
   if (rel.from === rel.to || (inside(a, b) && inside(b, a))) {
     // a line to itself: a small loop on its right
     const p = { x: a.x + a.w + PORT_GAP, y: cy(a) - 8 }, q = { x: a.x + a.w + PORT_GAP, y: cy(a) + 8 };
-    return roundedPath([p, { x: p.x + 22, y: p.y }, { x: q.x + 22, y: q.y }, q]);
+    const pts = [p, { x: p.x + 22, y: p.y }, { x: q.x + 22, y: q.y }, q];
+    return roundedPath(deferHead ? pts : extendHead(pts, [...obst, a], others));
   }
   const gaps = gapsBetween(a, b, obst);
+  // pass 21g (wires2): the words on the stage that are not its ends' own (a container's heading, a note): a line keeps
+  // off them (host A -> the router's queue came down through the word "router", its head against the last letter)
+  // (a thing's words only: a band's name lies across every gap between its rows, as page decor)
+  const wds = words.filter((w) => w.id && w.id !== rel.from && w.id !== rel.to && !inside(a, w) && !inside(b, w));
+  // pass 21 (mesh): a way that runs through one of its own ends is blocked (kube-proxy's conntrack -> veth, once its row had
+  // room under it, went down, along and up through veth to the port on its top: its ends were never in the way)
+  const score = (pts: Pt[], o: Rect[], ln: Pt[][], extra = 0) => {
+    const sc = scoreOf(pts, o, ln), own = pts.slice(1).some((q, i) => segHits(pts[i], q, a, -1) || segHits(pts[i], q, b, -1)) ? 1 : 0;
+    const head = headBox(pts), said = wds.filter((w) => pts.slice(1).some((q, i) => segHits(pts[i], q, w, 2)) || overlap(head, { x: w.x - 3, y: w.y - 3, w: w.w + 6, h: w.h + 6 })).length;
+    return { score: sc.score + (own + said) * 1000 + extra, hard: sc.hard + own + said };
+  };
   let best: { pts: Pt[]; score: number; hard: number } | null = null;
   // two things one above the other (or side by side) that share a span: a straight line in that span, clear of the lines
   // already there (a pair of lines both ways between two things runs as two parallel lines, never a crossing jog)
-  for (const pts of [...parallels(a, b, others), ...beside(a, b, others), ...slides(a, b)]) { const sc = score(pts, obst, others); if (!best || sc.score < best.score) best = { pts, ...sc }; }
+  for (const pts of [...parallels(a, b, others), ...beside(a, b, others)]) { const sc = score(pts, obst, others); if (!best || sc.score < best.score) best = { pts, ...sc }; }
+  // pass 21g (wires2): a slid one-corner line costs a little for each px off its side's middle (it left from the corner of
+  // port 2 to host B, the shortest, when the middle was as free)
+  for (const s of slides(a, b)) { const sc = score(s.pts, obst, others, s.off * 0.2); if (!best || sc.score < best.score) best = { pts: s.pts, ...sc }; }
+  // pass 21g (wires2): on a side another line already leaves, a line leaves nearest the side's middle (0.2 per px off it):
+  // "publishes" left Orders' bottom near its corner while orders -> orders database left 8 px from the middle
+  const p0 = (pts: Pt[]) => pts[0], onSide = (e: Pt, q: Pt) => (Math.abs(q.y - (a.y + a.h + PORT_GAP)) < 0.5 || Math.abs(q.y - (a.y - PORT_GAP)) < 0.5 ? Math.abs(e.y - q.y) < 1.5 && e.x >= a.x - 0.5 && e.x <= a.x + a.w + 0.5 : Math.abs(e.x - q.x) < 1.5 && e.y >= a.y - 0.5 && e.y <= a.y + a.h + 0.5);
+  const offMid = (pts: Pt[]) => { const q = p0(pts), top = Math.abs(q.y - (a.y + a.h + PORT_GAP)) < 0.5 || Math.abs(q.y - (a.y - PORT_GAP)) < 0.5; if (!others.some((ln) => ln.length > 1 && (onSide(ln[0], q) || onSide(ln[ln.length - 1], q)))) return 0; return 0.2 * (top ? Math.abs(q.x - cx(a)) : Math.abs(q.y - cy(a))); };
   for (const [sa, sb] of sidePairs(a, b)) {
     for (const pts of simple(a, b, sa, sb, gaps)) {
-      const s = score(pts, obst, others);
+      const s = score(pts, obst, others, offMid(pts));
       if (!best || s.score < best.score) best = { pts, ...s };
     }
     if (best && best.hard === 0 && best.score < 400) break;
@@ -273,9 +332,81 @@ export function route(rel: Relation, a: Rect, b: Rect, obstacles: Rect[]): strin
       if (pts) { const s = score(pts, obst, others); if (!best || s.score < best.score) best = { pts, ...s }; if (s.hard === 0) break; }
     }
   }
-  const pts = best!.pts;
+  const pts = deferHead ? best!.pts : extendHead(best!.pts, [...obst, a, b], others);
   others.push(pts);
   return roundedPath(pts);
+}
+
+/** the box the arrowhead at the end of pts covers (render/svg.tsx headAt: 10 long, 6 either side of the line) */
+function headBox(pts: Pt[]): Rect {
+  const q = pts[pts.length - 1], p = pts[pts.length - 2] ?? q, L = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / L, uy = (q.y - p.y) / L;
+  const xs = [q.x, q.x - ux * 10 - uy * 6, q.x - ux * 10 + uy * 6], ys = [q.y, q.y - uy * 10 + ux * 6, q.y - uy * 10 - ux * 6];
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
+function headRun(p: Pt[]): number {
+  const n = p.length, q = p[n - 1], c = p[n - 2];
+  if (n < 3) return Math.hypot(q.x - c.x, q.y - c.y);
+  const b = p[n - 3], l1 = Math.hypot(c.x - b.x, c.y - b.y), l2 = Math.hypot(q.x - c.x, q.y - c.y);
+  return l2 - Math.max(0, Math.min(RADIUS, (n === 3 ? l1 : l1 / 2) - 1, l2 - 10));
+}
+function extendHead(pts: Pt[], shapes: Rect[], others: Pt[][], find = false, startNeed = 0): Pt[] {
+  const oldRun = headRun(pts); if (oldRun >= 20 - 0.01 || pts.length < 3) return pts;
+  const original = curvePoints(roundedPath(pts));
+  const oldCross = others.map(ln => crossings(original, ln));
+  const oldAlong = (p: Pt[], ln: Pt[]) => p.slice(1).reduce((sum, q, i) => sum + ln.slice(1).reduce((s, v, j) => s + along(p[i], q, ln[j], v), 0), 0);
+  const oldNear = others.map(ln => oldAlong(original, ln));
+  const hits = shapes.map(o => original.slice(1).some((q, i) => segHits(original[i], q, o, -0.3)));
+  const safe = (candidate: Pt[]) => {
+    if (headRun(candidate) <= oldRun + 0.05 || headRun([...candidate].reverse()) < startNeed - 0.05) return false;
+    const drawn = curvePoints(roundedPath(candidate));
+    if (shapes.some((o, j) => !hits[j] && drawn.slice(1).some((q, i) => segHits(drawn[i], q, o, -0.3)))) return false;
+    return !others.some((ln, i) => crossings(drawn, ln) > oldCross[i] || oldAlong(drawn, ln) > oldNear[i] + 0.01);
+  };
+  for (const candidate of headCandidates(pts, RADIUS)) {
+    if (!safe(candidate)) continue;
+    pts = candidate; break;
+  }
+  if (find && headRun(pts) < 20 - 0.01) {
+    const side = (p: Pt, q: Pt): Side => Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? q.x > p.x ? "r" : "l" : q.y > p.y ? "b" : "t";
+    const pa = pts[0], pb = pts.at(-1)!, sa = side(pa, pts[1]), sb = side(pb, pts.at(-2)!);
+    const x = Math.min(...shapes.map(r => r.x), pa.x, pb.x) - 20, y = Math.min(...shapes.map(r => r.y), pa.y, pb.y) - 20;
+    const area = { x, y, w: Math.max(...shapes.map(r => r.x + r.w), pa.x, pb.x) + 20 - x, h: Math.max(...shapes.map(r => r.y + r.h), pa.y, pb.y) + 20 - y };
+    // A corridor may fit more than the old run but less than 20. Search the smaller terminal leads too,
+    // keeping the radius, so an obstructed L uses all the clear room instead of retaining its old 7 px stub.
+    const obst = shapes.filter(r => r.w > 0 && r.h > 0);
+    for (let endLead = 20 + RADIUS; endLead > headRun(pts) + RADIUS + 0.05; endLead--) {
+      const candidate = search(pa, sa, pb, sb, obst, others, area, endLead, true);
+      if (candidate && headRun(candidate) > headRun(pts) + 0.05 && safe(candidate)) { pts = candidate; break; }
+    }
+  }
+  return pts;
+}
+
+/** Extend only after every route has chosen its ports: an earlier line's longer tail must not make a later line
+ * choose a different port. All the frame's paths and words are now available to the same obstacle checks. */
+/** a word on the stage: its box, and the thing it belongs to */
+export type Word = Rect & { id?: string };
+/** the boxes of a frame's words (text prims), as drawn */
+export function wordsOf(prims: Prim[], phone: boolean): Word[] {
+  return prims.flatMap(p => {
+    if (p.k !== "text") return [];
+    const w = Math.max(0, ...p.lines.map(s => measureAt(s, p.font, phone))), pitch = LINE_H[p.font] ?? 16;
+    return [{ x: p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x, y: p.y - pitch + 4, w, h: p.lines.length * pitch, ...(p.id ? { id: p.id } : {}) }];
+  });
+}
+export function finishHeads(prims: Prim[], routes: { key: string; a: Rect; b: Rect }[], phone: boolean): void {
+  const paths = prims.filter((p): p is Extract<Prim, { k: "path" }> => p.k === "path" && (!p.fill || p.fill === "none") && !p.cls?.includes("eng-shared"));
+  const words = wordsOf(prims, phone);
+  const shapes = prims.flatMap(p => p.k === "box" && !p.container ? [p.rect] : []);
+  for (const r of routes) {
+    const p = paths.find(p => p.key === r.key); if (!p?.arrow) continue;
+    const pts = orth(pathPoints(p.d)); if (!pts) continue;
+    const others = paths.filter(q => q !== p).map(q => curvePoints(q.d));
+    const startNeed = p.arrow === "both" ? Math.min(20, headRun([...pts].reverse())) : 0;
+    let out = extendHead(pts, [...shapes, ...words, r.a, r.b], others, true, startNeed);
+    if (p.arrow === "both") out = extendHead([...out].reverse(), [...shapes, ...words, r.a, r.b], others, true, Math.min(20, headRun(out))).reverse();
+    if (out !== pts) p.d = roundedPath(out);
+  }
 }
 
 /** straight lines between a and b inside the span they share (x when one is above the other, y when side by side), at
@@ -291,7 +422,7 @@ function parallels(a: Rect, b: Rect, others: Pt[][]): Pt[][] {
   const mid = (lo + hi) / 2, at: number[] = [];
   for (let v = lo; v <= hi + 0.01; v += 4) if (taken.every((t) => Math.abs(t - v) >= 8)) at.push(v);
   at.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid));
-  for (const v of at.slice(0, 3)) {
+  for (const v of at.slice(0, 12)) {
     if (vertical) { const down = b.y >= a.y + a.h; out.push([{ x: v, y: down ? a.y + a.h + PORT_GAP : a.y - PORT_GAP }, { x: v, y: down ? b.y - PORT_GAP : b.y + b.h + PORT_GAP }]); }
     else { const right = b.x >= a.x + a.w; out.push([{ x: right ? a.x + a.w + PORT_GAP : a.x - PORT_GAP, y: v }, { x: right ? b.x - PORT_GAP : b.x + b.w + PORT_GAP, y: v }]); }
   }
@@ -299,21 +430,21 @@ function parallels(a: Rect, b: Rect, others: Pt[][]): Pt[][] {
 }
 /** one-corner lines that leave a's side facing b from any point along it (every 8 px) and enter b from the side: when the
  * fanned port's way is blocked (a heading in the way) a point further along the side is often free */
-function slides(a: Rect, b: Rect): Pt[][] {
-  const out: Pt[][] = [], g = PORT_GAP;
+function slides(a: Rect, b: Rect): { pts: Pt[]; off: number }[] {
+  const out: { pts: Pt[]; off: number }[] = [], g = PORT_GAP;
   const below = b.y >= a.y + a.h, above = b.y + b.h <= a.y, right = b.x >= a.x + a.w, left = b.x + b.w <= a.x;
   if (below || above) {
     const y0 = below ? a.y + a.h + g : a.y - g, y = cy(b);
-    for (let x = a.x + 8; x <= a.x + a.w - 8; x += 8) {
-      if (x < b.x - 6) out.push([{ x, y: y0 }, { x, y }, { x: b.x - g, y }]);
-      else if (x > b.x + b.w + 6) out.push([{ x, y: y0 }, { x, y }, { x: b.x + b.w + g, y }]);
+    for (const x of [cx(a), ...Array.from({ length: Math.max(0, Math.floor((a.w - 16) / 8) + 1) }, (_, i) => a.x + 8 + i * 8)]) {
+      if (x < b.x - 6) out.push({ pts: [{ x, y: y0 }, { x, y }, { x: b.x - g, y }], off: Math.abs(x - cx(a)) });
+      else if (x > b.x + b.w + 6) out.push({ pts: [{ x, y: y0 }, { x, y }, { x: b.x + b.w + g, y }], off: Math.abs(x - cx(a)) });
     }
   }
   if (right || left) {
     const x0 = right ? a.x + a.w + g : a.x - g, x = cx(b);
-    for (let y = a.y + 8; y <= a.y + a.h - 8; y += 8) {
-      if (y < b.y - 6) out.push([{ x: x0, y }, { x, y }, { x, y: b.y - g }]);
-      else if (y > b.y + b.h + 6) out.push([{ x: x0, y }, { x, y }, { x, y: b.y + b.h + g }]);
+    for (const y of [cy(a), ...Array.from({ length: Math.max(0, Math.floor((a.h - 16) / 8) + 1) }, (_, i) => a.y + 8 + i * 8)]) {
+      if (y < b.y - 6) out.push({ pts: [{ x: x0, y }, { x, y }, { x, y: b.y - g }], off: Math.abs(y - cy(a)) });
+      else if (y > b.y + b.h + 6) out.push({ pts: [{ x: x0, y }, { x, y }, { x, y: b.y + b.h + g }], off: Math.abs(y - cy(a)) });
     }
   }
   return out;

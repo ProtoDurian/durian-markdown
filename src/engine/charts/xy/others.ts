@@ -3,7 +3,7 @@ import type { ChartSpec, Prim, Rect } from "../../types";
 import { keyOf, tickText, clip } from "../axis";
 import { makeFrame, r2, wrapWords, LINE_PX, type Ctx } from "./frame";
 import { readXy } from "./model";
-import { annotations, buildKey, catTitle, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
+import { annotations, tagsOffData, buildKey, catTitle, rowsOfLines, keyPrims, litCls, valueText, type Built, type Mark } from "./shared";
 import { linePoints, linePrims } from "./category";
 
 // ------------------------------------------------------------------ scatter and bubble
@@ -56,19 +56,24 @@ export function buildCandles(spec: ChartSpec, values: number[][], rect: Rect, ct
     prims.push({ k: "rect", key: `c:${ck}`, rect: { x: r2(x - bw / 2), y: r2(top), w: r2(bw), h: r2(hh) }, fill: up ? "soft" : "role", role, edge: "role", r: 2, cls: `xy-candle ${up ? "xy-up" : "xy-down"}${litCls(ctx, m.x[i])}` });
   });
   for (const s of lines) if (!s.hidden) prims.push(...linePrims(f, s, linePoints(m, f, s), null, false, false));
+  tagsOffData(m, f, ctx, an, prims); // B1: a goal's tag keeps off the data drawn
   prims.push(...an.over, ...kp.prims);
   marks.push(...an.marks);
   m.x.forEach((_, i) => {
     const c = candles?.candles?.[i];
     const rows: string[] = c ? ["open", "high", "low", "close"].map((w, j) => `${m.words[w]}: ${valueText(m, c[j])}`) : [];
-    for (const s of lines) if (Number.isFinite(s.y[i])) rows.push(`${s.name}: ${valueText(m, s.y[i], s.axis)}`);
-    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
+    const ent: (string | { s: number; v: string; role?: string })[] = [...rows];
+    for (const s of lines) if (Number.isFinite(s.y[i])) { const v = `${s.name}: ${valueText(m, s.y[i], s.axis)}`; rows.push(v); ent.push({ s: s.i, v }); }
+    marks.push({ key: `cat:${keyOf(m.x[i]) || i}`, kind: "candle", title: catTitle(m, i), text: rows.join("\n"), rows: rowsOfLines(ent, m.sers)?.map((r, j) => (c && j < 4 ? { ...r, role: c[3] >= c[0] ? "good" : "bad" } : r)), // the candle's own four numbers take its up or down colour
+      rect: { x: f.mid(i) - f.size / 2, y: f.plot.y, w: f.size, h: f.plot.h } });
   });
   return { prims, marks };
 }
 
 // ------------------------------------------------------------------ heatmap
 export const HEAT_LEVELS = 20;
+/** the class of a cell's number: dark words on the pale half, light words on the strong half and, on the ramp's last bin (not on the diverging negative side), the page's top-bin ink. The light page sets --heat-num-mid (dark words) and --heat-num-top (white) so every number is 4.5:1 on its bin; elsewhere both fall back to the pale end of the ramp, as before. */
+export const heatInk = (hc: { cls: string; t: number }): string => (hc.t > 0.55 ? (!hc.cls.startsWith("xy-hn") && hc.cls.endsWith(`${HEAT_LEVELS - 1}`) ? "xy-on-hi xy-on-top" : "xy-on-hi") : "xy-on-lo");
 /** the class of a cell: xy-h<k> (low to high), or xy-hp<k> above the diverging middle and xy-hn<k> below it; k is 0..19 */
 export function heatClass(v: number, lo: number, hi: number, diverge?: number): { cls: string; t: number } {
   const q = (t: number) => Math.max(0, Math.min(HEAT_LEVELS - 1, Math.round(t * (HEAT_LEVELS - 1))));
@@ -101,7 +106,7 @@ export function buildHeat(spec: ChartSpec, values: number[][], rect: Rect, ctx: 
     const hc = ok ? heatClass(v, lo, hi, m.heat.diverge) : null;
     const k = `h:${keyOf(s.name) || r}:${keyOf(c) || j}`;
     prims.push({ k: "rect", key: k, rect: rc, fill: ok ? "role" : "none", role: m.heat.tone ?? "c1", edge: "none", r: 2, cls: hc ? `xy-heat ${hc.cls}` : "xy-heat xy-empty" });
-    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${k}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${hc!.t > 0.55 ? "xy-on-hi" : "xy-on-lo"}` });
+    if (ok && rc.w >= 28 && rc.h >= 28) prims.push({ k: "text", key: `n:${k}`, x: r2(rc.x + rc.w / 2), y: r2(rc.y + rc.h / 2 + 4), lines: [tickText(v, m.ax.y.format, m.ax.y.currency)], font: "small-b", anchor: "middle", ink: "ink", cls: `xy-num ${heatInk(hc!)}` });
     marks.push({ key: k, kind: "cell", title: `${s.name} · ${c}`, text: ok ? valueText(m, v) : m.words.empty, series: s.i, rect: rc });
   }));
   // the key: low, a ramp, high

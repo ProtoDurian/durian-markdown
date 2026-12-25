@@ -40,7 +40,7 @@
 .cal-chipbtn[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
 .cal-chipbtn[aria-pressed="false"] i { background: transparent; border: 2px solid var(--calendar-colour); box-sizing: border-box; }
 .cal-tz { font: 400 13px var(--font-sans); color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
-.cal-tz select { min-height: 32px; border-radius: var(--r-s); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 400 13px var(--font-sans); }
+.cal-tz select { min-height: 32px; } /* the look and the chevron: ui/controls.css */
 .cal-hint { margin: 0; padding: 6px 14px; font: 400 12px/1.4 var(--font-sans); color: var(--muted); border-top: 1px solid var(--line); }
 /* day, 3-day and week */
 .cal-tg { border-top: 1px solid var(--line); touch-action: pan-y; }
@@ -66,7 +66,7 @@
 .cal-ev b, .cal-ev span { flex: none; max-width: 100%; }
 .cal-ev.is-narrow { border-left-width: 2px; font-size: 11px; line-height: 15px; padding-left: 0; padding-right: 0; }
 .cal-ev.is-narrow span { display: none; }
-.cal-ev b { font-weight: 600; display: block; white-space: normal; overflow-wrap: anywhere; }
+.cal-ev b { font-weight: 600; display: block; white-space: normal; overflow-wrap: normal; word-break: normal; -webkit-hyphens: manual; hyphens: manual; overflow: hidden; text-overflow: ellipsis; } /* pass 20 ANNOT: a narrow card never breaks a word: one too long for it is cut with … (the popover has the whole title) */
 .cal-ev span { color: var(--ink-2); font-size: 11px; }
 .cal-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--calendar-now, var(--hot)); pointer-events: none; }
 /* month */
@@ -113,3 +113,6 @@
 .cal-static-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}.cal-static-list li{border-left:3px solid var(--calendar-colour);background:var(--calendar-colour-soft);padding:12px;display:grid;gap:4px;overflow-wrap:anywhere}.cal-static-list strong{color:var(--calendar-colour)}.cal-static-list p{margin:0}.cal-static .cal-zone{font-size:12px;color:var(--muted)}
 
 .cal-static{padding:12px}.cal-static h3{margin:0;font:600 15px/1.4 var(--font-sans)}.cal-static-list{font:400 13px/1.5 var(--font-sans)}
+/* p21k: the all-day bands of both views while the width is not known (view.tsx `both`): the stage's width shows the one the part will use (a week from 640 px, the phone's 3 days under it) */
+.cal-band-narrow, .cal-swipe { display: none; }   /* the phone's band and the hint's swipe words show by the part's width, from the first paint */
+@container (max-width: 639.49px) { .cal-band-narrow { display: block; } .cal-band-wide { display: none; } .cal-swipe { display: inline; } }

@@ -10,6 +10,7 @@ import { fmtTime } from "../downloads/media";
 import { mediaBytes, mediaText } from "../downloads/media-fetch";
 import { refusedText, useHasLoader, useMediaSrcs, useMediaVia, useSeen } from "../../react/media-loader";
 import { Transcript } from "./transcript";
+import { SelectorRow } from "../kit/selector";
 import { parseVtt, speakerOf, type Cue } from "./timed";
 import { barsOf, peaksOf } from "./peaks-data";
 import type { AudioSpec } from "./part";
@@ -86,7 +87,16 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
     if (a.readyState >= 1) onMeta();
     return () => { on.forEach((n) => a.removeEventListener(n, onMeta)); a.removeEventListener("timeupdate", onTime); a.removeEventListener("progress", onProg); a.removeEventListener("play", pl); a.removeEventListener("pause", pa); a.removeEventListener("ended", pa); a.removeEventListener("error", er); };
   }, [spec.src, spec.start]);
-  useEffect(() => { const a = audioEl.current; if (a) { a.playbackRate = rate; a.muted = muted; a.volume = vol; } }, [rate, muted, vol]);
+  // The speed is also the element's default speed: loading a file (with a host loader the file loads on Play) puts the speed back to the default, so a speed picked
+  // before Play played at 1x while the button said 2x. It is set again when the file's data arrives and when play starts, and the pitch stays as it was.
+  const rateRef = useRef(rate); rateRef.current = rate;
+  useEffect(() => {
+    const a = audioEl.current; if (!a) return;
+    const apply = () => { if (a.defaultPlaybackRate !== rateRef.current) a.defaultPlaybackRate = rateRef.current; if (a.playbackRate !== rateRef.current) a.playbackRate = rateRef.current; a.preservesPitch = true; (a as any).webkitPreservesPitch = true; };
+    apply(); const ev = ["loadstart", "loadedmetadata", "play", "playing"]; ev.forEach((n) => a.addEventListener(n, apply));
+    return () => ev.forEach((n) => a.removeEventListener(n, apply));
+  }, [src]);
+  useEffect(() => { const a = audioEl.current; if (a) { a.defaultPlaybackRate = rate; a.playbackRate = rate; a.muted = muted; a.volume = vol; } }, [rate, muted, vol, src]);
 
   // ---- peaks: a peaks file, else decode the file when it is on our own origin and small, else a flat line until it plays
   useEffect(() => {
@@ -255,7 +265,7 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
             <canvas ref={canvas} aria-hidden="true" />
             {spec.markers.map((m, i) => (
               <button key={i} type="button" className={`am-flag tone-${m.tone}${map.xOf(m.t) > (w || 600) * 0.5 ? " is-right" : ""}`} data-dh-slot="marker" style={{ left: spec.wave === "live" ? undefined : map.cssXOf(m.t), ...(spec.wave === "live" ? { display: "none" } : {}) }} onPointerDown={(e) => e.stopPropagation()} onClick={() => seek(m.t)} aria-label={`${STR.markers}: ${fmtTime(m.t)} ${m.title}`}>
-                <Icon n="flag" size={14} /><span className="am-flag-tip">{fmtTime(m.t)} {m.title}</span>
+                <Icon n="flag" size={14} /><span className="am-flag-tip"><span className="dh-pop-title is-muted">{m.title}</span><span className="dh-pop-rows"><span className="dh-pop-row"><i className="dh-pop-dot" style={{ background: `var(--${m.tone})` }} /><span className="dh-pop-lbl">Time</span><b className="dh-pop-val">{fmtTime(m.t)}</b></span></span></span>
               </button>
             ))}
           </div>
@@ -263,9 +273,9 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
         </div>
       </div>
       {spec.chapters.length && !spec.compact ? (
-        <div className="am-chapters" role="group" aria-label={STR.chapters}>
+        <SelectorRow className="am-chapters" role="group" aria-label={STR.chapters}>
           {spec.chapters.map((c, i) => <button key={i} type="button" className="m-chip" data-dh-slot="chapter" aria-current={i === chapterNow ? "true" : undefined} onClick={() => seek(c.t)}><span className="m-chip-t">{fmtTime(c.t)}</span>{c.title}</button>)}
-        </div>
+        </SelectorRow>
       ) : null}
       <div className="m-row">
         {spec.skip ? <button type="button" className="m-ctl" onClick={() => seek(tref.current - skip)} aria-label={`${STR.back} ${skip} ${STR.seconds}`} title={`${STR.back} ${skip} ${STR.seconds}`}><Icon n="back" /><span className="m-ctl-n">{skip}</span></button> : null}
@@ -275,7 +285,7 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
         {spec.volume ? (
           <span className="m-vol" data-dh-slot="volume">
             <button type="button" className="m-ctl" onClick={() => setMuted((m) => !m)} aria-label={muted ? STR.unmute : STR.mute} aria-pressed={muted} title={muted ? STR.unmute : STR.mute}><Icon n={muted || vol === 0 ? "mute" : "vol"} /></button>
-            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
+            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} style={{ "--p": muted ? 0 : vol } as React.CSSProperties} aria-label={STR.volume} onChange={(e) => { setVol(+e.target.value); setMuted(+e.target.value === 0); }} />
           </span>
         ) : null}
         {spec.download && src ? <a className="m-ctl" href={src} download aria-label={STR.download} title={STR.download}><Icon n="dl" /></a> : null}

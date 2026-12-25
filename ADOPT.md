@@ -34,6 +34,7 @@ says so there). To move: read the CHANGELOG entries between your tag and the new
 | `durian-markdown/react/reference` | React | `ReferenceChip`, `ReferencePart`, `SvgPart`, `InteractiveStill` (the reference looks; every `DhDocument` already has them) |
 | `durian-markdown/react/interactive` | browser | `InteractivePart`, `InteractivePartProps`, `interactiveFrame()`, `IX_FRAME_CSP`, `IX_LIMITS`, `IX_TOKENS`; the srcdoc path alone creates a Trusted Types policy (`dh-interactive`) |
 | `durian-markdown/react/hydrate` | browser | `hydrateDocument`, `renderDocument`, `readDocument`, `documentJson` |
+| `durian-markdown/narrate` | Node or Bun, at build time | `collectNarration(doc)`, `narrate(doc, { outDir, urlBase })`: the audio of narrated steps (SPEC 4.2); `kokoro-js` is an optional peer used only here |
 | `durian-markdown/styles.css` | CSS | every rule under `.dh-doc` |
 
 Serve `styles.css` from the same version as the JavaScript and any server HTML you cache: since 0.8.1 a stage drawing names its paints with classes of that sheet (numbered per release), so a sheet of another version leaves shapes unpainted.
@@ -126,7 +127,9 @@ text, the LLM view and the headings go out empty (a page of 195 sections sent 68
 **Hydration order, and class `js`.** `hydrateDocument()` hydrates a page's heavy parts (animation, chart, terminal, code
 walk, editor, file tree, tier list, alignment grid) in the order the reader needs them: the parts on screen (and
 just below) first, one per task so the page paints between them; the one the reader scrolls to jumps the queue; then the
-rest in page order; a part the reader touches, clicks, focuses or types in works at once. A server-rendered part keeps its
+rest in page order; a part the reader touches, clicks, focuses or types in works at once. While the reader is working the
+page (a wheel, a finger on the glass, a drag, a key, a scroll inside it), the parts off screen wait until 400 ms after the
+last of it, so a map's zoom or pinch never shares a frame with another part waking up. A server-rendered part keeps its
 HTML until its turn, so nothing flashes. It also puts the class `js` on `<html>` (the phone's first-paint rule in
 `styles.css` needs it: under 560 px an animation shows an empty stage until it has measured itself, instead of the
 server's wide drawing with words of about 6 px; without scripts the server's drawing stays). **A host with its own shell
@@ -138,6 +141,48 @@ So `hydrateDocument` is that, with the class `js`. A page that re-renders its ro
 while it hydrates should wrap that update in `React.startTransition`: React switches a part that gets an update before it
 has hydrated to client rendering (its error 424), which throws the server's drawing away. The queue finds a part by a block with no height, class
 `dh-turn`, that sits at the top of the part inside its frame.
+
+### A framed box around the document (0.12.0)
+
+On a phone (560 px and under) three kinds of part reach from edge to edge: an animation's stage (and the state, class and
+ER diagrams drawn through it), the calculator under a chart, and a wide table. With no frame they reach the page's edges.
+Inside a **framed box** (any ancestor with a visible left and right border: a card, a bordered pane) they reach the frame's
+inner edges, less 4 px. The browser measures that frame once the page has loaded; the server cannot see it. So a host
+that frames its documents declares the room on the frame in its own CSS, and the first paint already has the final width
+(without it, these parts change width, and their height with it, when the page loads: 10 to 90 px on a phone):
+
+```css
+/* the frame around a document; P = the frame's left (and right) padding, here 12px */
+.my-frame {
+  --dh-bleed-l: 8px;                  /* P - 4px: from the document's left edge to 4px inside the frame's border */
+  --dh-bleed-w: calc(100% + 16px);    /* the document's width + 2 * (P - 4px) */
+}
+```
+
+The two values assume the document sits directly in the frame's padding box. If the document has its own left padding
+or margin, add it to `--dh-bleed-l` and twice to `--dh-bleed-w`. The browser's own measure (frame-box.ts) gives the same
+numbers once it runs, so a wrong value shows only for the moment before; a page with no frame declares nothing.
+
+### Drawings that wait for their part (0.12.0)
+
+A part whose drawing depends on its width (a chart, a sankey, a diagram, a phone's calendar view) has its final size from the first paint, and its drawing shows once the part is live at the reader's width. Nothing is redrawn in view. What this means for a host:
+
+- **The page runs the script:** nothing to do. Parts wake ahead of the reader, so a normal scroll never meets an empty frame.
+- **The page never runs the script** (server HTML only): render it static (the `static` setting of `DhDocument`, or `static: true` in the front matter). Otherwise those drawings show only after 8 seconds.
+- **The diff with no React** (`renderDiffHtml` + `hydrate()`): `hydrate()` shows the parts' drawings at once (they never go live). With no script at all they show after 8 seconds; `partStatic` draws them static.
+- **Print, and pages without script** (`<noscript>`, scripting off): the server's drawing shows at once.
+- **The browser's own page search** finds a waiting drawing's words only once its part is live.
+
+### Page fonts: nothing re-wraps when they arrive (0.12.0)
+
+The package loads no web font: the host declares its own `@font-face` rules (the example in `example/site.css` declares Poppins, IBM Plex Mono and the data face). The package adds fallback faces with the measures of those fonts: one per system (Arial on Windows, macOS and iOS; Roboto on Android; Liberation Sans or DejaVu Sans on Linux). The stacks `--font-sans`, `--font-mono` and `--font-data` list them right after the web font.
+
+The one setting is `font-display` in the host's own `@font-face`:
+
+- **`optional` (recommended, used by the example and the docs site):** the browser uses the page font only when it is there at once, so preload it (`<link rel="preload" as="font" type="font/woff2" crossorigin>`). Otherwise the matched fallback stays for that page view, and nothing re-wraps in front of the reader. The next page has the font from the cache.
+- **`swap`:** the page font always shows once it arrives. About 1 document in 10 then moves by one line in that moment on a slow first visit, because a fallback matches the font's widths on average, not letter by letter.
+
+The maths faces (KaTeX) and the translation faces stay `swap`: they have no matched fallback.
 
 ### Expanded media and SPA routers
 
@@ -332,6 +377,24 @@ parts cost far less than the sum of their rows. `styles.css` is about 383 KB, 63
 - **Charts** are drawn by the package's own code: nothing loads for them.
 - **Colours for code** need `highlight()` on the server; without it code is plain.
 - **Any part** can be left out of `DocumentView`'s `components`; it then shows its LLM text.
+
+## 7a. Narration: a voice reads each step (format version 13)
+
+A page asks for it (`narrate` on a fence, or `narrate: true` in the front matter). The host makes the audio **when it builds**, then gives the result to the renderer:
+
+```ts
+import { parse } from "durian-markdown";
+import { narrate } from "durian-markdown/narrate";
+const doc = parse(text, { path });
+const { manifest, missing, warnings } = await narrate(doc, { outDir: "public/narration", urlBase: "/narration/" });
+if (missing.length) throw new Error("a narrated step has no audio file");
+// <DocumentView doc={doc} narration={manifest} />   (pass the same manifest when the browser hydrates)
+```
+
+- **Where the model lives.** `kokoro-js@1.2.1` (Apache-2.0, with the Kokoro-82M weights, about 326 MB) is an **optional peer**: install it only on the machine that makes the audio. It runs in a child `node` process; nothing of it, of its model or of its eSpeak NG phonemizer (GPL-3.0) is ever sent to a reader. See THIRD-PARTY-NOTICES.md.
+- **Make once, commit the files.** `narrate()` writes `<key>.ogg` (Opus 32 kbps), `<key>.mp3` (48 kbps) and `<key>.json` to `outDir`; the key is a hash of the words, voice, model and version, so an unchanged caption is never made twice. A CI or a hosting build that holds the committed files needs no model: `narrate()` returns every file already there and lists the rest in `missing`. `dh-narrate <pages> --out <dir> --check` is the same check from a shell (exit 1 when a narrated step has no file).
+- **Serve the files** from `urlBase` with a `media-src 'self'` (or your CDN) in the page's Content Security Policy. A reader's browser asks for nothing before the speaker button is pressed, then for one file (about 21 KB) per step played.
+- **No manifest, no button.** Without `narration` the player draws no speaker button, so a host that does not narrate changes nothing.
 
 ## 8. The host's own blocks and references
 

@@ -1,12 +1,13 @@
 // The sequence part's view (format version 11): our own SVG, placed by the pure layout, so the box is the same before
 // and after the script runs; a step changes what is shown, never the size. The heads stay at the top while the box
 // scrolls; three or more participants scroll sideways in the part's own box. Static draws one step whole.
-import React, { useId, useMemo } from "react";
+import React, { useId, useMemo, useRef } from "react";
+import { bandTooLong, useBandTooLong } from "../../ui/band";
 import { Budget, partLimitsOf } from "../../core/budget";
-import { Lines, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
+import { Lines, StepCap, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { SeqItem, SeqSpec } from "./part";
-import { SEQ, layoutSequence } from "./layout";
+import { SEQ, layoutSequence, lifeSegments } from "./layout";
 
 // a layout made while drawing pays from a budget of its own (made per spec): the page's budget was charged when the
 // page was parsed, and a render (every step click) must never spend it
@@ -24,6 +25,8 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
   const id = useId().replace(/:/g, "");
   const L = useMemo(() => layoutSequence(spec, scratch()), [spec]), n = spec.steps.length, titles = spec.steps.map((s) => s.title);
   const st = useSteps(n, stp, titles), f = SEQ.font, lh = SEQ.lh, i = st.i;
+  // 21g 11a: the step's caption sits in a band under the picture, inside the frame; one over 3 lines stays under the controls
+  const capRef = useRef<HTMLDivElement>(null), capLong = useBandTooLong(capRef, bandTooLong(titles), titles.join("\n"));
   const many = spec.participants.length > 2;
   const vis = (it: SeqItem) => shownAt(it.step, i, n);
   const cls = (it: SeqItem) => cx(newAt(it.step, i, n) && "is-new", oldAt(it.step, i, n) && "is-old");
@@ -54,7 +57,7 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
               <marker id={`${id}-f`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" className="seq-arrow-fill" /></marker>
               <marker id={`${id}-o`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" className="seq-arrow-open" /></marker>
             </defs>
-            {L.cols.map((x, k) => <line key={k} x1={x} y1={0} x2={x} y2={L.h} className="seq-life" data-dh-slot="life" />)}
+            {L.cols.map((x, k) => lifeSegments(L, x).map(([y1, y2], q) => <line key={`${k}-${q}`} x1={x} y1={y1} x2={x} y2={y2} className="seq-life" data-dh-slot="life" />))}
             {frames.map((fr, k) => shownAt(fr.step, i, n) && (
               <g key={k} data-dh-slot="block" className={cx("seq-block", oldAt(fr.step, i, n) && "is-old")}>
                 <rect x={4 + fr.depth * 6} y={fr.y1} width={L.w - 8 - fr.depth * 12} height={Math.max(8, fr.y2 - fr.y1)} rx={6} />
@@ -98,8 +101,10 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
           </svg>
         </div>
       </div>
+      {!capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} inFrame />}
       {L.minW > 330 && <p className="seq-hint">{ui.hintDiagram ?? "↔ Swipe to see the whole drawing"}</p>}
-      <Stepper n={n} titles={titles} st={st} ui={ui} />
+      {capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} />}
+      <Stepper n={n} titles={titles} st={st} ui={ui} inFrame />
     </div>
   );
 }

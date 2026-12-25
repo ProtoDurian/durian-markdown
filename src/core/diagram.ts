@@ -17,7 +17,7 @@ export interface Line { text: string; indent: boolean; line: number; step: numbe
 export const DIAGRAM_LIMITS = { things: 60, lines: 120, steps: 40, chars: 300, source: 1500 };
 export const COLOURS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "acc", "good", "warn", "bad", "muted"];
 export const NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
-const INFO = ["id", "title", "dir", "static", "zoom"];
+const INFO = ["id", "title", "dir", "static", "zoom", "narrate", "voice"];
 
 export function linesOf(p: DiagramIn): Line[] {
   const out: Line[] = [];

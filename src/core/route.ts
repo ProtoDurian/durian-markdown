@@ -12,6 +12,7 @@
 // The router's work is counted (core/work.ts): each test of a line against a rectangle or another line, each step of
 // the search through the free space, charged as it is done.
 import { work, workTotal, firstTime } from "./work";
+import { headCandidates } from "./straight-head";
 
 export interface RPt { x: number; y: number }
 // kind: the thing's shape (a pill's round ends and a cylinder's caps leave less of a side for lines)
@@ -83,7 +84,7 @@ export function routeShape(a: RRect, b: RRect, rt: Route): Shape {
   if (OPP[rt.sa] === rt.sb) {
     if ((Q.x - P.x) * na.x + (Q.y - P.y) * na.y <= 4) return "bad";
     const jog = vertSide(rt.sa) ? Math.abs(Q.x - P.x) : Math.abs(Q.y - P.y);
-    return jog < JOG_MIN ? "straight" : "z";
+    return jog < 0.01 || (jog < JOG_MIN && canStraight(a, b, rt.sa)) ? "straight" : "z";
   }
   if (rt.sa === rt.sb) return "u";
   const C = vertSide(rt.sa) ? { x: P.x, y: Q.y } : { x: Q.x, y: P.y };
@@ -98,6 +99,18 @@ export function routePts(a: RRect, b: RRect, rt: Route): RPt[] {
     return [P, ...rt.way.map((p, i) => { const t = n < 2 ? 0.5 : i / (n - 1); return { x: p.x + da.x + (db.x - da.x) * t, y: p.y + da.y + (db.y - da.y) * t }; }), Q];
   }
   const sh = routeShape(a, b, rt);
+  if (sh === "straight" && !rt.line && OPP[rt.sa] === rt.sb) {
+    // Small port drift is a straight run, not a slightly slanted arrow. Slide both ends onto their shared span;
+    // scoreRoute sees these same points, so obstacle and fan checks still judge the line that will be drawn.
+    const ar = wallRect(a), br = wallRect(b), v = vertSide(rt.sa);
+    const ac = v ? ar.x + ar.w / 2 : ar.y + ar.h / 2, bc = v ? br.x + br.w / 2 : br.y + br.h / 2;
+    const lo = Math.max(ac - sideRoom(a, rt.sa), bc - sideRoom(b, rt.sb));
+    const hi = Math.min(ac + sideRoom(a, rt.sa), bc + sideRoom(b, rt.sb));
+    if (lo <= hi) {
+      const at = Math.max(lo, Math.min(hi, v ? (P.x + Q.x) / 2 : (P.y + Q.y) / 2));
+      return [portAt(a, rt.sa, at - ac), portAt(b, rt.sb, at - bc)];
+    }
+  }
   if (sh === "straight" || sh === "bad") return [P, Q];
   if (sh === "z") {
     if (vertSide(rt.sa)) { const y = P.y + (Q.y - P.y) * rt.m; return [P, { x: P.x, y }, { x: Q.x, y }, Q]; }
@@ -246,7 +259,7 @@ export interface RBox extends RRect { key: number; kind: string }
 // scene and a margin)
 // conts: the containers' outlines (a line crosses them, but does not run along them)
 // away (format version 10): the containers that hold neither end; a line runs through one only when it must
-export interface Req { id: string; a: RBox; b: RBox; words: RRect[]; shapes: RRect[]; ga?: RRect; gb?: RRect; area?: RRect; conts?: RRect[]; away?: RRect[]; clear?: number }
+export interface Req { id: string; a: RBox; b: RBox; words: RRect[]; shapes: RRect[]; ga?: RRect; gb?: RRect; area?: RRect; conts?: RRect[]; away?: RRect[]; clear?: number; back?: boolean }
 // clean: it crosses no word, no thing and no other line, meets no line at one point and never turns back
 export interface Choice { rt: Route | null; score: number; pts: RPt[]; clean: boolean; hard: number }
 // lines that keep their old way: a circle's lines run along the line between the centres (a tree's edges)
@@ -382,6 +395,34 @@ export function candidates(a: RBox, b: RBox, base: Route | null, ga?: RRect, gb?
   }
   return out;
 }
+// pass 21g (wires2): steps between the facing sides whose first leg runs in a free gap between the things in its way
+// (Order -> Clock on a phone: Line sat under the straight spot, so the line left Order's left side and hooked round into
+// Clock's left side). The a end slides to points in the gaps (8 px or more inside them, the nearest to its straight
+// spot first); the b end keeps its straight spot or its middle; the middle leg takes every channel
+export function gapCandidates(a: RBox, b: RBox, shapes: RRect[] = [], ga?: RRect, gb?: RRect, conts: RRect[] = []): { rt: Route; cost: number }[] {
+  const f = routable(a, b) ? facing(a, b) : null;
+  if (!f || !sideOk(a, f[0]) || !sideOk(b, f[1])) return [];
+  const [sa, sb] = f, v = vertSide(sa), A = wallRect(a), B = wallRect(b);
+  const ac = v ? A.x + A.w / 2 : A.y + A.h / 2, room = sideRoom(a, sa);
+  // the band between the two sides (across the gap) and the things that lie in it
+  const p0 = sa === "b" ? A.y + A.h : sa === "t" ? B.y + B.h : sa === "r" ? A.x + A.w : B.x + B.w;
+  const p1 = sa === "b" ? B.y : sa === "t" ? A.y : sa === "r" ? B.x : A.x;
+  if (p1 - p0 < 24) return [];
+  const iv = shapes.filter((r) => (v ? r.y < p1 && r.y + r.h > p0 : r.x < p1 && r.x + r.w > p0)).map((r) => (v ? [r.x - 5, r.x + r.w + 5] : [r.y - 5, r.y + r.h + 5]) as [number, number]).sort((p, q) => p[0] - q[0]);
+  if (!iv.length) return [];
+  work(4 * iv.length);
+  const want = straightWant(a, b, sa), spots: number[] = [];
+  const free = (x: number) => !iv.some(([lo, hi]) => x > lo - 8 && x < hi + 8);
+  for (let x = ac - room; x <= ac + room + 0.01; x += 4) if (free(x)) spots.push(x - ac);
+  spots.sort((p, q) => Math.abs(p - want) - Math.abs(q - want));
+  const out: { rt: Route; cost: number }[] = [];
+  for (const oa of spots.slice(0, 6)) for (const ob of [...new Set([straightWant(b, a, sb), 0])]) {
+    const rt: Route = { sa, sb, oa, ob, m: 0.5 };
+    if (routeShape(a, b, rt) !== "z") continue;
+    for (const c of channels(a, b, rt, ga, gb, shapes, conts)) out.push({ rt: { ...rt, m: c.m }, cost: 6 + Math.abs(oa - want) / FAN + c.cost });
+  }
+  return out;
+}
 // resample a polyline every `step` units, so stretches are measured in units, not in samples
 export function resample(pts: RPt[], step = 2): RPt[] {
   // one point every step units: the line's length decides the work (each point is measured again by its reader)
@@ -503,7 +544,7 @@ function shortLeg(a: RBox, b: RBox, rt: Route, need: number): number {
   const p = routePts(a, b, rt), n = p.length, leg = (i: number) => Math.hypot(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y);
   return n < 3 ? (leg(0) < need * 2 ? 1 : 0) : (leg(0) < need ? 1 : 0) + (leg(n - 2) < need ? 1 : 0);
 }
-export function bestRoute(req: Req, base0: Route | null, others: Placed[], off = 0): Choice | null {
+function bestRouteNow(req: Req, base0: Route | null, others: Placed[], off = 0): Choice | null {
   let best: Choice | null = null;
   // with no base given: the facing sides, the ends where a straight line wants them
   const f = base0 ? null : routable(req.a, req.b) ? facing(req.a, req.b) : null;
@@ -523,9 +564,95 @@ export function bestRoute(req: Req, base0: Route | null, others: Placed[], off =
     // the simplest way that crosses nothing is taken at once
     if (clean) break;
   }
+  // pass 21g (wires2): a line that goes round (both ends on one side), or that found no clean simple way, first tries a
+  // step between the facing sides through a free gap
+  if (!best?.clean || (best.rt && best.rt.sa === best.rt.sb && !best.rt.way)) {
+    for (const c of gapCandidates(req.a, req.b, req.shapes, req.ga, req.gb, req.conts ?? []).slice(0, 160)) {
+      work(12);
+      const pts = routeLine(routeGeom(req.a, req.b, c.rt, off));
+      const s = scoreRoute(pts, req, others, [req.a.key, req.b.key]);
+      const short = req.clear ? shortLeg(req.a, req.b, c.rt, req.clear) : 0;
+      if (s.hard === 0 && s.soft === 0 && !short) { best = { rt: c.rt, score: s.score + c.cost, pts, clean: true, hard: 0 }; break; }
+    }
+  }
   // no simple way is clean: search the free space for one (a path with more corners)
   if (!best?.clean) { const w = wayRoute(req, base, others, off); if (w && (!best || w.score < best.score)) best = w; }
   return best;
+}
+
+// Keep the chosen ports. Move the final cross-leg only when the drawn curve introduces
+// no new hit on a shape, word or line (the same geometry checks used while choosing the route).
+function straightHeadEnd(req: Req, choice: Choice | null, others: Placed[], off = 0): Choice | null {
+  if (!choice?.rt || choice.rt.line) return choice;
+  const original = routeGeom(req.a, req.b, choice.rt, off), tail = (original.segs ?? [original]).at(-1)!;
+  const oldRun = Math.hypot(tail.Q.x - tail.P.x, tail.Q.y - tail.P.y);
+  const first = (original.segs ?? [original])[0], startNeed = req.back ? Math.min(20, Math.hypot(first.Q.x - first.P.x, first.Q.y - first.P.y)) : 0;
+  if (oldRun >= 20 - 0.01) return choice;
+  const rt = choice.rt, before = placed(choice.pts, [req.a.key, req.b.key]);
+  const rects = [...req.words, ...req.shapes, req.a, req.b];
+  const hits = rects.map(r => rectThrough(choice.pts, r, 0.3));
+  const meets = others.map(o => meet(before, o, req.clear ? MARKED_APART : 14));
+  // ci-fix: a straighter end is never worth a line that swings or turns back on itself (a phone's tight gaps: the service
+  // mesh's send e2->pxb, the eight colours' s1->c1, the sent items' app->buf)
+  // nor one that wanders further outside the box its two ends span (a swing: over 10 px, or more than it already did)
+  const swing = (pts: RPt[]) => { const P = pts[0], Q = pts[pts.length - 1]; let o = 0; for (const p of pts) o = Math.max(o, Math.min(P.x, Q.x) - p.x, p.x - Math.max(P.x, Q.x), Math.min(P.y, Q.y) - p.y, p.y - Math.max(P.y, Q.y)); return o; };
+  const oldBack = turnsBack(choice.pts), oldWig = wiggles(choice.pts), oldSwing = swing(choice.pts);
+  // pass 21g (wires2): nor one that runs further inside a container holding neither end (router -> shard 3: its cross leg
+  // sat in the gap under shard 2, 5 px above shard 3; lengthening the head lifted it into shard 2's bottom)
+  // (or that comes within 6 of its outline: lifted, that cross leg ran 2 inside shard 2's bottom edge)
+  const away = req.away ?? [], oldIn = away.map((c) => rectThrough(choice.pts, c, -6));
+  let found: Choice | null = null, foundRun = 0;
+  for (const way of headCandidates(routePts(req.a, req.b, rt), RADIUS)) {
+    const next: Route = { ...rt, way: way.slice(1, -1), ca: { x: req.a.x + req.a.w / 2, y: req.a.y + req.a.h / 2 }, cb: { x: req.b.x + req.b.w / 2, y: req.b.y + req.b.h / 2 } };
+    const g = routeGeom(req.a, req.b, next, off), last = (g.segs ?? [g]).at(-1)!;
+    const start = (g.segs ?? [g])[0];
+    if (Math.hypot(start.Q.x - start.P.x, start.Q.y - start.P.y) < startNeed - 0.05) continue;
+    if (Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y) < oldRun + 0.05) continue;
+    const pts = routeLine(g);
+    if (rects.some((r, i) => !hits[i] && rectThrough(pts, r, 0.3))) continue;
+    if (turnsBack(pts) > oldBack || wiggles(pts) > oldWig || swing(pts) > Math.max(oldSwing, 10) + 0.5) continue;
+    if (away.some((c, i) => !oldIn[i] && rectThrough(pts, c, -6))) continue;
+    const p = placed(pts, before.ends);
+    if (others.some((o, i) => { const m = meet(p, o, req.clear ? MARKED_APART : 14), b = meets[i]; return m.cross > b.cross || m.touch > b.touch || m.bunch > b.bunch; })) continue;
+    found = { ...choice, rt: next, pts }; foundRun = Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y);
+    break;
+  }
+  if (found && foundRun >= 12) return found;
+  // pass 21g (wires2): no lengthened head is clean and the head has no room (its last leg shorter than the head): the first
+  // clean straight or one-corner way whose last leg holds the head (20 or more), if there is one among the first 40 such
+  // (router -> shard 3: down from the router, one corner, into shard 3's side). Capped: a story twice as long stays about
+  // twice the work (test/anim-budget.test.ts)
+  if (oldRun < 12 && !req.back && !rt.way) {
+    const ends: [number, number] = [req.a.key, req.b.key];
+    let tried = 0;
+    for (const c of candidates(req.a, req.b, rt, req.ga, req.gb, req.shapes, req.conts ?? []).slice(0, 220)) {
+      work(2);
+      const sh = routeShape(req.a, req.b, c.rt); if (sh !== "straight" && sh !== "l") continue;
+      if (++tried > 40) break;
+      work(10);
+      const g = routeGeom(req.a, req.b, c.rt, off), last = (g.segs ?? [g]).at(-1)!;
+      if (Math.hypot(last.Q.x - last.P.x, last.Q.y - last.P.y) < 20 - 0.05) continue;
+      const pts = routeLine(g), s = scoreRoute(pts, req, others, ends);
+      if (s.hard === 0 && s.soft === 0 && (!req.clear || !shortLeg(req.a, req.b, c.rt, req.clear))) return { ...choice, rt: c.rt, pts, score: s.score + c.cost, clean: true };
+    }
+  }
+  return found ?? choice;
+}
+function straightHead(req: Req, choice: Choice | null, others: Placed[], off = 0): Choice | null {
+  const c = straightHeadEnd(req, choice, others, off);
+  if (!req.back || !c?.rt) return c;
+  const rt = flipRoute(c.rt), reversed = straightHeadEnd({ ...req, a: req.b, b: req.a, ga: req.gb, gb: req.ga }, { ...c, rt, pts: [...c.pts].reverse() }, others, -off);
+  return reversed?.rt && reversed.rt !== rt ? { ...c, rt: flipRoute(reversed.rt), pts: [...reversed.pts].reverse() } : c;
+}
+export function bestRoute(req: Req, base: Route | null, others: Placed[], off = 0): Choice | null {
+  return straightHead(req, bestRouteNow(req, base, others, off), others, off);
+}
+// The legacy graph can grow a data structure after choosing its route. Check the final, drawn boxes too:
+// a line that was straight between the original boxes can become a Z between their grown borders.
+export function headRoute(req: Req, rt: Route, others: Placed[]): Cubic {
+  const g = routeGeom(req.a, req.b, rt), pts = routeLine(g);
+  const result = straightHead(req, { rt, pts, score: 0, clean: true, hard: 0 }, others);
+  return result?.rt === rt || !result?.rt ? g : routeGeom(req.a, req.b, result.rt);
 }
 
 // ---------------------------------------------------------------- a path through the free space (A*)
@@ -665,7 +792,7 @@ const rkey = (r: RRect) => `${r.x.toFixed(1)},${r.y.toFixed(1)},${r.w.toFixed(1)
 export function routeAll(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
   // the key: a few units for each rectangle and point written into it
   work(reqs.reduce((n, q) => n + 4 * (8 + q.words.length + q.shapes.length + (q.conts?.length ?? 0)), 0) + fixed.reduce((n, f) => n + 2 * f.pts.length, 0));
-  const key = reqs.map((q) => [q.a.key, q.a.kind, rkey(q.a), q.b.key, q.b.kind, rkey(q.b), q.words.map(rkey).join(" "), q.shapes.map(rkey).join(" "), (q.conts ?? []).map(rkey).join(" "), q.ga ? rkey(q.ga) : "", q.gb ? rkey(q.gb) : "", q.area ? rkey(q.area) : "", q.clear ?? ""].join("/")).join("|") + "#" + fixed.map((f) => f.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")).join("|");
+  const key = reqs.map((q) => [q.a.key, q.a.kind, rkey(q.a), q.b.key, q.b.kind, rkey(q.b), q.words.map(rkey).join(" "), q.shapes.map(rkey).join(" "), (q.conts ?? []).map(rkey).join(" "), q.ga ? rkey(q.ga) : "", q.gb ? rkey(q.gb) : "", q.area ? rkey(q.area) : "", q.clear ?? "", q.back ?? ""].join("/")).join("|") + "#" + fixed.map((f) => f.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")).join("|");
   const hit = CACHE.get(key);
   if (hit) { if (firstTime(key)) work(hit.cost); return hit.res; }
   const t0 = workTotal();
@@ -697,7 +824,7 @@ function routeAllNow(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
       if (!base[i]) return;
       // a second time round, a line stays as it is if it is still clean among all the others
       if (pass && cleanNow(i)) return;
-      out[i] = bestRoute(r, base[i], lines(i));
+      out[i] = bestRouteNow(r, base[i], lines(i));
     });
   }
   // spread the ends again over the sides the lines took (an end planned on a side and not used leaves its room);
@@ -720,5 +847,6 @@ function routeAllNow(reqs: Req[], fixed: Placed[] = []): (Choice | null)[] {
     }
     if (best && (old.hard > 0 || old.soft >= 0)) out[i] = best;
   });
+  reqs.forEach((r, i) => { out[i] = straightHead(r, out[i], lines(i)); });
   return out;
 }

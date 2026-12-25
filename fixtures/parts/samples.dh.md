@@ -186,7 +186,7 @@ Cost at our size: good, bad, good (pay per request)
 Team knows it: yes, partial (two people), yes
 ```
 
-With `view=single`, a phone shows one option at a time, chosen from buttons. Here the values are plain words and good, warn and bad, so no row is marked as the best.
+With `view=single`, a phone shows one option at a time, chosen from a row of buttons that slides sideways. Here the values are plain words and good, warn and bad, so no row is marked as the best.
 
 ```compare title="Where to host the docs" view=single
 options: Own servers, Static host, Wiki service
@@ -207,7 +207,7 @@ after: media/after-dark.svg "The same dashboard on a dark page"
 
 ## Diff
 
-A `diff` block holds what `git diff` prints. It is drawn as a diff view: a file header with how much changed, line numbers on both sides, the changed words marked inside a changed line, and long unchanged runs folded. It is split on a wide part and unified on a narrow one; the buttons switch it, and `view=split` or `view=unified` fixes it. On a phone the lines do not wrap: the numbers and the sign stay in view while the code scrolls inside its box.
+A `diff` block holds what `git diff` prints. It is drawn as a diff view: a file header with how much changed, line numbers on both sides, the changed words marked inside a changed line, and long unchanged runs folded. It is split on a wide part and unified on a narrow one; the buttons switch it, and `view=split` or `view=unified` fixes it. Lines wrap on a wide part; on a narrow one they do not wrap, so the numbers and the sign stay in view while the code scrolls inside its box. `wrap=on` or `wrap=off` fixes it, and the Wrap button in the bar switches it.
 
 ```diff
 diff --git a/src/server.ts b/src/server.ts
@@ -317,6 +317,14 @@ cpu = "500m"
 ```
 
 ```csv explore title="Latency by region" columns=region,p95,requests sort=-p95 where="p95>100"
+region,p50,p95,requests
+us-west,42,120,1200000
+eu-central,55,180,830000
+ap-south,70,260,410000
+```
+
+
+```csv explore title="Slowest regions, by SQL" sql="SELECT region, p95 FROM data WHERE p95 > 100 ORDER BY p95 DESC LIMIT 10"
 region,p50,p95,requests
 us-west,42,120,1200000
 eu-central,55,180,830000
@@ -742,7 +750,7 @@ pdf.js draws the pages on a canvas, and its text layer makes the words selectabl
 
 A mark in the text opens its entry: marks make a study easier to read [@smith2020, p. 12], and two together are one group [@smith2020; @lee2019]. Hover, focus or tap a mark for the entry.
 
-```references style=apa title="References"
+```references title="References"
 - id: smith2020
   author: Smith, Jane; Lee, Kim
   title: A study of marks
@@ -831,7 +839,7 @@ cli -> tc: init call: one more answer
 
 ## Sparkline in a sentence (`:spark[...]`)
 
-`:spark[3,5,2,8,9]` draws a tiny line the height of the text. Add `bar` for bars and a colour word for the colour: `:spark[3,5,2,8,9 bar good]`. Hover, tap or focus it to see the numbers. A model reads `(3, 5, 2, 8, 9)`.
+`:spark[3,5,2,8,9]` draws a tiny line the height of the text. Add `bar` for bars and a colour word for the colour: `:spark[3,5,2,8,9 bar good]`. Hover, tap or focus it to see the numbers. Add `max`, `min` or `last` to mark a value, `ref=5` for a dashed line and `band=3..6` for a strip: :spark[3,5,2,8,9 max ref=5] and :spark[4,6,3,7,5 bar good band=4..6 min]. A model reads `(3, 5, 2, 8, 9)`.
 
 Sign-ups this week were :spark[120,135,128,160,182,171,205] and rising, errors fell to :spark[14,12,15,9,7,4,3 bar good], and the queue is :spark[5,4,6,22,31,18,9 warn] after Wednesday's spike.
 

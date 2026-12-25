@@ -1,15 +1,35 @@
 // The frame of a category/value chart (bar, line, area, candlestick) and a number/number chart (scatter, bubble):
 // room for the key, the value axes and the category labels, the scales, and the grid, ticks and labels as primitives.
 // Keys of the decor are fixed names (`g:y:<tick>`), so a step that moves the scale glides.
+import { tableMeasure } from "../data-type";
 import type { Prim, Rect, Font } from "../../types";
+import { oneLine } from "../kinds/funnel";
 import { linearScale, logScale, tickText, allWhole, clip, keyOf, type Scale } from "../axis";
 import type { Ser, XyModel, AxisId } from "./model";
 import { timeTicks, tickLabel, fmtTime, type TimeUnit } from "../../../core/chart-time";
 import { ticksEvery, TIME_UNITS } from "../../../core/pagecharts";
 
-export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[] }
+export interface Ctx { phone: boolean; look: string; measure: (text: string, font: Font) => number; step?: number; prev?: number[][] | null; max?: number[][]; lit?: string[]; oneLine?: boolean; /** p21j: annotations as numbered pins (the chart part is under ANN_PIN_W wide) */ pins?: boolean }
+/** p21j: a chart part narrower than this (px) draws each annotation as its mark and a numbered pin; the words are in the key under the chart */
+export const ANN_PIN_W = 560;
 export const LINE_PX = 16;      // height of one line of 12 px type (stage-core LINE_H.sub)
-const KEY_GAP = 8;
+/** the y2 axis title ends this far inside the chart box: a glyph a little wider than its measure still fits (390 px: "Volume" was cut to "Volum") */
+export const Y2_TITLE_PAD = 3;
+/** a legend button's tap height (the 44 px rule), and the cap on the items a legend lists (the rest are said as "+N more") */
+export const TAP_PX = 44;
+export const LEGEND_MAX = 60;
+/** an item id from here up is a fixed item (a bubble chart's size key, a candlestick's Up and Down, "+N more"): drawn, never a hide button. Far above any slice or series number. */
+export const FIXED_FROM = 1_000_000;
+/** a legend that wraps on a phone gives every row a slot 44 px tall, its words centred in it: every button then has a 44 px tap height (rows are 18 px apart
+ *  otherwise, so no tap area could reach 44). A legend of one row never needs it: its tap area reaches 44 px up and down on its own. `row` = the words' own row height. */
+export function rowY(r: number, rows: number, phone: boolean, row: number): number { return phone && rows > 1 ? r * TAP_PX + (TAP_PX - row) / 2 : r * row; }
+export function legendH(rows: number, phone: boolean, row: number): number { return rows <= 0 ? 0 : phone && rows > 1 ? rows * TAP_PX : rows * row; }
+/** the number in a legend item's prim key: a fixed item keeps the key 0.10.0 gave it (`key:1000`, `key:1001`), so a chart's keys, and the glide between steps, are as they were */
+export const keyNo = (i: number): number => (i >= FIXED_FROM ? 1000 + (i - FIXED_FROM) : i);
+/** how many rows hold a button (a fixed item, a bubble chart's size key or a candlestick's Up and Down, is not one): the slots above are needed when it is more than one */
+export const buttonRows = (rowOf: number[], isButton: boolean[]): number => new Set(rowOf.filter((_, j) => isButton[j])).size;
+/** the gap between the key and the axis-title row under it */
+export const KEY_GAP = 8;
 
 /** charts2: the height of one row of annotation tags above the plot */
 export const ANN_ROW = 22;
@@ -17,6 +37,8 @@ export interface Frame {
   plot: Rect;
   /** charts2: the band above the plot that holds the event and range tags (0 when there are none) */
   annH?: number;
+  /** pfix: the event tags sit ON their lines (the line runs through the chip, as a histogram's p50 and p95 did in 0.10.0), each in the first row where it touches no other (`packTags`) */
+  annPack?: boolean;
   horizontal: boolean;
   /** the category axis: `n` bands; `mid(i)` and `size` in px along the category direction (x, or y when horizontal) */
   n: number; mid(i: number): number; size: number;
@@ -35,7 +57,10 @@ const ink = "muted" as const;
 export const fontOf = (_phone: boolean): Font => "sub";
 
 /** the value domain of an axis from the series that sit on it */
-function domainOf(m: XyModel, axis: AxisId): { lo: number; hi: number; whole: boolean; all: number[] } {
+/** the values every layer needs to fit on an axis (B25 core: a chart drawn through the core passes its layers' extents; absent: the series of `m`) */
+export type Extent = (m: XyModel, axis: AxisId) => number[];
+function domainOf(m: XyModel, axis: AxisId, ext?: Extent): { lo: number; hi: number; whole: boolean; all: number[] } {
+  if (ext) { const fin = ext(m, axis).filter(Number.isFinite); return { lo: fin.length ? Math.min(...fin) : 0, hi: fin.length ? Math.max(...fin) : 1, whole: allWhole(fin), all: fin }; }
   const all: number[] = [];
   const on = m.sers.filter((s) => s.axis === axis && !s.hidden);
   const bars = on.filter((s) => s.kind === "bar" || s.kind === "area" || (s.kind === "line" && m.kind !== "candlestick"));
@@ -61,11 +86,12 @@ function domainOf(m: XyModel, axis: AxisId): { lo: number; hi: number; whole: bo
 function key(ser: Ser): string { return keyOf(ser.name) || `s${ser.i}`; }
 
 /** the key's items and their rects (a row of marks and words above the plot; wraps) */
-export interface KeyItem { i: number; label: string; role: string; shape: "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size"; line: string; marker: string; rect: Rect; hidden: boolean }
+export interface KeyItem { i: number; label: string; role: string; shape: "bar" | "line" | "point" | "up" | "down" | "heat" | "area" | "size" | "more"; line: string; marker: string; rect: Rect; hidden: boolean }
 export function keyLayout(items: Omit<KeyItem, "rect">[], width: number, ctx: Ctx): { items: KeyItem[]; h: number } {
   const out: KeyItem[] = []; let x = 0, y = 0, rowH = LINE_PX + 2;
+  const measure = tableMeasure(ctx.measure); // p21k: rows by the table's widths only: the server's rows are the one truth
   for (const it of items) {
-    const w = 22 + ctx.measure(it.label, "sub") * 1.1 + 14;
+    const w = 22 + measure(it.label, "sub") * 1.1 + 14;
     if (x > 0 && x + w > width) { x = 0; y += rowH; }
     out.push({ ...it, rect: { x, y, w: Math.min(w, width), h: rowH } });
     x += w;
@@ -98,12 +124,13 @@ export function wrapWords(text: string, w: number, ctx: Ctx, maxLines: number): 
 const text = (k: string, x: number, y: number, s: string, anchor: "start" | "middle" | "end", cls: string): Prim => ({ k: "text", key: k, x, y, lines: [s], font: "sub", anchor, ink, cls });
 const line = (k: string, d: string, cls: string): Prim => ({ k: "path", key: k, d, role: null, width: "thin", cls });
 
-export interface FrameIn { m: XyModel; /** the model of the largest numbers over the whole story: the scale never changes per step */ mx?: XyModel; rect: Rect; ctx: Ctx; keyH: number; /** scatter and bubble: both axes are numbers */ numbers?: boolean; zeroBase?: boolean; bandBars?: boolean }
+export interface FrameIn { m: XyModel; /** the model of the largest numbers over the whole story: the scale never changes per step */ mx?: XyModel; rect: Rect; ctx: Ctx; keyH: number; /** scatter and bubble: both axes are numbers */ numbers?: boolean; /** the value axis keeps 0 in: every axis, or per axis (a candle chart with a volume bar layer on y2: 0 on y2 only) */ zeroBase?: boolean | ((axis: AxisId) => boolean); bandBars?: boolean; /** B25 core: the layers' extents (see Extent) */ extent?: Extent; /** pass 19 TAGS: extra rows of tags above the plot (a tag with no free spot by its place) */ tagRows?: number }
 
 /** charts2: a log axis' room past the data: a fifth more, but none past a power of ten the data already sits on (format/24: points from 1
  *  drew a whole empty decade from 0.1) */
 export const logPad = (v: number, dir: -1 | 1): number => (v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : dir < 0 ? v / 1.2 : v * 1.2);
-export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars }: FrameIn): Frame {
+export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars, extent, tagRows = 0 }: FrameIn): Frame {
+  const zeroOn = (axis: AxisId): boolean => (typeof zeroBase === "function" ? zeroBase(axis) : !!zeroBase);
   const phone = ctx.phone, horizontal = m.horizontal;
   const decor: Prim[] = [];
   const vAxes: AxisId[] = m.hasY2 && !horizontal ? ["y", "y2"] : ["y"];
@@ -112,24 +139,26 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars 
   const chartTitleH = m.title ? LINE_PX + 4 : 0;
   // charts2: event and range tags sit in their own band above the plot (one 22 px row each, at most 3), never on the data (format/44: the
   // "Deploy v1.4" and "Incident 42" tags hid the peak)
-  const annH = horizontal ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW;
+  // p21j: a narrow chart has pins, no tags: one row over the plot for the pins of its vertical lines and bands (when it has any), never the tags' rows
+  const pinRow = ctx.pins && m.anns.some((a) => (horizontal ? a.kind === "threshold" && a.y !== undefined : (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined))) ? ANN_ROW : 0;
+  const annH = (horizontal || ctx.pins ? 0 : Math.min(3, m.anns.filter((a) => (a.kind === "event" && a.from !== undefined) || (a.kind === "range" && a.from !== undefined && a.to !== undefined)).length) * ANN_ROW) + pinRow + tagRows * ANN_ROW;
   const topPad = chartTitleH + keyH + (keyH ? KEY_GAP : 0) + titleH + annH + 6;
   const gap = ctx.phone ? 4 : 6;
 
   // ---- scales
   const scales: Record<AxisId, Scale | null> = { y: null, y2: null };
   for (const id of vAxes) {
-    const d = { ...domain(m, id, mx) }, a = m.ax[id];
+    const d = { ...domain(m, id, mx, extent) }, a = m.ax[id];
     if (numbers) { const sp = d.hi - d.lo || 1; if (!a.log) { if (a.max === undefined) d.hi += sp * 0.05; if (a.min === undefined && d.lo !== 0) d.lo -= sp * 0.05; } else { d.lo = logPad(d.lo, -1); d.hi = logPad(d.hi, 1); } }
     const count = Math.max(3, Math.min(7, Math.floor((rect.h - topPad - 40) / 38)));
     const useLog = a.log && !m.stacked;
     scales[id] = useLog ? logScale(d.lo, d.hi, { min: a.min, max: a.max, phone }) : linearScale(d.lo, d.hi, horizontal ? Math.max(3, Math.min(6, Math.floor(rect.w / 90))) : count, {
       min: m.stacked === "percent" && id === "y" ? 0 : a.min, max: m.stacked === "percent" && id === "y" ? 100 : a.max,
-      zero: zeroBase && !a.log, whole: d.whole,
+      zero: zeroOn(id) && !a.log, whole: d.whole,
     });
   }
   if (m.axisTicks && scales.y && !scales.y.log) {
-    const t = m.axisTicks, lo = Math.min(...t), hi = Math.max(lo + 1e-9, Math.max(...t), domain(m, "y", mx).hi);
+    const t = m.axisTicks, lo = Math.min(...t), hi = Math.max(lo + 1e-9, Math.max(...t), domain(m, "y", mx, extent).hi);
     scales.y = { lo, hi, log: false, ticks: t, at: (v) => (v - lo) / (hi - lo) };
   }
   // the number axis of a scatter
@@ -148,8 +177,10 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars 
   const n = m.x.length;
   const lastTickOver = 8; // half a label hangs past the last tick on the category axis
   if (horizontal) {
-    const maxLabel = Math.max(0, ...m.x.map((l) => ctx.measure(clip(l, 22), "sub")));
-    catW = Math.min(maxLabel * 1.1 + 12, rect.w * (phone ? 0.4 : 0.34));
+    // p21g TYPE (the page's charts, not the stage's bars: ctx.oneLine): a category label is ONE line and gets its room first (the widest label whole when it can, up to 46% of a phone's plot, 40% of a
+    // desktop's), else it ends in an ellipsis; the whole label is in the bar's card and the table. The stage keeps its wrapped labels and column.
+    const one = !!ctx.oneLine, maxLabel = Math.max(0, ...m.x.map((l) => ctx.measure(one ? l : clip(l, 22), "sub")));
+    catW = one ? Math.min(maxLabel * 1.04 + 14, rect.w * (phone ? 0.46 : 0.4)) : Math.min(maxLabel * 1.1 + 12, rect.w * (phone ? 0.4 : 0.34));
     left = catW;
     bottomLines = 1;
   } else {
@@ -157,8 +188,8 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars 
       left = tickW(scales.y, "y") + gap + 2;
       // eng-stagebars: a log and linear toggle keeps the plot where it is: the room is the larger of the two scales' tick words
       if (m.ax.y.toggle && !m.stacked) {
-        const d = { ...domain(m, "y", mx) }, a = m.ax.y;
-        try { const alt = scales.y.log ? linearScale(d.lo, d.hi, Math.max(3, Math.min(7, Math.floor((rect.h - topPad - 40) / 38))), { min: a.min, max: a.max, zero: zeroBase, whole: d.whole }) : logScale(d.lo, d.hi, { min: a.min, max: a.max, phone }); left = Math.max(left, tickW(alt, "y") + gap + 2); } catch { /* one scale only */ }
+        const d = { ...domain(m, "y", mx, extent) }, a = m.ax.y;
+        try { const alt = scales.y.log ? linearScale(d.lo, d.hi, Math.max(3, Math.min(7, Math.floor((rect.h - topPad - 40) / 38))), { min: a.min, max: a.max, zero: zeroOn("y"), whole: d.whole }) : logScale(d.lo, d.hi, { min: a.min, max: a.max, phone }); left = Math.max(left, tickW(alt, "y") + gap + 2); } catch { /* one scale only */ }
       }
     }
     if (scales.y2) right = tickW(scales.y2, "y2") + gap + 2;
@@ -224,7 +255,7 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars 
   decor.push(line("axis:base", horizontal ? `M${r2(plot.x)} ${r2(plot.y)}L${r2(plot.x)} ${r2(plot.y + plot.h)}` : `M${r2(plot.x)} ${r2(plot.y + plot.h)}L${r2(plot.x + plot.w)} ${r2(plot.y + plot.h)}`, "xy-axis"));
   // category labels
   if (horizontal) {
-    for (let i = 0; i < n; i++) wrapWords(m.x[i], catW * 0.88 - 12, ctx, 2).forEach((l, j, all) => decor.push(text(`c:${keyOf(m.x[i]) || i}:${j}`, plot.x - 6, mid(i) + 4 + (j - (all.length - 1) / 2) * (LINE_PX + 2), l, "end", "xy-cat"))); // eng-polish: a wrapped category word is 18 px apart (label-check saw the two lines of "Run the template once" touch at 16)
+    for (let i = 0; i < n; i++) (ctx.oneLine ? [oneLine(m.x[i], catW - 12, (s) => ctx.measure(s, "sub"))] : wrapWords(m.x[i], catW * 0.88 - 12, ctx, 2)).forEach((l, j, all) => decor.push(text(`c:${keyOf(m.x[i]) || i}:${j}`, plot.x - 6, mid(i) + 4 + (j - (all.length - 1) / 2) * (LINE_PX + 2), l, "end", "xy-cat"))); // eng-polish: a wrapped category word is 18 px apart (label-check saw the two lines of "Run the template once" touch at 16)
   } else if (time && timeRange) {
     const span = timeRange[1] - timeRange[0];
     const own = m.ax.x.unit && TIME_UNITS.includes(m.ax.x.unit) ? ticksEvery(timeRange[0], timeRange[1], m.ax.x.unit, Math.max(1, Math.round(m.ax.x.every ?? 1)), m.tz, false) : null;
@@ -249,7 +280,7 @@ export function makeFrame({ m, mx, rect, ctx, keyH, numbers, zeroBase, bandBars 
   // axis titles: above the value axis (it costs no width), and below the category axis
   const yt = m.ax.y.label, y2t = m.ax.y2.label, xt = m.ax.x.label;
   if (yt && !horizontal) decor.push(text("title:y", rect.x, rect.y + chartTitleH + keyH + (keyH ? KEY_GAP : 0) + LINE_PX - 3, yt, "start", "xy-title"));
-  if (y2t && !horizontal && scales.y2) decor.push(text("title:y2", rect.x + rect.w, rect.y + chartTitleH + keyH + (keyH ? KEY_GAP : 0) + LINE_PX - 3, y2t, "end", "xy-title"));
+  if (y2t && !horizontal && scales.y2) decor.push(text("title:y2", rect.x + rect.w - Y2_TITLE_PAD, rect.y + chartTitleH + keyH + (keyH ? KEY_GAP : 0) + LINE_PX - 3, y2t, "end", "xy-title"));
   if (xt && !horizontal) decor.push(text("title:x", plot.x + plot.w, rect.y + rect.h - 3, xt, "end", "xy-title"));
   if (xt && horizontal) decor.push(text("title:x", rect.x, rect.y + chartTitleH + keyH + (keyH ? KEY_GAP : 0) + LINE_PX - 3, xt, "start", "xy-title"));
   if (horizontal && yt) decor.push(text("title:y", plot.x + plot.w, rect.y + rect.h - 3, yt, "end", "xy-title"));
@@ -260,8 +291,8 @@ export { r2 };
 export { key as serKey };
 
 /** the value domain of an axis: this step's numbers, and (in a story) the largest numbers of every step, so the scale stays still */
-export function domain(m: XyModel, axis: AxisId, mx?: XyModel): { lo: number; hi: number; whole: boolean; all: number[] } {
-  const a = domainOf(m, axis), b = mx ? domainOf(mx, axis) : null;
+export function domain(m: XyModel, axis: AxisId, mx?: XyModel, ext?: Extent): { lo: number; hi: number; whole: boolean; all: number[] } {
+  const a = domainOf(m, axis, ext), b = mx ? domainOf(mx, axis, ext) : null;
   if (!b || !b.all.length) return a;
   const all = [...a.all, ...b.all];
   return { lo: Math.min(a.lo, b.lo), hi: Math.max(a.hi, b.hi), whole: a.whole && b.whole, all };

@@ -40,7 +40,7 @@ const fences = (): Fence[] => {
 const ALL = fences();
 
 describe("format version 11: the numbers", () => {
-  test("format version 12, package 0.10.0", () => { expect(FORMAT_VERSION).toBe(12); expect(VERSION).toBe("0.10.0"); expect(JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8")).version).toBe("0.10.0"); });
+  test("format version 13, package 0.12.0", () => { expect(FORMAT_VERSION).toBe(13); expect(VERSION).toBe("0.12.0"); expect(JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8")).version).toBe("0.12.0"); });
   test("every Format fixture parses and its animations compile with no refusal", () => {
     expect(ALL.length).toBeGreaterThanOrEqual(27);
     expect(ALL.flatMap((x) => x.c.errors.map((e) => `${x.name}: ${e.msg}`))).toEqual([]);
@@ -451,6 +451,25 @@ describe("hydration order", () => {
     for (const [k, top] of parts) { const e = o.entry(k); e.promise.then(() => { order.push(k); setTimeout(() => o.drawn(k), 0); }); o.attach(k, mark(top)); }
     await new Promise((r) => setTimeout(r, 120));
     expect(order).toEqual(["c", "a", "b", "d"]);
+  });
+  test("pass 21d: while the reader works the page (a map zoom, a pinch, a drag, keys), parts off screen wait; on screen still go", async () => {
+    (globalThis as any).innerHeight = 800;
+    const h: Record<string, (e: unknown) => void> = {};
+    const root = { addEventListener: (t: string, fn: (e: unknown) => void) => { h[t] = fn; }, removeEventListener: () => {} } as unknown as Element;
+    const o = new HydrationOrder();
+    o.watch(root);
+    const order: string[] = [];
+    const parts = [["a", 3000], ["b", 3200], ["c", 100], ["d", 5000]] as const;
+    h.wheel?.({ buttons: 0 });
+    for (const [k, top] of parts) { const e = o.entry(k); e.promise.then(() => { order.push(k); setTimeout(() => o.drawn(k), 0); }); o.attach(k, mark(top)); }
+    // a 600 ms gesture: a wheel tick or a finger move every 50 ms
+    for (let t = 0; t < 12; t++) { await new Promise((r) => setTimeout(r, 50)); (t % 2 ? h.touchmove : h.wheel)?.({ buttons: 0 }); }
+    expect(order).toEqual(["c"]);
+    // a mouse moving over the page with no button down is not a gesture
+    for (let t = 0; t < 4; t++) { await new Promise((r) => setTimeout(r, 50)); h.pointermove?.({ buttons: 0 }); }
+    await new Promise((r) => setTimeout(r, 500));
+    expect(order).toEqual(["c", "a", "b", "d"]);
+    o.stop();
   });
   test("stop() lets every waiting part go; a part that comes after is not held", async () => {
     const o = new HydrationOrder();

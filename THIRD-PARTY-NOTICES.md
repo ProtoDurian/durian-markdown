@@ -35,6 +35,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+## pdf.js (pdfjs-dist) 6.5.438
+
+https://github.com/mozilla/pdf.js
+
+Licence: Apache License 2.0 (the full text follows below; the installed package ships it as LICENSE). Copyright Mozilla Foundation and the pdf.js contributors.
+
+The PDF viewer loads pdf.js and its worker module only when a PDF part is first near the screen: about 136 KB (pdf.min.mjs) and 378 KB (pdf.worker.min.mjs) gzipped (gzip -9). The same library draws the pages, builds the text layer and the form layer, and writes a reader's edits into a copy of the file (saveDocument); no second PDF library is used. The text-layer and form-field style rules in src/parts/pdf/style.css are adapted from pdf.js's own pdf_viewer.css.
+
 ## Apache License 2.0
 
 
@@ -239,3 +247,20 @@ THE SOFTWARE.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+## kokoro-js 1.2.1, Kokoro-82M, and the eSpeak NG phonemizer (build time only; never shipped)
+
+https://github.com/hexgrad/kokoro/tree/main/kokoro.js , https://huggingface.co/hexgrad/Kokoro-82M , https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+
+`durian-markdown/narrate` (and the `dh-narrate` command) can make narration audio at **build time** with kokoro-js. kokoro-js is an **optional peer dependency**: it is not installed with this package, it is loaded only by that node entry in a separate process, and **no part of it, of its model or of its phonemizer is part of any bundle a reader loads**. What a reader gets is the audio files the build made (Opus and MP3): speech made by the model, not a copy of any of the pieces below.
+
+| Piece | Licence | Note |
+| --- | --- | --- |
+| kokoro-js 1.2.1 | Apache-2.0 | the JavaScript runner |
+| Kokoro-82M weights and the ONNX export (onnx-community/Kokoro-82M-v1.0-ONNX) | Apache-2.0 | trained on permissively licensed and public-domain audio, and two CC BY sets (Koniwa CC BY 3.0, SIWIS CC BY 4.0), credited at https://huggingface.co/hexgrad/Kokoro-82M |
+| @huggingface/transformers 3.8.1 | Apache-2.0 | a dependency of kokoro-js |
+| onnxruntime-node 1.21 | MIT | a dependency of @huggingface/transformers |
+| phonemizer 1.2.1 | labelled Apache-2.0 | a dependency of kokoro-js; it is **eSpeak NG** compiled to WebAssembly, with the `espeak-ng-data` files inside |
+| eSpeak NG | **GPL-3.0-or-later** | https://github.com/espeak-ng/espeak-ng : runs only on the machine that makes the audio; **nothing GPL ships to a reader** and nothing GPL is linked into this package |
+
+The full Apache License 2.0 text is above (under hls.js).

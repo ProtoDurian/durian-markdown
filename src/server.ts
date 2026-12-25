@@ -1,13 +1,17 @@
 // highlight(doc): colours for every piece of code, done once on the server (Bun or Node).
 // Code Hike's highlighter runs TextMate grammars on WebAssembly, which a strict browser CSP (no 'wasm-unsafe-eval')
-// does not allow; so it runs here and the colours travel in the Document. The browser never highlights.
-// Without highlight() every part still renders, with plain (uncoloured) code.
+// does not allow; so it runs here and the colours travel in the Document. The browser never loads those grammars.
+// Without highlight() every part still renders; code and data views use a small lexical fallback.
 import { highlight as chHighlight, type HighlightedCode } from "codehike/code";
 import { packCode, walkRuns } from "./ui/codewalk";
 import type { Block, Document, MdBlock } from "./types";
+import { sourceLines } from "./core/source";
 
 const LANG: Record<string, string> = { ts: "ts", typescript: "ts", tsx: "tsx", js: "js", javascript: "js", jsx: "jsx", rust: "rust", go: "go", python: "python", py: "python", csharp: "csharp", cs: "csharp", yaml: "yaml", yml: "yaml", json: "json", diff: "diff", md: "markdown", markdown: "markdown", sh: "bash", bash: "bash", shell: "bash", text: "text", "": "text", toml: "toml", state: "yaml", css: "css", html: "html", sql: "sql", java: "java", kotlin: "kotlin", swift: "swift", ruby: "ruby", php: "php", c: "c", cpp: "cpp", dockerfile: "dockerfile", nix: "nix", hcl: "hcl" };
 const MAX_HL_CHARS = 200_000;   // one piece of code longer than this stays plain
+// Data and diffs contain literal source, not Code Hike annotation instructions.
+// If authored text contains this reserved prefix, use the lossless lexical fallback.
+const LITERAL_PREFIX = "__durian_literal_source__";
 
 export interface HighlightOptions { /** Code Hike theme name (default "github-from-css": colours from CSS variables, so light and dark follow the page) */ theme?: string }
 
@@ -24,13 +28,15 @@ export function dedent(text: string): { text: string; by: number } {
 export async function highlight(doc: Document, opts: HighlightOptions = {}): Promise<Document> {
   const theme = opts.theme ?? "github-from-css";
   const cache = new Map<string, HighlightedCode>();
-  const hl = async (value: string, lang = ""): Promise<HighlightedCode | undefined> => {
-    if (value.length > MAX_HL_CHARS) return undefined;
-    const k = `${lang}\u{0}${value}`;
+  const hl = async (value: string, lang = "", literal = false): Promise<HighlightedCode | undefined> => {
+    if (value.length > MAX_HL_CHARS || (literal && value.includes(LITERAL_PREFIX))) return undefined;
+    const k = `${literal}\u{0}${lang}\u{0}${value}`;
     if (cache.has(k)) return cache.get(k)!;
     let h: HighlightedCode;
-    try { h = await chHighlight({ value, lang: LANG[lang] ?? lang, meta: "" }, theme as any); }
-    catch { h = await chHighlight({ value, lang: "text", meta: "" }, theme as any); }
+    const config = literal ? { annotationPrefix: LITERAL_PREFIX } : undefined;
+    try { h = await chHighlight({ value, lang: LANG[lang] ?? lang, meta: "" }, theme as any, config); }
+    catch { h = await chHighlight({ value, lang: "text", meta: "" }, theme as any, config); }
+    if (literal && h.tokens.map(t => typeof t === "string" ? t : t[0]).join("") !== value) return undefined;
     cache.set(k, h);
     return h;
   };
@@ -48,6 +54,22 @@ export async function highlight(doc: Document, opts: HighlightOptions = {}): Pro
     const out: Block[] = [];
     for (const b of bs) {
       switch (b.type) {
+        case "explore": out.push({ ...b, data: { ...b.data, rawHl: b.data.lang === "csv" ? undefined : await hl(b.data.raw, b.data.lang, true) } }); break;
+        case "diff": {
+          const files = [];
+          for (const f of b.data.files) {
+            const lang = (f.newName || f.oldName).split('.').pop() ?? "text", hunks = [];
+            for (const h of f.hunks) {
+              const before = sourceLines(await hl(h.lines.filter(l => l.k !== '+').map(l => l.text).join('\n'), lang, true));
+              const after = sourceLines(await hl(h.lines.filter(l => l.k !== '-').map(l => l.text).join('\n'), lang, true));
+              let a = 0, z = 0;
+              const lines = h.lines.map(l => { const tokens = l.k === '-' ? before?.[a] : after?.[z]; if (l.k !== '+') a++; if (l.k !== '-') z++; return { ...l, hl: tokens }; });
+              hunks.push({ ...h, lines });
+            }
+            files.push({ ...f, hunks });
+          }
+          out.push({ ...b, data: { ...b.data, files } }); break;
+        }
         case "markdown": out.push({ ...b, md: await md(b.md) }); break;
         case "codewalk": {
           const { still } = walkRuns(b.steps.map((s) => !!s.animated));

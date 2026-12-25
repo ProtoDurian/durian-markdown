@@ -1,5 +1,6 @@
 // Lanes: the stage's drawing items at one step, as primitives with keys that stay the same from step to step.
-import type { Item } from "../../../core/stage-core";
+import { HEAD_RUN, type Item } from "../../../core/stage-core";
+export { HEAD_RUN };
 import type { Prim, Rect } from "../../types";
 import { edgeOf, fillOf, inkOf, splitPaint } from "./paint";
 import { itemToPrim } from "../time/prims"; // eng-polish
@@ -7,6 +8,8 @@ import { itemToPrim } from "../time/prims"; // eng-polish
 export const shownAt = (it: Item, k: number): boolean => (it.on ? it.on.includes(k) : k >= (it.from ?? 1) && (!it.to || k <= it.to));
 
 const f1 = (n: number) => Math.round(n * 10) / 10;
+/** the straight end an S-curve keeps out of a span of `along` px: HEAD_RUN where the bend still has 16 px, else what is left over */
+export const endRun = (along: number): number => Math.max(0, Math.min(HEAD_RUN, along - 16));
 /** an SVG path through the points (the stage's own curves: "h" and "v" leave sideways / up-down, "round" corners, "line") */
 export function pathD(pts: [number, number][], curve?: string): string {
   if (pts.length < 2) return "";
@@ -24,11 +27,20 @@ export function pathD(pts: [number, number][], curve?: string): string {
     if (curve === "v") { const my = (a[1] + b[1]) / 2; return `C${f1(a[0])} ${f1(my)} ${f1(b[0])} ${f1(my)} ${f1(b[0])} ${f1(b[1])}`; }
     const mx = (a[0] + b[0]) / 2; return `C${f1(mx)} ${f1(a[1])} ${f1(mx)} ${f1(b[1])} ${f1(b[0])} ${f1(b[1])}`;
   };
+  // pass 20 (C3 "arrow heads are bent too early"): the curve into the last point ends HEAD_RUN px before it and the line goes
+  // on straight, so the head sits on a straight stretch (the head's own direction is that stretch: svg.tsx headAt)
+  const last = (a: [number, number], b: [number, number]) => {
+    const ax = curve === "v" ? 1 : 0, along = b[ax] - a[ax], across = b[1 - ax] - a[1 - ax];
+    if (Math.abs(across) < 0.5) return `L${f1(b[0])} ${f1(b[1])}`;
+    const run = endRun(Math.abs(along)); if (run < 1) return seg(a, b);
+    const c: [number, number] = [...b]; c[ax] = b[ax] - Math.sign(along) * run;
+    return seg(a, c) + `L${f1(b[0])} ${f1(b[1])}`;
+  };
   let d = `M${f1(pts[0][0])} ${f1(pts[0][1])}`;
-  if (pts.length === 2) return d + seg(pts[0], pts[1]);
+  if (pts.length === 2) return d + last(pts[0], pts[1]);
   d += seg(pts[0], pts[1]);
   for (let i = 2; i < pts.length - 1; i++) d += `L${f1(pts[i][0])} ${f1(pts[i][1])}`;
-  return d + seg(pts.at(-2)!, pts.at(-1)!);
+  return d + last(pts.at(-2)!, pts.at(-1)!);
 }
 /** the arrowhead's three points as a closed path (the stage draws it as a small triangle along the last stretch) */
 export function headD(pts: [number, number][], curve?: string, size = 10): string {

@@ -5,6 +5,8 @@
 // The line is out of the flow (base.css), so adding it never moves the page. No markup and no inline style text is
 // written: the line is a plain element with textContent, placed with a CSSOM transform (strict CSP and Trusted Types).
 import { useEffect, type RefObject } from "react";
+import { roomOf, docRoomJob, FRAME_INSET } from "../ui/frame-box";
+import { nextFrame, onSize, onWindow, runJobs, setMore, setVar, type Job } from "../ui/measure";
 
 /** which sides of a box hold more than it shows: "l", "r", "lr" or "" */
 export function moreSides(scrollLeft: number, clientWidth: number, scrollWidth: number): string {
@@ -24,38 +26,77 @@ export function waiting(w: Element): boolean {
   return false;
 }
 
-/** mark one table box: its faded sides, and the swipe line under it while it scrolls */
-export function markTable(w: HTMLElement, hint: string): void {
-  const next = w.nextElementSibling as HTMLElement | null, more = next?.classList.contains("table-more") ? next : null;
-  const wide = w.scrollWidth > w.clientWidth + 2;
-  let line = more;
-  if (wide && !more) { line = w.ownerDocument.createElement("p"); line.className = "table-more"; line.textContent = hint; w.after(line); }
-  if (!wide && more) { more.remove(); line = null; }
-  if (line) { line.style.transform = ""; line.style.transform = `translateY(${Math.round(w.getBoundingClientRect().bottom + 1 - line.getBoundingClientRect().top)}px)`; }
-  const sides = moreSides(w.scrollLeft, w.clientWidth, w.scrollWidth);
-  if (sides) w.dataset.more = sides; else delete w.dataset.more;
-}
+/**
+ * A wide table grows past its column, centred on it (dh.css). Inside a framed box it grows only as far as the frame's
+ * inside (pass 21i: 3 px out of the Format page's pane at 412): --dh-room-max, twice the nearer side's room from the
+ * column's middle. With no frame the property is removed and the page's cap holds, as before. Run on a resize of the
+ * window and when parts add tables, never from the ResizeObserver (setting it there resizes what it watches: a loop).
+ */
+const roomJob = (w: HTMLElement, then: Job): Job => () => {
+  const col = w.parentElement, room = col ? roomOf(w) : null;
+  if (!col || !room?.framed) return () => { setVar(w, "--dh-room-max", null); return then; };
+  const r = col.getBoundingClientRect(), mid = (r.left + r.right) / 2;
+  const max = `${Math.max(0, Math.floor(2 * Math.min(mid - room.left, room.right - mid) - 2 * FRAME_INSET))}px`;
+  return () => { setVar(w, "--dh-room-max", max); return then; };
+};
 
+/** how far each swipe line is moved from its own place (its transform), so its place can be read without taking the transform off */
+const moved = new WeakMap<Element, number>();
+const lineOf = (w: HTMLElement) => { const next = w.nextElementSibling as HTMLElement | null; return next?.classList.contains("table-more") ? next : null; };
+const placeLine = (w: HTMLElement): Job => () => {
+  const line = lineOf(w); if (!line) return;
+  const was = moved.get(line) ?? 0, y = Math.round(w.getBoundingClientRect().bottom + 1 - (line.getBoundingClientRect().top - was));
+  return () => { if (y !== was || !line.style.transform) { moved.set(line, y); line.style.transform = `translateY(${y}px)`; } };
+};
+/** mark one table box: its faded sides, and the swipe line under it while it scrolls */
+const markJob = (w: HTMLElement, hint: string): Job => () => {
+  const wide = w.scrollWidth > w.clientWidth + 2, sides = moreSides(w.scrollLeft, w.clientWidth, w.scrollWidth);
+  return () => {
+    setMore(w, sides);
+    const line = lineOf(w);
+    if (!wide) { line?.remove(); return; }
+    if (!line) { const p = w.ownerDocument.createElement("p"); p.className = "table-more"; p.textContent = hint; w.after(p); }
+    return placeLine(w);
+  };
+};
+export const markTable = (w: HTMLElement, hint: string): void => runJobs([markJob(w, hint)]);
+
+/** several jobs as one: their reads together, then their writes, then what those ask for */
+const all = (jobs: Job[]): (() => Job | void) | void => {
+  const writes = jobs.map((j) => j()).filter((w): w is () => Job | void => typeof w === "function");
+  if (writes.length) return () => { const next = writes.map((w) => w()).filter((j): j is Job => typeof j === "function"); if (next.length) return () => all(next); };
+};
+/** in a closed <details> (a chart's "Show the numbers"): nobody sees it, and to measure it the browser lays its hidden content out, one box at a time */
+const closed = (w: Element) => !!w.closest("details:not([open])");
+/** does this change of the page concern a table? (a playing animation adds and removes marks many times a second: its document's tables are not measured for that) */
+const aboutTables = (r: MutationRecord) => r.type === "attributes" || !!(r.target as Element).closest?.(".table-wrap")
+  || [...r.addedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(".table-wrap") || !!(n as Element).querySelector(".table-wrap")));
 /** keep every table box under `root` marked: on scroll, on resize, and when parts add or grow tables */
 export function useTableMore(root: RefObject<HTMLElement | null>, hint: string): void {
   useEffect(() => {
     const el = root.current, win = el?.ownerDocument.defaultView;
     if (!el || !win) return;
     const seen = new WeakSet<HTMLElement>(), offs: (() => void)[] = [];
-    const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver((es) => es.forEach((e) => { const w = (e.target as HTMLElement).closest<HTMLElement>(".table-wrap"); if (w && !waiting(w)) markTable(w, hint); })) : null;
-    const run = () => el.querySelectorAll<HTMLElement>(".table-wrap").forEach((w) => {
-      if (!seen.has(w)) {
-        seen.add(w); const on = () => markTable(w, hint); w.addEventListener("scroll", on, { passive: true }); offs.push(() => w.removeEventListener("scroll", on));
-        ro?.observe(w); const t = w.querySelector("table"); if (t) ro?.observe(t);
-      }
-      if (!waiting(w)) markTable(w, hint);
-    });
-    let queued = 0;
-    const later = () => { if (!queued) queued = win.requestAnimationFrame(() => { queued = 0; run(); }); };
-    const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver(later) : null;
+    // every document's tables are measured together (ui/measure.ts): each step below reads, or writes, for all of them
+    const run: Job = () => {
+      const fits: Job[] = [];
+      el.querySelectorAll<HTMLElement>(".table-wrap").forEach((w) => {
+        const mark = markJob(w, hint);
+        if (!seen.has(w)) {
+          seen.add(w); const on = () => runJobs([mark]); w.addEventListener("scroll", on, { passive: true }); offs.push(() => w.removeEventListener("scroll", on));
+          const sized: Job = () => (waiting(w) || closed(w) ? undefined : mark()); // (opening a <details> gives its table a size: it is marked before it is painted)
+          offs.push(onSize(w, sized)); const t = w.querySelector("table"); if (t) offs.push(onSize(t, sized));
+        }
+        if (!waiting(w) && !closed(w)) fits.push(roomJob(w, mark));
+      });
+      return all(fits);
+    };
+    const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver((rs) => { if (rs.some(aboutTables)) nextFrame(run); }) : null;
     mo?.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-wait"] }); // a part that has drawn itself: its tables come next
-    win.addEventListener("resize", run);
-    run();
-    return () => { ro?.disconnect(); mo?.disconnect(); win.removeEventListener("resize", run); if (queued) win.cancelAnimationFrame(queued); offs.forEach((f) => f()); el.querySelectorAll(".table-more").forEach((p) => p.remove()); };
+    const opened = () => { nextFrame(run); }; el.addEventListener("toggle", opened, true); offs.push(() => el.removeEventListener("toggle", opened, true)); // the page may have changed its width while it was closed
+    offs.push(onWindow(run), nextFrame(run));
+    // pass 21i: the room of the document's edge-to-edge parts before they hydrate (frame-box.ts)
+    const fit = docRoomJob(el.closest<HTMLElement>(".dh-doc") ?? el); offs.push(nextFrame(fit), onWindow(fit));
+    return () => { mo?.disconnect(); offs.forEach((f) => f()); el.querySelectorAll(".table-more").forEach((p) => p.remove()); };
   }, [root, hint]);
 }

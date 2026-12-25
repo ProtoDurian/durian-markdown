@@ -8,7 +8,7 @@ const EX = join(import.meta.dir, "../example");
 const css = readFileSync(join(EX, "site.css"), "utf8"), build = readFileSync(join(EX, "build.tsx"), "utf8");
 
 test("the example declares Poppins 400, 500 and 600 and IBM Plex Mono, each from a file it ships", () => {
-  const faces = [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; font-style: normal; font-weight: (\d+); font-display: swap; src: url\("fonts\/([^"]+)"\)/g)];
+  const faces = [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; font-style: normal; font-weight: (\d+); font-display: optional; src: url\("fonts\/([^"]+)"\)/g)];
   const have = faces.map((m) => `${m[1]} ${m[2]}`);
   for (const f of ["Poppins 400", "Poppins 500", "Poppins 600", "IBM Plex Mono 400"]) expect(have).toContain(f);
   for (const m of faces) expect(existsSync(join(EX, "fonts", m[3]))).toBe(true);

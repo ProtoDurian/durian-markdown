@@ -22,7 +22,7 @@
 .dh-svg text.seq-text { fill: var(--ink); }
 .seq-act { fill: var(--sequence-act); stroke: var(--dg-edge, var(--ink-2)); stroke-width: 1; }
 .seq-block rect { fill: var(--sequence-block-bg); stroke: var(--line-2); opacity: .75; }
-.dh-svg .seq-block text.seq-tab { fill: var(--sequence-block-tab); font-weight: 600; }
+.dh-svg .seq-block text.seq-tab { fill: var(--sequence-block-tab); font-weight: 600; paint-order: stroke; stroke: color-mix(in srgb, var(--sequence-block-bg) 75%, var(--part-bg, var(--surface))); stroke-width: 6px; stroke-linejoin: round; } /* pass 19: a life line does not run through a frame's label: the label has a halo of the frame's own colour (the frame is drawn at 75 %) */
 .seq-else { stroke: var(--line-2); stroke-dasharray: 4 3; }
 .seq-note rect { fill: var(--sequence-note-bg); stroke: var(--warn); stroke-width: .8; }
 .seq-msg.is-old, .seq-note.is-old, .seq-block.is-old { opacity: .5; }

@@ -1,6 +1,7 @@
 // Lane parse: a Model written as format 12 text (the inverse of parse12; `migrate` uses it).
 import type { Fact, Id, Model, Region, Relation, Thing } from "../types";
 import { slug } from "./common";
+import { paceText } from "../../core/pace";
 
 const ARROWS: Record<string, string> = { arrow: "->", dashed: "-->", line: "--", both: "<->", lost: "-x", stream: "~>" };
 export const SETUP_HEADS: Record<string, string> = { time: "timeline", sheet: "sheet", labels: "sheet", spacing: "sheet", track: "track", carry: "track", where: "track", form: "track", place: "track", nest: "wrap", matrix: "grid", bins: "grid" };
@@ -44,7 +45,7 @@ export function printFact(m: Model, f: Fact): string[] {
     case "layers": return [`layers ${f.apart ? "apart" : "together"}`];
     case "camera": return [`camera ${f.ids === "all" ? "all" : f.ids.join(" ")}${f.close ? " close" : ""}${f.far ? " far" : ""}${f.turn ? " turn=" + f.turn : ""}${f.tilt ? " tilt=" + f.tilt : ""}`];
     case "then": return ["then"];
-    case "pace": return [`pace ${f.pace}`];
+    case "pace": return [`pace ${f.ms != null ? paceText(f.ms) : f.pace}`];
     case "layout": return [`${f.word}${f.arg ? " " + f.arg : ""}`, ...f.body.map((b) => "  " + b)];
   }
 }

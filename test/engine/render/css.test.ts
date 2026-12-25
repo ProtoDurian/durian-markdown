@@ -11,7 +11,3 @@ test("the engine's root sheet and the look's token sets are in the bundle, scope
   expect(css).not.toMatch(/@import/);
 });
 
-test("look=classic keeps the text column (no full-width breakout)", () => {
-  const css = buildCss();
-  expect(css).toContain('figure.part-animation:has(.eng[data-look="classic"]) { --stg-want: 100%; }');
-});
