@@ -72,17 +72,25 @@ describe.skipIf(!enabled)('diff views: hydrated, narrow and wide', () => {
     expect((await state(3)).anyButton).toBe(false);
     expect((await state(3)).overflow).toBe(false);
   });
-  test('700 px (an article column): auto is split and wrapped in the server\'s CSS and once live, the texts are as wide, a wrapped line keeps its number at its top, and the signs are quiet', async () => {
+  test('700 px (an article column): auto is split in the server\'s CSS and once live, long lines run on, both halves scroll together and the signs are quiet', async () => {
     await load(732, false);
     expect(await state(0)).toMatchObject({ view: 'split', u: false, sp: true, btns: ['Unified:false', 'Split:true'], overflow: false });
-    const m = await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');const body=d.querySelector('.diff-body');const r=[...d.querySelectorAll('.diff-sp tr.diff-l')].find(r=>r.children[0].classList.contains('is-del'));const c=[...r.children].map(e=>e.getBoundingClientRect());const line=(e)=>{const g=document.createRange();g.selectNodeContents(e);return g.getClientRects()[0].top};const sign=getComputedStyle(r.children[1]);return {width:d.getBoundingClientRect().width,wrap:d.dataset.wrap,texts:[c[2].width,c[5].width],scroll:body.scrollWidth>body.clientWidth+1,lines:c[5].height/20,same:Math.abs(line(r.children[3])-line(r.children[5])),sign:r.children[1].textContent,weight:sign.fontWeight,colour:sign.color,number:getComputedStyle(r.children[2]).color}})()`);
-    expect(m.width).toBe(700); expect(m.wrap).toBe('on'); expect(m.scroll).toBe(false);
-    expect(Math.abs(m.texts[0] - m.texts[1])).toBeLessThan(2); expect(m.texts[0]).toBeGreaterThan(280);
-    expect(m.lines).toBeGreaterThan(1.8);                 // the longer line wraps
-    expect(m.same).toBeLessThan(4);                       // its number is beside its first line
+    const read = () => page!.eval<any>(`(()=>{const d=document.querySelector('.diff'),body=d.querySelector('.diff-body');const r=[...d.querySelectorAll('.diff-sp tr.diff-l')].find(r=>r.children[0].classList.contains('is-del'));const c=[...r.children].map(e=>e.getBoundingClientRect());const b=body.getBoundingClientRect();const x=[...r.querySelectorAll('.diff-x')].map(e=>e.getBoundingClientRect());const sign=getComputedStyle(r.children[1]);return {width:d.getBoundingClientRect().width,wrap:d.dataset.wrap,texts:[c[2].width,c[5].width],inside:c[5].right-b.right,range:body.scrollWidth-body.clientWidth,at:body.scrollLeft,more:body.dataset.more??'',starts:x.map((r,i)=>r.left-c[i?5:2].left),end:x[1].right-c[5].right,numbers:[c[0].left-b.left,c[3].left-b.left],height:c[5].height,sign:r.children[1].textContent,weight:sign.fontWeight,mask:getComputedStyle(r.querySelector('.diff-clip')).maskImage,page:document.documentElement.scrollWidth>innerWidth}})()`);
+    const m = await read();
+    expect(m.width).toBe(700); expect(m.wrap).toBe('off'); expect(m.page).toBe(false);
+    expect(Math.abs(m.texts[0] - m.texts[1])).toBeLessThan(2); expect(m.texts[0]).toBeGreaterThan(280); expect(m.inside).toBeLessThanOrEqual(0.5);
+    expect(m.height).toBeLessThan(24);                    // one row
     expect(m.sign).toBe('−'); expect(m.weight).toBe('400');
+    expect(m.range).toBeGreaterThan(30); expect(m.more).toBe('r'); expect(m.mask).toContain('linear-gradient');
+    await page!.eval(`document.querySelector('.diff-body').scrollLeft=30`); await page!.sleep(150);
+    const s = await read();
+    expect(s.more).toBe('lr'); expect(s.numbers).toEqual(m.numbers); expect(s.page).toBe(false);
+    for (const i of [0, 1]) expect(Math.abs(s.starts[i] - (m.starts[i] - 30))).toBeLessThan(0.6);   // both halves, as far
+    await page!.eval(`document.querySelector('.diff-body').scrollLeft=9999`); await page!.sleep(150);
+    const e = await read();
+    expect(e.more).toBe('l'); expect(e.end).toBeLessThan(0);   // the end of the longest line is in view
     // the first paint, before the part measures itself: both tables, and the CSS shows the split one
-    expect(await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');d.dataset.view='auto';const u=document.createElement('table');u.className='diff-u';d.querySelector('.diff-body').append(u);const r=[getComputedStyle(u).display,getComputedStyle(d.querySelector('.diff-sp')).display];u.remove();d.dataset.view='split';return r})()`)).toEqual(['none', 'table']);
+    expect(await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');d.dataset.view='auto';const u=document.createElement('table');u.className='diff-u';d.querySelector('.diff-wide').append(u);const r=[getComputedStyle(u).display,getComputedStyle(d.querySelector('.diff-sp')).display];u.remove();d.dataset.view='split';return r})()`)).toEqual(['none', 'table']);
   });
   test('900 px: auto is split, Unified switches and Split goes back; the fixed views stay fixed', async () => {
     await load(1100, false);

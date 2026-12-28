@@ -1,4 +1,4 @@
-A `diff` block holds what `git diff` prints. It is drawn as a diff view: a file header with how much changed, line numbers on both sides, the changed words marked inside a changed line, and long unchanged runs folded. It is split in an article column and unified on a phone; the buttons switch it, and `view=split` or `view=unified` fixes it. Long lines wrap, and keep their number at their top. With `wrap=off` they do not wrap: the numbers and the sign stay in view while the code scrolls inside its box. The Wrap button in the bar switches it.
+A `diff` block holds what `git diff` prints. It is drawn as a diff view: a file header with how much changed, line numbers on both sides, the changed words marked inside a changed line, and long unchanged runs folded. It is split in an article column and unified on a phone; the buttons switch it, and `view=split` or `view=unified` fixes it. A long line runs on: the code scrolls inside its box, both halves together, while the numbers and the signs stand still. `wrap=on` or the Wrap button in the bar wraps the lines.
 
 ```diff
 diff --git a/src/server.ts b/src/server.ts

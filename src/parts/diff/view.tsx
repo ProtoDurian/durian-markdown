@@ -2,16 +2,19 @@ import { SelectorRow } from "../kit/selector";
 // The diff part's view (format version 11): files with a header that folds, line numbers on both sides, the changed words
 // marked inside a changed line, long unchanged runs folded, unified or split. Split from an article column on
 // (620 px, the part's own measured width: an article column is 736 px) and unified on a phone; two buttons switch it and
-// `view=` fixes it. A line wraps at every width, and its number and its sign stay at its top. `wrap=on|off` fixes it and the
-// bar's Wrap button switches it: not wrapped, the body scrolls inside its own box, the two numbers and the sign stay in view
-// at the left, and the hunk head and the fold button stay one box wide at the left. Static draws every file open with no
-// button; a folded run stays a plain "... N lines" row. Every element is a React element.
+// `view=` fixes it. A long line runs on: the body scrolls sideways inside its own box, and both halves of a split diff move
+// together, each showing the same columns of its text, while the numbers, the signs, the hunk heads and the fold buttons stand
+// still. A soft edge says there is more. How: the table stands still (sticky) in a box as wide as the longest line needs
+// (counted in characters, so the server's HTML has it too), and the texts follow the box's scroll (--diff-x). `wrap=on` or the
+// bar's Wrap button wraps the lines instead, the number and the sign at a line's top. Static, print and a page with no script
+// always wrap, for nothing can be scrolled there (static with wrap=off does as it is told). Static draws every file open with
+// no button; a folded run stays a plain "... N lines" row. Every element is a React element.
 // `anchors` (a prop, not a fence key; used by the diff feature's raw view) puts data-src-old / data-src-new, the line of each
 // text, on every line row. DiffView draws a DiffData that is not a fence (rawDiffData) in the part's own stage box.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
 import { useStatic } from "../kit/static";
-import { cx } from "../kit/view";
+import { cx, useRowMore } from "../kit/view";
 import type { PartViewProps, StaticProp } from "../types";
 import type { Ui } from "../../ui/ui";
 import { useDh } from "../../react/context";
@@ -27,8 +30,18 @@ const u = (ui: unknown, key: string, d: string): string => ((ui as Record<string
 const W = { cannot: "This diff cannot be drawn:" };
 const SIGN: Record<string, string> = { "+": "+", "-": "−", " ": "" };
 
-function Words({ line, lang }: { line: DLine; lang: string }) {
-  return <SourceTokens text={line.text} lang={lang} tokens={line.hl} marks={line.marks} markClass="diff-w" />;
+function Words({ line, lang, say = "" }: { line: DLine; lang: string; say?: string }) {
+  return <span className="diff-clip"><span className="diff-x">{say && <span className="diff-sr">{say}</span>}<SourceTokens text={line.text} lang={lang} tokens={line.hl} marks={line.marks} markClass="diff-w" /></span></span>;
+}
+/** The columns a text takes in a monospace font: a tab goes to the next stop of 8, a wide character (CJK, an emoji) takes two. */
+function columnsOf(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 9) n += 8 - (n % 8);
+    else n += c < 0x1100 ? 1 : (c >= 0xdc00 && c <= 0xdfff) ? 0 : 2;
+  }
+  return n;
 }
 
 function Stat({ adds, dels }: { adds: number; dels: number }) {
@@ -57,6 +70,22 @@ function GapRow({ r, cols, fi, set, can, ui }: { r: Extract<DRow, { t: "gap" }>;
   return <tr className="diff-gap"><td colSpan={cols}>{r.hidden && can ? <button type="button" className="diff-fold" onClick={() => set(`${fi}:${r.id}`)}>{text}</button> : <span className="diff-gapt">{text}</span>}</td></tr>;
 }
 
+/** One file's body. It scrolls sideways, and its texts follow by --diff-x; `data-more` (the kit's) says on which side there is more. */
+function Body({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useRowMore(ref);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let at = 0;
+    const follow = () => { const x = Math.max(0, el.scrollLeft); if (x !== at) { at = x; el.style.setProperty("--diff-x", `${-x}px`); } };
+    follow();
+    el.addEventListener("scroll", follow, { passive: true });
+    return () => el.removeEventListener("scroll", follow);
+  }, []);
+  return <div className="diff-body" ref={ref}>{children}</div>;
+}
+
 function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; shown: "split" | "unified" | null; ui: unknown; still: boolean; anchors: boolean }) {
   const [shut, setShut] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -71,11 +100,12 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
     return out;
   }, [base, open, fi]);
   const srows = useMemo(() => (shown === "unified" ? [] : splitRows(rows, scratch())), [rows, shown]);
+  const size = useMemo(() => { let cols = 0, last = 0; for (const h of f.hunks) for (const l of h.lines) { cols = Math.max(cols, columnsOf(l.text)); last = Math.max(last, l.old ?? 0, l.new ?? 0); } return { cols, digits: String(last).length }; }, [f]);
   const isShut = shut && !still;
   const title = renamed ? <>{f.oldName} <span className="diff-to">{"→"}</span> {f.newName}</> : name;
   const opener = (k: string) => setOpen((s) => ({ ...s, [k]: true }));
   return (
-    <section className={cx("diff-file dh-syntax", isShut && "is-shut")} aria-label={name}>
+    <section className={cx("diff-file dh-syntax", isShut && "is-shut")} aria-label={name} style={{ ["--diff-cols" as string]: size.cols, ["--diff-digits" as string]: size.digits }}>
       <h4 className="diff-fh">
         {still
           ? <span className="diff-fb"><span className="diff-name">{title}</span></span>
@@ -84,20 +114,20 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
         <Stat adds={adds} dels={dels} />
       </h4>
       {!isShut && (
-        <div className="diff-body">
+        <Body><div className="diff-wide">
           {shown !== "split" && (
-            <table className="diff-u" aria-label={`${name}, ${u(ui, "diffUnified", "Unified").toLowerCase()}`}><tbody>
+            <table className="diff-u" aria-label={`${name}, ${u(ui, "diffUnified", "Unified").toLowerCase()}`}><colgroup><col className="diff-cn" /><col className="diff-cn" /><col className="diff-cs" /><col /></colgroup><tbody>
               {rows.map((r, i) => r.t === "hunk"
                 ? <tr key={i} className="diff-hunk"><td colSpan={4}><span className="diff-stick">{r.head}</span></td></tr>
                 : r.t === "gap" ? <GapRow key={i} r={r} cols={4} fi={fi} set={opener} can={!still} ui={ui} />
                 : <tr key={i} className={cx("diff-l", r.line.k === "+" && "is-add", r.line.k === "-" && "is-del")} data-src-old={anchors ? r.line.old ?? undefined : undefined} data-src-new={anchors ? r.line.new ?? undefined : undefined}>
                     <td className="diff-n">{r.line.old ?? ""}</td><td className="diff-n">{r.line.new ?? ""}</td><td className="diff-s" aria-hidden="true">{SIGN[r.line.k]}</td>
-                    <td className="diff-t"><span className="diff-sr">{r.line.k === "+" ? "added: " : r.line.k === "-" ? "removed: " : ""}</span><Words line={r.line} lang={lang} /></td>
+                    <td className="diff-t"><Words line={r.line} lang={lang} say={r.line.k === "+" ? "added: " : r.line.k === "-" ? "removed: " : ""} /></td>
                   </tr>)}
             </tbody></table>
           )}
           {shown !== "unified" && (
-            <table className="diff-sp" aria-label={`${name}, ${u(ui, "diffSplit", "Split").toLowerCase()}`}><tbody>
+            <table className="diff-sp" aria-label={`${name}, ${u(ui, "diffSplit", "Split").toLowerCase()}`}><colgroup><col className="diff-cn" /><col className="diff-cs" /><col /><col className="diff-cn" /><col className="diff-cs" /><col /></colgroup><tbody>
               {srows.map((r, i) => r.t === "hunk"
                 ? <tr key={i} className="diff-hunk"><td colSpan={6}><span className="diff-stick">{r.head}</span></td></tr>
                 : r.t === "gap" ? <GapRow key={i} r={r} cols={6} fi={fi} set={opener} can={!still} ui={ui} />
@@ -107,7 +137,7 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
                   </tr>)}
             </tbody></table>
           )}
-        </div>
+        </div></Body>
       )}
     </section>
   );
@@ -116,8 +146,9 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
 export default function DiffPartView({ data, ui, static: stp, stage, anchors = false }: PartViewProps<DiffData> & { anchors?: boolean }) {
   const sx = useStatic(stp, 0);
   const [mode, setMode] = useState<"auto" | "split" | "unified">(data.view || "auto");
-  // a line wraps unless the author or the reader says no
-  const [wrap, setWrap] = useState(data.wrap !== "off");
+  // a line runs on unless the author or the reader says wrap; a static diff cannot be scrolled everywhere it goes, so it wraps
+  const [wrapped, setWrap] = useState(data.wrap === "on");
+  const wrap = sx.on ? data.wrap !== "off" : wrapped;
   if (data.plain) {
     return (
       <div className="diff diff-plain" data-dh-static={sx.on || undefined}>

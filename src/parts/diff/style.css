@@ -39,10 +39,12 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
 .diff-note { font: 500 12px var(--font-sans); color: var(--muted); background: var(--surface-3); border-radius: var(--r-pill); padding: 1px 9px; }
 .diff-file.is-shut .diff-fh { border-bottom: 0; }
 .diff-fh .chev { transform: rotate(90deg); } .diff-file.is-shut .chev { transform: none; }
-.diff-body { overflow-x: auto; }
-.diff table { border-collapse: separate; border-spacing: 0; width: var(--diff-table-w); min-width: 100%; table-layout: auto; font-size: inherit; }
+.diff-body { overflow-x: auto; overscroll-behavior-x: contain; }
+.diff table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: inherit; }
+.diff-cn { width: var(--diff-num-w); } .diff-cs { width: var(--diff-sign-w); }
 .diff td { padding: 0 8px; vertical-align: top; }
-.diff .diff-t { white-space: var(--diff-t-space); overflow-wrap: var(--diff-t-ow); color: var(--ink-2); width: var(--diff-t-w); padding-left: calc(8px + var(--diff-hang)); text-indent: calc(-1 * var(--diff-hang)); }
+.diff .diff-t { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); padding-left: calc(8px + 2ch); text-indent: -2ch; }
+.diff-clip { display: block; }
 .diff .diff-n { box-sizing: border-box; width: var(--diff-num-w); min-width: var(--diff-num-w); text-align: right; color: var(--faint); user-select: none; font-size: 12px; padding-right: 10px; background: var(--diff-head-bg); border-right: 1px solid var(--line); white-space: nowrap; }
 /* the sign is quiet: the colour, the side and the marked words say it first; it stays for a reader who does not see the colour */
 .diff .diff-s { box-sizing: border-box; width: var(--diff-sign-w); min-width: var(--diff-sign-w); padding: 0; text-align: center; user-select: none; color: var(--muted); font-size: 12px; background: var(--surface); }
@@ -56,7 +58,7 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
 .diff tr.is-add .diff-w, .diff td.is-add .diff-w { background: var(--diff-word-add); } .diff tr.is-del .diff-w, .diff td.is-del .diff-w { background: var(--diff-word-del); }
 .diff-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .diff-hunk td { background: var(--diff-hunk-bg); color: var(--acc-ink); font-size: 12px; padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.diff-gap td { background: var(--surface-2); text-align: var(--diff-gap-align); color: var(--muted); font: 500 12px var(--font-sans); padding: 0; }
+.diff-gap td { background: var(--surface-2); text-align: center; color: var(--muted); font: 500 12px var(--font-sans); padding: 0; }
 .diff-fold { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 6px; cursor: pointer; color: var(--acc-ink); min-height: 28px; }
 .diff-fold:hover { background: var(--acc-softer); } .diff-fold:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .diff-gapt { display: block; padding: 6px; }
@@ -67,23 +69,29 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
 .diff[data-view="auto"] .diff-sp { display: none; }
 /* 618: the part's 620 px less its border */
 @container (min-width: 618px) { .diff[data-view="auto"] .diff-u { display: none; } .diff[data-view="auto"] .diff-sp { display: table; } }
-.diff-sp td.diff-t { width: 50%; }
-/* wrap. A line wraps at every width; its number and its sign stay at its top. With `wrap=off` (or the reader's button) it
-   does not: the body scrolls inside its own box, the two numbers and the sign stay in view at the left, and the hunk head
-   and the fold button stay one box wide at the left. The sticky rules are always on: they only move when the body scrolls.
-   The rows below a wrapped line's first stand 2 characters in. Six custom properties switch the rest. */
-.diff { --diff-t-space: pre-wrap; --diff-t-ow: anywhere; --diff-t-w: 100%; --diff-table-w: 100%; --diff-sign-line: none; --diff-gap-align: center; --diff-hang: 2ch; }
-.diff[data-wrap="off"] { --diff-t-space: pre; --diff-t-ow: normal; --diff-t-w: auto; --diff-table-w: max-content; --diff-sign-line: 1px 0 0 var(--line); --diff-gap-align: left; --diff-hang: 0ch; }
-.diff-u .diff-n:nth-child(1) { position: sticky; left: 0; z-index: 1; }
-.diff-u .diff-n:nth-child(2) { position: sticky; left: var(--diff-num-w); z-index: 1; }
-.diff-u .diff-s { position: sticky; left: calc(2 * var(--diff-num-w)); z-index: 1; box-shadow: var(--diff-sign-line); }
-.diff-sp .diff-n:nth-child(1) { position: sticky; left: 0; z-index: 1; }
-.diff-sp .diff-s:nth-child(2) { position: sticky; left: var(--diff-num-w); z-index: 1; box-shadow: var(--diff-sign-line); }
-.diff-stick, .diff-fold, .diff-gapt { position: sticky; left: 0; display: block; box-sizing: border-box; width: 100cqw; max-width: 100cqw; white-space: normal; overflow-wrap: anywhere; }
+/* the room a text has beside its numbers and sign: half the box in split, the box in unified */
+.diff-file { --diff-room: calc(100cqw - 2 * var(--diff-num-w) - var(--diff-sign-w)); }
+.diff[data-view="split"] .diff-file { --diff-room: calc(50cqw - var(--diff-num-w) - var(--diff-sign-w)); }
+@container (min-width: 618px) { .diff[data-view="auto"] .diff-file { --diff-room: calc(50cqw - var(--diff-num-w) - var(--diff-sign-w)); } }
+/* A long line runs on (wrap=off, the default). The box is wider than its frame by what the longest line lacks, the table stands
+   still in it, and the texts of both halves follow the scroll together (--diff-x, view.tsx). Only a text's own end fades: the
+   colour of its line does not. Where nothing can be scrolled (print, no script) these rules are not there and the lines wrap,
+   the next rows 2 characters in. */
+@media screen and (scripting: enabled) {
+  .diff[data-wrap="off"] .diff-wide { width: calc(100cqw + max(0px, (var(--diff-cols) + 2) * 1ch + 12px - var(--diff-room))); }
+  .diff[data-wrap="off"] table { position: sticky; left: 0; width: 100cqw; }
+  .diff[data-wrap="off"] .diff-t { white-space: pre; overflow-wrap: normal; padding: 0 0 0 6px; text-indent: 0; }
+  .diff[data-wrap="off"] .diff-clip { overflow: hidden; overflow: clip; }
+  .diff[data-wrap="off"] .diff-x { display: inline-block; min-width: 1px; transform: translateX(var(--diff-x, 0)); }
+  .diff[data-wrap="off"] .diff-body[data-more="r"] .diff-clip { -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
+  .diff[data-wrap="off"] .diff-body[data-more="l"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
+  .diff[data-wrap="off"] .diff-body[data-more="lr"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+}
+.diff-stick, .diff-fold, .diff-gapt { display: block; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
 .diff-stick { padding: 4px 14px; }
 .diff-fold, .diff-gapt { text-align: center; }
 /* room for the code: two narrow sides (an article column) and a phone get slimmer number and sign columns */
-@container (max-width: 900px) { .diff-file { --diff-num-w: 40px; --diff-sign-w: 18px; } .diff .diff-n { padding: 0 6px 0 4px; } .diff .diff-t { padding-right: 6px; padding-left: calc(4px + var(--diff-hang)); } }
+@container (max-width: 900px) { .diff-file { --diff-num-w: max(40px, var(--diff-digits, 3) * 7.3px + 12px); --diff-sign-w: 18px; } .diff .diff-n { padding: 0 6px 0 4px; } .diff .diff-t { padding-right: 6px; padding-left: calc(4px + 2ch); } }
 @container (max-width: 640px) {
   /* a narrow bar holds the title, then the buttons: a tighter padding keeps it one box high on a phone */
   .diff-bar { padding: 5px 12px; gap: 4px 10px; }
