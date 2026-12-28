@@ -7,6 +7,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 ## Unreleased
 
 - Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
+- **A page that only shows a document loads about a fifth less script.** The Markdown reader and KaTeX (650 KB, 200 KB gzipped) came with every page, though the server had already read the document: one import from `markdown.ts` brought them, and in `dist/` so did any name taken from the package's root (`defineBlock`, `defaultUrlPolicy` ...). Now only a page that calls `parse()` loads them. Nothing to change for a host; the drawn pages are the same byte for byte. `react/document` and `react/containers` go from 1.1 MB to about 100 KB.
 - Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
 
 ## 0.12.0

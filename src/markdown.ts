@@ -13,6 +13,7 @@ import { applyUrlPolicy, decodeRefs, LIMITS, type UrlPolicy } from "./safety";
 import { claimedRefusal, claimedWhileParsing } from "./media-loader";
 import { inlineSection, matchRaw, prepareInlines, rawParts, scanRun, type InlineRun } from "./parts/inline-runtime";
 import { referenceRule } from "./core/refs";
+import { inlineText } from "./core/inline-text";
 
 
 export type MdInline =
@@ -573,8 +574,6 @@ export function slug(s: string): string { return githubSlug(s); }
 export function headingId(text: string, ctx: MdContext): string {
   return ctx.idPrefix + ctx.slugger.slug(text) || "S";
 }
-/** The plain text of an inline tree (what a heading's id is made from; a table cell's label). */
-export const inlineText = (c: MdInline[]): string => c.map((x) => (x.t === "ref" ? x.text : x.t === "reference" ? (x.label ?? x.name) : "v" in x ? x.v : "c" in x ? inlineText(x.c) : x.t === "kbd" ? x.label : x.t === "mouse" ? `${x.act} ${x.target}`.trim() : x.t === "img" ? x.alt : "")).join("");
 const plain = inlineText;
 /** The text github.com reads a heading's anchor from: the rendered text content. Code spans, links, emphasis and escapes give their text;
  *  an image, a line break and the tags of raw HTML give nothing; numeric character references and amp, lt, gt, quot, apos, nbsp are decoded
