@@ -7,7 +7,7 @@
   --diff-word-del: color-mix(in oklab, var(--bad) 34%, var(--surface));
   --diff-num-add: color-mix(in oklab, var(--good) 22%, var(--surface));
   --diff-num-del: color-mix(in oklab, var(--bad) 20%, var(--surface));
-  --diff-head-bg: var(--surface-2); --diff-hunk-bg: var(--acc-softer); --diff-num-w: 48px; --diff-sign-w: 28px;
+  --diff-head-bg: var(--surface-2); --diff-hunk-bg: var(--surface-2); --diff-num-w: 48px; --diff-sign-w: 28px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --diff-add: color-mix(in oklab, var(--good) 13%, var(--surface)); --diff-del: color-mix(in oklab, var(--bad) 12%, var(--surface)); --diff-word-add: color-mix(in oklab, var(--good) 38%, var(--surface)); --diff-word-del: color-mix(in oklab, var(--bad) 34%, var(--surface)); --diff-num-add: color-mix(in oklab, var(--good) 22%, var(--surface)); --diff-num-del: color-mix(in oklab, var(--bad) 20%, var(--surface)); }
@@ -54,10 +54,11 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
 @media print { .diff .diff-s { color: var(--ink); font-weight: 600; } }
 @media (forced-colors: active) { .diff .diff-s { color: CanvasText; font-weight: 600; } }
 .diff td.is-empty { background-color: var(--surface-2); background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
+.diff tr.is-add, .diff td.is-add { --diff-word: var(--diff-word-add); } .diff tr.is-del, .diff td.is-del { --diff-word: var(--diff-word-del); }
 .diff-w { border-radius: 3px; padding: 0 1px; margin: 0 -1px; }
 .diff tr.is-add .diff-w, .diff td.is-add .diff-w { background: var(--diff-word-add); } .diff tr.is-del .diff-w, .diff td.is-del .diff-w { background: var(--diff-word-del); }
 .diff-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.diff-hunk td { background: var(--diff-hunk-bg); color: var(--acc-ink); font-size: 12px; padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.diff-hunk td { background: var(--diff-hunk-bg); color: var(--muted); font-size: 12px; padding: 0; }
 .diff-gap td { background: var(--surface-2); text-align: center; color: var(--muted); font: 500 12px var(--font-sans); padding: 0; }
 .diff-fold { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 6px; cursor: pointer; color: var(--acc-ink); min-height: 28px; }
 .diff-fold:hover { background: var(--acc-softer); } .diff-fold:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
@@ -86,6 +87,12 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
   .diff[data-wrap="off"] .diff-body[data-more="r"] .diff-clip { -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
   .diff[data-wrap="off"] .diff-body[data-more="l"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
   .diff[data-wrap="off"] .diff-body[data-more="lr"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+  /* the changed words of a line are all beside the view: its edge on that side has their colour. Its width is 0 or 28 px,
+     by how far the first mark's start is past the right edge, or the last mark's end past the left one. */
+  .diff[data-wrap="off"] .diff-t[data-marked] { position: relative; }
+  .diff[data-wrap="off"] .diff-t[data-marked]::after, .diff[data-wrap="off"] .diff-t[data-marked]::before { content: ""; position: absolute; top: 0; bottom: 0; pointer-events: none; }
+  .diff[data-wrap="off"] .diff-t[data-marked]::after { right: 0; width: clamp(0px, (var(--diff-from) * 1ch + 6px + 2ch + var(--diff-x, 0px) - 100%) * 99, 28px); background: linear-gradient(to left, var(--diff-word), transparent); }
+  .diff[data-wrap="off"] .diff-t[data-marked]::before { left: 0; width: clamp(0px, (0px - var(--diff-to) * 1ch - 6px + 2ch - var(--diff-x, 0px)) * 99, 28px); background: linear-gradient(to right, var(--diff-word), transparent); }
 }
 .diff-stick, .diff-fold, .diff-gapt { display: block; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
 .diff-stick { padding: 4px 14px; }

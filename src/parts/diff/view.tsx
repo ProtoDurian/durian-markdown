@@ -33,6 +33,8 @@ const SIGN: Record<string, string> = { "+": "+", "-": "−", " ": "" };
 function Words({ line, lang, say = "" }: { line: DLine; lang: string; say?: string }) {
   return <span className="diff-clip"><span className="diff-x">{say && <span className="diff-sr">{say}</span>}<SourceTokens text={line.text} lang={lang} tokens={line.hl} marks={line.marks} markClass="diff-w" /></span></span>;
 }
+/** On a cell whose line has marked words: the columns of the first mark's start and the last mark's end, for the coloured edge (style.css). */
+const markedAt = (line: DLine | null) => line?.marks?.length ? { "data-marked": "", style: { ["--diff-from" as string]: columnsOf(line.text.slice(0, line.marks[0][0])), ["--diff-to" as string]: columnsOf(line.text.slice(0, line.marks[line.marks.length - 1][1])) } } : null;
 /** The columns a text takes in a monospace font: a tab goes to the next stop of 8, a wide character (CJK, an emoji) takes two. */
 function columnsOf(text: string): number {
   let n = 0;
@@ -122,7 +124,7 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
                 : r.t === "gap" ? <GapRow key={i} r={r} cols={4} fi={fi} set={opener} can={!still} ui={ui} />
                 : <tr key={i} className={cx("diff-l", r.line.k === "+" && "is-add", r.line.k === "-" && "is-del")} data-src-old={anchors ? r.line.old ?? undefined : undefined} data-src-new={anchors ? r.line.new ?? undefined : undefined}>
                     <td className="diff-n">{r.line.old ?? ""}</td><td className="diff-n">{r.line.new ?? ""}</td><td className="diff-s" aria-hidden="true">{SIGN[r.line.k]}</td>
-                    <td className="diff-t"><Words line={r.line} lang={lang} say={r.line.k === "+" ? "added: " : r.line.k === "-" ? "removed: " : ""} /></td>
+                    <td className="diff-t" {...markedAt(r.line)}><Words line={r.line} lang={lang} say={r.line.k === "+" ? "added: " : r.line.k === "-" ? "removed: " : ""} /></td>
                   </tr>)}
             </tbody></table>
           )}
@@ -132,8 +134,8 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
                 ? <tr key={i} className="diff-hunk"><td colSpan={6}><span className="diff-stick">{r.head}</span></td></tr>
                 : r.t === "gap" ? <GapRow key={i} r={r} cols={6} fi={fi} set={opener} can={!still} ui={ui} />
                 : <tr key={i} className="diff-l" data-src-old={anchors ? r.a?.old ?? undefined : undefined} data-src-new={anchors ? r.b?.new ?? undefined : undefined}>
-                    <td className={cx("diff-n", r.a?.k === "-" && "is-del")}>{r.a?.old ?? ""}</td><td className={cx("diff-s", r.a?.k === "-" && "is-del", !r.a && "is-empty")} aria-hidden="true">{r.a ? SIGN[r.a.k] : ""}</td><td className={cx("diff-t", r.a?.k === "-" && "is-del", !r.a && "is-empty")}>{r.a && <Words line={r.a} lang={lang} />}</td>
-                    <td className={cx("diff-n diff-mid", r.b?.k === "+" && "is-add")}>{r.b?.new ?? ""}</td><td className={cx("diff-s", r.b?.k === "+" && "is-add", !r.b && "is-empty")} aria-hidden="true">{r.b ? SIGN[r.b.k] : ""}</td><td className={cx("diff-t", r.b?.k === "+" && "is-add", !r.b && "is-empty")}>{r.b && <Words line={r.b} lang={lang} />}</td>
+                    <td className={cx("diff-n", r.a?.k === "-" && "is-del")}>{r.a?.old ?? ""}</td><td className={cx("diff-s", r.a?.k === "-" && "is-del", !r.a && "is-empty")} aria-hidden="true">{r.a ? SIGN[r.a.k] : ""}</td><td className={cx("diff-t", r.a?.k === "-" && "is-del", !r.a && "is-empty")} {...markedAt(r.a)}>{r.a && <Words line={r.a} lang={lang} />}</td>
+                    <td className={cx("diff-n diff-mid", r.b?.k === "+" && "is-add")}>{r.b?.new ?? ""}</td><td className={cx("diff-s", r.b?.k === "+" && "is-add", !r.b && "is-empty")} aria-hidden="true">{r.b ? SIGN[r.b.k] : ""}</td><td className={cx("diff-t", r.b?.k === "+" && "is-add", !r.b && "is-empty")} {...markedAt(r.b)}>{r.b && <Words line={r.b} lang={lang} />}</td>
                   </tr>)}
             </tbody></table>
           )}

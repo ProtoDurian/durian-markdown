@@ -19,9 +19,12 @@ const CHANGE = `@@ -12,5 +12,5 @@ export function start(config: Config) {
 +  const host = config.host ?? "0.0.0.0";
    const server = createServer(handler);
    register(server);`;
+// the change of line 1 lies at its start, the change of line 2 far to the right
+const FAR = `@@ -1,2 +1,2 @@\n-old(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth);\n-call(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, old);\n+new(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth);\n+call(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, new);`;
 const fence = (info: string) => `\`\`\`diff ${info}\n${CHANGE}\n\`\`\`\n`;
-// the diffs on the page, in order: 0 auto, 1 view=split, 2 view=unified, 3 static, 4 the raw view with anchors
-const MD = `# Diff views\n\n${fence('')}\n${fence('view=split')}\n${fence('view=unified')}\n${fence('static')}`;
+// the diffs on the page, in order: 0 auto, 1 view=split, 2 view=unified, 3 static, 4 changes at both ends of a long line, 5 the raw view with anchors
+const MD = `# Diff views\n\n${fence('')}\n${fence('view=split')}\n${fence('view=unified')}\n${fence('static')}
+${fence('title=Far').replace(CHANGE, FAR)}`;
 let dir = '', server: ReturnType<typeof Bun.serve> | null = null, page: Page | null = null;
 beforeAll(async () => {
   if (!enabled) return;
@@ -46,7 +49,7 @@ async function load(width: number, mobile: boolean) {
   await page!.viewport(width, 900, mobile);
   if (mobile) await page!.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await page!.goto(`http://127.0.0.1:${server!.port}/`);
-  for (let i = 0; i < 60; i++) { if (await page!.eval<any>('document.querySelectorAll(".diff").length===5 && document.querySelector(".diff").dataset.view!=="auto"')) return; await page!.sleep(50); }
+  for (let i = 0; i < 60; i++) { if (await page!.eval<any>('document.querySelectorAll(".diff").length===6 && document.querySelector(".diff").dataset.view!=="auto"')) return; await page!.sleep(50); }
   throw Error('the diffs did not render');
 }
 /** a tap on the middle of the nth element a selector finds (scoped inside the nth diff) */
@@ -92,6 +95,17 @@ describe.skipIf(!enabled)('diff views: hydrated, narrow and wide', () => {
     // the first paint, before the part measures itself: both tables, and the CSS shows the split one
     expect(await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');d.dataset.view='auto';const u=document.createElement('table');u.className='diff-u';d.querySelector('.diff-wide').append(u);const r=[getComputedStyle(u).display,getComputedStyle(d.querySelector('.diff-sp')).display];u.remove();d.dataset.view='split';return r})()`)).toEqual(['none', 'table']);
   });
+  test('700 px: when all changed words of a line lie beside the view, the edge on that side has their colour', async () => {
+    await load(732, false);
+    /** [left, right] edge widths of the two new lines */
+    const edges = () => page!.eval<any>(`[...document.querySelectorAll('.diff')[4].querySelectorAll('td.diff-t.is-add')].map(t=>['::before','::after'].map(p=>parseFloat(getComputedStyle(t,p).width)))`);
+    const to = async (x: number) => { await page!.eval(`document.querySelectorAll('.diff')[4].querySelector('.diff-body').scrollLeft=${x}`); await page!.sleep(150); };
+    expect(await edges()).toEqual([[0, 0], [0, 28]]);
+    await to(9999);
+    expect(await edges()).toEqual([[28, 0], [0, 0]]);
+    await to(0);
+    expect(await edges()).toEqual([[0, 0], [0, 28]]);
+  });
   test('900 px: auto is split, Unified switches and Split goes back; the fixed views stay fixed', async () => {
     await load(1100, false);
     expect(await state(0)).toMatchObject({ view: 'split', u: false, sp: true, btns: ['Unified:false', 'Split:true'] });
@@ -113,7 +127,7 @@ describe.skipIf(!enabled)('diff views: hydrated, narrow and wide', () => {
     expect(rows).toContainEqual([null, '8']);
     expect(await page!.eval<any>(`document.querySelectorAll('#raw .diff-seg button').length`)).toBe(2);
     // the part's own diffs have no anchors
-    expect(await page!.eval<any>(`[...document.querySelectorAll('.diff')].slice(0,4).some(d=>!!d.querySelector('[data-src-old],[data-src-new]'))`)).toBe(false);
+    expect(await page!.eval<any>(`[...document.querySelectorAll('.diff')].slice(0,5).some(d=>!!d.querySelector('[data-src-old],[data-src-new]'))`)).toBe(false);
     await load(390, true);
     const narrow = await page!.eval<any>(`[...document.querySelectorAll('#raw tr.diff-l')].map(r=>[r.dataset.srcOld??null,r.dataset.srcNew??null])`);
     expect(narrow).toContainEqual(['4', null]);

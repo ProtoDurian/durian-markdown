@@ -175,7 +175,8 @@ export function rowsOf(file: DFile, budget?: Budget): DRow[] {
     budget?.charge(2 + h.lines.length, 1);
     const gap = h.oldStart - prevEnd;
     if (gap > 0) out.push({ t: "gap", n: gap, id: `g${hi}` });
-    out.push({ t: "hunk", head: `@@ -${h.oldStart},${h.oldLen} +${h.newStart},${h.newLen} @@${h.head ? " " + h.head : ""}` });
+    // where a hunk stands is news only when lines are left out before it or between two of them
+    if (file.hunks.length > 1 || h.oldStart > 1 || h.newStart > 1) out.push({ t: "hunk", head: `@@ -${h.oldStart},${h.oldLen} +${h.newStart},${h.newLen} @@${h.head ? " " + h.head : ""}` });
     let run: DLine[] = [], ri = 0;
     const flush = () => {
       if (run.length > DIFF_FOLD) {

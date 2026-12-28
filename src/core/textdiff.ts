@@ -70,6 +70,20 @@ export function wordMarks(a: string, b: string, lim: Lim, budget?: Budget): { a:
   return m && { a: m.a ?? [], b: m.b ?? [] };
 }
 
+/** Is most of a line new? From 3 marks up, and when they hold at least 60 percent of its words: marking word after word then says less than the colour of the line. */
+const MOSTLY_NEW = 0.6;
+function mostlyNew(text: string, marks: Marks | undefined): boolean {
+  if (!marks || marks.length < 3) return false;
+  let all = 0, hit = 0, k = 0;
+  for (const m of text.matchAll(/[\p{L}\p{N}_]+/gu)) {
+    const from = m.index!, to = from + m[0].length;
+    while (k < marks.length && marks[k][1] <= from) k++;
+    all++;
+    if (k < marks.length && marks[k][0] < to) hit++;
+  }
+  return all > 0 && hit >= all * MOSTLY_NEW;
+}
+
 /** Marks on the lines of one hunk: the removed and the added lines of one change block are paired in order, line by line. */
 export function markHunk(h: Hunk, lim: Lim, budget?: Budget) {
   const L = h.lines;
@@ -80,6 +94,7 @@ export function markHunk(h: Hunk, lim: Lim, budget?: Budget) {
     const dels = j - i, adds = e - j;
     if (adds > 0) for (let p = 0; p < Math.min(dels, adds); p++) {
       const x = L[i + p], y = L[j + p], m = pairMarks(x.text, y.text, lim, budget);
+      if (m && (mostlyNew(x.text, m.a) || mostlyNew(y.text, m.b))) continue;   // two different lines, not one changed line
       if (m?.a) x.marks = m.a;
       if (m?.b) y.marks = m.b;
     }
