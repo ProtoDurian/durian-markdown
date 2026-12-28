@@ -122,6 +122,7 @@ export function print12(m: Model, page?: Record<string, number>, nested = false)
     const attrs = Object.entries(sub.fence).filter(([k, v]) => k !== "graph-src" && m.fence[k] !== v).map(([k, v]) => ` ${k}=${enc(v).replace(/\s/g, "%20")}`).join("");
     out.push(`scene ${sid}${sub.title ? ` "${sub.title}"` : ""}${attrs}`, ...print12(sub, page, true).split("\n").map((x) => "  " + x), "end");
   }
+  if (m.start && !nested) out.push(`@start ${m.start.words}`);
   for (const s of m.steps) {
     out.push(`@step ${stepLine(s.title, s.caption)}`); // fmt12: the whole old line stays the caption
     out.push(...oneLine(inBeats(m, own(s.facts)).map((f) => ({ f, ls: f.k === "rel" && later.has(f.rel) && f.words === null ? [`show ${f.rel}`] : printFact(m, f) }))));

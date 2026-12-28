@@ -76,14 +76,16 @@ export interface Voice {
   on: boolean;
   /** this part's line is playing now */
   playing: boolean;
-  /** press the speaker button (a reader's press: the sound may start here) */
-  toggle(): void;
-  /** play this step's line now (Play that stays on the step it is on); no sound when muted */
-  speak(): void;
+  /** press the Voice button (a reader's press: the sound may start here). quiet: turn it on without reading the frame shown (the player goes to another one now) */
+  toggle(quiet?: boolean): void;
   /** stop the line (Pause) */
   stop(): void;
   /** how long Play stays on step k so the line is heard whole: the line + 400 ms, at the page's speed; 0 when muted or no line */
   hold(k: number): number;
+  /** does step k have a line to hear now (voice on, and the build made its audio) */
+  says(k: number): boolean;
+  /** run f when this part's line has ended (+400 ms), or now when none is playing: Play waits for the real end of the sound, not only its length. Returns the cancel */
+  whenDone(f: () => void): () => void;
   /** the audio element's progress in the line, 0 to 1 (0 when not playing) */
   progress(): number;
 }
@@ -118,16 +120,25 @@ export function useVoice(step: number, pageSpeed: number, enabled = true): Voice
   return {
     on,
     playing: mine,
-    toggle() {
+    toggle(quiet = false) {
       if (wantOn) { wantOn = false; try { localStorage.setItem(KEY, "0"); } catch { /* private mode */ } stopLine(); emit(); return; }
       wantOn = true; try { localStorage.setItem(KEY, "1"); } catch { /* private mode */ }
       const e = entries?.[stepRef.current];
-      if (e) playLine(owner, e); // inside the reader's press: the browser lets the sound start
+      if (e && !quiet) playLine(owner, e); // inside the reader's press: the browser lets the sound start
       emit();
     },
-    speak() { const e = wantOn ? entries?.[stepRef.current] : null; if (e) playLine(owner, e); },
     stop() { if (current?.owner === owner) stopLine(); },
     hold: (k) => { const e = wantOn ? entries?.[k] : null; return e ? e.ms / Math.max(0.25, pageSpeed) + VOICE_TAIL : 0; },
+    says: (k) => wantOn && !!entries?.[k],
+    whenDone(f) {
+      let tm: ReturnType<typeof setTimeout> | undefined, off = () => {};
+      if (current?.owner !== owner) { f(); return off; }
+      const go = () => { off(); clearTimeout(cap); tm = setTimeout(f, VOICE_TAIL); };
+      // a sound that never ends (a network that stops) does not hold the story: at most the line's length again, and 4 s
+      const cap = setTimeout(go, current.entry.ms / Math.max(0.25, pageSpeed) + 4000);
+      off = subscribePlay(() => { if (current?.owner !== owner) go(); });
+      return () => { off(); clearTimeout(cap); clearTimeout(tm); };
+    },
     progress: () => {
       if (!mine || !el) return 0;
       const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : current!.entry.ms / 1000;
@@ -137,11 +148,26 @@ export function useVoice(step: number, pageSpeed: number, enabled = true): Voice
 }
 
 /**
- * The voice strip under a step's words: the speaker button ("Read aloud", muted until pressed) and the thin line that shows how
- * far the voice is. It sits in the caption's frame, not in the control row: on a phone the row has no room for one more button.
- * The line is a bar that moves with the audio (no re-render per frame).
+ * Play's clock: while `active`, it calls `next` when the frame shown has had its time, `ms` from the moment it appeared (its words, or
+ * its movement: core/start.ts frameMs), and never before the voice has said its line. One clock for every step player.
  */
-export function VoiceLine({ voice, label }: { voice: Voice | null; label?: string }) {
+export function usePlayClock(active: boolean, frame: number, ms: number, voice: Voice | null, next: () => void) {
+  const on = !!voice?.on, t0 = useRef(0), nextRef = useRef(next), voiceRef = useRef(voice);
+  nextRef.current = next; voiceRef.current = voice;
+  useEffect(() => { t0.current = performance.now(); }, [frame, on]);
+  useEffect(() => {
+    if (!active) return;
+    let cancel = () => {};
+    const tm = setTimeout(() => { const v = voiceRef.current; if (v) cancel = v.whenDone(() => nextRef.current()); else nextRef.current(); }, Math.max(0, ms - (performance.now() - t0.current)));
+    return () => { clearTimeout(tm); cancel(); };
+  }, [active, frame, ms, on]);
+}
+
+/**
+ * The Voice button of a control row: an icon, the word, and a thin line in the button that shows how far the line is. Off until the
+ * reader presses it. The bar moves with the audio (no re-render per frame).
+ */
+export function VoiceButton({ voice, label, onPress }: { voice: Voice | null; label?: string; onPress?: () => void }) {
   const bar = useRef<HTMLSpanElement>(null), playing = !!voice?.playing;
   useEffect(() => {
     const b = bar.current;
@@ -152,16 +178,15 @@ export function VoiceLine({ voice, label }: { voice: Voice | null; label?: strin
     return () => cancelAnimationFrame(raf);
   }, [playing]);
   if (!voice) return null;
-  const name = label ?? "Read aloud", on = voice.on;
+  const name = label ?? "Voice", on = voice.on;
   return (
-    <div className="dh-voice" data-on={on || undefined}>
-      <button type="button" className="btn btn-voice" onClick={voice.toggle} aria-pressed={on} aria-label={name} title={name}>
-        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-          <path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" stroke="none" />
-          {on ? <path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> : <path d="M13.5 7.5l4 5m0-5l-4 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
-        </svg>
-      </button>
-      <span className="dh-voice-line" data-playing={playing || undefined} aria-hidden="true"><span ref={bar} className="dh-voice-bar" /></span>
-    </div>
+    <button type="button" className="btn btn-voice" onClick={onPress ?? (() => voice.toggle())} aria-pressed={on} title={name} data-on={on || undefined} data-playing={playing || undefined}>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+        <path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" stroke="none" />
+        {on ? <path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> : <path d="M13.5 7.5l4 5m0-5l-4 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
+      </svg>
+      <span>{name}</span>
+      <span className="ctl-tick-mask" aria-hidden="true"><span ref={bar} className="dh-voice-bar" /></span>
+    </button>
   );
 }

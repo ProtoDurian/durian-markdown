@@ -1,10 +1,9 @@
 // The sequence part's view (format version 11): our own SVG, placed by the pure layout, so the box is the same before
 // and after the script runs; a step changes what is shown, never the size. The heads stay at the top while the box
 // scrolls; three or more participants scroll sideways in the part's own box. Static draws one step whole.
-import React, { useId, useMemo, useRef } from "react";
-import { bandTooLong, useBandTooLong } from "../../ui/band";
+import React, { useId, useMemo } from "react";
 import { Budget, partLimitsOf } from "../../core/budget";
-import { Lines, StepCap, Stepper, cx, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
+import { Lines, StepCap, Stepper, cx, framesOf, newAt, oldAt, shownAt, stepKeys, useSteps } from "../kit/view";
 import type { PartViewProps } from "../types";
 import type { SeqItem, SeqSpec } from "./part";
 import { SEQ, layoutSequence, lifeSegments } from "./layout";
@@ -23,10 +22,10 @@ function Icon({ kind, x, y }: { kind: string; x: number; y: number }) {
 
 export default function SequenceView({ data: spec, ui, static: stp }: PartViewProps<SeqSpec>) {
   const id = useId().replace(/:/g, "");
-  const L = useMemo(() => layoutSequence(spec, scratch()), [spec]), n = spec.steps.length, titles = spec.steps.map((s) => s.title);
-  const st = useSteps(n, stp, titles), f = SEQ.font, lh = SEQ.lh, i = st.i;
-  // 21g 11a: the step's caption sits in a band under the picture, inside the frame; one over 3 lines stays under the controls
-  const capRef = useRef<HTMLDivElement>(null), capLong = useBandTooLong(capRef, bandTooLong(titles), titles.join("\n"));
+  const L = useMemo(() => layoutSequence(spec, scratch()), [spec]), n = spec.steps.length;
+  // the player's frames: the start (the participants, before any message), then one per step; i is the step shown, -1 at the start
+  const titles = framesOf(spec.steps.map((s) => s.title), spec.first, ui, spec.title), m = titles.length;
+  const st = useSteps(m, stp, titles, spec.first), f = SEQ.font, lh = SEQ.lh, i = st.i - (m - n);
   const many = spec.participants.length > 2;
   const vis = (it: SeqItem) => shownAt(it.step, i, n);
   const cls = (it: SeqItem) => cx(newAt(it.step, i, n) && "is-new", oldAt(it.step, i, n) && "is-old");
@@ -40,7 +39,7 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
     else if (it.t === "end") { const fr = frames[open.pop()!]; if (fr) fr.y2 = r.y + r.h - 2; }
   });
   return (
-    <div className="dh-dg dh-seq" data-dh-static={st.sx.on || undefined} tabIndex={n > 1 ? 0 : undefined} onKeyDown={stepKeys(st, n)} aria-label={spec.title || undefined}>
+    <div className="dh-dg dh-seq" data-dh-static={st.sx.on || undefined} tabIndex={m > 1 ? 0 : undefined} onKeyDown={stepKeys(st, m)} aria-label={spec.title || undefined}>
       <div className={cx("dh-box", many && "seq-scroll")} data-dh-slot="box">
         <div className="dh-inner" style={{ minWidth: `${L.minW}px`, maxWidth: `${L.w * 1.5}px` }}>
           <svg className="dh-svg seq-heads" viewBox={`0 0 ${L.w} ${L.headH}`} aria-hidden="true">
@@ -101,10 +100,9 @@ export default function SequenceView({ data: spec, ui, static: stp }: PartViewPr
           </svg>
         </div>
       </div>
-      {!capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} inFrame />}
       {L.minW > 330 && <p className="seq-hint">{ui.hintDiagram ?? "↔ Swipe to see the whole drawing"}</p>}
-      {capLong && <StepCap ref={capRef} n={n} titles={titles} st={st} ui={ui} />}
-      <Stepper n={n} titles={titles} st={st} ui={ui} inFrame />
+      <StepCap n={m} titles={titles} st={st} ui={ui} />
+      <Stepper n={m} titles={titles} st={st} ui={ui} inFrame />
     </div>
   );
 }

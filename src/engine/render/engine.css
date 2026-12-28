@@ -44,7 +44,6 @@
 .eng .eng-chipkey-n { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--lk-hairline-2, var(--line-2)); font-size: 11px; font-weight: 600; line-height: 1; color: var(--lk-ink, var(--ink)); }
 .eng .eng-chipkey-room { visibility: hidden; }
 @media print { .eng .eng-note-marks { display: none; } .eng .eng-chipkey-line { outline: none !important; } }
-.eng .eng-hint { line-height: 1.35; }
 /* a box's or a chip's colour change eases (reduced motion: at once, below) */
 .eng .eng-svg .stg-box, .eng .eng-svg g > rect.eng-p { transition: fill .3s, stroke .3s; }
 @media (prefers-reduced-motion: reduce) { .eng .eng-dot { display: none; } .eng .eng-svg * { transition: none !important; } }
@@ -128,6 +127,6 @@
 
 /* hydrate: before a stage has its plan it draws both hints (svg.tsx); the short one shows where its plan will be a phone
    plan (under 480: a drawing box under 500 px, the hint line 24 px narrower), so the line keeps its length on hydration */
-.eng .eng-hint { container: enghint / inline-size; }
+.eng .dh-under { container: enghint / inline-size; }
 .eng .eng-hint-phone { display: none; }
-@container enghint (max-width: 475.9px) { .eng .eng-hint-wide { display: none; } .eng .eng-hint-phone { display: inline; } }
+@container enghint (max-width: 499.9px) { .eng .eng-hint-wide { display: none; } .eng .eng-hint-phone { display: inline; } }

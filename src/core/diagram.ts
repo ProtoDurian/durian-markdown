@@ -5,13 +5,14 @@ import { compileScene, type SceneError } from "./scene";
 import { animOverMessage, animPartBudget, metered, work } from "./work";
 import { BudgetError } from "./budget";
 import { unclosedTick } from "./inline";
+import type { StartLine } from "./start";
 
 
 export type DiagramName = "state" | "class" | "er";
-export interface DiagramSrc { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; part: DiagramName; title: string }
+export interface DiagramSrc { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; part: DiagramName; title: string; start?: StartLine }
 // shape: what a translation must keep; texts: what a translation may change
 export interface Diagram { src: DiagramSrc; errors: SceneError[]; warnings: SceneError[]; llm: string; shape: string; texts: string[]; code: string[] }
-export interface DiagramIn { name: DiagramName; attrs: Record<string, string>; head: string; bodyLine: number; steps: { title: string; raw: string; line: number }[] }
+export interface DiagramIn { name: DiagramName; attrs: Record<string, string>; head: string; bodyLine: number; steps: { title: string; raw: string; line: number }[]; start?: StartLine | null }
 export interface Line { text: string; indent: boolean; line: number; step: number } // step: -1 before the first @step
 
 export const DIAGRAM_LIMITS = { things: 60, lines: 120, steps: 40, chars: 300, source: 1500 };
@@ -73,7 +74,7 @@ export class Out {
       for (const b of this.body[k]) at.push(b.line);
       return { title: s.title, raw: this.body[k].map((b) => b.text).join("\n"), line };
     });
-    return { src: { head: head.map((h) => h.text).join("\n"), steps, base: 1, info, part: this.p.name, title: this.p.attrs.title ?? "" }, lineOf: (n) => at[n] ?? top };
+    return { src: { head: head.map((h) => h.text).join("\n"), steps, base: 1, info, part: this.p.name, title: this.p.attrs.title ?? "", ...(this.p.start ? { start: this.p.start } : {}) }, lineOf: (n) => at[n] ?? top };
   }
 }
 
@@ -108,7 +109,7 @@ function buildIn(p: DiagramIn, info: Record<string, string>, run: (out: Out, err
       for (const e of c.errors) err(lineOf(e.line), e.msg);
       for (const w of c.warnings) warn(lineOf(w.line), w.msg);
     }
-    return { src, errors, warnings, llm: r.llm, shape: r.shape, texts: [p.attrs.title ?? "", ...p.steps.map((s) => s.title), ...r.texts].filter(Boolean), code: [...p.steps.map((s) => s.title), ...r.notes.map((n) => n.text)] };
+    return { src, errors, warnings, llm: r.llm, shape: r.shape, texts: [p.attrs.title ?? "", p.start?.words ?? "", ...p.steps.map((s) => s.title), ...r.texts].filter(Boolean), code: [p.start?.words ?? "", ...p.steps.map((s) => s.title), ...r.notes.map((n) => n.text)] };
   } catch (e) {
     // a spent budget is a refusal of this part, and its plain source is shown; nothing carries on
     if (!(e instanceof BudgetError)) throw e;

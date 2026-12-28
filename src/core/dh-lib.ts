@@ -28,6 +28,7 @@ import { parseAlign, alignLlm } from "./align";
 import { folderPartRows, folderLlm, folderFenceWord, folderPart } from "../parts/runtime";
 import { inlineLlmText } from "../parts/inline-runtime";
 import { normaliseStatic } from "./static";
+import { START_PARTS, takeStart, startLine, type StartLine } from "./start";
 
 // ---------- part registry ----------
 // fenced: a code block with this info word. llm: how the LLM view shows it when no :::llm follows.
@@ -81,6 +82,7 @@ export interface PartNode {
   kind: "part"; name: string; attrs: Attrs; line: number; endLine: number; source: string; open: string;
   body: string; bodyLine: number;   // fenced: the lines inside the fence; container: the lines inside
   head: string; steps: Step[];       // fenced: text before the first @step, and the steps
+  start?: StartLine;                 // fenced, a part whose steps are movements: its `@start <words>` line (format version 14, core/start.ts)
   nodes: Node[]; items: Item[];      // container: its content, and (tabs, accordion) one item per heading, (columns) one item per column
   llm?: PartNode;                    // a :::llm right after this part
   defs?: Defs;                       // the page's and the site's own marks and prefixes (format version 10), set by parseDoc
@@ -296,6 +298,7 @@ function fencedPart(lines: string[], open: number, close: number, base: number, 
   });
   if (cur) { (cur as Step).raw = raw.join("\n"); p.steps.push(cur); }
   p.head = head.join("\n");
+  if (START_PARTS.includes(name)) { const t = takeStart(p.head, p.bodyLine); p.head = t.head; if (t.start) p.start = t.start; }
   normaliseStatic(p); // static (SPEC 4.1): static="<title>" becomes its step number
   return p;
 }
@@ -859,7 +862,7 @@ export { chartControls, evalChart, chartMeta, chartCheck, CHART_KINDS, CHART_KEY
 export function animSrc(p: PartNode) {
   const info: Record<string, string> = {};
   for (const k of ["layout", "dir", "kind", "view", "size", "fill", "pace", "only", "labels", "zoom", "look"]) if (p.attrs[k]) info[k] = p.attrs[k]; // fmt12: look=stage|classic reaches the one engine (it was dropped: every fence drew in its origin's default look)
-  return { head: p.head, steps: p.steps.map((s) => ({ title: s.title, raw: s.raw, line: s.line })), base: p.bodyLine, info };
+  return { head: p.head, steps: p.steps.map((s) => ({ title: s.title, raw: s.raw, line: s.line })), base: p.bodyLine, info, ...(p.start ? { start: p.start } : {}) };
 }
 // one compile per part: the page, its JSON, its LLM view and its checks share it (a part over its work budget keeps
 // the BudgetError and throws it again, without compiling again)
@@ -927,7 +930,7 @@ function chartLlm(p: PartNode): string {
 // the LLM view of an animation: the entities it starts with, short, then its step captions as a numbered list
 // (made once per compile; it plays the story again, which the compile already paid for: not charged twice)
 const llmText = new WeakMap<Compiled, string>();
-function animLlm(p: PartNode): string { const e = engineOf(p); if (e) return engineLlm(e); if (isStagePart(p)) return stagePartLlm(p); const c = animOf(p); let t = llmText.get(c); if (t == null) { t = unmetered(() => sceneLlm(c)); llmText.set(c, t); } return t; }
+function animLlm(p: PartNode): string { const e = engineOf(p); if (e) return engineLlm(e); if (isStagePart(p)) return stagePartLlm(p); const c = animOf(p); let t = llmText.get(c); if (t == null) { t = unmetered(() => sceneLlm(c)); if (p.start) t = t.replace(/^1\. /m, () => `${startLine(p.start)}\n1. `); llmText.set(c, t); } return t; }
 function llmOfNodes(nodes: Node[], publicView: boolean): string {
   const out: string[] = [];
   for (const n of nodes) {
@@ -991,7 +994,7 @@ export function humanText(doc: Doc, src?: string): string {
       if (n.kind === "md") out.push(inlineToLlm(n.text));
       else if (n.kind === "part") {
         if (n.name === "llm") continue;
-        if (n.name === "animation") { const e = engineOf(n); out.push(...(e ? engineTexts(e) : isStagePart(n) ? stagePartTexts(n) : animOf(n).scene.texts)); }
+        if (n.name === "animation") { const e = engineOf(n); out.push(...(e ? engineTexts(e) : [...(n.start?.words ? [n.start.words] : []), ...(isStagePart(n) ? stagePartTexts(n) : animOf(n).scene.texts)])); }
         else if (isDiagram(n.name)) out.push(...diagramOf(n).texts);
         else if (n.name === "chart") out.push(yamlTexts(chartYaml(n)).join("\n"));
         else if (n.name === "codewalk") { out.push(...n.steps.map((s) => s.raw)); if (src) codewalkRefs(doc, n).forEach((r) => { const t = readRange(doc, r, src); if (t.text) out.push(t.text); }); }
@@ -1144,7 +1147,8 @@ export function structureOf(doc: Doc) {
         if (n.name === "chart") data = JSON.stringify(stripTexts(chartYaml(n)));
         if (isDiagram(n.name)) { const d = diagramOf(n); data = d.shape; for (const t of d.code) inline.push(...codeSpans(t)); } // what a translation must keep of a state, class or ER diagram
         if (n.name === "animation") data = `${n.head.split("\n").filter((l) => l.trim()).length} setup lines, ${n.steps.length} steps: ${n.steps.map((s) => s.raw.split("\n").filter((l) => l.trim()).length).join(",")}`;
-        if (n.name === "animation") for (const t of [n.head, ...n.steps.flatMap((s) => [s.title, s.raw])]) inline.push(...codeSpans(t)); // a translation keeps the code spans of captions, speech and notes
+        if (n.start) data += " start"; // a translation keeps the start line
+        if (n.name === "animation") for (const t of [n.start?.words ?? "", n.head, ...n.steps.flatMap((s) => [s.title, s.raw])]) inline.push(...codeSpans(t)); // a translation keeps the code spans of captions, speech and notes
         if (n.name === "terminal") data = JSON.stringify([n.head, ...n.steps.map((s) => s.raw)].map((t) => t.trim()));
         if (n.name === "filetree") data = JSON.stringify([n.head, ...n.steps.map((s) => s.raw)].map((t) => parseTree(t, 0, n.defs).rows.map((r) => `${r.depth}${r.name}${r.badges}${r.closed}`)));
         if (n.name === "editor") data = JSON.stringify([n.head.trim(), ...n.steps.map((s) => s.raw.trim())]);

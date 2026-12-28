@@ -14,7 +14,7 @@ export const BAND_LONG_CHARS = 100;
 export function longCaptionWarnings(captions: readonly string[], line: number | undefined, what = "step"): { line: number | undefined; level: "warn"; message: string }[] {
   const out: { line: number | undefined; level: "warn"; message: string }[] = [];
   captions.forEach((c, i) => {
-    if (c.length > BAND_WARN_CHARS) out.push({ line, level: "warn", message: `${what} ${i + 1}: the caption is ${c.length} characters; over ${BAND_WARN_CHARS} it takes more than 2 lines on a phone${c.length > BAND_LONG_CHARS ? ` and over ${BAND_LONG_CHARS} it is shown under the picture, not in its frame` : ""}. Shorten it.` });
+    if (c.length > BAND_WARN_CHARS) out.push({ line, level: "warn", message: `${what} ${i + 1}: the caption is ${c.length} characters; over ${BAND_WARN_CHARS} it takes more than 2 lines on a phone${c.length > BAND_LONG_CHARS ? " and more than 3 there" : ""}. Shorten it.` });
   });
   return out;
 }

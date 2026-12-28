@@ -19,8 +19,8 @@ import { Controls } from "../../ui/parts";
 import { useLinkedNotes } from "../../parts/kit/linked-notes";
 import { LabelMarks } from "./note-marks";
 import { useSpeed } from "../../ui/speed";
-import { useVoice, VoiceLine } from "../../ui/voice";
-import { bandTooLongBy, useBandTooLong } from "../../ui/band"; // 21g 11a: the caption band inside the frame
+import { usePlayClock, useVoice } from "../../ui/voice";
+import { frameMs, REST_AFTER_MS, startWords } from "../../core/start"; // the start frame and how long Play stays on a frame
 import { useStepLink } from "../../ui/step-link"; // 21g: one outside row may drive this stage
 import { screenPlanWidth, PRINT_W, followBy, SSR_W } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
@@ -948,7 +948,6 @@ export function stepTiming(c: Compiled, plan: Plan | null, from: number, to: num
   const first = SCENE_FIRST_MS * (PACE[mo.pace !== "normal" ? mo.pace : fence ?? "normal"] ?? 1);
   return { ms: base + first, scene: first / (base + first) };
 }
-const PAUSE = 1700;
 // the reader moving the page (wheel, touch, scroll keys, a scroll the page did not make): a step's scroll waits for it
 const USER_SCROLL_MS = 800;
 let userScrollAt = -1e9, ownScrollUntil = 0, userScrollHooked = false;
@@ -1040,16 +1039,22 @@ export function ChipKey({ plan, k, n, label }: { plan: Plan; k: number; n: numbe
 
 // ------------------------------------------------------------------ the part
 export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d, pageStatic }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string; animation3d?: "available"; pageStatic?: boolean }) {
-  const m = c.model, n = Math.max(0, c.states.length - 1), titles = m.steps.map((s) => s.title);
-  const st = useStatic(stp, n, titles);
-  const [kLive, setK] = useState(n ? 1 : 0);
-  const [from, setFrom] = useState(n ? 1 : 0);
+  const m = c.model, n = Math.max(0, c.states.length - 1), first = c.start;
+  // the player's frames (core/start.ts): the start is step 1 of this story (pipeline.ts compilePlayer), then one step per movement; frame f shows step lo + f
+  const lo = n ? 1 : 0, frames = n, lead = c.lead ?? 0;
+  const startSays = lead && !first.said ? startWords(m.title ?? m.fence.title, ui.startPoint) : null; // the neutral words, in the reader's language
+  const capAt = (k: number): { title: string; caption: string } | null => (!n ? null : k === 1 && startSays ? { title: startSays, caption: startSays } : m.steps[k - 1] ?? null);
+  const caps = Array.from({ length: frames }, (_, f) => capAt(lo + f)!), titles = caps.map((s) => s.title);
+  const st = useStatic(stp, frames, titles, lead);
+  const [kLive, setK] = useState(lo);
+  const [from, setFrom] = useState(lo);
   const [t, setT] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [speed, cycleSpeed] = useSpeed();
   const [w, setW] = useState(0), [spx, setSpx] = useState(0); // phonecam: spx, the stage's width on the screen
   const [user, setUser] = useState<Rect | null>(null);
   const [active, setActive] = useState(false);
+  const [hintGone, setHintGone] = useState(false); // the line that says how to move the picture: gone at the first step, Play or move, for this visit
   // 3D (`3d`, `3d only` on the fence): the server and a browser with no WebGL draw 2D; with WebGL the stage switches to render/three.ts
   const { want: want3, only: only3, auto: auto3 } = threeOf(c, animation3d), [ok3, setOk3] = useState(false), [probed, setProbed] = useState(false), [mode, setMode] = useState<"2d" | "3d">("2d"), api3 = useRef<ThreeApi | null>(null);
   useEffect(() => {
@@ -1066,19 +1071,14 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // (a stage on a page that is static as a whole (front matter `static`, print) holds nothing unless HOLD_STATIC: nothing wakes there, and holding it
   //  takes 14 layouts, twice a print page's server time (test/engine/gate2/print.test.tsx, 5 s). A static fence on a live page is held as any part is)
   const held = typeof window === "undefined" && (HOLD_STATIC || !(st.on && pageStatic)) ? heldStyle(c, { animation3d, static: st.on }) : undefined;
-  // 21g 11a: the caption sits in a band under the picture, inside the frame; a caption over 3 lines keeps its old place under the controls
-  const capBox = useRef<HTMLDivElement>(null);
-  // 21g: on the diff page one shared row drives this stage (step-link.ts). The link counts steps from 0, this stage from 1.
+  // 21g: on the diff page one shared row drives this stage (step-link.ts). The link counts frames from 0, as this stage does from lo.
   const goRef = useRef<(k: number) => void>(() => {}), msRef = useRef<(k: number) => number>(() => 0);
-  const link = useStepLink(n, titles, (k) => goRef.current(k + 1), (k) => msRef.current(k + 1));
+  const link = useStepLink(frames, titles, (f) => goRef.current(lo + f), (f) => msRef.current(lo + f));
   // 21g 11b: narration made at build time (SPEC 4.2): the speaker button, the line under the caption; no player (static, a linked diff) no audio
-  const voice = useVoice(Math.max(0, kLive - 1), speed, n > 0 && !st.on && !link.linked);
-  // pass 21k: the caption's place is a pure function of what it shows: the bold title, then the words, marks left out (ui/band.ts)
-  const shown = m.steps.map((s) => { const t = titleOf(s); return (t ? plainOf(t).length + 2 : 0) + plainOf(s.caption ?? "").length; });
-  const capLong = useBandTooLong(capBox, bandTooLongBy(shown), shown.join(","));
+  const voice = useVoice(kLive - lo, speed, frames > 1 && !st.on && !link.linked);
   const raf = useRef(0);
   const camFrom = useRef<Rect | null>(null); // eng-sweep: where the camera was when the last step was asked for
-  const k = st.on ? (n ? st.i + 1 : 0) : kLive; // a still scene has no step 1: static draws its state 0
+  const k = st.on ? (n ? lo + st.i : 0) : kLive; // a still scene has no step 1: static draws its state 0
 
   // the plan's width: the box's, snapped to the stage's plan widths (as ui/stage.tsx), so the server's plan is kept
   useEffect(() => {
@@ -1101,20 +1101,21 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const ssr = useMemo(() => (w || !ownSsr ? null : ssrPlans(c, k)), [c, w, ownSsr]);
 
   // stepping: blend from the step shown to the next; the camera glides with it
-  const go = (to0: number, fromPlay = false) => {
-    const to = Math.max(n ? 1 : 0, Math.min(n, to0));
-    if (to === kLive) return;
+  const go = (to0: number, fromPlay = false, at = kLive) => { // at: the frame the movement leaves from (Replay leaves from the start)
+    const to = Math.max(lo, Math.min(n, to0));
+    if (to === kLive && at === kLive) return;
+    setHintGone(true);
     if (!fromPlay) { setPlaying(false); wantFollow.current = true; } else wantFollow.current = false; // 0.8.1: Play never follows
     cancelAnimationFrame(raf.current);
     if (mode3 && !fromPlay) api3.current?.back(); // eng-sweep: a step the reader asks for goes back to the story's camera in 3D too, as the old stage did (a zoomed-in 3D view stayed put and the step's action ran off the screen)
     // eng-sweep: the glide starts from the view on screen (a reader's zoom, a step cut short), never from a jump back to the story
     // camera. render2: before the stage has measured its width there is no plan and no view on screen, only the 1 x 1
     // stand-in (the stage grew from a point: cards inside cards at 390); then it starts from the step's own frame (camA)
-    camFrom.current = glideFrom(!!plan, camRef.current);
-    setFrom(kLive); setK(to); setUser(null);
+    camFrom.current = at === kLive ? glideFrom(!!plan, camRef.current) : null;
+    setFrom(at); setK(to); setUser(null);
     if (reduced()) { setT(1); return; }
     setT(0);
-    const start = performance.now(), d = (mode3 ? stepMs(c, to) : stepTiming(c, plan, kLive, to).ms) / speed; // pass 21c: the frame first, then the dots (2D)
+    const start = performance.now(), d = (mode3 ? stepMs(c, to) : stepTiming(c, plan, at, to).ms) / speed; // pass 21c: the frame first, then the dots (2D)
     link.report(d);
     const tick = (now: number) => { const p = clamp01((now - start) / d); setT(p); if (p < 1) raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
@@ -1147,20 +1148,26 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
     return () => cancelAnimationFrame(frame);
   }, [kLive, t, st.on]);
   // narration: Play stays on a step until its line has been heard (+400 ms), when the line is longer than the motion
-  const dwell = Math.max(((mode3 ? stepMs(c, kLive) : stepTiming(c, plan, kLive - 1, kLive).ms) + PAUSE) / speed, voice?.hold(kLive - 1) ?? 0);
-  useEffect(() => {
-    if (!playing || st.on) return;
-    if (kLive >= n) { setPlaying(false); return; }
-    const tm = setTimeout(() => go(kLive + 1, true), dwell);
-    return () => clearTimeout(tm);
-  }, [playing, kLive, st.on, speed, voice?.on]);
+  // without a voice: until its movement is over and its words are read (core/start.ts frameMs), from the moment the words appeared
+  const motion = from === kLive || kLive <= lo ? 0 : mode3 ? stepMs(c, kLive) : stepTiming(c, plan, from, kLive).ms, cap = capAt(kLive);
+  const dwell = voice?.says(kLive - lo) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(kLive - lo)) : frameMs(motion, cap ? `${titleOf(cap) ?? ""} ${plainOf(cap.caption ?? "")}` : "") / speed;
+  usePlayClock(playing && !st.on, kLive, kLive >= n ? motion / speed : dwell, kLive >= n ? null : voice, () => { if (kLive >= n) setPlaying(false); else go(kLive + 1, true); });
   const onPlay = () => {
     wantFollow.current = false; // 0.8.1: pressing Play (or Pause) drops a pending reader-step follow
     if (playing) { setPlaying(false); voice?.stop(); return; }
-    // Play on step 1 stays there for one whole pause (owner point 17); at the end it starts again; elsewhere it moves on
-    if (kLive >= n) { cancelAnimationFrame(raf.current); setFrom(1); setK(1); setT(1); }
-    else if (kLive > 1) go(kLive + 1, true);
-    else voice?.speak(); // Play stays on step 1 for one whole pause: its line is read now
+    // one rule (the owner: "when we press play, it should do the animation from frame 1 to 2"): the next movement starts now, from every
+    // frame, with the voice too; from the last frame it is the first movement, from the start (Replay)
+    if (kLive >= n) go(lo + 1, true, lo); else go(kLive + 1, true);
+    setPlaying(true);
+  };
+  // the Voice button: voice on, and the player plays, from the line of the frame shown (the start's line at the start); at the end, from the
+  // beginning. Pressed again: voice off, and playing goes on
+  const onVoice = () => {
+    if (!voice) return;
+    if (voice.on) { voice.toggle(); return; }
+    wantFollow.current = false; setHintGone(true);
+    const end = kLive >= n; voice.toggle(end);
+    if (end) { cancelAnimationFrame(raf.current); setFrom(lo); setK(lo); setT(1); setUser(null); }
     setPlaying(true);
   };
 
@@ -1177,6 +1184,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const camA = plan ? cameraOf(c, plan, from, spx) : whole, camB = plan ? cameraOf(c, plan, k, spx) : whole;
   const story = st.on ? (plan ? cameraOf(c, plan, k, spx) : whole) : t >= 1 ? camB : lerpRect(camFrom.current ?? camA, camB, ease(t)); // eng-sweep
   const cam = user ?? story;
+  useEffect(() => { if (user) setHintGone(true); }, [user]);
   const camRef = useRef(cam); camRef.current = cam;
   const activeRef = useRef(active); activeRef.current = active;
   const wholeRef = useRef(whole); wholeRef.current = whole;
@@ -1253,7 +1261,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
     if (e.key === "ArrowLeft") { go(k - 1); e.preventDefault(); }
   };
 
-  const step = n ? m.steps[k - 1] : null;
+  const step = capAt(k);
   // the colour legend (SPEC 6.10): a swatch and the words of each role that has a label
   const legend = Object.entries(m.roles).filter(([, r]) => r.label);
   // pass 21h: a role a chart (a thing with `[chart ...]`) is painted in has a key that matches its bars: the full colour and its edge (`--cN-bar`, `--cN-mark-edge`; dark: the plane and the family colour, as before)
@@ -1269,9 +1277,14 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // (data-own, of the 14 SSR_W screenPlanWidth picks from) and engine.css hides the server's notes there
   const ownSsr0 = typeof window === "undefined" && !plan ? SSR_W.filter((x) => c.plan(x).words === "own").join(" ") || undefined : undefined;
   const notes = plan?.words === "own" ? [] : (c.motions[k]?.events ?? []).filter((e): e is Extract<Event, { k: "note" | "foot" }> => e.k === "note" || e.k === "foot");
-  goRef.current = (k) => go(k); msRef.current = (k) => (mode3 ? stepMs(c, k) : stepTiming(c, plan, Math.max(1, k - 1), k).ms) / speed;
+  goRef.current = (k) => go(k); msRef.current = (k) => (mode3 ? stepMs(c, k) : stepTiming(c, plan, Math.max(lo, k - 1), k).ms) / speed;
   const phone = !!plan?.phone;
-  const bandIn = n > 0 && (st.on || !capLong); // static has no foot: its caption is always in the band
+  // the words of the frame shown (format version 14): between the picture and the control row, directly above the row, the same place for
+  // short and long ones. Every frame's words lie hidden in the same cell, so the height never changes
+  const words = n > 0 && <div className="stg-capbox dh-words" data-band="row" aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
+    <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
+    {caps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
+  </div>;
   const hint3 = (active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom";
   // pass 21k: a scene that opens in 3D holds the 3D box's height; where the browser cannot draw 3D (no WebGL, a failed start) the flat plan is drawn
   // inside that same height, at the top, instead of shrinking the box to the flat plan's own height (reduced motion: the dh-rm bands hold the flat height)
@@ -1285,8 +1298,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const hint = mode3 ? hint3 : phone ? ui.hintShort ?? ui.hintOff : active ? ui.hintOn : ui.hintOff;
   const noteTip = useLinkedNotes(root, `${k}:${w}:${cam.x}:${cam.y}:${cam.w}:${cam.h}`, !st.on && !mode3);
   const fitted = cam.x <= whole.x + 0.5 && cam.y <= whole.y + 0.5 && cam.x + cam.w >= whole.x + whole.w - 0.5 && cam.y + cam.h >= whole.y + whole.h - 0.5;
+  const hintLine = <p className="eng-hint dh-hint" data-gone={hintGone || undefined} aria-hidden={hintGone || undefined}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : pre3 && !mode3 ? hint3 : plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>;
   return (
-    <div ref={root} {...noteTip.bind} className={`stg eng eng-stage${st.on ? " stg-static" : ""}`} data-look={m.look} data-origin={m.origin} data-dh-slot="stage" data-engine="12" data-steps={n} data-step={k} data-bar-steps={n || 1}
+    <div ref={root} {...noteTip.bind} className={`stg eng eng-stage${st.on ? " stg-static" : ""}`} data-look={m.look} data-origin={m.origin} data-dh-slot="stage" data-engine="12" data-steps={Math.max(0, n - 1)} data-step={k - lo} data-bar-steps={n || 1}
       tabIndex={n && !st.on ? 0 : undefined} aria-label={m.title || undefined} onKeyDown={onKey}>
       <div className="stg-bar">
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
@@ -1305,40 +1319,34 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
           </span>
         )}
       </div>
-      <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
-        {mode3 && plan ? <ThreeHost c={c} k={k} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
+      <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" onPointerMove={mode3 && !hintGone ? (e) => { if (e.buttons) setHintGone(true); } : undefined} style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
+        {mode3 && plan ? <ThreeHost c={c} k={k} from={from} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
         : plan ? <div className={hold3 ? hold3cls : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
       </div>
-      {n > 0 && bandIn && <div className="stg-capbox stg-band" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
-        <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
-        {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
-        <VoiceLine voice={voice} label={ui.readAloud} />
-            </div>}
       {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
       {!plan && !auto3 && serverKeys /* hydrate: the key row the browser's plan will have (ServerKeys) */}
+      {st.on && words}
       {noteTip.node}
       {/* hydrate: before the stage has its plan (the server, the first render) both hints are drawn and engine.css shows the phone's
           short one where the plan will be a phone plan, so the line does not change length when the stage hydrates */}
-      {!st.on && n > 0 && <p className="eng-hint" style={{ margin: "4px 12px 0", fontSize: 12, color: "var(--muted)" }}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : pre3 && !mode3 ? hint3 : plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>}
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <>
           <div className="stg-foot">
-            {!link.linked && <Controls ui={ui} i={k - 1} n={n} stepNames={m.steps.map(stepName)} onGo={(x) => go(x + 1)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} />}
-            {!bandIn && <div className="stg-capbox" ref={capBox} data-band={bandIn ? "in" : "below"} aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
-                <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
-                {m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
-                <VoiceLine voice={voice} label={ui.readAloud} />
-              </div>}
+            {words}
+            {!link.linked && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map(stepName)} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
           </div>
-          <details className="scn-steps">
-            <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
-            <ol>{m.steps.map((s, i) => <li key={i}><button type="button" className={k === i + 1 ? "is-cur" : undefined} aria-current={k === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
-          </details>
+          <div className="dh-under">
+            <details className="scn-steps">
+              <summary>{ui.allSteps ?? "All steps"} ({frames - 1})</summary>
+              <ol start={0}>{caps.map((s, f) => <li key={f} className={f ? undefined : "is-start"} data-start={f ? undefined : ui.start ?? "Start"}><button type="button" className={k === lo + f ? "is-cur" : undefined} aria-current={k === lo + f ? "step" : undefined} onClick={() => go(lo + f)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
+            </details>
+            {hintLine}
+          </div>
         </>
       )}
-      {st.on && n > 0 && <StaticSteps titles={m.steps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - 1} label={ui.allSteps} print={st.print} />}
+      {st.on && n > 0 && <StaticSteps titles={caps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - lo} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
     </div>
   );
 }

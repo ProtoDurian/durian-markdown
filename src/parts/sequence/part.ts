@@ -11,6 +11,7 @@ import { definePart } from "../types";
 import { longCaptionWarnings } from "../../core/band-warn";
 import { isSpace, scanLines, type Err, type StepInfo } from "../kit/text";
 import type { Budget } from "../../core/budget";
+import { startFrame, startLine, type StartFrame, type StartLine } from "../../core/start";
 
 export const SEQ_KINDS = ["participant", "actor", "database", "queue", "service"] as const;
 export type Arrow = "call" | "reply" | "async" | "lost";
@@ -21,7 +22,7 @@ export type SeqItem =
   | { t: "else"; word: "else" | "and"; text: string; depth: number; step: number; line: number }
   | { t: "end"; depth: number; step: number; line: number }
   | { t: "note"; a: number; b: number; text: string; step: number; line: number };
-export interface SeqSpec { title: string; participants: Participant[]; items: SeqItem[]; steps: StepInfo[]; each: boolean; errors: Err[]; attrs: string[] }
+export interface SeqSpec { title: string; participants: Participant[]; items: SeqItem[]; steps: StepInfo[]; each: boolean; errors: Err[]; attrs: string[]; /** the `@start` line */ start?: StartLine; /** the first frame shows the participants, before any message (core/start.ts) */ first?: StartFrame }
 export interface SeqLimits { sequenceParticipants: number; sequenceItems: number; sequenceDepth: number }
 
 // ---- hand scans ----
@@ -235,6 +236,7 @@ const ARROW_TXT: Record<Arrow, string> = { call: "->", reply: "-->", async: "->>
 export function seqLlm(s: SeqSpec): string {
   const names = s.participants.map((p) => `${p.label}${KIND_WORD[p.kind] ?? ""}`).join(", ");
   const out: string[] = [`Sequence${s.title ? `: ${s.title}` : ""}${s.title && /[.!?]$/.test(s.title) ? "" : "."} Participants: ${names}.`, ""];
+  if (s.start?.words && s.steps.length) out.push(startLine(s.start));
   let n = 0, curStep = -2, depth = 0;
   for (const it of s.items) {
     if (!s.each && s.steps.length && it.step !== curStep && it.step >= 0) { curStep = it.step; out.push(`${s.steps[it.step].title}`); }
@@ -256,10 +258,12 @@ export default definePart<SeqSpec>({
   llmKind: "own",
   parse: (input, ctx) => {
     const s = parseSequence(input.body, input.bodyLine, input.attrs.title ?? "", input.attrs.steps === "each", ctx.limits, ctx.budget);
+    if (input.start) s.start = input.start;
+    if (s.steps.length > 1) s.first = startFrame({ start: s.start, title: s.title, steps: s.steps.length, shows: true, moves: s.items.some((it) => it.step === 0 && it.t !== "end") });
     for (const k of Object.keys(input.attrs)) if (!ATTRS.includes(k)) s.attrs.push(`unknown attribute "${k}" (a sequence takes #id, title=..., steps=each, static=..., narrate and voice=...)`);
     if (input.attrs.steps && input.attrs.steps !== "each") s.attrs.push(`steps=${input.attrs.steps} is not a word; write steps=each, or use @step lines`);
     return s;
   },
   llm: (s) => seqLlm(s),
-  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg })), ...longCaptionWarnings(s.steps.map((x) => x.title), undefined)],
+  check: (s) => [...s.attrs.map((m) => ({ line: undefined, message: m })), ...s.errors.map((e) => ({ line: e.line, message: e.msg })), ...longCaptionWarnings(s.steps.map((x) => x.title), undefined), ...(s.start ? longCaptionWarnings([s.start.words], s.start.line, "start").map((w) => ({ ...w, message: w.message.replace("start 1", "@start") })) : [])],
 });

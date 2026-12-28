@@ -10,6 +10,7 @@ import { speedText, useSpeed } from "./speed";
 import { onSize, onWindow, runJobs, type Job } from "./measure";
 import { useStatic, type StaticProp } from "../parts/kit/static"; // static (SPEC 4.1)
 import { useLinkedNotes } from "../parts/kit/linked-notes";
+import { VoiceButton, type Voice } from "./voice";
 
 
 // still when the reader asks for less motion, or when a host style turns motion off (data-dh-motion="off" on any element)
@@ -19,14 +20,17 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 // ---------------------------------------------------------------- controls: Back, (Play), the slider, Next
 // stepNames (fmt12): each step's name (its title): the slider's value text and tooltip, Back and Next name the step they go to
 // bands (format version 10): under the slider, where the story is inside a scene of its own (an animation's scene inside a scene)
-export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) => void; playing?: boolean; onPlay?: () => void; speed?: number; onSpeed?: () => void; dwell?: number; slider?: boolean; label?: string; nextDisabled?: boolean; stepNames?: string[]; children?: React.ReactNode; bands?: { from: number; to: number; label: string; depth: number }[] }) {
+export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) => void; playing?: boolean; onPlay?: () => void; speed?: number; onSpeed?: () => void; dwell?: number; slider?: boolean; label?: string; nextDisabled?: boolean; /** the first stop is the start (core/start.ts): the count reads "Start", then the movements "1 / 7"; the row keeps its slider at every width */ start?: boolean; voice?: Voice | null; onVoice?: () => void; stepNames?: string[]; children?: React.ReactNode; bands?: { from: number; to: number; label: string; depth: number }[] }) {
   const { ui, i, n } = p;
   const row = useRef<HTMLDivElement>(null), [compact, setCompact] = useState<boolean | null>(null);
   const countTip = useLinkedNotes(row, i, true, false, "step:");
-  const countWords = `${ui.step} ${i + 1} / ${n}${p.stepNames?.[i] ? ": " + p.stepNames[i] : ""}`;
+  // where a stop is, as the row counts it: the pictures (1 / 7), or with a start the movements (Start, 1 / 6)
+  const at = (k: number) => (!p.start ? `${k + 1} / ${n}` : k === 0 ? ui.start ?? "Start" : `${k} / ${n - 1}`);
+  const countWords = `${p.start && i === 0 ? "" : ui.step + " "}${at(i)}${p.stepNames?.[i] ? ": " + p.stepNames[i] : ""}`;
+  const done = !!p.start && n > 1 && i >= n - 1 && !p.playing;
   useEffect(() => {
     const el = row.current;
-    if (!el || p.children || p.slider === false || n <= 1) return;
+    if (!el || p.children || p.slider === false || n <= 1 || p.start) return; // (a row with a start puts its slider on a line of its own when it is narrow: parts.css)
     const count = el.querySelector<HTMLElement>(".ctl-count");
     const buttons = Array.from(el.children).filter((e): e is HTMLButtonElement => e instanceof HTMLButtonElement);
     const measure: Job = () => {
@@ -42,16 +46,17 @@ export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) =>
     return () => offs.forEach((f) => f());
   }, [n, p.slider, !!p.children]);
   return (
-    <SelectorRow rowRef={row} {...countTip.bind} className="ctl" role="group" aria-label={p.label ?? ui.step} data-measured={compact !== null || undefined} data-compact={compact || undefined}>
+    <SelectorRow rowRef={row} {...countTip.bind} className={p.start ? "ctl is-player" : "ctl"} role="group" aria-label={p.label ?? ui.step} data-measured={p.start || compact !== null || undefined} data-compact={compact || undefined}>
       <button type="button" className="btn" onClick={() => p.onGo(i - 1)} disabled={i <= 0} title={p.stepNames?.[i - 1] || undefined}>{ui.back}</button>
-      {p.onPlay && <button type="button" className="btn btn-play" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span className="ctl-tick-mask" aria-hidden="true"><span key={i} className="ctl-tick" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /></span> : null}</button>}
+      {p.onPlay && <button type="button" className="btn btn-play" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.start ? <span className="ctl-play-words"><span>{p.playing ? ui.pause : done ? ui.again ?? "↻ Replay" : ui.play}</span>{[ui.pause, ui.play, ui.again ?? "↻ Replay"].map((x) => <span key={x} className="ctl-room" aria-hidden="true">{x}</span>)}</span> : p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span className="ctl-tick-mask" aria-hidden="true"><span key={i} className="ctl-tick" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /></span> : null}</button>}
       {p.onPlay && p.onSpeed && <button type="button" className="btn btn-speed" onClick={p.onSpeed} aria-label={`${ui.speed ?? "Speed"} ${speedText(p.speed ?? 1)}`} title={ui.speed ?? "Speed"}>{speedText(p.speed ?? 1)}</button>}
+      <VoiceButton voice={p.voice ?? null} label={ui.voice} onPress={p.onVoice} />
       <div className="ctl-mid">
         {p.children ?? (p.slider !== false && n > 1 ? (
-          <input type="range" className="ctl-range" min={0} max={n - 1} step={1} value={i} aria-label={ui.step} aria-valuetext={`${ui.step} ${i + 1} / ${n}${p.stepNames?.[i] ? ": " + p.stepNames[i] : ""}`} title={p.stepNames?.[i] || undefined} onChange={(e) => p.onGo(+e.currentTarget.value)} style={{ ["--pct" as any]: `${n > 1 ? (i / (n - 1)) * 100 : 0}%` }} />
+          <input type="range" className="ctl-range" min={0} max={n - 1} step={1} value={i} aria-label={ui.step} aria-valuetext={countWords} title={p.stepNames?.[i] || undefined} onChange={(e) => p.onGo(+e.currentTarget.value)} style={{ ["--pct" as any]: `${n > 1 ? (i / (n - 1)) * 100 : 0}%` }} />
         ) : null)}
         {!p.children && p.slider !== false && n > 1 && p.bands && p.bands.length > 0 && <span className="ctl-bands" aria-hidden="true">{p.bands.map((b, k) => <span key={k} className={`ctl-band d-${b.depth}`} title={b.label} style={{ left: `${(b.from / (n - 1)) * 100}%`, width: `${(Math.max(0.5, b.to - b.from) / (n - 1)) * 100}%` }} />)}</span>}
-        <button type="button" className="ctl-count" aria-live="polite" data-note-id="step:current" data-note-words={countWords} aria-label={countWords}>{i + 1} / {n}</button>
+        <button type="button" className="ctl-count" aria-live="polite" data-note-id="step:current" data-note-words={countWords} aria-label={countWords}>{p.start ? <span className="ctl-play-words"><span>{at(i)}</span><span className="ctl-room" aria-hidden="true">{at(0)}</span><span className="ctl-room" aria-hidden="true">{at(n - 1)}</span></span> : at(i)}</button>
       </div>
       <button type="button" className="btn btn-go" onClick={() => p.onGo(i + 1)} disabled={p.nextDisabled ?? i >= n - 1} title={p.stepNames?.[i + 1] || undefined}>{ui.next}</button>
       {countTip.node}

@@ -3,6 +3,8 @@
 import type { Compiled, EngineSrc, Id, LayoutCtx, LayoutInput, LayoutName, Model, Motion, Placed, Plan, Prim, Problem, Rect, StepState } from "./types";
 import { LAYOUT } from "./layouts";
 import { parse12 } from "./parse/parse12";
+import { splitBody } from "./parse/common";
+import { startFrame, takeStart, type StartFrame } from "../core/start";
 import { lowerStage } from "./parse/lower-stage";
 import { lowerGraph } from "./parse/lower-graph";
 import { states as stepStates } from "./core/states";
@@ -25,23 +27,44 @@ const PHONE_W = 480;
 /** Which front-end reads a block (ENGINE.md section 1). */
 export function frontEnd(src: EngineSrc): Model["origin"] {
   if (src.format12) return "format12";
-  const head = src.body.split("\n@step")[0];
+  const head = takeStart(src.body.split("\n@step")[0], 1).head;
   return isStage(src.fence, head) ? "stage11" : "graph10";
 }
 
 export function readModel(src: EngineSrc): Model {
   const o = frontEnd(src);
-  return o === "format12" ? parse12(src) : o === "stage11" ? lowerStage(src) : lowerGraph(src);
+  const m = o === "format12" ? parse12(src) : o === "stage11" ? lowerStage(src) : lowerGraph(src);
+  const start = splitBody(src.body, src.line0).start;
+  if (start) m.start = start;
+  return m;
 }
 
-export function compile(src: EngineSrc): Compiled {
-  const model = readModel(src);
+export function compile(src: EngineSrc): Compiled { return compileModel(readModel(src)); }
+
+/**
+ * The story a player shows (format version 14, SPEC 4): the start is a step of its own, put before the author's first one, that changes
+ * nothing. Every layout counts pictures from step 1, so the picture of the start is the setup and nothing else: what the first step brings,
+ * lights or says comes with the first step. When the first step moves nothing it is the start itself, and the story stays as written.
+ */
+export function compilePlayer(raw: Compiled, src: EngineSrc): Compiled {
+  if (!raw.start.own) return raw;
+  const body = src.body.split("\n"), at = body.findIndex((l) => /^@step\b/.test(l));
+  const model = readModel({ ...src, body: [...body.slice(0, at), "@step Start", ...body.slice(at)].join("\n") });
+  const { words } = raw.start;
+  model.steps[0] = { ...model.steps[0], title: words, caption: words };
+  // the refusals and warnings are the written story's (its line numbers, its step count)
+  model.problems = [];
+  const c = compileModel(model, false);
+  return { ...c, plan: c.plan, start: raw.start, lead: 1 };
+}
+
+function compileModel(model: Model, checked = true): Compiled {
   const states = stepStates(model);
   const motions: Motion[] = states.map((s, k) => (k === 0 ? still(0) : diff(model, states[k - 1], s)));
-  const problems: Problem[] = [...model.problems, ...check(model, states)];
+  const problems: Problem[] = checked ? [...model.problems, ...check(model, states)] : [];
   const plans = new Map<number, Plan>();
   return {
-    model, states, motions, problems,
+    model, states, motions, problems, start: startOf(model, states),
     plan: (width) => {
       const w = Math.round(width); let p = plans.get(w);
       if (!p) {
@@ -52,6 +75,13 @@ export function compile(src: EngineSrc): Compiled {
     },
     llm: () => llm(model, states),
   };
+}
+
+/** the frame before the first movement (SPEC 4): its own when the setup shows something and the first step says something */
+function startOf(model: Model, states: StepState[]): StartFrame {
+  const s0 = states[0];
+  const shows = !!s0 && (Object.values(s0.things).some((t) => t.visible) || model.regions.length > 0 || Object.values(model.layoutWords).some((w) => w.length > 0));
+  return startFrame({ start: model.start, title: model.title ?? model.fence.title, steps: model.steps.length, shows, moves: (model.steps[0]?.facts.length ?? 0) > 0 });
 }
 
 /** the layout a container uses: its own flag, else the layout that holds it (that layout lays out its insides) */

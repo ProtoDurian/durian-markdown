@@ -1,11 +1,12 @@
 // The parts' kit, React side: the step player every stepping part uses (static aware), SVG text lines, theme colour
 // variables and the one popover card. Add, never alter: every part draws with these.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Controls, reducedMotion } from "../../ui/parts";
 import { useSpeed } from "../../ui/speed";
 import { nextFrame, onSight, onSize, onWindow, runJobs, setMore, type Job } from "../../ui/measure";
 import { useStepLink } from "../../ui/step-link";
-import { useVoice, VoiceLine } from "../../ui/voice";
+import { usePlayClock, useVoice } from "../../ui/voice";
+import { frameMs, readMs, startWords, type StartFrame } from "../../core/start";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps } from "./static";
 import type { StaticProp } from "../types";
@@ -28,35 +29,47 @@ export const oldAt = (s: number, i: number, n: number) => n >= 2 && s >= 0 && s 
 /** The pause between two steps while a kit part plays, at speed 1. */
 export const KIT_DWELL = 1600;
 /** The step state of a part with n steps. Play starts at once and stops at the last step; static draws one step.
- * Play on the first step stays on it for a whole pause (owner feedback 17: the first step is played, not skipped);
- * elsewhere it moves on at once. The page's speed (ui/speed.ts) divides the pause. */
-export function useSteps(n: number, stp: StaticProp, titles: string[] = []) {
+ * Play always moves at once: to the next step, or from the last one back to the first. The page's speed (ui/speed.ts) divides the pause.
+ * first: a part whose steps are movements (core/start.ts). n and titles then count its frames, the start first (framesOf). */
+export function useSteps(n: number, stp: StaticProp, titles: string[] = [], first?: StartFrame) {
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, cycleSpeed] = useSpeed();
-  const sx = useStatic(stp, n, titles);
+  const sx = useStatic(stp, n, titles, first?.own ? 1 : 0);
   useEffect(() => { if (sx.on) setPlaying(false); }, [sx.on]);
   const go = (k: number) => { setPlaying(false); setI(Math.max(0, Math.min(n - 1, k))); };
   // 21g: on the diff page one shared row can drive this part (src/ui/step-link.ts); a kit part counts its steps from 0, as the link does
   const link = useStepLink(n, titles, (k) => { setPlaying(false); setI(k); }, () => 0);
   // 21g 11b: narration made at build time (SPEC 4.2); Play stays on a step until its line has been heard (+400 ms)
   const voice = useVoice(i, speed, n > 1 && !sx.on && !link.linked);
-  const dwell = Math.max(KIT_DWELL / speed, voice?.hold(i) ?? 0);
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setTimeout(() => setI((v) => { if (v >= n - 1) { setPlaying(false); return v; } return v + 1; }), dwell);
-    return () => window.clearTimeout(id);
-  }, [playing, n, i, speed, dwell]);
+  const words = titles[i] ?? "", said = voice?.says(i);
+  const dwell = said ? Math.max(KIT_DWELL / speed, voice!.hold(i)) : (first ? frameMs(i > 0 ? 600 : 0, words) : Math.max(KIT_DWELL, words ? readMs(words) : 0)) / speed;
+  usePlayClock(playing && i < n - 1, i, dwell, voice, () => setI((v) => Math.min(n - 1, v + 1)));
+  useEffect(() => { if (playing && i >= n - 1) setPlaying(false); }, [playing, i, n]); // the last step is shown: the button says so at once
+  const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const play = () => {
     if (playing) { setPlaying(false); voice?.stop(); return; }
-    // Play on the first step stays on it, so its line is read now; elsewhere the step changes and its line follows
-    if (i === 0 && n > 1) voice?.speak();
-    setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1)); setPlaying(!reducedMotion());
+    // Play moves now, from every step; from the last one it begins again (a part with a start: the start stands for a frame, then its first movement)
+    cancelAnimationFrame(raf.current);
+    if (i < n - 1) setI(i + 1);
+    else { setI(0); if (first && n > 1) raf.current = requestAnimationFrame(() => setI(1)); }
+    setPlaying(!reducedMotion());
   };
-  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false, voice: null };
-  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked, voice };
+  // the Voice button: on, and the player plays, from the line of the frame shown (from the last frame: from the beginning); pressed again, off, and playing goes on
+  const onVoice = () => {
+    if (!voice) return;
+    if (voice.on) { voice.toggle(); return; }
+    const end = i >= n - 1; voice.toggle(end); if (end) setI(0);
+    setPlaying(!reducedMotion());
+  };
+  if (sx.on) return { i: sx.i, go: (_: number) => {}, playing: false, play: () => {}, sx, speed, cycleSpeed: () => {}, dwell, linked: false, voice: null, onVoice: () => {}, first };
+  return { i, go, playing, play, sx, speed, cycleSpeed, dwell, linked: link.linked, voice, onVoice, first };
 }
 export type Steps = ReturnType<typeof useSteps>;
+
+/** the frames of a part with steps: the start's words first, when it is a frame of its own */
+export const framesOf = (titles: string[], first: StartFrame | undefined, ui: Ui, title?: string): string[] => (first?.own ? [first.said ? first.words : startWords(title, ui.startPoint), ...titles] : titles);
 
 export function StepTitle({ titles, index }: { titles: string[]; index: number }) {
   return <span className="dh-step-title">
@@ -68,18 +81,19 @@ export function StepTitle({ titles, index }: { titles: string[]; index: number }
  * draws the chosen step's caption here too (the list of all steps stays under the control row's place). */
 export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui; inFrame?: boolean }>(function StepCap({ n, titles, st, ui, inFrame }, ref) {
   if (n < 2) return null;
-  return <><div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div><VoiceLine voice={st.voice} label={ui.readAloud} /></>;
+  if (st.first) return <div ref={ref} className="dh-words" data-band="row" aria-live={st.sx.on ? undefined : "polite"}><StepTitle titles={titles} index={st.i} /></div>;
+  return <><div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div></>;
 });
 
 /** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.
  * inFrame: the part draws its caption itself, in a band under its picture (StepCap), so only the control row (or the list) is here. */
 export function Stepper({ n, titles, st, ui, label, inFrame, plain }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean; plain?: boolean }) {
   if (n < 2) return null;
-  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} plain={plain} />;
+  if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} plain={plain} start={st.first ? ui.start ?? "Start" : undefined} />;
   return (
     <>
       {!inFrame && <StepCap n={n} titles={titles} st={st} ui={ui} />}
-      {!st.linked && <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} stepNames={titles} />}
+      {!st.linked && <Controls ui={ui} i={st.i} n={n} onGo={st.go} playing={st.playing} onPlay={st.play} speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell} label={label ?? ui.step} stepNames={titles} start={!!st.first} voice={st.voice} onVoice={st.onVoice} />}
     </>
   );
 }

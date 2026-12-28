@@ -1,6 +1,7 @@
 // Static (format version 11, SPEC 4.1): doccheck's rules for a part's `static` fence value and the page's front matter
 // `static:`, and the parse-time step of `static=<title>` into its step number. The renderer side is src/parts/kit/static.ts.
 import { terminalSteps, type PartNode } from "./dh-lib";
+import { START_PARTS } from "./start";
 /** The step titles a part's `static=<title>` can name (its `@step` lines). */
 // a terminal with no @step lines steps one command at a time: its commands are its steps (with no titles)
 const titlesOf = (p: PartNode) => (p.name === "terminal" || p.name === "console") && !p.steps.length ? terminalSteps(p).map(() => "") : p.steps.map((s) => s.title.trim());
@@ -11,6 +12,7 @@ export function staticIssues(p: PartNode): { line: number; msg: string; level: "
   if (a === undefined) return [];
   const v = a.trim(), low = v.toLowerCase();
   if (v === "" || low === "true" || low === "false") return [];
+  if (low === "start" && START_PARTS.includes(p.name) && (p.steps.length > 1 || p.attrs.steps === "each")) return []; // the starting point (format version 14)
   const titles = titlesOf(p), n = titles.length;
   if (p.attrs.steps === "each") return /^\d+$/.test(v) && +v >= 1 ? [] : [{ line: p.line, msg: `${p.name}: with steps=each a step has no title; write static=<number> (from 1) or static for the last one`, level: "error" }];
   if (n < 2) return [{ line: p.line, msg: `${p.name}: static=${v} names a step, but this part has no steps (it has one state); write static alone`, level: "warn" }];

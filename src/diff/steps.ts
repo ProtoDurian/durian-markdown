@@ -4,6 +4,8 @@
 // one timeline; heldOf says which step each side shows on a row (a side with no step on that row holds its last one).
 // Pure: no DOM, no React.
 import type { Block } from "../types";
+import { sceneStart, type StartFrame } from "../core/start";
+import { tryEngine } from "../engine/bridge";
 
 export type StepOp = "same" | "changed" | "added" | "removed";
 /** one position of the shared timeline: the old step (0-based) and the new step on it, null where that side has none */
@@ -24,8 +26,10 @@ export function titleSim(a: string, b: string): number {
 
 /** The timeline rows for two lists of step titles. Exact titles pair first (in order, longest common run), then in each
  *  gap between them a changed title pairs with the one it most resembles (order kept, similarity at least STEP_SIM). What
- *  is left is "removed" (old only) or "added" (new only). If nothing at all pairs, the steps pair by position. */
-export function alignSteps(oldTitles: readonly string[], newTitles: readonly string[]): StepRow[] {
+ *  is left is "removed" (old only) or "added" (new only). If nothing at all pairs, the steps pair by position.
+ *  starts: the first frame of both sides is their start (core/start.ts); the two starts are always one row. */
+export function alignSteps(oldTitles: readonly string[], newTitles: readonly string[], starts = false): StepRow[] {
+  if (starts && oldTitles.length && newTitles.length) return [{ old: 0, new: 0, op: oldTitles[0] === newTitles[0] ? "same" : "changed" }, ...(oldTitles.length > 1 || newTitles.length > 1 ? alignSteps(oldTitles.slice(1), newTitles.slice(1)).map((r) => ({ ...r, old: r.old === null ? null : r.old + 1, new: r.new === null ? null : r.new + 1 })) : [])];
   const n = oldTitles.length, m = newTitles.length;
   if (!n || !m) return [...oldTitles.map((_, i): StepRow => ({ old: i, new: null, op: "removed" })), ...newTitles.map((_, j): StepRow => ({ old: null, new: j, op: "added" }))];
   // 1. exact titles, longest common subsequence
@@ -76,7 +80,15 @@ export function heldOf(rows: readonly StepRow[], side: "old" | "new", at: number
 /** The step titles of a part block (animation, state / class / ER: anim.steps; any part with a `steps` list of titled steps), or null for a part with no steps */
 export function stepTitlesOf(block: Block | undefined | null): string[] | null {
   const b = block as any;
-  const list: unknown = b?.anim?.steps ?? b?.steps;
+  const list: unknown = b?.anim?.steps ?? b?.steps ?? b?.data?.steps;
   if (!Array.isArray(list) || !list.length) return null;
-  return list.map((s, i) => (s && typeof (s as any).title === "string" ? (s as any).title : `Step ${i + 1}`));
+  const first = startOf(b);
+  const titles = list.map((s, i) => (s && typeof (s as any).title === "string" ? (s as any).title : `Step ${i + 1}`));
+  return first?.own ? [first.words, ...titles] : titles;
+}
+/** the start frame of a stepped part (core/start.ts), as its player has it; null for a part whose steps are states */
+export function startOf(b: any): StartFrame | null {
+  if (b?.type === "animation") return tryEngine(b).c?.start ?? (b.stage ? null : sceneStart(b.anim));
+  if (b?.anim?.steps) return sceneStart(b.anim);
+  return b?.data?.first ?? null;
 }

@@ -4,6 +4,7 @@
 import { FOLDER_PART_DEFS } from "./generated/registry";
 import { BudgetError, currentBudget, partBudget } from "../core/budget";
 import { LIMITS } from "../safety";
+import { takeStart } from "../core/start";
 import type { PartNode } from "../core/dh-lib";
 import type { PartDef, PartInput } from "./types";
 
@@ -49,7 +50,7 @@ export function folderPartRows(): Record<string, { form: "fenced"; llm: "part"; 
 
 export function inputOf(p: PartNode, def: PartDef<any>): PartInput {
   return {
-    body: p.body, bodyLine: p.bodyLine, line: p.line, attrs: { ...p.attrs },
+    body: p.start ? takeStart(p.body, p.bodyLine).head : p.body, bodyLine: p.bodyLine, line: p.line, attrs: { ...p.attrs }, ...(p.start ? { start: p.start } : {}),
     head: def.steps ? p.head : "", steps: def.steps ? p.steps.map((s) => ({ title: s.title, line: s.line, raw: s.raw })) : [],
   };
 }

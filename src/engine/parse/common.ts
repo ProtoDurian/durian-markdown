@@ -1,9 +1,10 @@
 // Lane parse: helpers every front end shares (splitting a fence body, an empty Model, id lists, nearest-id hints).
 import type { EngineSrc, Fact, Id, LayoutName, Model, Problem, Shape, Tone } from "../types";
 import { LAYOUTS, SHAPES } from "../types";
+import { takeStart, type StartLine } from "../../core/start";
 
 export type RawStep = { title: string; raw: string; line: number };
-export interface Split { head: string; steps: RawStep[]; base: number }
+export interface Split { head: string; steps: RawStep[]; base: number; start: StartLine | null }
 
 /** The fence body as the old engines read it: the setup text, and the steps (title after `@step`, raw lines, page line of the `@step` line). */
 export function splitBody(body: string, line0: number): Split {
@@ -20,7 +21,7 @@ export function splitBody(body: string, line0: number): Split {
     (cur ? cur.raw : head).push(l);
   });
   if (cur) { const c = cur as { title: string; raw: string[]; line: number }; steps.push({ title: c.title, raw: c.raw.join("\n"), line: c.line }); }
-  return { head: head.join("\n"), steps, base: line0 };
+  return { ...takeStart(head.join("\n"), line0), steps, base: line0 };
 }
 
 /** the fence's words that the old engines read as `info` (everything that is a plain string) */

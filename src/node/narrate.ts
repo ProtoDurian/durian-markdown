@@ -46,6 +46,8 @@ export interface NarrateOptions {
   urlBase?: string;
   /** the model's download cache (default: DH_KOKORO_CACHE, else a folder in the system temp) */
   cacheDir?: string;
+  /** read every stepped part aloud, unless its fence or its page says `narrate=off` (default false: only the parts that say `narrate`) */
+  all?: boolean;
   /** the voice of a step that names none (default af_heart) */
   voice?: string;
   /** how fast the voice speaks, 1 = Kokoro's own (default 1) */
@@ -86,7 +88,7 @@ function readMs(outDir: string, key: string): number | null {
  * Items for several pages may be passed as an array of NarrationItem; a Document is collected first.
  */
 export async function narrate(input: Pick<Document, "blocks" | "frontMatter"> | readonly NarrationItem[], o: NarrateOptions): Promise<NarrateResult> {
-  const items = Array.isArray(input) ? (input as readonly NarrationItem[]) : collectNarration(input as Pick<Document, "blocks" | "frontMatter">);
+  const items = Array.isArray(input) ? (input as readonly NarrationItem[]) : collectNarration(input as Pick<Document, "blocks" | "frontMatter">, { all: o.all });
   const outDir = resolve(o.outDir), base = o.urlBase ?? "narration/", speed = o.speed ?? 1, log = o.log ?? (() => {});
   const fallback = o.voice ?? DEFAULT_VOICE;
   const warnings: string[] = [], manifest: NarrationManifest = {}, missing: NarrationItem[] = [];

@@ -34,6 +34,7 @@ export const CHART_KINDS = [
   "histogram", "boxplot", "violin", "funnel", "waterfall", "treemap", "sunburst", "calendar", // our existing kinds (ch-wire)
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
+import type { StartFrame, StartLine } from "../core/start";
 export type Look = "stage" | "classic";
 
 // ------------------------------------------------------------------ the model (what parse gives)
@@ -122,6 +123,7 @@ export interface Model {
   order: Id[];                                  // every thing in declaration order
   relations: Record<Id, Relation>;
   setup: Fact[];                                // facts written in the setup (state at step 0)
+  start?: StartLine | null;                     // `@start <words>`: the words of the frame before the first step (core/start.ts)
   steps: Step[];
   scenes: Record<Id, Model>;                    // `scene ... end` (DESIGN 2.3), each its own model
   fence: Record<string, string>;                // the fence's words (`3d`, `size=s`, `pace=slow`, `look=classic` ...)
@@ -273,6 +275,8 @@ export interface Compiled {
   plan(width: number): Plan;    // laid out at one width (cached)
   llm(): string;                // the LLM view
   problems: Problem[];          // doccheck: refusals and warnings, each with its line
+  start: StartFrame;            // the frame before the first movement (core/start.ts): a frame of its own, or step 1 itself
+  lead?: 0 | 1;                 // the player's story (pipeline.ts compilePlayer): 1 when step 1 is the start, put before the author's first step
 }
 export interface Plan {
   width: number; w: number; h: number; phone: boolean;

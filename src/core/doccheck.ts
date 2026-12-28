@@ -6,7 +6,7 @@ import { yamlParse, chargeYaml } from "../host/yaml";
 // Format version 3: parts are fenced blocks (```terminal ...) or containers (:::tabs ...); see SPEC.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "../host/fs";
 import { dirname, join, relative, resolve } from "../host/path";
-import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem, columnLayoutProblems } from "./dh-lib";
+import { engineOf, PARTS, LLM_LIMIT, CALLOUTS, MOUSE_WORDS, CHART_KINDS, CHART_KEYS, ParseError, parseDoc, llmView, llmFormOf, safeYaml, checkCodeRef, mapCodeRefs, sectionsOf, h10, structureOf, listDh, llmPathFor, rootOf, tok, codewalkRefs, codewalkAnimate, readRange, editorFiles, applyDiff, parseTree, treeSteps, terminalSteps, chartControls, evalChart, chartCheck, animOf, animSrc, mouseParts, madeUpFiles, MAX_COLUMNS, columnWidthsProblem, columnLayoutProblems } from "./dh-lib";
 import { parseDefs } from "./expr";
 import { BudgetError, partBudget } from "./budget";
 import { chartRoom, briefJson } from "./chart";
@@ -19,7 +19,8 @@ import { parseTier, splitAround } from "./tier";
 import { parseAlign } from "./align";
 import { diagramOf, isDiagram } from "./diagrams";
 import type { Doc, Issue, MdNode, Node, PartNode } from "./dh-lib";
-import { folderPart, folderCheck, folderLlmExempt } from "../parts/runtime";
+import { folderPart, folderCheck, folderLlmExempt, readPart } from "../parts/runtime";
+import { sceneStart, START_PARTS } from "./start";
 import { staticIssues, frontMatterStaticIssue } from "./static"; // static (SPEC 4.1)
 import { narrationIssues, frontMatterNarrationIssues } from "./narration-check"; // narration (SPEC 4.2)
 
@@ -131,6 +132,7 @@ function checkDoc(doc: Doc, src: string | undefined, issues: Issue[]) {
     if (p.steps.length && !def.steps) err(p.steps[0].line, "part data", `${p.name} takes no @step lines`);
     // an editor shows the files as they are before its first edit, so one edit is two states; any other part needs 2 steps or none (a composed stage says so itself, once)
     if (p.steps.length === 1 && p.name !== "editor" && !(p.name === "animation" && isStagePart(p))) err(p.steps[0].line, "part data", `${p.name} has one @step; steps need at least 2 (or none; an editor may have one edit)`);
+    if (START_PARTS.includes(p.name)) checkStart(p, (l, m) => err(l, "part data", m), (l, m) => warn(l, "part data", m));
     // an animation over its layout budget is said once and not checked further (core/work.ts)
     if (p.name === "animation" && engineOf(p)) { /* the one engine draws this block: its caps are the engine's own (core check) */ }
     else if (p.name === "animation" && isStagePart(p)) { try { stagePartCheck(p); } catch (e) { if (!(e instanceof StageBudgetError)) throw e; err(p.line, "part data", `animation: ${e.message}`); return; } }
@@ -200,6 +202,19 @@ function checkChart(p: PartNode, err: (l: number, m: string) => void, warn: (l: 
   const cases: Record<string, any>[] = [{}];
   for (const c of controls) { if (c.kind === "slider") cases.push({ [c.name]: c.min }, { [c.name]: c.max }); if (c.kind === "select") for (const o of c.options ?? []) cases.push({ [c.name]: o }); if (c.kind === "toggle") cases.push({ [c.name]: !c.value }); if (c.kind === "button") cases.push({ ...c.set }); }
   for (const v of cases) { const r = evalChart(d, v); if (r.limit === "page") { warn(p.line, `chart: not every control value was checked (the checks' budget for this page is spent)`); return; } if (r.error) { err(p.line, `chart${Object.keys(v).length ? ` with ${briefJson(v, 80)}` : ""}: ${r.error}`); return; } }
+}
+/** the start frame (format version 14, SPEC 4): where @start goes, and a hint where a part has a start and no words for it */
+function checkStart(p: PartNode, err: (l: number, m: string) => void, warn: (l: number, m: string) => void) {
+  const again = /^\s*@start\b/;
+  p.head.split("\n").forEach((l, k) => { if (again.test(l)) err(p.bodyLine + k, p.start ? `${p.name}: a second @start; a part has one starting point` : `${p.name}: @start begins its line, with no spaces before it`); });
+  for (const s of p.steps) s.raw.split("\n").forEach((l, k) => { if (again.test(l)) err(s.line + 1 + k, `${p.name}: @start says what the reader sees before anything moves; write it before the first @step`); });
+  const steps = p.steps.length || (p.name === "sequence" && p.attrs.steps === "each" ? 2 : 0);
+  if (p.start && !p.start.words) err(p.start.line, `${p.name}: @start needs words: the sentence a reader sees before the first step`);
+  if (p.start && !steps) err(p.start.line, `${p.name}: @start with no @step: nothing moves here, so there is no start`);
+  if (p.start || steps < 2) return;
+  const own = p.name === "sequence" ? !!((r) => (r.ok ? (r.data as { first?: { own: boolean } }).first?.own : false))(readPart(p, folderPart("sequence")!))
+    : p.name === "animation" ? !!(engineOf(p)?.c?.start.own ?? sceneStart(animSrc(p)).own) : sceneStart({ head: p.head, steps: p.steps, base: p.bodyLine }).own;
+  if (own) warn(p.steps[0]?.line ?? p.line, `${p.name}: the player begins at a start frame with no words of its own; add a line before the first @step: @start <what the reader sees before anything moves>`);
 }
 /** an animation's errors and warnings: the one engine's when it draws the block, else the old compiler's */
 function animChecks(p: PartNode): { errors: { line: number; msg: string }[]; warnings: { line: number; msg: string }[] } {

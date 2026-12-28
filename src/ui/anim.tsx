@@ -20,7 +20,7 @@ import { cueAt, moreSides, rideHeads } from "../core/edge10";
 import { Controls, reducedMotion } from "./parts";
 import { useSpeed } from "./speed";
 import { roomOf, FRAME_INSET } from "./frame-box"; // pass 21i: the edge-to-edge part stays inside a framed box
-import { useVoice, VoiceLine } from "./voice"; // 21g 11b: narration made at build time (SPEC 4.2)
+import { usePlayClock, useVoice } from "./voice"; // 21g 11b: narration made at build time (SPEC 4.2)
 import { paceTime, PACE_MIN_MS, PACE_MAX_MS } from "../core/pace";
 import type { Ui } from "./ui";
 import type { Stage3, View3, Item3, Pick } from "./anim3d";
@@ -35,8 +35,8 @@ import { EndLabels, LineEnds } from "./line-ends";
 import { FieldRow, RecordBox } from "./record";
 import { hasMarks, plain } from "../core/inline";
 import { Rich, RichWords } from "./inline";
-import { bandTooLong, useBandTooLong } from "./band";
-import { useStepLink } from "./step-link"; // 21g: one outside row may drive this player // 21g 11a: the caption band inside the frame
+import { frameMs, REST_AFTER_MS, sceneStart, startWords, withStart, type StartLine } from "../core/start"; // the start frame
+import { useStepLink } from "./step-link"; // 21g: one outside row may drive this player
 import { lineSlots, slotOf, wordOf, type LineSlots } from "./diagram-slots";
 
 // 3D needs WebGL and motion; without either, the reader gets the 2D stage and no toggle. A 3D-only scene (format
@@ -63,7 +63,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerpR = (a: Rect, b: Rect, t: number): Rect => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export type SceneSrc = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; part?: "state" | "class" | "er"; title?: string };
+export type SceneSrc = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; part?: "state" | "class" | "er"; title?: string; start?: StartLine };
 // ly: its y inside its layer's band; L: its layer (both tweened, for the 3D stage)
 // anchorY: a pointer's anchor top (a pointer below its anchor points up)
 // lv: its meter (level=) at this moment, tweened
@@ -148,25 +148,24 @@ export function sceneFirstOld(c: Compiled, from: number, to: number): boolean {
 }
 
 /** moment (tests only, pass 21c): draw one moment of one step (from, to, t) on the server, as the player would mid-step */
-export function Animation({ src, ui, srText, static: staticProp, moment }: { src: SceneSrc; ui: Ui; srText: string | null; static?: StaticProp; moment?: { from: number; to: number; t: number } }) {
+export function Animation({ src: srcIn, ui, srText, static: staticProp, moment }: { src: SceneSrc; ui: Ui; srText: string | null; static?: StaticProp; moment?: { from: number; to: number; t: number } }) {
   // the scene, and its phone variant (format version 8) for a stage under NARROW pixels: the phone's tokens (the same
   // type, tighter spacing), and the narrow layout when the scene is wide (a wide row or left-to-right graph runs top to
   // bottom). The story camera then never draws a phone's smallest words under 11 px (tools/scene.ts storyView)
   // (each compiled once, on a work budget: core/readable.ts stageScene and phoneScene; a phone layout over its budget
   // keeps the wide one)
+  // the start (core/start.ts) is frame 0 of the steps: every frame, caption and step below counts from it
+  const first = useMemo(() => sceneStart(srcIn), []), src = useMemo(() => withStart(srcIn, startWords(srcIn.title, ui.startPoint)), []);
   const cWide = useMemo(() => stageScene(src), []);
   const [px0, setPx0] = useState(0);
   const phone = px0 > 0 && px0 < NARROW;
   // SPEC 4.1: static is one step, drawn whole and flat (so the server's HTML, a PDF and a mail show it); the fence, the
   // page or the host ask for it (the static prop), print and reduced motion switch it on too (parts/kit/static.ts)
-  const st = useStatic(staticProp, cWide.frames.length, src.steps.map((s) => s.title));
+  const st = useStatic(staticProp, cWide.frames.length, src.steps.map((s) => s.title), first.own ? 1 : 0);
   // static draws a closed thing's inside in full, words and all: on paper no reader can zoom in to open it
   const gOfS = st.on ? (_b?: Box) => 1 : gOf;
   // format version 11: a still scene (no steps) and a static one show whole, laid out for the width of the stage
   const still = !!cWide.scene.attrs.still;
-  // 21g 11a: the caption sits in a band right under the picture, inside the frame; one over 3 lines keeps its old place (under the hint line)
-  const capBox = useRef<HTMLDivElement>(null);
-  const capLong = useBandTooLong(capBox, bandTooLong(src.steps.map((s) => s.title)), src.steps.map((s) => s.title).join("\n"));
   // 21g: on the diff page one shared row drives this player (step-link.ts); it counts its steps from 0, as the link does
   const goRef = useRef<(k: number) => void>(() => {}), msRef = useRef<(k: number) => number>(() => 0);
   const link = useStepLink(src.steps.length, src.steps.map((s) => s.title), (k) => goRef.current(k), (k) => msRef.current(k));
@@ -213,6 +212,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   const [liveFrom, setFrom] = useState(moment?.from ?? 0);
   const [liveT, setT] = useState(moment?.t ?? 1);
   const i = st.on ? st.i : liveI, from = st.on ? st.i : liveFrom, t = st.on ? 1 : liveT;
+  const [hintGone, setHintGone] = useState(false); // the line that says how to move: gone at the first step, Play or move, for this visit
   const [howOpen, setHowOpen] = useState(false); // the ? button under the stage: the whole "how to move" text
   const [playing, setPlaying] = useState(false);
   const [speed, cycleSpeed] = useSpeed(); // the page's step speed (owner feedback 17): divides the motion and the pause
@@ -316,15 +316,15 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
   };
   const dur0 = (k: number) => (c.nest?.via[k] ? 1700 : c.fx[k]?.sends.length || c.fx[k]?.moved?.length || c.fx[k]?.dropped?.length ? 1500 : 850) * (c.fx[k]?.beats ?? 1) * (PACE[c.fx[k]?.pace && c.fx[k]?.pace !== "normal" ? c.fx[k]!.pace! : src.info.pace ?? "normal"] ?? 1);
 
-  const go = (k: number, keepCam = false) => {
+  const go = (k: number, keepCam = false, at = i) => { // at: the frame the movement leaves from (Replay leaves from the start)
     const to = Math.max(0, Math.min(n - 1, k));
-    if (to === i) return;
-    cancelAnimationFrame(raf.current);
-    setFrom(i); setI(to); setSel(null); setPickL(null);
+    if (to === i && at === i) return;
+    cancelAnimationFrame(raf.current); setHintGone(true);
+    setFrom(at); setI(to); setSel(null); setPickL(null);
     if (!keepCam) { setUser(null); s3.current?.back(); fitAsked.current = false; }
     if (reducedMotion()) { setT(1); return; }
     setT(0);
-    const start = performance.now(), d = stepOf(i, to).ms / speed;
+    const start = performance.now(), d = stepOf(at, to).ms / speed;
     link.report(d);
     // (format version 11) a frame's time can be a little before the click: clamped, so a step never runs back first
     const tick = (now: number) => { const p = stepT(now, start, d); setT(p); if (p < 1) raf.current = requestAnimationFrame(tick); };
@@ -360,12 +360,25 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
     document.addEventListener("pointerdown", out, true);
     return () => document.removeEventListener("pointerdown", out, true);
   }, [active]);
-  useEffect(() => {
-    if (!playing || st.on) return;
-    if (i >= n - 1) { setPlaying(false); return; }
-    const tm = setTimeout(() => go(i + 1), Math.max((stepOf(i - 1, i).ms + 1700) / speed, voice?.hold(i) ?? 0));
-    return () => clearTimeout(tm);
-  }, [playing, i, st.on, speed, voice?.on]);
+  // Play stays on a frame until its movement is over and its words are read, or its line is heard
+  const motion = from === i || !n ? 0 : stepOf(from, i).ms, words = plain(src.steps[i]?.title ?? "");
+  const dwell = voice?.says(i) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(i)) : frameMs(motion, words) / speed;
+  usePlayClock(playing && !st.on, i, i >= n - 1 ? motion / speed : dwell, i >= n - 1 ? null : voice, () => { if (i >= n - 1) setPlaying(false); else go(i + 1); });
+  // one rule: the next movement starts now, from every frame; from the last one, the first movement from the start (Replay)
+  const onPlay = () => {
+    if (playing) { setPlaying(false); voice?.stop(); return; }
+    if (i >= n - 1) go(1, false, 0); else go(i + 1);
+    setPlaying(true);
+  };
+  // the Voice button: voice on, and the player plays from the line of the frame shown (at the end: from the beginning); again: voice off
+  const onVoice = () => {
+    if (!voice) return;
+    if (voice.on) { voice.toggle(); return; }
+    const end = i >= n - 1; voice.toggle(end); setHintGone(true);
+    if (end) { cancelAnimationFrame(raf.current); setFrom(0); setI(0); setT(1); setUser(null); }
+    setPlaying(true);
+  };
+  useEffect(() => { if (user || user3) setHintGone(true); }, [user, user3]);
   // the stage keeps its shape from the scene, but has a minimum height; read the real shape for the camera
   useEffect(() => {
     const el = stage.current; if (!el) return;
@@ -684,6 +697,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
     : !active
     ? (mode === "3d" ? (ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · click the stage to use the wheel and the keys" : (ui as any).hintOff ?? "Drag to move · click the stage to use the wheel and the arrow keys")
     : (mode === "3d" ? (ui as any).hintOn3d ?? "Drag: turn · right-drag, Shift + drag or two fingers: move · wheel or pinch: zoom · arrows, W A S D: move · + −: zoom · Esc: back" : (ui as any).hintOn ?? "Drag, scroll or arrow keys: move · Ctrl + scroll, pinch or + −: zoom · Esc: back to the story");
+  const howFull = howOpen && !(listOnly && no3d) && !st.on && !steady && <p className="scn-how-full" role="note">{hint}</p>;
   const tools = (
     <div className="scn-tools" role="group" aria-label={ui.camera ?? "Camera"}>
       {moved && <button type="button" className="scn-back" onClick={backToStory}>{ui.backToStory ?? "Back to the story"}</button>}
@@ -695,7 +709,7 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
     </div>
   );
   return (
-    <div ref={root} data-dh-part={src.part} className={cx("scn", !st.on && !fixed && active && "is-active", fixed && "is-fixed", steady && "is-steady", still && "is-still", whole && "is-whole", st.on && "is-static", swipeW > 0 && "is-swipe", !!tall && "is-tall")} data-variant={pKey} data-wq={wqVars ? "" : undefined} data-wa={waVars ? "" : undefined} style={wqVars || waVars ? cssVars({ ...wqVars, ...waVars }) : undefined} data-static={st.on ? String(i + 1) : undefined} data-dh-static={st.on || undefined}
+    <div ref={root} data-dh-part={src.part} className={cx("scn", !st.on && !fixed && active && "is-active", fixed && "is-fixed", steady && "is-steady", still && "is-still", whole && "is-whole", st.on && "is-static", swipeW > 0 && "is-swipe", !!tall && "is-tall")} data-variant={pKey} data-wq={wqVars ? "" : undefined} data-wa={waVars ? "" : undefined} style={wqVars || waVars ? cssVars({ ...wqVars, ...waVars }) : undefined} data-static={st.on ? String(i + (first.own ? 0 : 1)) : undefined} data-dh-static={st.on || undefined}
       tabIndex={st.on || fixed ? undefined : 0} onKeyDown={st.on || fixed ? undefined : onKey} aria-roledescription={st.on ? undefined : "animation"}>
       {srText && <p className="sr-only">{srText}</p>}
       {/* the controls sit in a bar above the stage, so they never cover what the story shows */}
@@ -731,23 +745,21 @@ export function Animation({ src, ui, srText, static: staticProp, moment }: { src
       </div>
       {/* how to move: always shown, under the stage, so it never covers the scene */}
       {/* format version 9: one line; on a phone a short one; the ? button shows the whole of it */}
-      {!still && !capLong && n > 0 && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
-        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
-        <VoiceLine voice={voice} label={ui.readAloud} />
-      </div>}
       {swipeW > 0 && <p className="table-more scn-swipe-more">{U.hintSwipe ?? "↔ Swipe to see all of it"}</p>}
-      {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint"><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}
-      {howOpen && !(listOnly && no3d) && !st.on && !steady && <p className="scn-how-full" role="note">{hint}</p>}
-      {st.on && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} />}
-      {!still && !st.on && <>{capLong && <div className={cx("scn-caps", !capLong && "scn-band")} ref={capBox} aria-live={st.on ? undefined : "polite"} data-band={capLong ? "below" : "in"}>
-        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}>{capLong && <span className="cw-num">{k + 1}</span>}<span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
-        <VoiceLine voice={voice} label={ui.readAloud} />
+      {!still && n > 0 && <div className="scn-caps dh-words" aria-live={st.on ? undefined : "polite"} data-band="row">
+        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}><span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
       </div>}
-      {!link.linked && <Controls ui={ui} i={i} n={n} bands={sceneBands(c)} onGo={(k) => go(k)} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={Math.max((stepOf(i - 1, i).ms + 1700) / speed, voice?.hold(i) ?? 0)} onPlay={() => { if (playing) voice?.stop(); else if (i > 0) go(i === n - 1 ? 0 : i + 1); else voice?.speak(); setPlaying(!playing); }} />}
-      <details className="scn-steps">
-        <summary>{ui.allSteps ?? "All steps"} ({n})</summary>
-        {c.nest ? <StepList c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol>{src.steps.map((s, k) => <li key={k}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}
-      </details></>}
+      {!still && !st.on && !link.linked && <Controls ui={ui} i={i} n={n} start stepNames={src.steps.map((s) => plain(s.title))} bands={sceneBands(c)} onGo={(k) => { setPlaying(false); go(k); }} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={dwell} onPlay={onPlay} voice={voice} onVoice={onVoice} />}
+      {st.on && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
+      {!still && !st.on && <>
+      <div className="dh-under"><details className="scn-steps">
+        <summary>{ui.allSteps ?? "All steps"} ({n - 1})</summary>
+        {c.nest ? <StepList start={ui.start ?? "Start"} c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol start={0}>{src.steps.map((s, k) => <li key={k} className={k ? undefined : "is-start"} data-start={k ? undefined : ui.start ?? "Start"}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}
+      </details>
+      {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint" data-gone={hintGone || undefined}><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}</div>
+      {howFull}</>}
+      {still && !(listOnly && no3d) && !st.on && !steady && <div className="scn-hint" data-gone={hintGone || undefined}><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}
+      {still && howFull}
     </div>
   );
 }

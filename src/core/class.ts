@@ -1,6 +1,7 @@
 // ```class: classes as records, relations in words, drawn by the animation engine.
 import { build, NAME_RE, q, tailOf, type Diagram, type DiagramIn } from "./diagram";
 import { endLabel, joinBrackets } from "./scan";
+import { startLine } from "./start";
 
 type What = "class" | "abstract" | "interface" | "enum" | "data";
 type Word = "extends" | "implements" | "owns" | "has" | "uses" | "->";
@@ -148,7 +149,7 @@ export function classDiagram(p: DiagramIn): Diagram {
       if (r.word === "uses") return `${r.a} uses ${r.b} (dependency${verb}).`;
       return `${r.a} ${r.label || "is linked to"} ${n}${r.b} (association${r.na ? `; each ${r.b} has ${count(r.na)} ${r.a}` : ""}).`;
     });
-    const steps = p.steps.map((s, k) => `${k + 1}. ${s.title}`).join("\n");
+    const steps = (p.start?.words && p.steps.length ? `${startLine(p.start)}\n` : "") + p.steps.map((s, k) => `${k + 1}. ${s.title}`).join("\n");
     return {
       llm: [`Class diagram${p.attrs.title ? `: ${p.attrs.title}` : ""}.`, about.join("\n"), said.join(" "), steps].filter(Boolean).join("\n\n"),
       shape: JSON.stringify([[...all.values()].map((c) => [c.id, c.what, c.step, c.colour, c.members.length, !!c.note]), rels.map((r) => [r.a, r.word, r.b, r.na, r.nb, r.step])]),

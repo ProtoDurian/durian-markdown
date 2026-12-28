@@ -49,9 +49,9 @@ function tree(c: Compiled, n: number): Item[] {
   return root;
 }
 // "All steps": numbered by the story's own count, a scene's steps inside the step that enters it
-export function StepList({ c, titles, i, go }: { c: Compiled; titles: string[]; i: number; go: (k: number) => void }) {
+export function StepList({ c, titles, i, go, start }: { c: Compiled; titles: string[]; i: number; go: (k: number) => void; /** the word of the first frame, the start; the others are numbered from 1 */ start: string }) {
   const list = (items: Item[]): React.ReactNode => (
-    <ol start={(items[0]?.k ?? 0) + 1}>{items.map((it) => <li key={it.k} value={it.k + 1}><button type="button" className={it.k === i ? "is-cur" : undefined} onClick={() => go(it.k)}><Rich text={titles[it.k]} /></button>{it.sub.length > 0 && <div className="scn-sub" data-scene={stepScene(c, it.sub[0].k).label}>{list(it.sub)}</div>}</li>)}</ol>
+    <ol start={items[0]?.k ?? 0}>{items.map((it) => <li key={it.k} value={it.k} className={it.k ? undefined : "is-start"} data-start={it.k ? undefined : start}><button type="button" className={it.k === i ? "is-cur" : undefined} onClick={() => go(it.k)}><Rich text={titles[it.k]} /></button>{it.sub.length > 0 && <div className="scn-sub" data-scene={stepScene(c, it.sub[0].k).label}>{list(it.sub)}</div>}</li>)}</ol>
   );
   return <>{list(tree(c, titles.length))}</>;
 }
