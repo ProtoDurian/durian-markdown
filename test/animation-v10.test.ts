@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, check, llmView, FORMAT_VERSION, VERSION } from "../src/index";
 import { compileScene, parseScene, sceneLlm, phoneInfo, storyView, inFrame, minFont, frameLines, wordRects, lineThrough, MIN_PX, type Frame, type Compiled, type Line, type Pt, type Rect } from "../src/core/scene";
+import { takeStart } from "../src/core/start";
 import { stillCheck } from "../src/core/still9";
 import { MAX_DEPTH, MIN_SUB_STEPS, sceneMove, sceneFrames, stepScene } from "../src/core/scenes";
 import { hashOf } from "../src/core/data";
@@ -16,7 +17,8 @@ import { phoneStageH } from "../src/core/readable";
 import { HydrationOrder } from "../src/react/turn";
 
 const FIX = join(import.meta.dir, "../fixtures/format");
-const split = (src: string) => { const [head, ...rest] = src.split(/^@step /m); return { head, steps: rest.map((r, k) => { const [t, ...body] = r.split("\n"); return { title: t, raw: body.join("\n"), line: 100 * (k + 1) }; }) }; };
+const split = (src: string) => { const [first, ...rest] = src.split(/^@step /m), head = takeStart(first, 1).head; // (the @start line is the player's: core/start.ts)
+  return { head, steps: rest.map((r, k) => { const [t, ...body] = r.split("\n"); return { title: t, raw: body.join("\n"), line: 100 * (k + 1) }; }) }; };
 const scene = (src: string, info: Record<string, string> = {}) => { const s = split(src); return compileScene(s.head, s.steps, 1, info); };
 const errs = (src: string, info: Record<string, string> = {}) => scene(src, info).errors.map((e) => e.msg);
 const box = (f: Frame, id: string) => f.boxes.find((b) => b.id === id && b.key > 0)!;
