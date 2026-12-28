@@ -45,23 +45,25 @@ function Mark({ use, shown }: { use: CiteUse; shown: string }) {
   const close = useCallback(() => { clearTimeout(timer.current); clearTimeout(leave.current); setOpen(false); setPos(null); }, []);
   const place = useCallback(() => {
     const m = mark.current, c = card.current;
-    if (!m) return;
+    if (!m || !c) return;
     if (window.innerWidth <= SHEET_W) {
       // a phone's sheet goes to the side of the screen that covers neither the tapped mark nor the entry it points to (that entry's words are what the card says)
-      const h = c?.offsetHeight ?? 160, boxes = [m, document.querySelector<HTMLElement>(`[data-note-id="${noteId}"]:not([data-note-mark])`)].filter(Boolean).map((e) => e!.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < window.innerHeight);
+      const h = c.offsetHeight, boxes = [m, document.querySelector<HTMLElement>(`[data-note-id="${noteId}"]:not([data-note-mark])`)].filter(Boolean).map((e) => e!.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < window.innerHeight);
       const over = (top: number) => boxes.reduce((a, r) => a + Math.max(0, Math.min(top + h, r.bottom) - Math.max(top, r.top)), 0);
       const ci = chromeInsets(), topAt = ci.top + 8, bottomAt = window.innerHeight - 8 - ci.bottom - h;
       setInset((p) => (p.top === ci.top && p.bottom === ci.bottom ? p : ci));
       // the top is the second choice: the bottom, unless the mark or its entry is there (a top sheet starts under the page's header and nav)
       setPos((p) => p === "sheet" || p === "sheet-top" ? p : over(bottomAt) > 0 && over(topAt) < over(bottomAt) ? "sheet-top" : "sheet"); return; // chosen once, when it opens (a scroll never flips it)
     }
-    const r = m.getBoundingClientRect(), w = c?.offsetWidth ?? 320, h = c?.offsetHeight ?? 120;
+    // Both phone sheet positions wrap differently. Commit the hidden compact card before measuring desktop placement.
+    if (c.classList.contains("dh-pop-sheet")) { setPos(null); return; }
+    const r = m.getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
     const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
     const below = r.bottom + 8 + h <= window.innerHeight || r.top - 8 - h < 0;
     setPos({ left, top: below ? r.bottom + 8 : r.top - 8 - h });
   }, []);
   const show = useCallback(() => { clearTimeout(leave.current); openDocumentPopover(mark.current, close); setOpen(true); }, [close]);
-  useLayoutEffect(() => { if (open) place(); }, [open, place]);
+  useLayoutEffect(() => { if (open) place(); }, [open, pos === "sheet" || pos === "sheet-top", place]);
   useEffect(() => {
     if (!open) return;
     const owner = mark.current;
