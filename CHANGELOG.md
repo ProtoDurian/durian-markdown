@@ -4,6 +4,10 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## Unreleased
+
+- Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
+
 ## 0.12.0
 
 Format version 13. One release for everything since 0.10.0: the review fixes and new options (planned as 0.11.0, which was never published) and the document diff.
