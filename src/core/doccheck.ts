@@ -20,7 +20,7 @@ import { parseAlign } from "./align";
 import { diagramOf, isDiagram } from "./diagrams";
 import type { Doc, Issue, MdNode, Node, PartNode } from "./dh-lib";
 import { folderPart, folderCheck, folderLlmExempt, readPart } from "../parts/runtime";
-import { sceneStart, START_PARTS } from "./start";
+import { sceneStart, stepSays, START_PARTS } from "./start";
 import { staticIssues, frontMatterStaticIssue } from "./static"; // static (SPEC 4.1)
 import { narrationIssues, frontMatterNarrationIssues } from "./narration-check"; // narration (SPEC 4.2)
 
@@ -211,6 +211,7 @@ function checkStart(p: PartNode, err: (l: number, m: string) => void, warn: (l: 
   const steps = p.steps.length || (p.name === "sequence" && p.attrs.steps === "each" ? 2 : 0);
   if (p.start && !p.start.words) err(p.start.line, `${p.name}: @start needs words: the sentence a reader sees before the first step`);
   if (p.start && !steps) err(p.start.line, `${p.name}: @start with no @step: nothing moves here, so there is no start`);
+  if (p.start && p.steps.length > 1 && !stepSays(p.steps[0].raw)) err(p.start.line, `${p.name}: the first @step changes nothing, so it is the start already and Play would move nothing; give its words to @start and leave that @step out`);
   if (p.start || steps < 2) return;
   const own = p.name === "sequence" ? !!((r) => (r.ok ? (r.data as { first?: { own: boolean } }).first?.own : false))(readPart(p, folderPart("sequence")!))
     : p.name === "animation" ? !!(engineOf(p)?.c?.start.own ?? sceneStart(animSrc(p)).own) : sceneStart({ head: p.head, steps: p.steps, base: p.bodyLine }).own;

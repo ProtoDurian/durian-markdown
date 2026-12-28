@@ -25,6 +25,7 @@ With steps, one call builds up at a time.
 ```sequence
 participant cli "CLI"
 participant tc "template container"
+@start Nothing has been sent yet.
 @step The CLI sends an init call with every answer it holds.
 cli -> tc: init call: all answers
 @step The script stops at a question and sends it back.
@@ -37,6 +38,7 @@ One message a step, with every kind of arrow and a block.
 database db "orders"
 queue q "events"
 service api "API"
+@start Nothing has been sent yet.
 api -> db: read the order
 db --> api: the order
 api ->> q: order seen

@@ -92,8 +92,8 @@ describe.skipIf(!withBrowser)("hydration never removes a document", () => {
       await p.viewport(w, h, touch);
       for (const ls of spacings) {
         await p.goto(`http://127.0.0.1:${server!.port}/index.html?only=${only}&ls=${ls}`); await p.eval(HYDRATED); await p.sleep(300);
-        const r = await p.eval<{ gone: string[]; errs: number; below: number; inside: number }>(`(() => { const n = (b) => document.querySelectorAll('[data-band="' + b + '"]').length;
-          return { gone: [...document.querySelectorAll("[data-document]")].filter((d) => !d.querySelector(".dh-doc")).map((d) => d.dataset.name), errs: __errs.length, below: n("below"), inside: n("in") }; })()`);
+        const r = await p.eval<{ gone: string[]; errs: number; below: number; inside: number }>(`(() => { const n = (b) => document.querySelectorAll(b).length;
+          return { gone: [...document.querySelectorAll("[data-document]")].filter((d) => !d.querySelector(".dh-doc")).map((d) => d.dataset.name), errs: __errs.length, below: n('[data-band="below"]'), inside: n('[data-band]:not([data-band="below"])') }; })()`);
         if (r.gone.length || r.errs) bad.push(`${ls}em: ${r.gone.join(" ")} (${r.errs} errors)`);
         below += r.below; inside += r.inside;
       }

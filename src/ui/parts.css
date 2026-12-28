@@ -61,7 +61,7 @@
 @container dhctl (max-width: 600px) {
   .dh-selector-line > .ctl.is-player[data-dh-selector] { flex-wrap: wrap; justify-content: space-between; gap: 6px 4px; padding: 8px 10px 10px; }
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .ctl-mid { order: -1; flex: 1 0 100%; padding: 0 4px; }
-  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { min-height: 36px; padding-inline: 9px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 9px; }
 }
 @container dhctl (max-width: 345px) {
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 5px; font-size: 12px; }

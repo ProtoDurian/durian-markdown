@@ -135,7 +135,7 @@ describe.skipIf(!withBrowser)("pass 18, lane a2, in a browser", () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const rect = (re) => { const e = [...fig.querySelectorAll("text, .scn-chip-t")].find((t) => re.test(t.textContent)); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
       const go = fig.querySelector("button.btn-go");
-      for (let k = 1; k < 4; k++) { go.click(); await wait(500); }
+      for (let k = 0; k < 4; k++) { go.click(); await wait(500); } // from the start to the fourth step
       go.click(); await wait(3500);
       const van = { parcel: rect(/^parcel$/), van: rect(/^van$/) };
       go.click(); await wait(3500);

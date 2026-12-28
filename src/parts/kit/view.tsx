@@ -77,16 +77,16 @@ export function StepTitle({ titles, index }: { titles: string[]; index: number }
   </span>;
 }
 
-/** The caption of the shown step: its number and its words. In the frame (pass 21g, 11a) it is the band right under the picture; static
- * draws the chosen step's caption here too (the list of all steps stays under the control row's place). */
-export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui; inFrame?: boolean }>(function StepCap({ n, titles, st, ui, inFrame }, ref) {
+/** The words of the shown step. A part whose steps are movements shows them as every player does (.dh-words, parts.css); another part with steps
+ * has its number and its caption line. Static draws the chosen step's words here too (the list of all steps is under them). */
+export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui }>(function StepCap({ n, titles, st, ui }, ref) {
   if (n < 2) return null;
   if (st.first) return <div ref={ref} className="dh-words" data-band="row" aria-live={st.sx.on ? undefined : "polite"}><StepTitle titles={titles} index={st.i} /></div>;
-  return <><div ref={ref} className={cx("anim-cap dh-cap", inFrame && "dh-band")} data-band={inFrame ? "in" : "below"} aria-live={st.sx.on ? undefined : "polite"}>{!inFrame && <span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span>}<StepTitle titles={titles} index={st.i} /></div></>;
+  return <div ref={ref} className="anim-cap dh-cap" data-band="below" aria-live={st.sx.on ? undefined : "polite"}><span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span><StepTitle titles={titles} index={st.i} /></div>;
 });
 
 /** Under a stepping part: the caption and the control row, or (static) the chosen caption and the list of all.
- * inFrame: the part draws its caption itself, in a band under its picture (StepCap), so only the control row (or the list) is here. */
+ * inFrame: the part draws its words itself (StepCap), so only the control row (or the list) is here. */
 export function Stepper({ n, titles, st, ui, label, inFrame, plain }: { n: number; titles: string[]; st: Steps; ui: Ui; label?: string; inFrame?: boolean; plain?: boolean }) {
   if (n < 2) return null;
   if (st.sx.on) return <StaticSteps titles={titles} i={st.i} print={st.sx.print} plain={plain} start={st.first ? ui.start ?? "Start" : undefined} />;

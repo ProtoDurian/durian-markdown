@@ -8,7 +8,9 @@ import { DhDocument } from "../../../src/react/index";
 
 const page = `---\nformat: 12\n---\n\n\`\`\`animation\nlayout: graph\nplain a: A\nplain b: B\na -> b\n@step Start: The client asks.\nlight a\n@step Why?: Because it can.\nlight b\n@step A sentence with no title.\nlight a\n\`\`\`\n`;
 const html = renderToString(React.createElement(DhDocument, { doc: parse(page, { path: "t.dh.md" }) as any, engine: "new" }));
-const cap = (/<p class="stg-cap" data-bar-caption="">([\s\S]*?)<\/p>/.exec(html) ?? [])[1] ?? "";
+const live = (/<p class="stg-cap" data-bar-caption="">([\s\S]*?)<\/p>/.exec(html) ?? [])[1] ?? "";
+const rooms = [...html.matchAll(/<p class="stg-cap stg-cap-room" aria-hidden="true">([\s\S]*?)<\/p>/g)].map((x) => x[1]); // every frame's words are in the page, the start's first
+const cap = rooms[1] ?? "";
 
 describe("a step's title shows", () => {
   test("the caption leads with the title in bold, with a full stop", () => {
@@ -16,13 +18,12 @@ describe("a step's title shows", () => {
     expect(cap.replace(/<[^>]+>/g, "")).toBe("Start. The client asks.");
   });
   test("a title that ends in its own mark gets no second one; a step with no title shows its sentence alone", () => {
-    const rooms = [...html.matchAll(/<p class="stg-cap stg-cap-room" aria-hidden="true">([\s\S]*?)<\/p>/g)].map((x) => x[1].replace(/<[^>]+>/g, ""));
-    expect(rooms).toEqual(["Start. The client asks.", "Why? Because it can.", "A sentence with no title."]);
+    expect(live).toBe("The starting point.");
+    expect(rooms.map((x) => x.replace(/<[^>]+>/g, ""))).toEqual(["The starting point.", "Start. The client asks.", "Why? Because it can.", "A sentence with no title."]);
   });
   test("the step control names the step by its title", () => {
-    expect(html).toMatch(/aria-valuetext="Step 1 \/ 3: Start"/);
-    expect(html).toMatch(/class="ctl-range"[^>]*title="Start"|title="Start"[^>]*class="ctl-range"/);
-    expect(html).toMatch(/class="btn btn-go"[^>]*title="Why\?"/);
+    expect(html).toMatch(/aria-valuetext="Start: The starting point\."/);
+    expect(html).toMatch(/class="btn btn-go"[^>]*title="Start"/); // Next leads to the first step, by its title
   });
   test("the LLM view keeps Title: caption", () => {
     const v = llmView(parse(page, { path: "t.dh.md" }));

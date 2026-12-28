@@ -16,6 +16,7 @@ person u "reader"
 box web "web server"
 cylinder db "database"
 box log "access log"
+@start The reader has the page open. Nothing has been asked yet.
 @step The reader asks for a page.
 u -> web "GET /"
 @step The server reads the row it needs.
@@ -31,6 +32,7 @@ person u "reader"
 box web "web server"
 cylinder db "database"
 box log "access log"
+@start The reader has the page open. Nothing has been asked yet.
 @step The reader asks for a page.
 u -> web "GET /"
 @step The server reads the row it needs.

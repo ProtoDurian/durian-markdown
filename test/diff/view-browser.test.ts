@@ -222,16 +222,16 @@ describe.skipIf(!enabled)("diff view in Chromium", () => {
       expect(await noSideScroll(), name + " phone, split chosen").toBe(true);
     }
   });
-  test("a changed animation: both copies are live (paused at step 1) with their own controls; pressing one never moves the other", async () => {
+  test("a changed animation: both copies are live (paused at the start) with their own controls; pressing one never moves the other", async () => {
     await open("sc-animation-change", 1000);   // 21g: under 1024 px each copy keeps its own controls; from 1024 one shared row (view-pair-browser.test.ts)
     const copies = `[...document.querySelectorAll('.dh-op-stacked .dh-cell')]`;
     expect(await ev<number>(`${copies}.length`)).toBe(2);
     for (const sel of [".btn-play", ".btn-go", ".btn-speed"]) expect(await ev<number>(`${copies}.filter(c=>c.querySelector('${sel}')).length`), sel).toBe(2);
-    const cur = (i: number) => ev<string>(`${copies}[${i}].querySelector('.ctl-count').textContent.replace(/\\s+/g,'')`);
+    const cur = (i: number) => ev<string>(`${copies}[${i}].querySelector('.ctl-count .ctl-play-words > span').textContent.replace(/\\s+/g,'')`);
     const speed = (i: number) => ev<string>(`${copies}[${i}].querySelector('.btn-speed').getAttribute('aria-label')`);
-    // both start at step 1, paused (Play not pressed)
-    expect(await cur(0)).toBe("1/3");
-    expect(await cur(1)).toBe("1/3");
+    // both begin at the start, paused (Play not pressed)
+    expect(await cur(0)).toBe("Start");
+    expect(await cur(1)).toBe("Start");
     expect(await ev<string>(`${copies}[0].querySelector('.btn-play').getAttribute('aria-pressed')`)).toBe("false");
     const first = await cur(0);
     // Next on the OLD copy: it moves, the NEW copy does not

@@ -28,6 +28,8 @@ import { atSizes, funnelTextMetrics, funnelWordBox, measureAt, poppinsAt } from 
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
 import { curvePoints } from "./route";
+import { beginPart } from "../../core/stage-budget";
+import { STAGE_MEMORY, STAGE_WORK } from "../../core/stage";
 import { modelAt as sceneModelAt } from "../core/scenes";
 import { parseMarks, plainOf, runsOfLines } from "./marks";
 import { rotOf } from "../charts/rot"; // eng-stagebars: a chart word turned along a ring's radius
@@ -1128,6 +1130,7 @@ export function ChipKey({ plan, k, n, label }: { plan: Plan; k: number; n: numbe
 
 // ------------------------------------------------------------------ the part
 export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d, pageStatic }: { compiled: Compiled; ui: Ui; static?: StaticProp; srText?: string; animation3d?: "available"; pageStatic?: boolean }) {
+  beginPart(STAGE_WORK, STAGE_MEMORY); // each part draws on a budget of its own, on the server and in the browser
   const m = c.model, n = Math.max(0, c.states.length - 1), first = c.start;
   // the player's frames (core/start.ts): the start is step 1 of this story (pipeline.ts compilePlayer), then one step per movement; frame f shows step lo + f
   const lo = n ? 1 : 0, frames = n, lead = c.lead ?? 0;

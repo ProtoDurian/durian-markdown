@@ -74,7 +74,7 @@ test("before its plan the stage draws both hints and the CSS shows the phone's s
   const { c } = counted();
   const html = renderToString(<EngineStage compiled={c} ui={UI.en} />);
   expect(html).toContain(`<span class="eng-hint-wide">${UI.en.hintOff}</span><span class="eng-hint-phone">${UI.en.hintShort ?? UI.en.hintOff}</span>`);
-  // a phone plan is a plan under 480 px: a drawing box under 500 px; the hint line is 24 px narrower than the box
+  // a phone plan is a plan under 480 px: a drawing box under 500 px; the line under the row is as wide as the box
   expect(screenPlanWidth(499)).toBeLessThan(480); expect(screenPlanWidth(500)).toBeGreaterThanOrEqual(480);
-  expect(buildCss()).toContain("@container enghint (max-width: 475.9px) {\n.dh-doc .eng .eng-hint-wide { display: none; }");
+  expect(buildCss()).toContain("@container enghint (max-width: 499.9px) {\n.dh-doc .eng .eng-hint-wide { display: none; }");
 });

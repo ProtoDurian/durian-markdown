@@ -24,6 +24,7 @@ e -> c2
 c2 -> d2
 main at e
 topic at d
+@start Two branches, and a label on each.
 @step Fork: The topic branch starts from B.
 light c, d
 @step Copy: C and D are copied on top of E as C' and D'; the old C and D are left behind.

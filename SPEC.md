@@ -1187,7 +1187,7 @@ A line joins the key to the column it points at. A key with no relationship line
 - **At least 2 steps, or none.** One `@step` is refused, except in an editor: its files as they are come first, so one edit already makes two states.
 - **The start** (format version 14; animation, state, class and ER diagrams, sequence): the player begins at the **start frame**, the setup before the first `@step`, and says what is to be seen there. Each `@step` is one movement: it leads from the frame before it to its own frame, and its words show while it moves. The words of the start are one line before the first `@step`: `@start <what the reader sees before anything moves>`.
   - With no `@start` line the player says a neutral line ("<title>: the starting point.", or "The starting point.") and doccheck warns and asks for the line.
-  - When the setup shows nothing, or the first step changes nothing, there is no start frame of its own: the first step is the start, as it was written, and a `@start` line there is refused.
+  - With no `@start` line, a part whose setup shows nothing, or whose first step changes nothing, has no start frame of its own: the first step is the start, as it was written. A `@start` line before a first step that changes nothing is refused (Play would move nothing): its words are that step's.
   - **The count says movements:** "Start", then "1 / 7" for the first `@step` to "7 / 7" for the last.
   - Older pages need no change: they draw as before, with the start frame in front.
   - A part whose steps are states (terminal, file tree, editor, code walk, chart, map) has no start frame: its first step is the first thing it shows.
@@ -2245,7 +2245,7 @@ mediaPrefixes?: string[]   // the address forms the loader takes: "media:" (a sc
 | docs parse | a fence or container never closed; a container inside a container; `:::llm` after prose |
 | parts known | an unknown `:::` container (the known ones: tabs, accordion, columns, human, llm); a `.dh.md` page with no part; a `.md` page with one |
 | LLM text present | a fenced part over 400 tokens in the LLM view with no `:::llm`; `llm=none` on anything but `:::human` |
-| the start (format version 14) | a second `@start`, one with no words, one after the first `@step`, one in a part with no steps, and one where the setup shows nothing or the first step changes nothing (that step is the start). Warns: a stepped part with a start frame and no `@start` line; start words that take more lines than a caption may |
+| the start (format version 14) | a second `@start`, one with no words, one after the first `@step`, one in a part with no steps, and one before a first step that changes nothing (that step is the start already). Warns: a stepped part with a start frame and no `@start` line; start words that take more lines than a caption may |
 | fence partner | a `:::human` with neither `:::llm` after it nor `llm=none` |
 | LLM text placed | an empty `:::llm`; warns above 160 words |
 | part data | each part's own rules (sections 3, 4, 6, 7, 8; the tier list and alignment grid rules are in section 3, own marks and prefixes in section 3.1, candlesticks in section 7), a front matter `banner:` (removed in version 10), a bad `marks:` or `prefixes:` definition, duplicate ids; an animation is replayed step by step (section 6.7), with one hop per step; a code walk's `animate=` is on, off or auto, and not on step 1 |

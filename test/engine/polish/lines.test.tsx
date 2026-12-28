@@ -23,7 +23,7 @@ beforeEach(() => { beginDocument(); });
 const c3 = () => {
   setPhoneFont(false);
   const p = parse(readFileSync(join(ROOT, "fixtures/gt/03-oauth-login.dh.md"), "utf8"), { path: "x.dh.md" });
-  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).c!;
+  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).raw!;
 };
 
 describe("a line the step sends along draws hot", () => {

@@ -43,7 +43,7 @@ describe("the camera leaves a box out whole rather than cut it (v0.7.0 cab61bb)"
 
 const compiled = (file: string) => {
   const p = parse(readFileSync(join(ROOT, file), "utf8"), { path: "x.dh.md" });
-  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).c!;
+  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).raw!;
 };
 
 describe("a container's heading rides with the view (v0.7.0 149ccb8)", () => {

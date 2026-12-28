@@ -68,27 +68,27 @@ describe("a card's tag keeps off the lines", () => {
       expect(plan.key!(5)).toContainEqual({ n: 1, s: "the pass: 3 of 3 plates" });
       const t = tags(fr, plan.phone).find((p) => p.id === "ps")!;
       expect(t.words).toBe("1"); expect(t.cls).toContain("stg-keymark");
-      expect(plan.key!(4)).toEqual([]);
+      expect(plan.key!(4)).toEqual([{ n: 1, s: "the pass: 3 of 3 plates" }]); // one form in every step it shows (0.13.0): nothing jumps when the line comes
     }
   });
 });
 
 describe("a numbered key for words with no spot by their line", () => {
-  test("the cache stampede on a phone: \"lock home:feed\" is the number 1 by its line, and the key of step 4 says it", () => {
-    const c = scene("gt/11-cache-stampede#1"), plan = c.plan(356);
-    expect(plan.key!(4)).toEqual([{ n: 1, s: "lock home:feed" }]);
-    expect(plan.key!(3)).toEqual([]);
-    const fr = plan.frame(4) as P[];
+  test("the refund on a phone: its request's words are the number 1 by its line, and the key of step 1 says them", () => {
+    const c = scene("gt/10-payment-refund#1"), plan = c.plan(356), words = "POST /refunds, 49.00, key r-5521";
+    expect(plan.key!(1)).toEqual([{ n: 1, s: words }]);
+    expect(plan.key!(2)).toEqual([]);
+    const fr = plan.frame(1) as P[];
     const mark = fr.find((p) => p.k === "rect" && /stg-keymark/.test(p.cls ?? ""))!;
     expect(mark).toBeDefined();
     expect(mark.rect!.w).toBe(18);
     // its number is drawn in it, and the chip's words are not drawn in the picture
     const num = fr.find((p) => p.k === "text" && p.lines?.[0] === "1" && Math.abs(p.x! - (mark.rect!.x + 9)) < 0.5);
     expect(num).toBeDefined();
-    expect(fr.some((p) => p.k === "text" && p.lines?.join(" ") === "lock home:feed")).toBe(false);
+    expect(fr.some((p) => p.k === "text" && p.lines?.join(" ") === words)).toBe(false);
     // beside its line, never on it, and 2 px off every card
     for (const l of wires(fr)) expect(through(pathPts(l.d!), mark.rect!, -2)).toBe(false);
-    for (const r of Object.values(plan.rects(4))) expect(meets({ x: mark.rect!.x - 2, y: mark.rect!.y - 2, w: 22, h: 22 }, r)).toBe(false);
+    for (const r of Object.values(plan.rects(1))) expect(meets({ x: mark.rect!.x - 2, y: mark.rect!.y - 2, w: 22, h: 22 }, r)).toBe(false);
   }, 60000);
   test("a wide stage keeps its words inline: no key at 1178 in any lanes scene", () => {
     for (const s of scenes) { const plan = s.c.plan(1178); for (let k = 1; k < s.c.states.length; k++) expect(plan.key?.(k) ?? []).toEqual([]); }

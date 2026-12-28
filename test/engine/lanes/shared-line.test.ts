@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { compile, sharedKey } from "../../../src/engine/pipeline";
 import { fencesOf, ROOT } from "../parse/fixtures";
 
-const cases: [string, number][] = [["05-dns-lookup", 1280], ["05-dns-lookup", 390], ["02-tcp-handshake", 390], ["03-oauth-login", 390], ["10-payment-refund", 390], ["11-cache-stampede", 390]];
+// (the last two draw their pairs apart on a phone since their three lanes stand below each other: no line is shared there, and none is stroked twice)
+const cases: [string, number, false?][] = [["05-dns-lookup", 1280], ["05-dns-lookup", 390], ["02-tcp-handshake", 390], ["03-oauth-login", 390], ["10-payment-refund", 390, false], ["11-cache-stampede", 390, false]];
 
 describe("lanes: a line two relations share is drawn once", () => {
-  for (const [name, w] of cases) test(`gt ${name} at ${w}`, () => {
+  for (const [name, w, some] of cases) test(`gt ${name} at ${w}`, () => {
     const [fe] = fencesOf(join(ROOT, "fixtures/gt", name + ".dh.md")), c = compile(fe.src), p = c.plan(w);
     let shared = 0;
     for (let k = 1; k < c.states.length; k++) {
@@ -22,7 +23,7 @@ describe("lanes: a line two relations share is drawn once", () => {
         stroked.set(key, q.key);
       }
     }
-    expect(shared).toBeGreaterThan(0);
+    if (some !== false) expect(shared).toBeGreaterThan(0);
   });
   test("the sheet hides only the shared line's stroke (its arrowhead is a filled path)", () => {
     expect(readFileSync(join(ROOT, "src/engine/render/engine.css"), "utf8")).toContain(".eng g.eng-shared > path.stg-line { stroke: none; }");

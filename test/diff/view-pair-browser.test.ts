@@ -47,7 +47,7 @@ async function open(w: number, mobile: boolean) {
   throw new Error("did not draw");
 }
 const rects = () => ev<{ o: { x: number; y: number; w: number }; n: { x: number; y: number; w: number } }>(`(()=>{const c=[...document.querySelectorAll('.dh-op-stacked > .dh-cell')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width}});return {o:c[0],n:c[1]}})()`);
-const count = () => ev<string>(`(document.querySelector('.dh-pair-ctl .ctl-count')||{}).textContent||''`);
+const count = () => ev<string>(`(document.querySelector('.dh-pair-ctl .ctl-count .ctl-play-words > span')||{}).textContent||''`);
 const click = async (sel: string) => { await ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await page!.sleep(1800); };
 
 describe.skipIf(!enabled)("a changed animation in Split: one timeline", () => {
@@ -59,8 +59,10 @@ describe.skipIf(!enabled)("a changed animation in Split: one timeline", () => {
     expect(await ev<number>(`document.querySelectorAll('.dh-pair-ctl').length`)).toBe(1);
     expect(await ev<number>(`document.querySelectorAll('.dh-pair-cell .ctl').length`)).toBe(0);
     expect(await ev<boolean>(`!document.querySelector('.dh-pair-ctl').disabled`)).toBe(true);
-    expect(await count()).toBe("1 / 4");
+    expect(await count()).toBe("Start");
     expect(await ev<number>(`document.querySelectorAll('.dh-held-chip').length`)).toBe(0);
+    await click(".dh-pair-ctl .btn-go");
+    expect(await count()).toBe("1 / 4");
     await click(".dh-pair-ctl .btn-go");
     expect(await count()).toBe("2 / 4");
     await click(".dh-pair-ctl .btn-go");
@@ -78,9 +80,9 @@ describe.skipIf(!enabled)("a changed animation in Split: one timeline", () => {
     await open(1280, false);
     await ev(`document.querySelector('.dh-pair-ctl').focus?.(); document.querySelector('.dh-pair-ctl .btn-go').focus()`);
     await page!.key("ArrowRight", "ArrowRight", 39); await page!.sleep(900);
-    expect(await count()).toBe("2 / 4");
-    await page!.key("ArrowLeft", "ArrowLeft", 37); await page!.sleep(900);
     expect(await count()).toBe("1 / 4");
+    await page!.key("ArrowLeft", "ArrowLeft", 37); await page!.sleep(900);
+    expect(await count()).toBe("Start");
   });
   test("1280: no layout shift on hydrate (the stage boxes are where the server put them)", async () => {
     await page!.viewport(1280, 900, false);

@@ -23,7 +23,7 @@ test("while the camera glides from a zoomed view to the story's frame, a riding 
   const file = readdirSync(join(ROOT, "fixtures/format")).find((x) => x.startsWith("53-animation"))!;
   setPhoneFont(true);
   const doc = parse(readFileSync(join(ROOT, "fixtures/format", file), "utf8"), { path: "x.dh.md" });
-  const c = tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).c!, plan = c.plan(390);
+  const c = tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).raw!, plan = c.plan(390);
   const camB = cameraOf(c, plan, 3), draw = (cam: any, t: number, extra: object = {}) => renderToString(<Draw c={c} plan={plan} from={3} to={3} t={t} cam={cam} still={t >= 1} {...extra} />);
   const headY = (html: string) => [...html.matchAll(/<text[^>]*data-key="t:([a-z0-9]+):title"[^>]*>/g)].map((m) => [m[1], +(/\sy="(-?[\d.]+)"/.exec(m[0])?.[1] ?? 0) + +(/\sx="(-?[\d.]+)"/.exec(m[0])?.[1] ?? 0)] as const);
   // some zoomed view that makes a heading ride

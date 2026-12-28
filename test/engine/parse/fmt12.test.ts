@@ -131,7 +131,7 @@ describe("look= on the fence reaches the engine", () => {
   test("a graph-engine fence with look=stage, a format 12 fence with look=classic", async () => {
     const { parse } = await import("../../../src/index");
     const { tryEngine } = await import("../../../src/engine/bridge");
-    const look = (t: string) => tryEngine((parse(t, { path: "p.dh.md", engine: "new" }).blocks as any[]).find((b) => b.type === "animation")).c!.model.look;
+    const look = (t: string) => tryEngine((parse(t, { path: "p.dh.md", engine: "new" }).blocks as any[]).find((b) => b.type === "animation")).raw!.model.look;
     const old = fx("format/47-animation-the-engine.dh.md");
     expect(look(old)).toBe("classic"); // a graph-engine block's own look
     expect(look(old.replace(/^(`{3,}animation\b.*)$/m, "$1 look=stage"))).toBe("stage");

@@ -219,11 +219,6 @@
 :root { --syntax-key: var(--c2-ink); --syntax-string: var(--good-ink); --syntax-number: var(--c5-ink); --syntax-keyword: var(--c4-ink); --syntax-function: var(--hot-ink); --syntax-comment: var(--muted); }
 .dh-syntax { --ch-1: var(--syntax-comment); --ch-2: var(--syntax-number); --ch-3: var(--syntax-key); --ch-4: var(--ink); --ch-5: var(--syntax-function); --ch-6: var(--syntax-key); --ch-7: var(--syntax-keyword); --ch-8: var(--syntax-string); }
 
-/* pass 21g, 11a: a part's caption in a band under its picture, inside its frame (sequence first; the other stepped parts follow in wave 2).
-   The band's room is the tallest caption (StepTitle's hidden copies share one grid cell), up to 3 lines (ui/band.ts). */
-.dh-band { font-weight: 500; font-size: 15px; line-height: 1.45; padding: 10px 14px 8px; }
-@media (max-width: 560px) { .dh-band { font-size: 14px; } }
-@media print { .dh-band { break-before: avoid; } }
 /* a phone's readout slot (popover.tsx: PopSlot): in the part's flow under its drawing, its height kept; the card in it is in flow, full width */
 .dh-pop-slot { display: none; box-sizing: border-box; position: relative; margin: 10px 0 0; }
 @media (max-width: 559px), (pointer: coarse) { .dh-pop-slot { display: grid; } } /* where a card reads in a slot: the markup always holds it, so the page is the same height before and after the script starts */

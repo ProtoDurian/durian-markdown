@@ -14,7 +14,7 @@ const ROOT = join(import.meta.dir, "../../..");
 beforeEach(() => { beginDocument(); });
 const compiled = (file: string) => {
   const p = parse(readFileSync(join(ROOT, file), "utf8"), { path: "x.dh.md" });
-  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).c!;
+  return tryEngine((p as any).blocks.find((b: any) => b.type === "animation")).raw!;
 };
 const frame = (file: string, width: number, step: number) => { setPhoneFont(width < 480); return compiled(file).plan(width).frame(step); };
 const byKey = (ps: Prim[], k: string) => ps.find((p) => p.key === k);

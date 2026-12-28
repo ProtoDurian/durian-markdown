@@ -20,7 +20,7 @@ afterAll(() => restore());
 beforeEach(() => { beginDocument(); });
 const compiled = (file: string, n = 0) => {
   const p = parse(readFileSync(join(ROOT, file), "utf8"), { path: "x.dh.md" });
-  return tryEngine((p as any).blocks.filter((b: any) => b.type === "animation")[n]).c!;
+  return tryEngine((p as any).blocks.filter((b: any) => b.type === "animation")[n]).raw!;
 };
 const frame = (file: string, width: number, step: number, n = 0) => { setPhoneFont(width < 480); return compiled(file, n).plan(width).frame(step); };
 

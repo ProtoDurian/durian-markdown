@@ -58,6 +58,9 @@ export function beginDocument(b?: Budget): Budget {
   if (b) { override = b; return b; }
   override = null; own = newBudget(); return own;
 }
+/** A part draws outside a parse(): it gets a budget of its own, so a server that has drawn many pages, or a page that is played for a long
+ *  time, never has a part refused for what others drew before it. Inside a parse(), or on a budget set by beginDocument(b), nothing changes. */
+export function beginPart(work: number, memory: number): void { if (!override && !currentBudget()) own = newBudget(work, memory); }
 /** Stop using a budget set by beginDocument(b): the page's (or the module's own) applies again. */
 export function endDocument(): void { override = null; }
 /** Run fn with `b` as the stage budget (a trial layout's own), then go back to the one before, whatever it was. */

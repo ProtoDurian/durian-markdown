@@ -378,23 +378,24 @@ parts cost far less than the sum of their rows. `styles.css` is about 383 KB, 63
 - **Colours for code** need `highlight()` on the server; without it code is plain.
 - **Any part** can be left out of `DocumentView`'s `components`; it then shows its LLM text.
 
-## 7a. Narration: a voice reads each step (format version 13)
+## 7a. Narration: a voice reads each step (format versions 13 and 14)
 
-A page asks for it (`narrate` on a fence, or `narrate: true` in the front matter). The host makes the audio **when it builds**, then gives the result to the renderer:
+A page asks for it (`narrate` on a fence, or `narrate: true` in the front matter), or the build asks for every stepped part at once: `all: true` below (`dh-narrate --all`), where `narrate=off` on a fence leaves one out. The host makes the audio **when it builds**, then gives the result to the renderer:
 
 ```ts
 import { parse } from "durian-markdown";
 import { narrate } from "durian-markdown/narrate";
 const doc = parse(text, { path });
-const { manifest, missing, warnings } = await narrate(doc, { outDir: "public/narration", urlBase: "/narration/" });
+const { manifest, missing, warnings } = await narrate(doc, { outDir: "public/narration", urlBase: "/narration/", all: true });
 if (missing.length) throw new Error("a narrated step has no audio file");
 // <DocumentView doc={doc} narration={manifest} />   (pass the same manifest when the browser hydrates)
 ```
 
 - **Where the model lives.** `kokoro-js@1.2.1` (Apache-2.0, with the Kokoro-82M weights, about 326 MB) is an **optional peer**: install it only on the machine that makes the audio. It runs in a child `node` process; nothing of it, of its model or of its eSpeak NG phonemizer (GPL-3.0) is ever sent to a reader. See THIRD-PARTY-NOTICES.md.
 - **Make once, commit the files.** `narrate()` writes `<key>.ogg` (Opus 32 kbps), `<key>.mp3` (48 kbps) and `<key>.json` to `outDir`; the key is a hash of the words, voice, model and version, so an unchanged caption is never made twice. A CI or a hosting build that holds the committed files needs no model: `narrate()` returns every file already there and lists the rest in `missing`. `dh-narrate <pages> --out <dir> --check` is the same check from a shell (exit 1 when a narrated step has no file).
-- **Serve the files** from `urlBase` with a `media-src 'self'` (or your CDN) in the page's Content Security Policy. A reader's browser asks for nothing before the speaker button is pressed, then for one file (about 21 KB) per step played.
-- **No manifest, no button.** Without `narration` the player draws no speaker button, so a host that does not narrate changes nothing.
+- **Serve the files** from `urlBase` with a `media-src 'self'` (or your CDN) in the page's Content Security Policy. A reader's browser asks for nothing before the **Voice** button is pressed, then for one file (about 21 KB) per step played.
+- **No manifest, no button.** Without `narration` the player draws no Voice button, so a host that does not narrate changes nothing.
+- **The first line is the start's** (format version 14). A part's list in the manifest holds one slot per frame: slot 0 is the starting point (`@start`), then one per `@step`. A manifest made by 0.12 begins at the first step, so make it again with this version; captions that did not change keep their files.
 
 ## 8. The host's own blocks and references
 

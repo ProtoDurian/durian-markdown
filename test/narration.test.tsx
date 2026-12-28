@@ -24,13 +24,13 @@ describe("collectNarration: which steps are read aloud", () => {
   test("a part with no narrate word is not read; the fence word reads every step's caption", () => {
     expect(items(page(ANIM("")))).toEqual([]);
     const got = items(page(ANIM(" narrate")));
-    expect(got.map((i) => i.step)).toEqual([0, 1, 2]);
-    expect(got.map((i) => i.text)).toEqual(["The client sends a request.", "The server answers.", "Done."]);
+    expect(got.map((i) => i.step)).toEqual([0, 1, 2, 3]); // 0 is the start
+    expect(got.map((i) => i.text)).toEqual(["The starting point.", "The client sends a request.", "The server answers.", "Done."]);
     expect(new Set(got.map((i) => i.voice))).toEqual(new Set([DEFAULT_VOICE]));
   });
   test("narrate on the animation is not taken for its kind, and a 3d word before it still works", () => {
     const got = items(page(ANIM(" narrate voice=bf_emma")));
-    expect(got.length).toBe(3);
+    expect(got.length).toBe(4);
     expect(got[0].voice).toBe("bf_emma");
   });
   test("the front matter narrates every stepped part; narrate=off turns one off; voice: is the page's", () => {
@@ -45,14 +45,14 @@ describe("collectNarration: which steps are read aloud", () => {
     expect(new Set(got.map((i) => i.voice))).toEqual(new Set(["bm_george", "af_nova"]));
   });
   test("state, class, ER and sequence are read; a static part, and a part with one state, are not", () => {
-    expect(items(page(STATE(" narrate"))).length).toBe(2);
-    expect(items(page(SEQ(" narrate"))).map((i) => i.text)).toEqual(["The user asks.", "The server replies."]);
+    expect(items(page(STATE(" narrate"))).length).toBe(3);
+    expect(items(page(SEQ(" narrate"))).map((i) => i.text)).toEqual(["The starting point.", "The user asks.", "The server replies."]);
     expect(items(page(ANIM(" narrate static")))).toEqual([]);
     expect(items(page("```animation narrate\nbox a \"A\"\n```\n"))).toEqual([]);
   });
   test("a part inside a tab is found", () => {
     const md = page(":::tabs\n#### One\n" + SEQ(" narrate") + "#### Two\nPlain words.\n:::\n");
-    expect(items(md).map((i) => i.text)).toEqual(["The user asks.", "The server replies."]);
+    expect(items(md).map((i) => i.text)).toEqual(["The starting point.", "The user asks.", "The server replies."]);
   });
   test("spoken words drop the marks and close the sentence", () => {
     expect(spoken("Open **the** `config` file")).toBe("Open the config file.");
@@ -104,17 +104,18 @@ describe("narrate: cache and manifest", () => {
       const doc = parse(page(ANIM(" narrate") + "\n" + SEQ(" narrate")), { path: "p.dh.md" });
       const f = fake();
       const r1 = await narrate(doc, { outDir: out, urlBase: "/a/", backend: f.backend });
-      expect(r1.made).toBe(5); expect(r1.cached).toBe(0); expect(r1.missing).toEqual([]);
-      expect(f.made.length).toBe(5);
+      expect(r1.made).toBe(6); // the start's neutral words are one file for both parts
+      expect(r1.cached).toBe(0); expect(r1.missing).toEqual([]);
+      expect(f.made.length).toBe(6);
       const parts = Object.keys(r1.manifest);
       expect(parts.length).toBe(2);
       const e = r1.manifest[parts[0]][0]!;
       expect(e.src).toMatch(/^\/a\/[0-9a-f]{24}\.ogg$/); expect(e.alt).toMatch(/\.mp3$/); expect(e.ms).toBeGreaterThan(0);
-      expect(r1.manifest[parts[0]].length).toBe(3);
-      expect(readdirSync(out).filter((n) => n.endsWith(".ogg")).length).toBe(5);
+      expect(r1.manifest[parts[0]].length).toBe(4);
+      expect(readdirSync(out).filter((n) => n.endsWith(".ogg")).length).toBe(6);
       const f2 = fake();
       const r2 = await narrate(doc, { outDir: out, urlBase: "/a/", backend: f2.backend });
-      expect(f2.made.length).toBe(0); expect(r2.made).toBe(0); expect(r2.cached).toBe(5);
+      expect(f2.made.length).toBe(0); expect(r2.made).toBe(0); expect(r2.cached).toBe(6);
       expect(r2.manifest).toEqual(r1.manifest);
       expect(readdirSync(out).some((n) => n.startsWith(".work"))).toBe(false);
     } finally { rmSync(out, { recursive: true, force: true }); }
@@ -125,7 +126,7 @@ describe("narrate: cache and manifest", () => {
       const a = parse(page(ANIM(" narrate") + "\n" + ANIM(" narrate")), { path: "p.dh.md" });
       const f = fake();
       await narrate(a, { outDir: out, backend: f.backend });
-      expect(f.made.length).toBe(3);
+      expect(f.made.length).toBe(4);
       const b = parse(page(ANIM(" narrate").replace("The server answers.", "The server replies.")), { path: "p.dh.md" });
       const f2 = fake();
       await narrate(b, { outDir: out, backend: f2.backend });
@@ -139,7 +140,7 @@ describe("narrate: cache and manifest", () => {
       await narrate(parse(page(SEQ(" narrate")), { path: "p.dh.md" }), { outDir: out, backend: f.backend });
       const f2 = fake();
       await narrate(parse(page(SEQ(" narrate voice=bf_emma")), { path: "p.dh.md" }), { outDir: out, backend: f2.backend });
-      expect(f2.made.length).toBe(2); expect(f2.made[0].voice).toBe("bf_emma");
+      expect(f2.made.length).toBe(3); expect(f2.made[0].voice).toBe("bf_emma");
     } finally { rmSync(out, { recursive: true, force: true }); }
   });
   test("with no synthesiser it still returns the lines on disk, and says once what is missing", async () => {
@@ -151,7 +152,7 @@ describe("narrate: cache and manifest", () => {
       const down: NarrateBackend = { ready: async () => "kokoro-js is not installed", make: async () => { throw new Error("must not run"); } };
       const r = await narrate(longer, { outDir: out, backend: down });
       expect(r.made).toBe(0); expect(r.warnings.length).toBe(1); expect(r.warnings[0]).toContain("kokoro-js is not installed");
-      expect(r.missing.length).toBe(2); expect(Object.keys(r.manifest).length).toBe(1);
+      expect(r.missing.length).toBe(2); expect(Object.keys(r.manifest).length).toBe(2); // (the start's neutral words are on disk for both)
       const c = await narrate(longer, { outDir: out, checkOnly: true, backend: { ready: async () => { throw new Error("not asked"); }, make: async () => { throw new Error("not asked"); } } });
       expect(c.missing.length).toBe(2); expect(c.made).toBe(0);
     } finally { rmSync(out, { recursive: true, force: true }); }
@@ -165,7 +166,7 @@ describe("narrate: cache and manifest", () => {
     const out = tmp(), empty = tmp();
     try {
       const r = await narrate(parse(page(SEQ(" narrate")), { path: "p.dh.md" }), { outDir: out, resolveFrom: empty });
-      expect(r.manifest).toEqual({}); expect(r.warnings.length).toBe(1); expect(r.missing.length).toBe(2);
+      expect(r.manifest).toEqual({}); expect(r.warnings.length).toBe(1); expect(r.missing.length).toBe(3);
     } finally { rmSync(out, { recursive: true, force: true }); rmSync(empty, { recursive: true, force: true }); }
   });
   test("the key's version is the peer range", async () => {
@@ -183,7 +184,7 @@ describe("dh-narrate", () => {
       writeFileSync(join(dir, "a.dh.md"), page(SEQ(" narrate")));
       const code = await cli([dir, "--out", outDir, "--check"], { out: (s) => lines.push(s), err: (s) => lines.push(s) });
       expect(code).toBe(1);
-      expect(lines.join("\n")).toMatch(/2 steps in 1 page: 0 lines cached, 0 made, 2 steps with no audio/);
+      expect(lines.join("\n")).toMatch(/3 steps in 1 page: 0 lines cached, 0 made, 3 steps with no audio/);
       expect(existsSync(outDir)).toBe(false);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
@@ -237,7 +238,7 @@ describe("the page: no manifest, no button", () => {
       const md = page(body), doc = parse(md, { path: "p.dh.md" }), got = collectNarration(doc), part = got[0].part;
       const manifest = { [part]: got.map((g) => ({ src: `/n/${g.step}.ogg`, alt: `/n/${g.step}.mp3`, ms: 2000 })) };
       const h = renderToString(<DhDocument doc={doc} narration={manifest} />);
-      expect(h).toContain("btn-voice"); expect(h).toContain('aria-label="Read aloud"'); expect(h).toMatch(/btn-voice"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*btn-voice/);
+      expect(h).toContain("btn-voice"); expect(h).toMatch(/btn-voice"[^]*?<span>Voice<\/span>/); expect(h).toMatch(/btn-voice"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*btn-voice/);
       expect(h).not.toContain("/n/0.ogg"); // no audio address is drawn: nothing is fetched before the button is pressed
       const stat = renderToString(<DhDocument doc={doc} narration={manifest} static="" />);
       expect(stat).not.toContain("btn-voice");

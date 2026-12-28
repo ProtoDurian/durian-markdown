@@ -43,7 +43,8 @@ describe("heldOf: what each side shows on a row", () => {
 });
 
 describe("stepTitlesOf", () => {
-  test("animation and diagram blocks", () => expect(stepTitlesOf({ type: "animation", anim: { steps: [{ title: "A" }, { title: "B" }] } } as any)).toEqual(["A", "B"]));
+  test("animation and diagram blocks", () => expect(stepTitlesOf({ type: "animation", anim: { head: "box a", base: 1, steps: [{ title: "A", raw: "hide a", line: 2 }, { title: "B", raw: "", line: 4 }] } } as any)).toEqual(["The starting point.", "A", "B"]));
+  test("a first step that changes nothing is the start itself", () => expect(stepTitlesOf({ type: "animation", anim: { head: "box a", base: 1, steps: [{ title: "A", raw: "", line: 2 }, { title: "B", raw: "hide a", line: 4 }] } } as any)).toEqual(["A", "B"]));
   test("a kit part with a steps list; a part with none is null", () => {
     expect(stepTitlesOf({ type: "x", steps: [{ title: "One" }, {}] } as any)).toEqual(["One", "Step 2"]);
     expect(stepTitlesOf({ type: "chart" } as any)).toBeNull();

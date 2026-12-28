@@ -36,7 +36,7 @@ describe("print and static through the new engine", () => {
       expect(html).not.toContain("stg-btn");                       // no zoom or fit buttons
       expect(html).toMatch(/data-print/);                          // the print plan (PRINT_W) is in the page
       const blocks = (parse(withFm, { path: "print.dh.md" }) as any).blocks.filter((b: any) => b.type === "animation");
-      const c = tryEngine(blocks[0]).c!;
+      const c = tryEngine(blocks[0]).raw!;
       const n = c.states.length - 1;
       expect(html).toContain(`data-step="${n}"`);                  // the last step is the one drawn
     });
@@ -45,7 +45,7 @@ describe("print and static through the new engine", () => {
   test("the print plan draws every step at PRINT_W with the words never under 11 px", () => {
     for (const f of ["format/48-animation-binary-search-tree-insert", "stage/01-animation-a-composed-stage", "gt/05-dns-lookup"]) {
       const blocks = (parse(page(f), { path: "print.dh.md" }) as any).blocks.filter((b: any) => b.type === "animation");
-      const c = tryEngine(blocks[0]).c!;
+      const c = tryEngine(blocks[0]).raw!;
       const p = c.plan(PRINT_W);
       for (let k = 0; k < c.states.length; k++) expect(p.frame(k).length).toBeGreaterThan(0);
       expect(layoutFindings(c, [PRINT_W]).filter((x) => x.kind === "small")).toEqual([]);
