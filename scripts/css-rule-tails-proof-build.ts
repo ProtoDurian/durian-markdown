@@ -30,7 +30,8 @@ const temporary = join(root, "example/.css-rule-tails-proof-build.tsx");
 try {
   writeFileSync(temporary, warm + source.replace(match[0], `await proofWarm(${match[1]});\n  ${match[0]}`));
   const result = Bun.spawnSync([process.execPath, "--preload", join(import.meta.dir, "css-rule-tails-proof-seed.ts"), temporary, output], {
-    env: { ...process.env, NODE_ENV: "production" }, stdout: "inherit", stderr: "inherit",
+    // Earlier development tests may have populated Bun's shared TSX cache with jsxDEV imports.
+    env: { ...process.env, NODE_ENV: "production", BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdout: "inherit", stderr: "inherit",
   });
   process.exitCode = result.exitCode ?? 1;
 } finally {

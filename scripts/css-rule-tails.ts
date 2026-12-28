@@ -6,6 +6,7 @@ export function hasClassTail(selector: string): boolean {
   for (let i = 0; i < selector.length; i++) {
     const c = selector[i];
     if (quote) { if (c === "\\") i++; else if (c === quote) quote = ""; continue; }
+    if (c === "\\") { i++; continue; }
     if (c === '"' || c === "'") { quote = c; continue; }
     if (c === "(" || c === "[") { depth++; continue; }
     if (c === ")" || c === "]") { depth--; continue; }

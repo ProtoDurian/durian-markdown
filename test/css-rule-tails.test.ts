@@ -27,4 +27,5 @@ test("the guard rejects universal, structural, native and functional-only subjec
     expect(hasClassTail(`.dh-doc .parent > ${tail}`)).toBe(false);
   for (const tail of [".child", "button.child", ".child:first-child", ".child:has(> .nested)", ".child::after"])
     expect(hasClassTail(`.dh-doc .parent > ${tail}`)).toBe(true);
+  expect(hasClassTail(String.raw`x\.ghost`)).toBe(false);
 });
