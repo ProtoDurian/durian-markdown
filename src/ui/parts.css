@@ -63,10 +63,16 @@
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .ctl-mid { order: -1; flex: 1 0 100%; padding: 0 4px; }
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 9px; }
 }
-@container dhctl (max-width: 345px) {
+@container dhctl (max-width: 360px) {
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 5px; font-size: 12px; }
   .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn-speed { min-width: 28px; }
   .btn-voice { gap: 3px; }
+}
+/* a phone of 345 to 360 px inside a page's own margins: still one row; narrower, Next goes under it, at its right edge */
+@container dhctl (max-width: 306px) {
+  .dh-selector-line > .ctl.is-player[data-dh-selector] { gap: 6px 2px; padding-inline: 6px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 4px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn:last-child { margin-left: auto; }
 }
 /* under the row: "All steps", and on the same line the quiet hint how to move the picture; it goes at the first step, Play or move, and its
    place stays, so nothing jumps */
