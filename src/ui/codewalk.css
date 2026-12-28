@@ -1,8 +1,19 @@
 /* Code walk, still mode (format version 7): fold bars, and the short fade when a step switches. */
 .cw-still .ch-pre { animation: cw-in .16s ease-out; }
+/* a phone: a long line of code wraps, its next rows 2 characters in and its number at the top, so nothing is read by
+   scrolling sideways. The box is as tall as the fullest step's wrapped rows (--rows-p, react/codewalk.tsx), so no step moves
+   the page. A code piece is a box of its own for the morph (ui/ch.tsx); here it is plain text, or a long comment would wrap
+   as a block beside its line. The step's new lines then fade in where they stand. */
 @media screen and (max-width: 560px) {
-  .cw-code .ch-ln { position: sticky; left: 0; z-index: 1; background: var(--term); }
+  .cw .cw-code .ch-pre { height: calc(var(--rows-p, var(--rows)) * 1.6 * 13px + 24px); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cw-code .ch-pre > div { min-width: 0 !important; }
+  .cw-code .ch-row { min-width: 0; padding-right: 10px; }
+  .cw-code .ch-ln { width: 3em; padding-right: .9em; }
+  .cw-code .ch-code { min-width: 0; padding-left: 2ch; text-indent: -2ch; }
+  .cw-code .ch-code span { display: inline !important; }
 }
+/* a host may give code lines a hanging indent of its own: it is for the line, not again for each piece in it */
+.ch-pre span { text-indent: 0; }
 @keyframes cw-in { from { opacity: .35; } to { opacity: 1; } }
 .ch-fold-row { align-items: center; padding: 2px 0; }
 .cw-fold { all: unset; box-sizing: border-box; cursor: pointer; margin: 2px 0; padding: 1px 10px; border-radius: 999px; font: 500 12px/1.6 var(--font-mono); color: var(--term-faint); border: 1px dashed color-mix(in srgb, var(--term-faint) 55%, var(--term-line)); background: transparent; transition: color .15s, border-color .15s, background .15s; }

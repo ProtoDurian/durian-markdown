@@ -6,6 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## Unreleased
 
+- **A code walk reads on a phone.** At 560 px and below, a long line wraps, its next rows 2 characters in and its number at the top; before, the reader had to scroll sideways at every step. The box is as tall as the fullest step's wrapped rows (at most 24), so no step moves the page. A long comment wraps as text, not as a block beside its line, and a host page's own hanging indent no longer shifts every piece of a line. Laptops are unchanged.
 - Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
 - Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
 
