@@ -9,9 +9,14 @@ test("new stylesheet rules use a class on the subject, or have an explicit excep
     expect(group.reason.length).toBeGreaterThan(20);
     return group.selectors;
   });
-  expect(actual.filter(s => !exceptions.includes(s))).toEqual([]);
-  // Removing a broad rule should remove its exception too.
-  expect(exceptions.filter(s => !actual.includes(s))).toEqual([]);
+  // Counts matter: an extra broad copy also needs an explicit exception.
+  expect(actual).toEqual(exceptions.sort());
+});
+
+test("the guard includes scoped/nested selectors and keeps duplicate broad rules", () => {
+  expect(unbucketedSelectors('@scope (.box) { p { margin:0; } }')).toEqual(['p']);
+  expect(unbucketedSelectors('.box { color:red; & > * { margin:0; } }').length).toBeGreaterThan(0);
+  expect(unbucketedSelectors('p {color:red} p {color:blue}')).toEqual(['p','p']);
 });
 
 test("the guard rejects universal, structural, native and functional-only subjects", () => {

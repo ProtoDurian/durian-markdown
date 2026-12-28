@@ -63,7 +63,7 @@ test("a step counter names its number and current caption", () => {
   const h = renderToStaticMarkup(<Controls ui={UI.en} i={1} n={3} onGo={()=>{}} stepNames={["Start", "The request returns", "Finish"]} />);
   expect(h).toContain('data-note-id="step:current"');
   expect(h).toContain('aria-label="Step 2 / 3: The request returns"');
-  expect(h).toContain('class="ctl-count"');
+  expect(h).toContain('class="ctl-count dh-control"');
 });
 
 test("the chart core carries the note number independently of author words", () => {

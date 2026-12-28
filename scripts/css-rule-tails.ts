@@ -19,8 +19,11 @@ export function hasClassTail(selector: string): boolean {
 export function unbucketedSelectors(css: string): string[] {
   const out: string[] = [];
   for (const rule of rules(css.replace(/\/\*[\s\S]*?\*\//g, ""))) {
-    if (/^@(media|supports|container|layer)\b/.test(rule.prelude)) out.push(...unbucketedSelectors(rule.body));
-    else if (!rule.prelude.startsWith("@")) out.push(...splitSel(rule.prelude).filter(s => !hasClassTail(s)));
+    if (/^@(media|supports|container|layer|scope)\b/.test(rule.prelude)) out.push(...unbucketedSelectors(rule.body));
+    else if (!rule.prelude.startsWith("@")) {
+      out.push(...splitSel(rule.prelude).filter(s => !hasClassTail(s)));
+      if (rule.body.includes("{")) out.push(...unbucketedSelectors(rule.body));
+    }
   }
-  return [...new Set(out)].sort();
+  return out.sort();
 }

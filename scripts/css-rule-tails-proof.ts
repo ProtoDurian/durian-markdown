@@ -69,6 +69,9 @@ try {
             if (!faces.length || faces.some(f=>f.status!=='loaded')) throw Error('proof font not loaded: '+family);
           }
           await document.fonts.ready;
+          const required=[...document.querySelectorAll('.dh-selector-line > [data-dh-selector] > *, .dh-selector-line > [data-dh-selector] button, .dh-selector-line > [data-dh-selector] label, .dh-tap-field > input, .dh-tap-field > select')];
+          const missing=required.filter(e=>!e.classList.contains('dh-control'));
+          if(missing.length)throw Error('rendered controls lack dh-control: '+missing.slice(0,5).map(e=>e.outerHTML).join('\\n'));
           await Promise.all([...document.images].map(i=>i.complete?null:Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))])));
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           window.__cssBefore=(${snapshot})();
