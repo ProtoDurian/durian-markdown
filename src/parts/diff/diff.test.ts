@@ -211,6 +211,20 @@ describe("diff: the view", () => {
     expect(s).toContain("8 lines");
     expect(s).toContain("ctx 13");
   });
+  test("a hunk's place is told only when lines are left out before it or between two", () => {
+    const heads = (body: string) => P(body).files.map((f) => rowsOf(f).filter((r) => r.t === "hunk").length);
+    expect(heads("@@ -1,2 +1,3 @@ class A\n a\n+b\n c")).toEqual([0]);
+    expect(heads("--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,1 @@\n+a")).toEqual([0]);
+    expect(heads("@@ -5,1 +5,2 @@\n a\n+b")).toEqual([1]);
+    expect(heads("@@ -1,1 +1,2 @@\n a\n+b\n@@ -9,1 +10,2 @@\n c\n+d")).toEqual([2]);
+  });
+  test("when most words of a line are new, neither line of the pair marks its words; a long insertion is still marked", () => {
+    const marks = (a: string, b: string) => P(`@@ -1,1 +1,1 @@\n-${a}\n+${b}`).files[0].hunks[0].lines.map((l) => l.marks?.length ?? 0);
+    expect(marks("const r = m.rect(), w = c.width, h = c.height;", "// A phone sheet has other sizes: measure the compact card first, h later.")).toEqual([0, 0]);
+    expect(marks("if (!m) return;", "if (!m || !c) return;")[1]).toBe(1);
+    expect(marks("call(a)", "call(a, first, second, third, fourth)")[1]).toBe(1);   // one run of new words says where it is
+    expect(marks("memory: 256", "memory: 512")).toEqual([1, 1]);
+  });
   test("the title", () => {
     expect(html(D, undefined, { title: "A change" })).toContain("A change");
   });
