@@ -231,7 +231,7 @@
 .dh-pop-slot[data-tall]:has(> .dh-pop-slotted) { position: sticky; bottom: 0; z-index: 6; background: var(--surface); padding-top: 8px; box-shadow: 0 -6px 6px -6px color-mix(in oklab, var(--ink) 28%, transparent); } /* solid, and a soft edge on top: nothing here changes its height */
 /* p21k: the slot is ONE grid cell: the quiet hint line, the likeliest tallest cards (hidden, popover.tsx PopSlot: the browser lays them out, so the slot is as tall as the tallest card at first paint,
    server HTML and woken part alike) and the open card (in the slot by a portal) all sit in it; the hint goes while a card is open */
-.dh-pop-slot > *, .dh-pop-slot::before, .dh-pop-ghosts > * { grid-area: 1 / 1; }
+:where(.dh-pop-slot) > .dh-pop-ghosts, :where(.dh-pop-slot) > .dh-pop, .dh-pop-slot::before, :where(.dh-pop-ghosts) > .dh-pop-ghost { grid-area: 1 / 1; }
 .dh-pop-slot::before { content: attr(data-hint); align-self: start; color: var(--faint); font-size: var(--tip-fs-s); line-height: 1.4; }
 .dh-pop-slot:has(> .dh-pop-slotted)::before { visibility: hidden; }
 .dh-pop-ghosts { display: grid; visibility: hidden; pointer-events: none; min-width: 0; }
