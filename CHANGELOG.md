@@ -7,6 +7,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 ## Unreleased
 
 - Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
+- Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
 
 ## 0.12.0
 
