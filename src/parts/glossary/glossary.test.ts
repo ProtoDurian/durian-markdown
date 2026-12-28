@@ -263,10 +263,16 @@ describe("glossary: linear (the doubling test, charges counted; and time)", () =
     const cost = (k: number) => { const b = big(); matcher(names(k))!.find(text(200), b); return b.steps; };
     expect(cost(200) / cost(100)).toBeLessThan(1.5);
   });
-  test("the matcher in time: twice the text takes at most about twice as long, near-matches and many names", () => {
+  test("the matcher in time: four times the text takes about four times as long, near-matches and many names", () => {
     const m = matcher(names(200))!;
-    const best = (n: number) => { let t = Infinity; for (let k = 0; k < 5; k++) { const t0 = performance.now(); m.find(text(n), big()); t = Math.min(t, performance.now() - t0); } return t; };
-    expect(best(4000) / Math.max(best(2000), 0.5)).toBeLessThan(3.5);
+    const time = (t: string) => { const t0 = performance.now(); m.find(t, big()); return performance.now() - t0; };
+    const small = text(2000), large = text(8000);
+    // both sizes on the same machine at the same moment: in turns, after a warm-up (the size measured first was once timed cold), and the
+    // best of 9 of each, so a busy runner has to hit all 9. Linear is 4, a scan of the rest at every word 16.
+    for (let k = 0; k < 4; k++) time(small);
+    let s = Infinity, l = Infinity;
+    for (let k = 0; k < 9; k++) { s = Math.min(s, time(small)); l = Math.min(l, time(large)); }
+    expect(l / s).toBeLessThan(7);
   });
   test("hostile: names that are suffixes of each other cannot cost more than the scan's budget; the page says so and the text stays plain", () => {
     const hostile = Array.from({ length: 60 }, (_, k) => `term x${k} "${"+".repeat(k + 1)}": m`).join("\n");
