@@ -71,7 +71,7 @@ describe('source syntax colours',()=>{
 });
 
 test('each selector set has its own row and a keyboard-scrollable region, including list selectors',()=>{
- const h=renderToStaticMarkup(<div><SelectorRow aria-label="View"><button>Raw</button><button>Rich</button></SelectorRow><SelectorRow as="ol" aria-label="Options"><li><button>One</button></li></SelectorRow></div>);
+ const h=renderToStaticMarkup(<div><SelectorRow aria-label="View"><button className="dh-control">Raw</button><button className="dh-control">Rich</button></SelectorRow><SelectorRow as="ol" aria-label="Options"><li className="dh-control"><button className="dh-control">One</button></li></SelectorRow></div>);
  expect(h.match(/class="dh-selector-line"/g)?.length).toBe(2);expect(h.match(/data-dh-selector="" tabindex="0"/g)?.length).toBe(2);expect(h).toContain('<ol aria-label="Options"');
 });
 

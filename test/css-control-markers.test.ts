@@ -27,7 +27,7 @@ test("marker checks require an exact class token on every branch", () => {
 test("every authored selector-row child/control and touch field carries the CSS bucket class", () => {
   const root = join(import.meta.dir, ".."), missing: string[] = [];
   let checked = 0;
-  for (const path of new Bun.Glob("src/**/*.tsx").scanSync(root)) {
+  for (const path of new Bun.Glob("{src,test}/**/*.tsx").scanSync(root)) {
     const source = readFileSync(join(root, path), "utf8");
     if (!source.includes("<SelectorRow") && !source.includes("<TapField")) continue;
     const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

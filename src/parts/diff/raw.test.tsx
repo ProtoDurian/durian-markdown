@@ -120,7 +120,7 @@ describe("DiffView: the diff part's view for a DiffData that is not a fence", ()
 describe("the diff part's views: view=, the two buttons, width, static (drawn on the server)", () => {
   const D = parseDiff("@@ -1,3 +1,3 @@\n a\n-b old\n+b new\n c", 1, {}, LIMITS);
   const tables = (h: string) => [h.includes('class="diff-u"'), h.includes('class="diff-sp"')];
-  const buttons = (h: string) => [...h.matchAll(/<button type="button" aria-pressed="(true|false)">(Unified|Split)<\/button>/g)].map((m) => `${m[2]}:${m[1]}`);
+  const buttons = (h: string) => [...h.matchAll(/<button\b(?=[^>]*\stype="button")(?=[^>]*\saria-pressed="(true|false)")[^>]*>(Unified|Split)<\/button>/g)].map((m) => `${m[2]}:${m[1]}`);
   test("auto, before the first measure: both are drawn and CSS shows one by the part's width; both buttons", () => {
     const h = html(D, {}, 0);
     expect(tables(h)).toEqual([true, true]);
