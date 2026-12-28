@@ -1,5 +1,5 @@
 // Real touch input through Chrome's input pipeline at 390 px. No mouse clicks. Two parts of pass 19: the diff's Wrap
-// button (a narrow diff that does not wrap until a reader asks) and the compact http part (the Format page sample with one
+// button (a narrow diff that wraps until a reader says no) and the compact http part (the Format page sample with one
 // long header name added: 44 px buttons, a header with
 // its value beside its name, the Copy button, an edit and Reset). The parts are drawn by the package's own renderer
 // under a strict CSP and Trusted Types.
@@ -82,14 +82,11 @@ async function tap(selector: string, nth = 0) { const box = await page!.eval<{ x
 const diffState = (i: number) => page!.eval<any>(`(()=>{const root=document.querySelectorAll('.diff')[${i}];const body=root.querySelector('.diff-body');const btn=root.querySelector('.diff-wrap');const table=root.querySelector('.diff-u,.diff-sp');let top=0,rows=0,wrapped=0;for(const tr of table.querySelectorAll('tr.diff-l')){const tds=[...tr.children];const r=tr.getBoundingClientRect();rows++;const t=tds.find(td=>td.classList.contains('diff-t'));if(t.getBoundingClientRect().height>30)wrapped++;if(tds.every(td=>Math.abs(td.getBoundingClientRect().top-r.top)<1))top++;}return {wrap:root.dataset.wrap,label:btn?btn.textContent:null,pressed:btn?btn.getAttribute('aria-pressed'):null,scroll:body.scrollWidth>body.clientWidth+1,wrapped,rows,top,overflow:document.documentElement.scrollWidth>390};})()`);
 
 describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', () => {
-  test('a narrow diff does not wrap until the Wrap button is tapped; the numbers and the signs stay at the top of a wrapped line; 44 px targets', async () => {
+  test('a narrow diff wraps until the Wrap button is tapped; the numbers and the signs stay at the top of a wrapped line; 44 px targets', async () => {
     await load();
-    const before = await diffState(0);
-    expect(before.wrap).toBe('auto'); expect(before.label).toBe('Wrap: off'); expect(before.scroll).toBe(true); expect(before.wrapped).toBe(0);
     const sizes = await page!.eval<{drawn:number;hit:number;slim:boolean}[]>('[...document.querySelectorAll(".diff")[0].querySelectorAll(".diff-wrap, .diff-seg button")].map(e=>({drawn:e.getBoundingClientRect().height,hit:Math.max(e.getBoundingClientRect().height,parseFloat(getComputedStyle(e,"::after").height)||0),slim:e.matches(".diff-seg button")}))');
     expect(sizes.length).toBe(3);
     for (const size of sizes) { expect(size.hit).toBeGreaterThanOrEqual(44); if(size.slim)expect(size.drawn).toBe(44); }   // pass 21j: a switch button is itself 44 px on touch, the track and pill as tall
-    await tap('.diff-wrap', 0);
     const on = await diffState(0);
     expect(on.wrap).toBe('on'); expect(on.label).toBe('Wrap: on'); expect(on.pressed).toBe('true');
     expect(on.scroll).toBe(false);                      // the table is one box wide: nothing to scroll sideways
@@ -99,9 +96,9 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     await tap('.diff-seg button', 1);    // split, still wrapped
     const split = await diffState(0);
     expect(split.scroll).toBe(false); expect(split.top).toBe(split.rows);
-    await tap('.diff-wrap', 0);                     // back: never wrapped, also in split
+    await tap('.diff-wrap', 0);                     // the reader's no: never wrapped, also in split; the body scrolls
     const off = await diffState(0);
-    expect(off.wrap).toBe('off'); expect(off.label).toBe('Wrap: off'); expect(off.wrapped).toBe(0);
+    expect(off.wrap).toBe('off'); expect(off.label).toBe('Wrap: off'); expect(off.wrapped).toBe(0); expect(off.scroll).toBe(true);
     // the author's wrap=on: wrapped from the start
     const fixed = await diffState(1);
     expect(fixed.wrap).toBe('on'); expect(fixed.pressed).toBe('true'); expect(fixed.scroll).toBe(false); expect(fixed.top).toBe(fixed.rows); expect(fixed.wrapped).toBeGreaterThan(2);

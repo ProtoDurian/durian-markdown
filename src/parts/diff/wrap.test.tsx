@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, check, LIMITS } from "../../index";
 import { DIFF_KEYS, parseDiff, type DiffData } from "./part";
-import DiffView, { DIFF_WRAP_WIDE } from "./view";
+import DiffView, { DIFF_WIDE } from "./view";
 
 const D = `@@ -10,4 +10,4 @@ export function start() {
 -  const host = "localhost";
@@ -25,7 +25,7 @@ const toggle = (h: string) => h.match(/<button type="button" class="diff-wrap" a
 const css = readFileSync(join(import.meta.dir, "style.css"), "utf8");
 
 describe("diff: wrap= (the author's default)", () => {
-  test("wrap=on and wrap=off are read; with no wrap= the part decides by its own width", () => {
+  test("wrap=on and wrap=off are read; with no wrap= the lines wrap", () => {
     expect(P().wrap).toBe("");
     expect(P({ wrap: "on" }).wrap).toBe("on");
     expect(P({ wrap: "off" }).wrap).toBe("off");
@@ -50,16 +50,11 @@ describe("diff: wrap= (the author's default)", () => {
 });
 
 describe("diff: the Wrap button", () => {
-  test("no wrap=: a narrow part starts with the lines unwrapped and the button says so; a wide one starts wrapped", () => {
-    const narrow = html();
-    expect(root(narrow)).toBe("auto");
-    expect(toggle(narrow)).toEqual(["false", "Wrap: off"]);
-    const wide = html({}, undefined, DIFF_WRAP_WIDE);
-    expect(root(wide)).toBe("auto");
-    expect(toggle(wide)).toEqual(["true", "Wrap: on"]);
-  });
-  test("before the first measure a narrow part is assumed, as for the layout", () => {
-    expect(toggle(html({}, undefined, 0))).toEqual(["false", "Wrap: off"]);
+  test("no wrap=: the lines wrap at every width, before the first measure too, and the button says so", () => {
+    for (const width of [0, 390, DIFF_WIDE, 1000]) {
+      expect(root(html({}, undefined, width))).toBe("on");
+      expect(toggle(html({}, undefined, width))).toEqual(["true", "Wrap: on"]);
+    }
   });
   test("wrap=on and wrap=off fix it on any width", () => {
     expect(root(html({ wrap: "on" }))).toBe("on");
@@ -74,11 +69,11 @@ describe("diff: the Wrap button", () => {
     expect(at).toBeLessThan(h.indexOf("diff-file"));
     const fixed = html({ view: "split" });
     expect(fixed).not.toContain("diff-seg");
-    expect(toggle(fixed)).toEqual(["false", "Wrap: off"]);
+    expect(toggle(fixed)).toEqual(["true", "Wrap: on"]);
   });
   test("the host's words replace the button's words", () => {
-    const h = renderToStaticMarkup(React.createElement(DiffView, { ...props(P()), ui: { diffWrap: "Lines", diffOff: "long" } } as any));
-    expect(toggle(h)).toEqual(["false", "Lines: long"]);
+    const h = renderToStaticMarkup(React.createElement(DiffView, { ...props(P()), ui: { diffWrap: "Lines", diffOn: "folded" } } as any));
+    expect(toggle(h)).toEqual(["true", "Lines: folded"]);
   });
   test("static draws no button, and the style hides it in static and in print", () => {
     expect(html({}, "").includes("diff-wrap")).toBe(false);
@@ -92,16 +87,15 @@ describe("diff: the Wrap button", () => {
 });
 
 describe("diff: the styles of wrap, on and off", () => {
-  test("a line wraps by default; wrap=off at any width, and no wrap= on a narrow part, do not wrap", () => {
+  test("a line wraps by default, at every width; only wrap=off does not wrap", () => {
     expect(css).toMatch(/\.diff \{ --diff-t-space: pre-wrap; --diff-t-ow: anywhere; --diff-t-w: 100%; --diff-table-w: 100%;/);
     expect(css).toMatch(/\.diff\[data-wrap="off"\] \{ --diff-t-space: pre; --diff-t-ow: normal; --diff-t-w: auto; --diff-table-w: max-content;/);
-    const narrow = css.slice(css.indexOf("@container (max-width: 640px)"));
-    expect(narrow).toMatch(/\.diff\[data-wrap="auto"\] \{ --diff-t-space: pre; --diff-t-ow: normal; --diff-t-w: auto; --diff-table-w: max-content;/);
-    // wrap=on has no rule of its own: it keeps the defaults on a narrow part too
+    expect(css).not.toContain('[data-wrap="auto"]');
+    // wrap=on has no rule of its own: it keeps the defaults
     expect(css).not.toContain('[data-wrap="on"]');
   });
   test("the text cell and the table read those values", () => {
-    expect(css).toMatch(/\.diff \.diff-t \{ white-space: var\(--diff-t-space\); overflow-wrap: var\(--diff-t-ow\);[^}]*width: var\(--diff-t-w\); \}/);
+    expect(css).toMatch(/\.diff \.diff-t \{ white-space: var\(--diff-t-space\); overflow-wrap: var\(--diff-t-ow\);[^}]*width: var\(--diff-t-w\);/);
     expect(css).toMatch(/\.diff table \{[^}]*width: var\(--diff-table-w\); min-width: 100%;/);
   });
   test("a diff that does not wrap keeps its signs and numbers in view (sticky columns); a wrapped line keeps them at its top", () => {

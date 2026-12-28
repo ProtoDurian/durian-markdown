@@ -1,12 +1,11 @@
 import { SelectorRow } from "../kit/selector";
 // The diff part's view (format version 11): files with a header that folds, line numbers on both sides, the changed words
-// marked inside a changed line, long unchanged runs folded, unified or split. Unified on a narrow stage and split on a
-// wide one (the part's own measured width); two buttons switch it and `view=` fixes it. A line wraps on a wide part. On a
-// narrow one (under 640 px, by the part's own width in CSS) it does not wrap, because a wrapped line would lose its sign
-// and its number: the body scrolls inside its own box, the two numbers and the sign stay in view at the left, and the hunk
-// head and the fold button stay one box wide at the left. `wrap=on|off` fixes it and the bar's Wrap button switches it.
-// With wrap on, a narrow part wraps too: the number and the sign of a wrapped line stay at its top. Static draws every
-// file open with no button; a folded run stays a plain "... N lines" row. Every element is a React element.
+// marked inside a changed line, long unchanged runs folded, unified or split. Split from an article column on
+// (620 px, the part's own measured width: an article column is 736 px) and unified on a phone; two buttons switch it and
+// `view=` fixes it. A line wraps at every width, and its number and its sign stay at its top. `wrap=on|off` fixes it and the
+// bar's Wrap button switches it: not wrapped, the body scrolls inside its own box, the two numbers and the sign stay in view
+// at the left, and the hunk head and the fold button stay one box wide at the left. Static draws every file open with no
+// button; a folded run stays a plain "... N lines" row. Every element is a React element.
 // `anchors` (a prop, not a fence key; used by the diff feature's raw view) puts data-src-old / data-src-new, the line of each
 // text, on every line row. DiffView draws a DiffData that is not a fence (rawDiffData) in the part's own stage box.
 import React, { useMemo, useRef, useState } from "react";
@@ -21,9 +20,7 @@ import { rowsOf, splitPairs, type DFile, type DLine, type DRow, type DiffData } 
 import { SourceTokens } from "../../ui/source";
 
 /** the stage width from which `auto` draws split */
-export const DIFF_WIDE = 760;
-/** the stage width from which `auto` wraps lines (the same line CSS draws at 640 px) */
-export const DIFF_WRAP_WIDE = 640;
+export const DIFF_WIDE = 620;
 // a layout made while drawing pays from a budget of its own (made per diff): the page's budget was charged when the page was parsed
 const scratch = () => new Budget(partLimitsOf(), null, null, "the diff part");
 const u = (ui: unknown, key: string, d: string): string => ((ui as Record<string, string> | undefined)?.[key]) ?? d;
@@ -105,8 +102,8 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
                 ? <tr key={i} className="diff-hunk"><td colSpan={6}><span className="diff-stick">{r.head}</span></td></tr>
                 : r.t === "gap" ? <GapRow key={i} r={r} cols={6} fi={fi} set={opener} can={!still} ui={ui} />
                 : <tr key={i} className="diff-l" data-src-old={anchors ? r.a?.old ?? undefined : undefined} data-src-new={anchors ? r.b?.new ?? undefined : undefined}>
-                    <td className={cx("diff-n", r.a?.k === "-" && "is-del")}>{r.a?.old ?? ""}</td><td className={cx("diff-s", r.a?.k === "-" && "is-del")} aria-hidden="true">{r.a ? SIGN[r.a.k] : ""}</td><td className={cx("diff-t", r.a?.k === "-" && "is-del", !r.a && "is-empty")}>{r.a && <Words line={r.a} lang={lang} />}</td>
-                    <td className={cx("diff-n diff-mid", r.b?.k === "+" && "is-add")}>{r.b?.new ?? ""}</td><td className={cx("diff-s", r.b?.k === "+" && "is-add")} aria-hidden="true">{r.b ? SIGN[r.b.k] : ""}</td><td className={cx("diff-t", r.b?.k === "+" && "is-add", !r.b && "is-empty")}>{r.b && <Words line={r.b} lang={lang} />}</td>
+                    <td className={cx("diff-n", r.a?.k === "-" && "is-del")}>{r.a?.old ?? ""}</td><td className={cx("diff-s", r.a?.k === "-" && "is-del", !r.a && "is-empty")} aria-hidden="true">{r.a ? SIGN[r.a.k] : ""}</td><td className={cx("diff-t", r.a?.k === "-" && "is-del", !r.a && "is-empty")}>{r.a && <Words line={r.a} lang={lang} />}</td>
+                    <td className={cx("diff-n diff-mid", r.b?.k === "+" && "is-add")}>{r.b?.new ?? ""}</td><td className={cx("diff-s", r.b?.k === "+" && "is-add", !r.b && "is-empty")} aria-hidden="true">{r.b ? SIGN[r.b.k] : ""}</td><td className={cx("diff-t", r.b?.k === "+" && "is-add", !r.b && "is-empty")}>{r.b && <Words line={r.b} lang={lang} />}</td>
                   </tr>)}
             </tbody></table>
           )}
@@ -119,9 +116,8 @@ function FileView({ f, fi, shown, ui, still, anchors }: { f: DFile; fi: number; 
 export default function DiffPartView({ data, ui, static: stp, stage, anchors = false }: PartViewProps<DiffData> & { anchors?: boolean }) {
   const sx = useStatic(stp, 0);
   const [mode, setMode] = useState<"auto" | "split" | "unified">(data.view || "auto");
-  // auto wraps on a wide part and not on a narrow one; before the first measure a narrow one is assumed, as for the layout
-  const [wrapMode, setWrapMode] = useState<"auto" | "on" | "off">(data.wrap || "auto");
-  const wrap = wrapMode === "on" ? true : wrapMode === "off" ? false : stage.width >= DIFF_WRAP_WIDE;
+  // a line wraps unless the author or the reader says no
+  const [wrap, setWrap] = useState(data.wrap !== "off");
   if (data.plain) {
     return (
       <div className="diff diff-plain" data-dh-static={sx.on || undefined}>
@@ -133,13 +129,13 @@ export default function DiffPartView({ data, ui, static: stp, stage, anchors = f
   // auto: the part's own measured width decides; before the first measure (the server's HTML) both are drawn and CSS shows one
   const auto = stage.width === 0 ? null : stage.width >= DIFF_WIDE ? "split" : "unified";
   const shown = mode === "auto" ? auto : mode;
-  const label = shown ?? "unified";
+  const label = shown;   // no button is pressed until the width is known: the page's first HTML cannot say which one CSS shows
   const count = data.files.length;
   return (
-    <div className="diff" data-view={shown ?? "auto"} data-wrap={wrapMode} data-dh-static={sx.on || undefined}>
+    <div className="diff" data-view={shown ?? "auto"} data-wrap={wrap ? "on" : "off"} data-dh-static={sx.on || undefined}>
       <div className="diff-bar">
         <span className="diff-title">{data.title || `${count} ${count === 1 ? u(ui, "diffFile", "file") : u(ui, "diffFiles", "files")} ${u(ui, "diffChanged", "changed")}`}</span>
-        <Stat adds={data.adds} dels={data.dels} />
+        {count > 1 && <Stat adds={data.adds} dels={data.dels} />}
         {!data.view && !sx.on && (
           <SelectorRow as="span" className="seg diff-seg dh-pill" role="group" aria-label={u(ui, "diffView", "View")}>
             <button type="button" aria-pressed={label === "unified"} onClick={() => setMode("unified")}>{u(ui, "diffUnified", "Unified")}</button>
@@ -147,7 +143,7 @@ export default function DiffPartView({ data, ui, static: stp, stage, anchors = f
           </SelectorRow>
         )}
         {!sx.on && (
-          <button type="button" className="diff-wrap" aria-pressed={wrap} onClick={() => setWrapMode(wrap ? "off" : "on")}>{u(ui, "diffWrap", "Wrap")}: {wrap ? u(ui, "diffOn", "on") : u(ui, "diffOff", "off")}</button>
+          <button type="button" className="diff-wrap" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{u(ui, "diffWrap", "Wrap")}: {wrap ? u(ui, "diffOn", "on") : u(ui, "diffOff", "off")}</button>
         )}
       </div>
       {data.files.map((f, fi) => <FileView key={fi} f={f} fi={fi} shown={shown} ui={ui} still={sx.on} anchors={anchors} />)}

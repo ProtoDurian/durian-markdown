@@ -1,5 +1,5 @@
 // The diff part's views in a browser, drawn by the package's own renderer under a strict CSP and Trusted Types, then run by
-// React in the page: unified and split by the part's own width (390 px and 900 px), the two buttons, view=split and
+// React in the page: unified and split by the part's own width (390 px, an article column of 700 px, and 900 px), the two buttons, view=split and
 // view=unified fixed (no buttons), static (no buttons), and the raw view's DiffView with anchors (data-src-old / data-src-new
 // on every line row, pass 22; the CSS is scoped under .dh-doc, so the raw view sits inside one). Real touch input at 390 px; a click at the wide width.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -71,6 +71,18 @@ describe.skipIf(!enabled)('diff views: hydrated, narrow and wide', () => {
     expect(await state(2)).toMatchObject({ view: 'unified', u: true, sp: false, btns: [] });
     expect((await state(3)).anyButton).toBe(false);
     expect((await state(3)).overflow).toBe(false);
+  });
+  test('700 px (an article column): auto is split and wrapped in the server\'s CSS and once live, the texts are as wide, a wrapped line keeps its number at its top, and the signs are quiet', async () => {
+    await load(732, false);
+    expect(await state(0)).toMatchObject({ view: 'split', u: false, sp: true, btns: ['Unified:false', 'Split:true'], overflow: false });
+    const m = await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');const body=d.querySelector('.diff-body');const r=[...d.querySelectorAll('.diff-sp tr.diff-l')].find(r=>r.children[0].classList.contains('is-del'));const c=[...r.children].map(e=>e.getBoundingClientRect());const line=(e)=>{const g=document.createRange();g.selectNodeContents(e);return g.getClientRects()[0].top};const sign=getComputedStyle(r.children[1]);return {width:d.getBoundingClientRect().width,wrap:d.dataset.wrap,texts:[c[2].width,c[5].width],scroll:body.scrollWidth>body.clientWidth+1,lines:c[5].height/20,same:Math.abs(line(r.children[3])-line(r.children[5])),sign:r.children[1].textContent,weight:sign.fontWeight,colour:sign.color,number:getComputedStyle(r.children[2]).color}})()`);
+    expect(m.width).toBe(700); expect(m.wrap).toBe('on'); expect(m.scroll).toBe(false);
+    expect(Math.abs(m.texts[0] - m.texts[1])).toBeLessThan(2); expect(m.texts[0]).toBeGreaterThan(280);
+    expect(m.lines).toBeGreaterThan(1.8);                 // the longer line wraps
+    expect(m.same).toBeLessThan(4);                       // its number is beside its first line
+    expect(m.sign).toBe('−'); expect(m.weight).toBe('400');
+    // the first paint, before the part measures itself: both tables, and the CSS shows the split one
+    expect(await page!.eval<any>(`(()=>{const d=document.querySelector('.diff');d.dataset.view='auto';const u=document.createElement('table');u.className='diff-u';d.querySelector('.diff-body').append(u);const r=[getComputedStyle(u).display,getComputedStyle(d.querySelector('.diff-sp')).display];u.remove();d.dataset.view='split';return r})()`)).toEqual(['none', 'table']);
   });
   test('900 px: auto is split, Unified switches and Split goes back; the fixed views stay fixed', async () => {
     await load(1100, false);

@@ -125,10 +125,11 @@ describe("the diff part's views: view=, the two buttons, width, static (drawn on
     const h = html(D, {}, 0);
     expect(tables(h)).toEqual([true, true]);
     expect(h).toContain('data-view="auto"');
+    expect(buttons(h)).toEqual(["Unified:false", "Split:false"]);   // which one CSS shows is not known here
   });
-  test("auto, measured: narrow (under 760) is unified, wide is split; the pressed button follows", () => {
-    for (const w of [390, 759]) { const h = html(D, {}, w); expect(tables(h)).toEqual([true, false]); expect(buttons(h)).toEqual(["Unified:true", "Split:false"]); }
-    for (const w of [760, 1200]) { const h = html(D, {}, w); expect(tables(h)).toEqual([false, true]); expect(buttons(h)).toEqual(["Unified:false", "Split:true"]); }
+  test("auto, measured: a phone (under 620) is unified, an article column and wider is split; the pressed button follows", () => {
+    for (const w of [390, 619]) { const h = html(D, {}, w); expect(tables(h)).toEqual([true, false]); expect(buttons(h)).toEqual(["Unified:true", "Split:false"]); }
+    for (const w of [620, 700, 736, 1200]) { const h = html(D, {}, w); expect(tables(h)).toEqual([false, true]); expect(buttons(h)).toEqual(["Unified:false", "Split:true"]); }
   });
   test("view=split and view=unified fix the layout at every width and draw no buttons", () => {
     for (const view of ["split", "unified"] as const) for (const w of [0, 390, 1200]) {

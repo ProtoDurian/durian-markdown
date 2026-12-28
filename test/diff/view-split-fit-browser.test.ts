@@ -59,7 +59,7 @@ const CHECK = `(() => {
     if (cells.length === 2) for (const c of cells) if (c.getBoundingClientRect().width < 140) bad.push('column ' + Math.round(c.getBoundingClientRect().width) + ' px wide (row ' + r.dataset.row + ')');
   }
   if (bad.length) { const c = root.querySelector('.dh-rendered') || root; const R = c.getBoundingClientRect().right; const offs = [...root.querySelectorAll('*')].filter((e) => vis(e) && e.getBoundingClientRect().right > R + 1).slice(0, 5).map((e) => e.tagName + '.' + String(e.className).slice(0, 40) + ' w=' + Math.round(e.getBoundingClientRect().width) + ' r=' + Math.round(e.getBoundingClientRect().right - R)); bad.push('OFFENDERS ' + offs.join('; ')); }
-  const sp = root.querySelector('.dh-rawview .diff-sp');   // Raw split: the two texts are equal (the numbers and signs take 76 px of each side: 90 px of text is 4 to 5 words at 360 px)
+  const sp = root.querySelector('.dh-rawview .diff-sp');   // Raw split: the two texts are equal (the numbers and signs take 58 px of each side: 90 px of text is 4 to 5 words at 360 px)
   if (vis(sp)) {
     const row = [...sp.querySelectorAll('tr')].find((r) => r.children.length >= 4 && vis(r));
     const ts = row ? [...row.querySelectorAll('td.diff-t')].map((c) => c.getBoundingClientRect().width) : [];
