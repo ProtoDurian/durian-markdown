@@ -24,12 +24,14 @@ export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>)
   const [copy, setCopy] = useState<string>(W.copy);
   const id = useRef(`dh-term-${Math.random().toString(36).slice(2, 8)}`).current;
 
-  const close = useCallback(() => { clearTimeout(timer.current); clearTimeout(leave.current); setOpen(false); }, []);
+  const close = useCallback(() => { clearTimeout(timer.current); clearTimeout(leave.current); setOpen(false); setPos(null); }, []);
   const place = useCallback(() => {
     const m = mark.current, c = card.current;
-    if (!m) return;
+    if (!m || !c) return;
     if (window.innerWidth <= SHEET_W) { setPos("sheet"); return; }
-    const r = m.getBoundingClientRect(), w = c?.offsetWidth ?? 320, h = c?.offsetHeight ?? 120;
+    // A phone sheet has different width and wrapping. Commit the hidden compact card before measuring it on desktop.
+    if (c.classList.contains("dh-pop-sheet")) { setPos(null); return; }
+    const r = m.getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
     const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
     const below = r.bottom + 8 + h <= window.innerHeight || r.top - 8 - h < 0;
     setPos({ left, top: below ? r.bottom + 8 : r.top - 8 - h });
@@ -39,7 +41,7 @@ export default function GlossaryInline({ text, data }: InlineViewProps<TermUse>)
     openDocumentPopover(mark.current, close);
     setOpen(true);
   }, [close]);
-  useLayoutEffect(() => { if (open) place(); }, [open, place]);
+  useLayoutEffect(() => { if (open) place(); }, [open, pos === "sheet", place]);
   useEffect(() => {
     if (!open) return;
     const owner = mark.current;
