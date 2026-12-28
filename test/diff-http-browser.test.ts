@@ -85,7 +85,7 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
   test('a narrow diff does not wrap until the Wrap button is tapped; the numbers and the signs stay at the top of a wrapped line; 44 px targets', async () => {
     await load();
     const before = await diffState(0);
-    expect(before.wrap).toBe('auto'); expect(before.label).toBe('Wrap: off'); expect(before.scroll).toBe(true); expect(before.wrapped).toBe(0);
+    expect(before.wrap).toBe('off'); expect(before.label).toBe('Wrap: off'); expect(before.scroll).toBe(true); expect(before.wrapped).toBe(0); expect(before.overflow).toBe(false);
     const sizes = await page!.eval<{drawn:number;hit:number;slim:boolean}[]>('[...document.querySelectorAll(".diff")[0].querySelectorAll(".diff-wrap, .diff-seg button")].map(e=>({drawn:e.getBoundingClientRect().height,hit:Math.max(e.getBoundingClientRect().height,parseFloat(getComputedStyle(e,"::after").height)||0),slim:e.matches(".diff-seg button")}))');
     expect(sizes.length).toBe(3);
     for (const size of sizes) { expect(size.hit).toBeGreaterThanOrEqual(44); if(size.slim)expect(size.drawn).toBe(44); }   // pass 21j: a switch button is itself 44 px on touch, the track and pill as tall
@@ -99,9 +99,9 @@ describe.skipIf(!enabled)('diff wrap and compact http: 390 px browser touch', ()
     await tap('.diff-seg button', 1);    // split, still wrapped
     const split = await diffState(0);
     expect(split.scroll).toBe(false); expect(split.top).toBe(split.rows);
-    await tap('.diff-wrap', 0);                     // back: never wrapped, also in split
+    await tap('.diff-wrap', 0);                     // back: never wrapped, also in split; the body scrolls
     const off = await diffState(0);
-    expect(off.wrap).toBe('off'); expect(off.label).toBe('Wrap: off'); expect(off.wrapped).toBe(0);
+    expect(off.wrap).toBe('off'); expect(off.label).toBe('Wrap: off'); expect(off.wrapped).toBe(0); expect(off.scroll).toBe(true);
     // the author's wrap=on: wrapped from the start
     const fixed = await diffState(1);
     expect(fixed.wrap).toBe('on'); expect(fixed.pressed).toBe('true'); expect(fixed.scroll).toBe(false); expect(fixed.top).toBe(fixed.rows); expect(fixed.wrapped).toBeGreaterThan(2);

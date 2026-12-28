@@ -31,7 +31,7 @@ export interface DiffData {
   title: string;
   /** "split" or "unified" when the fence fixes it; "" lets the part's own width decide */
   view: "" | "split" | "unified";
-  /** "on" or "off" when the fence fixes it; "" wraps on a wide part and not on a narrow one */
+  /** "on" or "off" when the fence fixes it; "" does not wrap (static and print do) */
   wrap: "" | "on" | "off";
   files: DFile[];
   adds: number;
