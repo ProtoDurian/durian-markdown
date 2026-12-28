@@ -1,6 +1,7 @@
 // parse(): DurianMarkdown text to the typed, safe Document. Pure: no files, no network, no DOM.
 // The format's own parser (core/dh-lib.ts, shared with the site and doccheck) reads the parts; this file adds the caps,
 // the URL policy, the safe Markdown tree, host blocks, and turns every part into plain typed data.
+import { FOLDER_PART_NAMES } from "./parts/generated/registry";
 import {
   PARTS, ParseError, parseDoc, jsonOf, llmOfPart, llmKindOf, llmView as dhLlmView, animOf, engineOf, chartYamlError,
   type Doc as DhDoc, type Node as DhNode, type PartNode, type MdNode as DhMd,
@@ -27,6 +28,8 @@ import type { AnimationBlock, Block, Document, Problem, ErrorBlock, LlmKind, Hos
 import { RefSession, fencedSource, type ResolveReference } from "./refs";
 
 export const FORMAT_VERSION = 13;
+/** Every part's fence word. Here, beside parse(), and not in index.ts: a value index.ts works out itself would tie the parser to whoever takes one name from the package's root (scripts/re-export.ts). */
+export const PART_NAMES = ["terminal", "filetree", "editor", "codewalk", "chart", "animation", "state", "class", "er", "tierlist", "alignment", "tabs", "accordion", "columns", "human", "llm", ...FOLDER_PART_NAMES] as const;
 /** check() evaluates every chart at several control values: its budget is this many times the page's */
 const CHECK_FACTOR = 8;
 // check() reads a page's YAML texts again (about once more each): its YAML page totals are this many times the page's

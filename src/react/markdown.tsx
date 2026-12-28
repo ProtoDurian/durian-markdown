@@ -6,7 +6,7 @@ import { mark, add, del, lineTokens } from "../ui/ch";
 import { applyUrlPolicy } from "../safety";
 import { useDh, plainCode } from "./context";
 import { useMediaSrcs, useSeen } from "./media-loader";
-import { inlineText } from "../markdown";
+import { inlineText } from "../core/inline-text";
 import { FOLDER_INLINE_COMPONENTS } from "../parts/generated/inline";
 import { ReferenceInline } from "./reference";
 import { useExpandedHistory } from "../parts/kit/expanded-history";
