@@ -22,7 +22,7 @@ describe("a step's title shows", () => {
   test("the step control names the step by its title", () => {
     expect(html).toMatch(/aria-valuetext="Step 1 \/ 3: Start"/);
     expect(html).toMatch(/class="ctl-range"[^>]*title="Start"|title="Start"[^>]*class="ctl-range"/);
-    expect(html).toMatch(/class="btn btn-go"[^>]*title="Why\?"/);
+    expect(html).toMatch(/class="btn btn-go dh-control"[^>]*title="Why\?"/);
   });
   test("the LLM view keeps Title: caption", () => {
     const v = llmView(parse(page, { path: "t.dh.md" }));

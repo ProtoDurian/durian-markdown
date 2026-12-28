@@ -31,7 +31,7 @@ describe("every player has the control", () => {
   test("a graph-engine animation's control row has a 1× speed button after Play", () => {
     const f = fixtures("format").find((x) => x.name.includes("48-animation-binary-search-tree-insert"))!;
     const out = renderDoc(parse(f.text, { path: f.name }), "old");
-    expect(out).toMatch(/class="btn btn-play"[^]*?class="btn btn-speed"[^>]*aria-label="Speed 1×"[^>]*>1×</);
+    expect(out).toMatch(/class="btn btn-play dh-control"[^]*?class="btn btn-speed dh-control"[^>]*aria-label="Speed 1×"[^>]*>1×</);
   });
   test("a composed stage's bar has a 1× speed button after Play", () => {
     const f = fixtures("stage").find((x) => x.name.includes("21-animation-counted-columns"))!;
