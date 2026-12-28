@@ -348,25 +348,29 @@ A host with several styles and palettes: one `variant` per style (a block of tok
 
 ## 6. Sizes
 
-Measured with `bun run sizes` (Bun's bundler, minified; gzip of the result) on 0.7.0, with the one animation engine. React and react-dom are
-left out of every row but the first (the host ships them once): 139 KB, 46 KB gzipped. *Own code only* is
+Measured with `bun run sizes` (Bun's bundler, minified; gzip of the result) on 0.13.0. React and react-dom are
+left out of every row but the first (the host ships them once): 138 KB, 46 KB gzipped. *Own code only* is
 the package's code in every chunk, first load and later, with the dependencies left out.
 
 | Entry | First load (min / gzip) | Later, on demand (min / gzip) | Own code only (min / gzip) |
 | --- | --- | --- | --- |
-| `durian-markdown` (parse, llmView, check) | 1.9 MB / 708 KB | none | 1.7 MB / 636 KB |
-| `react` (every part) | 2.3 MB / 847 KB | 2.9 MB / 919 KB (libraries loaded only when needed: three.js when a reader opens 3D, and others) | 4.5 MB / 1.5 MB |
-| `react/strict` (every part, under Trusted Types) | 2.3 MB / 847 KB | 2.9 MB / 919 KB (the same) | 4.5 MB / 1.5 MB |
-| `react/document` (no part) | 1.1 MB / 380 KB | none | 1016 KB / 349 KB |
-| `react/terminal` | 28 KB / 13 KB | none | 28 KB / 13 KB |
-| `react/filetree` | 27 KB / 12 KB | none | 27 KB / 12 KB |
-| `react/editor` | 46 KB / 19 KB | none | 33 KB / 14 KB |
-| `react/codewalk` | 69 KB / 27 KB | none | 56 KB / 23 KB |
-| `react/chart` | 229 KB / 88 KB | 571 KB / 156 KB (three.js, only when a 3D animation opens) | 299 KB / 115 KB |
-| `react/animation` | 997 KB / 378 KB | 570 KB / 156 KB (three.js, 3D only) | 1.0 MB / 406 KB |
+| `durian-markdown` (parse, llmView, check) | 2.0 MB / 747 KB | none | 2.0 MB / 723 KB |
+| `react` (every part) | 2.1 MB / 815 KB | 3.3 MB / 1.0 MB (libraries loaded only when needed: three.js when a reader opens 3D, and others) | 4.9 MB / 1.6 MB |
+| `react/strict` (every part, under Trusted Types) | 2.1 MB / 815 KB | 3.3 MB / 1.0 MB (the same) | 4.9 MB / 1.6 MB |
+| `react/document` (no part) | 93 KB / 36 KB | 18 KB / 6 KB | 98 KB / 38 KB |
+| `react/terminal` | 39 KB / 16 KB | none | 39 KB / 16 KB |
+| `react/filetree` | 38 KB / 16 KB | none | 38 KB / 16 KB |
+| `react/editor` | 59 KB / 24 KB | none | 46 KB / 19 KB |
+| `react/codewalk` | 94 KB / 37 KB | 16 KB / 5 KB | 97 KB / 38 KB |
+| `react/chart` | 386 KB / 144 KB | none | 386 KB / 144 KB |
+| `react/animation` | 1.3 MB / 486 KB | 580 KB / 158 KB (three.js, 3D only) | 1.4 MB / 517 KB |
 | `react/tierlist` | 23 KB / 10 KB | none | 23 KB / 10 KB |
 | `react/alignment` | 30 KB / 13 KB | none | 30 KB / 13 KB |
-| `react/containers` | 1.1 MB / 379 KB | none | 1014 KB / 348 KB |
+| `react/containers` | 90 KB / 36 KB | 16 KB / 5 KB | 93 KB / 36 KB |
+
+The first row is for the server, or for a page that calls `parse()` itself. A page that shows a document the server has
+parsed loads neither the Markdown reader nor KaTeX, also when its script takes a name such as `defineBlock` or
+`defaultUrlPolicy` from the package's root.
 
 The part entries share most of what they load (the document view, the Markdown renderer, the step controls), so two
 parts cost far less than the sum of their rows. `styles.css` is about 383 KB, 63 KB gzipped.

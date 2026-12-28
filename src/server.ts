@@ -5,7 +5,7 @@
 import { highlight as chHighlight, type HighlightedCode } from "codehike/code";
 import { packCode, walkRuns } from "./ui/codewalk";
 import type { Block, Document, MdBlock } from "./types";
-import { sourceLines } from "./core/source";
+import { colourAroundConflicts, sourceLines } from "./core/source";
 
 const LANG: Record<string, string> = { ts: "ts", typescript: "ts", tsx: "tsx", js: "js", javascript: "js", jsx: "jsx", rust: "rust", go: "go", python: "python", py: "python", csharp: "csharp", cs: "csharp", yaml: "yaml", yml: "yaml", json: "json", diff: "diff", md: "markdown", markdown: "markdown", sh: "bash", bash: "bash", shell: "bash", text: "text", "": "text", toml: "toml", state: "yaml", css: "css", html: "html", sql: "sql", java: "java", kotlin: "kotlin", swift: "swift", ruby: "ruby", php: "php", c: "c", cpp: "cpp", dockerfile: "dockerfile", nix: "nix", hcl: "hcl" };
 const MAX_HL_CHARS = 200_000;   // one piece of code longer than this stays plain
@@ -34,7 +34,7 @@ export async function highlight(doc: Document, opts: HighlightOptions = {}): Pro
     if (cache.has(k)) return cache.get(k)!;
     let h: HighlightedCode;
     const config = literal ? { annotationPrefix: LITERAL_PREFIX } : undefined;
-    try { h = await chHighlight({ value, lang: LANG[lang] ?? lang, meta: "" }, theme as any, config); }
+    try { h = await colourAroundConflicts(value, (v) => chHighlight({ value: v, lang: LANG[lang] ?? lang, meta: "" }, theme as any, config)); }
     catch { h = await chHighlight({ value, lang: "text", meta: "" }, theme as any, config); }
     if (literal && h.tokens.map(t => typeof t === "string" ? t : t[0]).join("") !== value) return undefined;
     cache.set(k, h);

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, check, LIMITS } from "../../index";
 import { DIFF_KEYS, parseDiff, type DiffData } from "./part";
-import DiffView, { DIFF_WRAP_WIDE } from "./view";
+import DiffView, { DIFF_WIDE } from "./view";
 
 const D = `@@ -10,4 +10,4 @@ export function start() {
 -  const host = "localhost";
@@ -25,7 +25,7 @@ const toggle = (h: string) => h.match(/<button type="button" class="diff-wrap" a
 const css = readFileSync(join(import.meta.dir, "style.css"), "utf8");
 
 describe("diff: wrap= (the author's default)", () => {
-  test("wrap=on and wrap=off are read; with no wrap= the part decides by its own width", () => {
+  test("wrap=on and wrap=off are read; with no wrap= it is not set", () => {
     expect(P().wrap).toBe("");
     expect(P({ wrap: "on" }).wrap).toBe("on");
     expect(P({ wrap: "off" }).wrap).toBe("off");
@@ -50,16 +50,15 @@ describe("diff: wrap= (the author's default)", () => {
 });
 
 describe("diff: the Wrap button", () => {
-  test("no wrap=: a narrow part starts with the lines unwrapped and the button says so; a wide one starts wrapped", () => {
-    const narrow = html();
-    expect(root(narrow)).toBe("auto");
-    expect(toggle(narrow)).toEqual(["false", "Wrap: off"]);
-    const wide = html({}, undefined, DIFF_WRAP_WIDE);
-    expect(root(wide)).toBe("auto");
-    expect(toggle(wide)).toEqual(["true", "Wrap: on"]);
+  test("no wrap=: a long line runs on at every width, before the first measure too, and the button says so", () => {
+    for (const width of [0, 390, DIFF_WIDE, 1000]) {
+      expect(root(html({}, undefined, width))).toBe("off");
+      expect(toggle(html({}, undefined, width))).toEqual(["false", "Wrap: off"]);
+    }
   });
-  test("before the first measure a narrow part is assumed, as for the layout", () => {
-    expect(toggle(html({}, undefined, 0))).toEqual(["false", "Wrap: off"]);
+  test("static wraps, for its reader may not be able to scroll; wrap=off is obeyed", () => {
+    expect(root(html({}, ""))).toBe("on");
+    expect(root(html({ wrap: "off" }, ""))).toBe("off");
   });
   test("wrap=on and wrap=off fix it on any width", () => {
     expect(root(html({ wrap: "on" }))).toBe("on");
@@ -91,28 +90,28 @@ describe("diff: the Wrap button", () => {
   });
 });
 
-describe("diff: the styles of wrap, on and off", () => {
-  test("a line wraps by default; wrap=off at any width, and no wrap= on a narrow part, do not wrap", () => {
-    expect(css).toMatch(/\.diff \{ --diff-t-space: pre-wrap; --diff-t-ow: anywhere; --diff-t-w: 100%; --diff-table-w: 100%;/);
-    expect(css).toMatch(/\.diff\[data-wrap="off"\] \{ --diff-t-space: pre; --diff-t-ow: normal; --diff-t-w: auto; --diff-table-w: max-content;/);
-    const narrow = css.slice(css.indexOf("@container (max-width: 640px)"));
-    expect(narrow).toMatch(/\.diff\[data-wrap="auto"\] \{ --diff-t-space: pre; --diff-t-ow: normal; --diff-t-w: auto; --diff-table-w: max-content;/);
-    // wrap=on has no rule of its own: it keeps the defaults on a narrow part too
-    expect(css).not.toContain('[data-wrap="on"]');
+describe("diff: long lines run on inside the box", () => {
+  const off = css.slice(css.indexOf("@media screen and (scripting: enabled) {"), css.indexOf(".diff-stick, .diff-fold"));
+  test("the box's width is known to the server: the longest line in columns, and the digits of the last number", () => {
+    const style = (body: string) => renderToStaticMarkup(React.createElement(DiffView, props(parseDiff(body, 1, {}, LIMITS)))).match(/--diff-cols:(\d+);--diff-digits:(\d+)/)!.slice(1).map(Number);
+    expect(style("@@ -9,2 +9,2 @@\n-ab\n+abcd\n c")).toEqual([4, 2]);
+    expect(style("@@ -1,1 +1,1 @@\n-\ta\n+ab\tc")).toEqual([9, 1]);        // a tab goes to the next stop of 8
+    expect(style("@@ -1,1 +1,1 @@\n-日本\n+a😀")).toEqual([4, 1]);          // a wide character takes two
+    // a line in a folded run counts too: opening it does not change the box
+    expect(style("@@ -1,13 +1,13 @@\n" + Array.from({ length: 13 }, (_, i) => " " + "x".repeat(i === 6 ? 40 : 3)).join("\n") + "\n-a\n+b")[0]).toBe(40);
   });
-  test("the text cell and the table read those values", () => {
-    expect(css).toMatch(/\.diff \.diff-t \{ white-space: var\(--diff-t-space\); overflow-wrap: var\(--diff-t-ow\);[^}]*width: var\(--diff-t-w\); \}/);
-    expect(css).toMatch(/\.diff table \{[^}]*width: var\(--diff-table-w\); min-width: 100%;/);
+  test("only a screen with a script runs lines on; print and a page with no script wrap", () => {
+    expect(off).toContain('.diff[data-wrap="off"] .diff-wide');
+    expect(css.replace(off, "")).not.toContain("data-wrap");
+    expect(css).toMatch(/\.diff \.diff-t \{ white-space: pre-wrap; overflow-wrap: anywhere;/);
   });
-  test("a diff that does not wrap keeps its signs and numbers in view (sticky columns); a wrapped line keeps them at its top", () => {
-    for (const m of [
-      /\.diff-u \.diff-n:nth-child\(1\) \{[^}]*position: sticky/, /\.diff-u \.diff-n:nth-child\(2\) \{[^}]*position: sticky/, /\.diff-u \.diff-s \{[^}]*position: sticky/,
-      /\.diff-sp \.diff-n:nth-child\(1\) \{[^}]*position: sticky/, /\.diff-sp \.diff-s:nth-child\(2\) \{[^}]*position: sticky/,
-      /\.diff-stick, \.diff-fold, \.diff-gapt \{[^}]*position: sticky[^}]*width: 100cqw/,
-    ]) expect(css).toMatch(m);
-    // the cells of a line sit at the top of their row, so a wrapped line keeps its number and sign at its top; the hunk head is one box wide with the table (no sideways scroll when the lines wrap)
+  test("the table stands still, so numbers, signs, hunk heads and fold buttons do; the texts follow and their ends fade", () => {
+    expect(off).toMatch(/table \{ position: sticky; left: 0; width: 100cqw; \}/);
+    expect(off).toMatch(/\.diff-x \{[^}]*transform: translateX\(var\(--diff-x, 0\)\)/);
+    for (const m of ["r", "l", "lr"]) expect(off).toMatch(new RegExp(`\\[data-more="${m}"\\] \\.diff-clip \\{[^}]*mask-image: linear-gradient`));
+  });
+  test("a wrapped line keeps its number and its sign at its top, and its next rows stand 2 characters in", () => {
     expect(css).toMatch(/\.diff td \{ padding: 0 8px; vertical-align: top; \}/);
-    expect(css).toMatch(/\.diff-hunk td \{[^}]*padding: 0;/);
-    expect(css).toMatch(/\.diff-stick \{ padding: 4px 14px; \}/);
+    expect(css).toMatch(/\.diff \.diff-t \{[^}]*text-indent: -2ch; \}/);
   });
 });

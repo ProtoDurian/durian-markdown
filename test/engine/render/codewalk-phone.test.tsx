@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { buildCss } from "../../../scripts/build-css";
 import { launch } from "../../../scripts/cdp";
 
-test("phone code walks reveal the first focused character while keeping line numbers visible", async () => {
+test("phone code walks show the first focused character beside its line number, with nothing to scroll sideways", async () => {
   const root = resolve(import.meta.dir, "../../..");
   mkdirSync(join(root, "dist"), { recursive: true });
   const dir = mkdtempSync(join(root, "dist/walk-phone-"));
@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')).render(<><section id="still"><CodeWa
           expect(b.char).toBeLessThan(b.right - 20);
           expect(b.numberLeft).toBeGreaterThanOrEqual(b.left - 1);
           expect(b.numberRight).toBeLessThan(b.right);
-          if (step < 2) expect(b.scroll).toBeGreaterThan(100);
+          expect(b.scroll).toBe(0);
           if (step < 2) await page.eval(`document.querySelector('#${id} .btn-go').click()`);
         }
         await page.sleep(800);

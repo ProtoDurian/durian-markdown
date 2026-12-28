@@ -461,7 +461,7 @@ function RawDefault({ model }: { model: DiffModel }) {
   const { mode } = useC();   // the layout of the one Split | Unified switch; a fixed view hides the diff part's own two buttons
   const data = useMemo<DiffData>(() => {
     const name = model.docs.new.path || model.docs.old.path || "";
-    const out: DiffData = { title: "", view: mode, wrap: "on",   /* wrapped from the start at every width; the Wrap button still toggles (the diff part's own default for authors is not changed) */ files: [], adds: model.raw.adds, dels: model.raw.dels, plain: false, src: "", errors: [], warnings: [] };
+    const out: DiffData = { title: "", view: mode, wrap: "on",   /* wrapped from the start at every width, as the part's own default; the Wrap button still toggles */ files: [], adds: model.raw.adds, dels: model.raw.dels, plain: false, src: "", errors: [], warnings: [] };
     if (model.raw.capped) { out.plain = true; out.errors.push({ line: 0, msg: model.raw.capped }); return out; }
     out.files = [{ oldName: model.docs.old.path || name, newName: name, note: "", hunks: model.raw.hunks }];
     return out;

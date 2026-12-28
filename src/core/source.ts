@@ -11,11 +11,37 @@ export function sourceLines(hl: unknown): SourceToken[][] | undefined {
   return lines;
 }
 
+/** A line git writes into a file it could not merge: <<<<<<< ours, ||||||| base, =======, >>>>>>> theirs. */
+const CONFLICT = /^(?:<{7}|\|{7}|={7}|>{7})(?: [^\n]*)?\r?$/;
+/** The numbers of the conflict marks among a text's lines. Seven = alone also underline a Markdown heading, so a text has marks only if it has a <<<<<<< or a >>>>>>>. */
+function conflictLines(text: string): Set<number> | null {
+  if (!/^(?:<{7}|>{7})(?: |\r?$)/m.test(text)) return null;
+  const at = new Set<number>();
+  text.split("\n").forEach((l, i) => { if (CONFLICT.test(l)) at.add(i); });
+  return at;
+}
+/** Colours `text` with its conflict marks left plain. They are no part of any language: a grammar calls them an error, or colours the lines after them wrong, so it is given empty lines in their place. */
+export async function colourAroundConflicts<H extends { tokens: unknown }>(text: string, colour: (t: string) => Promise<H>): Promise<H> {
+  const marks = conflictLines(text);
+  if (!marks) return colour(text);
+  const src = text.split("\n"), h = await colour(src.map((l, i) => (marks.has(i) ? "" : l)).join("\n"));
+  const out: SourceToken[] = marks.has(0) ? [src[0]] : [];
+  let line = 0;
+  for (const t of h.tokens as SourceToken[]) {
+    const pieces = (typeof t === "string" ? t : t[0]).split("\n");
+    pieces.forEach((p, i) => {
+      if (i) { line++; out.push("\n"); if (marks.has(line)) out.push(src[line]); }
+      if (p) out.push(typeof t === "string" ? p : [p, ...(t.slice(1) as [string, ...unknown[]])]);
+    });
+  }
+  return { ...h, code: text, value: text, tokens: out };
+}
+
 const keywords = new Set("true false null nil none undefined select from where order by group having limit offset as and or not in is like between distinct asc desc count sum avg min max case when then else end join on union all const let var function return if for while class import export async await new throw try catch def lambda print public private static void package func type struct interface extends implements this self".split(" "));
 /** Small linear fallback for live reader text (SQL, curl, logfmt) and unhighlighted documents.
  * Authored code continues to use Code Hike's full grammars on the server. No browser WASM or HTML sinks. */
 export function sourceTokens(text: string, lang = "text"): SourceToken[] {
-  if (!lang || /^(text|plain|plaintext)$/.test(lang)) return [text];
+  if (!lang || /^(text|plain|plaintext)$/.test(lang) || CONFLICT.test(text)) return [text];
   if (lang === "csv") {
     // A quoted field may contain commas and escaped quotes. Keep every byte as written.
     const out: SourceToken[] = []; let at = 0, col = 0, quoted = false;

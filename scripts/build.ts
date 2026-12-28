@@ -6,6 +6,7 @@
 import { rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { buildCss } from "./build-css";
+import { passOn } from "./re-export";
 
 // Bun builds the server and node entries with development JSX when NODE_ENV is unset or "development" as Bun starts,
 // whatever `jsx.development` says, and setting it from inside is too late: so the build runs itself again as production
@@ -25,6 +26,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 const r = await Bun.build({ entrypoints: entries, outdir: OUT, root: join(PKG, "src"), splitting: true, format: "esm", target: "browser", jsx: { runtime: "automatic", development: false },  minify: false, external, naming: { entry: "[dir]/[name].js", chunk: "chunks/[name]-[hash].js" }, define: { "process.env.NODE_ENV": "process.env.NODE_ENV" } });
 if (!r.success) { console.error(r.logs); process.exit(1); }
+for (const o of r.outputs) if (o.kind === "entry-point") writeFileSync(o.path, passOn(await Bun.file(o.path).text()));
 // the server entry and the node entry (src/node/: files, which the browser never loads) run on Bun or Node: build them for that target
 const s = await Bun.build({ entrypoints: [join(PKG, "src/server.ts"), join(PKG, "src/node/files.ts"), join(PKG, "src/node/narrate.ts")], outdir: OUT, root: join(PKG, "src"), format: "esm", target: "node", jsx: { runtime: "automatic", development: false },  external, naming: { entry: "[dir]/[name].js" } });
 if (!s.success) { console.error(s.logs); process.exit(1); }

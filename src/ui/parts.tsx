@@ -81,7 +81,7 @@ export function WalkNote({ k, active, note }: WalkNoteProps) {
 // Two modes (format version 7). Animated: only for the same code changing, the morph of Code Hike. Still: the whole file, the
 // step's lines open and marked, the rest folded; a move switches marks and folds at once. Steps joined by animated moves form
 // a run; a run of one step is still.
-export function CodeWalk({ steps, files, ui, rows, Note = WalkNote, static: stp }: { steps: WalkStep[]; files?: Record<string, Packed>; ui: Ui; rows: number; Note?: React.ComponentType<WalkNoteProps>; static?: StaticProp }) {
+export function CodeWalk({ steps, files, ui, rows, phoneRows, Note = WalkNote, static: stp }: { steps: WalkStep[]; files?: Record<string, Packed>; ui: Ui; rows: number; /** the box's rows on a phone, where long lines wrap; else `rows` */ phoneRows?: number; Note?: React.ComponentType<WalkNoteProps>; static?: StaticProp }) {
   const [iLive, setI] = useState(0);
   const sx = useStatic(stp, steps.length), i = sx.on ? sx.i : iLive;   // static: one step whole, its note and every note stay listed
   const [opened, setOpened] = useState<{ i: number; keys: string[] }>({ i: 0, keys: [] });
@@ -110,7 +110,7 @@ export function CodeWalk({ steps, files, ui, rows, Note = WalkNote, static: stp 
         <span className="cw-path">{s.repo ? <span className="cw-repo">{s.repo}/</span> : null}{s.file}</span>
         <span className="cw-meta">{s.lines ? `${ui.lines} ${s.lines[0]}–${s.lines[1]}` : ""}{s.commit ? ` · ${ui.pinned} ${s.commit.slice(0, 7)}` : ""}</span>
       </div>
-      <div className={cx("cw-code", view?.rows && "cw-still")} style={{ ["--rows" as any]: rows }}>
+      <div className={cx("cw-code", view?.rows && "cw-still")} style={{ ["--rows" as any]: rows, ["--rows-p" as any]: phoneRows }}>
         {view?.rows
           ? <Pre key={`s${i}`} code={view.code} handlers={[...STILL_BASE, mark, focus, stillLines(view.rows, open, foldLabel)]} className="ch-pre" />
           : view ? <Pre key={`r${run[i]}`} code={view.code} handlers={[...HANDLERS_BASE, lineNumbers(s.lines![0])]} className="ch-pre" />
