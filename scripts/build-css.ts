@@ -17,7 +17,7 @@ const UI = join(PKG, "src/ui");
 const CHROME = /^(html|body|\.skip|\.site-|\.brand|\.theme-btn|\.page\b|\.col\b|\.toc-side|\.toc-inline|\.kicker|h1\.title|\.lead\b|\.meta-row|\.lang-links|\.fine\b|\.cards?\b|\.nums\b|\.three\b|\.three-h|\.pane-label|\.pane-src|\.pane-out|\.pane-none|\.cites|\.llm-raw|\.mt-note)/;
 
 type Rule = { prelude: string; body: string };
-export function rules(css: string): Rule[] {
+function rules(css: string): Rule[] {
   const out: Rule[] = [];
   let i = 0;
   while (i < css.length) {

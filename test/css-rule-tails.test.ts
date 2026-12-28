@@ -15,7 +15,10 @@ test("new stylesheet rules use a class on the subject, or have an explicit excep
 
 test("the guard includes scoped/nested selectors and keeps duplicate broad rules", () => {
   expect(unbucketedSelectors('@scope (.box) { p { margin:0; } }')).toEqual(['p']);
-  expect(unbucketedSelectors('.box { color:red; & > * { margin:0; } }').length).toBeGreaterThan(0);
+  expect(unbucketedSelectors('.box { color:red; & > * { margin:0; } }')).toEqual(['& > *']);
+  expect(unbucketedSelectors('.box { --x:.a; button { color:red; } }')).toEqual(['button']);
+  expect(unbucketedSelectors('.box { color:red; @media (width > 600px) { .item { color:blue; } } }')).toEqual([]);
+  expect(unbucketedSelectors('.box { content:"a;{b}"; background:url("data:x;y{z}"); & > button { color:red; } }')).toEqual(['& > button']);
   expect(unbucketedSelectors('p {color:red} p {color:blue}')).toEqual(['p','p']);
 });
 

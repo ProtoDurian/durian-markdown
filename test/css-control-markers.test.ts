@@ -51,17 +51,19 @@ test("every authored selector-row child/control and touch field carries the CSS 
           }
         }
       }
-      if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === "SelectorRow") {
+      if (ts.isJsxElement(node) && ["SelectorRow", "TapField"].includes(node.openingElement.tagName.getText(file))) {
+        const parentTag = node.openingElement.tagName.getText(file);
         for (const child of node.children) {
-          if (ts.isJsxElement(child) && /^[A-Z]/.test(child.openingElement.tagName.getText(file)))
-            missing.push(`${path}: component child of SelectorRow needs rendered marker coverage`);
+          const opening = ts.isJsxElement(child) ? child.openingElement : ts.isJsxSelfClosingElement(child) ? child : null;
+          if (opening && /^[A-Z]/.test(opening.tagName.getText(file)))
+            missing.push(`${path}: component child of ${parentTag} needs rendered marker coverage`);
           if (ts.isJsxExpression(child) && child.expression) {
             let hasJsx = false;
             const check = (n: ts.Node) => { if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) hasJsx = true; ts.forEachChild(n, check); };
             check(child.expression);
             // This node is a portal into .dh-doc, never a child in the selector row's DOM.
             const portal = path === "src/ui/parts.tsx" && child.expression.getText(file) === "countTip.node";
-            if (!hasJsx && !portal) missing.push(`${path}: extracted SelectorRow child needs rendered marker coverage`);
+            if (!hasJsx && !portal) missing.push(`${path}: extracted ${parentTag} child needs rendered marker coverage`);
           }
         }
       }
