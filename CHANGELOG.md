@@ -4,6 +4,10 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## Unreleased
+
+- CSS rules for selector rows, touch fields, segment counts and readout slots now use class subjects to reduce selector matching work. Selector-row children and controls, and native touch fields, gain the additive `dh-control` class; existing classes, attributes, IDs and interactions are preserved. Static and reduced-motion animation stops still cover every descendant and pseudo-element.
+
 ## 0.12.0
 
 Format version 13. One release for everything since 0.10.0: the review fixes and new options (planned as 0.11.0, which was never published) and the document diff.

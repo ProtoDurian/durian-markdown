@@ -43,17 +43,17 @@ export function Controls(p: { ui: Ui; i: number; n: number; onGo: (k: number) =>
   }, [n, p.slider, !!p.children]);
   return (
     <SelectorRow rowRef={row} {...countTip.bind} className="ctl" role="group" aria-label={p.label ?? ui.step} data-measured={compact !== null || undefined} data-compact={compact || undefined}>
-      <button type="button" className="btn" onClick={() => p.onGo(i - 1)} disabled={i <= 0} title={p.stepNames?.[i - 1] || undefined}>{ui.back}</button>
-      {p.onPlay && <button type="button" className="btn btn-play" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span className="ctl-tick-mask" aria-hidden="true"><span key={i} className="ctl-tick" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /></span> : null}</button>}
-      {p.onPlay && p.onSpeed && <button type="button" className="btn btn-speed" onClick={p.onSpeed} aria-label={`${ui.speed ?? "Speed"} ${speedText(p.speed ?? 1)}`} title={ui.speed ?? "Speed"}>{speedText(p.speed ?? 1)}</button>}
-      <div className="ctl-mid">
+      <button type="button" className="btn dh-control" onClick={() => p.onGo(i - 1)} disabled={i <= 0} title={p.stepNames?.[i - 1] || undefined}>{ui.back}</button>
+      {p.onPlay && <button type="button" className="btn btn-play dh-control" onClick={p.onPlay} aria-pressed={!!p.playing}>{p.playing ? ui.pause : ui.play}{p.playing && p.dwell ? <span className="ctl-tick-mask" aria-hidden="true"><span key={i} className="ctl-tick" style={{ animationDuration: `${Math.round(p.dwell)}ms` }} /></span> : null}</button>}
+      {p.onPlay && p.onSpeed && <button type="button" className="btn btn-speed dh-control" onClick={p.onSpeed} aria-label={`${ui.speed ?? "Speed"} ${speedText(p.speed ?? 1)}`} title={ui.speed ?? "Speed"}>{speedText(p.speed ?? 1)}</button>}
+      <div className="ctl-mid dh-control">
         {p.children ?? (p.slider !== false && n > 1 ? (
           <input type="range" className="ctl-range" min={0} max={n - 1} step={1} value={i} aria-label={ui.step} aria-valuetext={`${ui.step} ${i + 1} / ${n}${p.stepNames?.[i] ? ": " + p.stepNames[i] : ""}`} title={p.stepNames?.[i] || undefined} onChange={(e) => p.onGo(+e.currentTarget.value)} style={{ ["--pct" as any]: `${n > 1 ? (i / (n - 1)) * 100 : 0}%` }} />
         ) : null)}
         {!p.children && p.slider !== false && n > 1 && p.bands && p.bands.length > 0 && <span className="ctl-bands" aria-hidden="true">{p.bands.map((b, k) => <span key={k} className={`ctl-band d-${b.depth}`} title={b.label} style={{ left: `${(b.from / (n - 1)) * 100}%`, width: `${(Math.max(0.5, b.to - b.from) / (n - 1)) * 100}%` }} />)}</span>}
-        <button type="button" className="ctl-count" aria-live="polite" data-note-id="step:current" data-note-words={countWords} aria-label={countWords}>{i + 1} / {n}</button>
+        <button type="button" className="ctl-count dh-control" aria-live="polite" data-note-id="step:current" data-note-words={countWords} aria-label={countWords}>{i + 1} / {n}</button>
       </div>
-      <button type="button" className="btn btn-go" onClick={() => p.onGo(i + 1)} disabled={p.nextDisabled ?? i >= n - 1} title={p.stepNames?.[i + 1] || undefined}>{ui.next}</button>
+      <button type="button" className="btn btn-go dh-control" onClick={() => p.onGo(i + 1)} disabled={p.nextDisabled ?? i >= n - 1} title={p.stepNames?.[i + 1] || undefined}>{ui.next}</button>
       {countTip.node}
     </SelectorRow>
   );
@@ -218,8 +218,8 @@ export function Editor({ files, steps, ui, rows, static: stp }: { files: EdFile[
             <span className="cw-num">{k + 1}</span><span className="ide-step-t">{step ? step.title : ui.original}</span>
             {step && step.removed.length > 0 && (
               <SelectorRow as="span" className="seg dh-pill" role="group" aria-label={ui.beforeAfter}>
-                <button type="button" aria-pressed={before} onClick={() => setBefore(true)}>{ui.before}</button>
-                <button type="button" aria-pressed={!before} onClick={() => setBefore(false)}>{ui.after2}</button>
+                <button className="dh-control" type="button" aria-pressed={before} onClick={() => setBefore(true)}>{ui.before}</button>
+                <button className="dh-control" type="button" aria-pressed={!before} onClick={() => setBefore(false)}>{ui.after2}</button>
               </SelectorRow>
             )}
           </div>

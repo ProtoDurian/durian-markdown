@@ -116,8 +116,8 @@ export default function ChartKindsView({ data, ui, static: stp }: PartViewProps<
       <Stepper n={n} titles={titles} st={st} ui={ui} plain={pins === true} />
       {v.kind === "funnel" && (!st.sx.on || (stp === undefined && !st.sx.print)) && (
         <SelectorRow className="ck-style" role="group" aria-label={W.style} data-dh-slot="funnel-style">
-          <span className="ck-style-label" aria-hidden="true">{W.style}</span>
-          <span className="ck-seg">{FUNNEL_STYLES.map((k) => <button key={k} type="button" className="ck-seg-b" aria-pressed={v.style === k} onClick={() => setLook(k)}>{W[k]}</button>)}</span>
+          <span className="ck-style-label dh-control" aria-hidden="true">{W.style}</span>
+          <span className="ck-seg dh-control">{FUNNEL_STYLES.map((k) => <button key={k} type="button" className="ck-seg-b dh-control" aria-pressed={v.style === k} onClick={() => setLook(k)}>{W[k]}</button>)}</span>
         </SelectorRow>
       )}
       {(!st.sx.on || (stp === undefined && !st.sx.print)) && annSw.node}

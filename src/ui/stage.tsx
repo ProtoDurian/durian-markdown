@@ -338,7 +338,7 @@ export function Stage({ src, roles, ui, static: stp, srText, hydrate }: { src: S
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <div className="stg-foot">
-          <SelectorRow as="ol" className="stg-steps" aria-label={ui.step}>{titles.map((t, i) => <li key={i}><button type="button" className="stg-stepbtn" data-bar-step={i + 1} aria-current={i + 1 === k ? "step" : undefined} onClick={() => go(i + 1)} aria-label={`${i + 1} ${t}`}><span className="stg-num">{i + 1}</span><span className="stg-stepname"> {t}</span></button></li>)}</SelectorRow>
+          <SelectorRow as="ol" className="stg-steps" aria-label={ui.step}>{titles.map((t, i) => <li className="dh-control" key={i}><button type="button" className="stg-stepbtn dh-control" data-bar-step={i + 1} aria-current={i + 1 === k ? "step" : undefined} onClick={() => go(i + 1)} aria-label={`${i + 1} ${t}`}><span className="stg-num">{i + 1}</span><span className="stg-stepname"> {t}</span></button></li>)}</SelectorRow>
           {/* every step's caption sits, hidden, in the same grid cell as the shown one, so the caption is as tall as the tallest from the
  first step and a caption that wraps to one more line never moves what is under the stage */}
           <div className="stg-capbox"><p className="stg-cap" data-bar-caption="">{step?.caption}</p>{m.steps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{s.caption}</p>)}</div>

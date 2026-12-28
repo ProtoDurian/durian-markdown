@@ -155,7 +155,7 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Im[]; in
       </div>
       {images.length > 1 && images.length <= MAX_DOTS ? (
         <SelectorRow className="lb-dots" data-dh-slot="dots" role="group" aria-label={`${images.length} ${STR.images}`}>
-          {images.map((m, k) => <button key={k} type="button" className="lb-dot" aria-label={`${STR.image} ${k + 1}: ${m.alt}`} aria-current={k === index ? "true" : undefined} onClick={() => onIndex(k)}><i /></button>)}
+          {images.map((m, k) => <button key={k} type="button" className="lb-dot dh-control" aria-label={`${STR.image} ${k + 1}: ${m.alt}`} aria-current={k === index ? "true" : undefined} onClick={() => onIndex(k)}><i /></button>)}
         </SelectorRow>
       ) : null}
             {/* the caption area is as tall as the tallest caption of the gallery at this width (a hidden copy of every caption shares its cell), so the picture and the arrows do not move from one picture to the next */}

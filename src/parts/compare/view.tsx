@@ -151,12 +151,12 @@ export default function CompareView({ data, ui, stage }: PartViewProps<CompareDa
       {options.length > 1 && (   // p21k: drawn on the server and in the first client render for every width; CSS (style.css: container query) shows it under COMPARE_NARROW
         <div className="cmp-ctls">
           <SelectorRow className="cmp-switch dh-pill" role="group" aria-label={W.view} data-dh-slot="switch">
-            <button type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
-            <button type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
+            <button className="dh-control" type="button" aria-pressed={!single} aria-label={W.allLong} title={W.allLong} onClick={() => setPicked("table")}>{W.all}</button>
+            <button className="dh-control" type="button" aria-pressed={single} aria-label={W.oneLong} title={W.oneLong} onClick={() => setPicked("single")}>{W.one}</button>
           </SelectorRow>
           <div className="cmp-tabs-hold" data-off={(picked ?? (compare?.viewSet ? compare.view : null)) === "table" ? "" : undefined} ref={holdRef} style={{ ["--cmp-need" as string]: `${(picked ?? (compare?.viewSet ? compare.view : null)) === "single" ? 99999 : need}px` }}>
             <SelectorRow className="cmp-tabs" role="group" aria-label={W.options} data-dh-slot="tabs" rowRef={tabs} data-more={more || undefined} onScroll={measureTabs}>
-              {options.map((o, i) => <button type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
+              {options.map((o, i) => <button className="dh-control" type="button" key={i} aria-pressed={i === opt} data-c={o.colour || undefined} onClick={() => setOpt(i)} style={optStyle(o.colour)}>{o.name}</button>)}
             </SelectorRow>
           </div>
         </div>

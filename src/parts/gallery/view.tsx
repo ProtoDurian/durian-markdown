@@ -59,7 +59,7 @@ function GalleryLoaded({ data: spec, stage, static: stp, hrefs, why }: PartViewP
         <button type="button" className="m-ctl gl-nav gl-prev" onClick={() => step(-1)} disabled={!spec.loop && i === 0} aria-label={STR.prev}><Icon n="left" size={24} /></button>
         <button type="button" className="m-ctl gl-nav gl-next" onClick={() => step(1)} disabled={!spec.loop && i === n - 1} aria-label={STR.next}><Icon n="right" size={24} /></button>
         <SelectorRow className="gl-dots" data-dh-slot="dots" role="group" aria-label={`${n} ${STR.images}`}>
-          {imgs.map((im, k) => <button key={k} type="button" className="gl-dot" aria-label={`${STR.image} ${k + 1}: ${im.alt}`} aria-current={k === i ? "true" : undefined} onClick={() => setI(k)}><i /></button>)}
+          {imgs.map((im, k) => <button key={k} type="button" className="gl-dot dh-control" aria-label={`${STR.image} ${k + 1}: ${im.alt}`} aria-current={k === i ? "true" : undefined} onClick={() => setI(k)}><i /></button>)}
         </SelectorRow>
       </div>
     ) : spec.view === "grid" && n > 1 ? (

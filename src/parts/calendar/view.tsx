@@ -256,19 +256,19 @@ function CalendarRenderer({ spec, ui, now, width }: { spec: CalSpec; ui: Ui; now
       {spec.title ? <div className="cal-title-line">{spec.title}</div> : null}
       <div className="cal-bar" data-dh-slot="toolbar">
         <SelectorRow className="cal-nav" role="group" aria-label="Move">
-          <button type="button" className="cal-btn" onClick={() => { pop.close(); go(-1); }} aria-label="Back">←</button>
-          <button type="button" className="cal-btn cal-today" onClick={() => { pop.close(); setCursor(todayIso); }}>Today</button>
-          <button type="button" className="cal-btn" onClick={() => { pop.close(); go(1); }} aria-label="Next">→</button>
+          <button type="button" className="cal-btn dh-control" onClick={() => { pop.close(); go(-1); }} aria-label="Back">←</button>
+          <button type="button" className="cal-btn cal-today dh-control" onClick={() => { pop.close(); setCursor(todayIso); }}>Today</button>
+          <button type="button" className="cal-btn dh-control" onClick={() => { pop.close(); go(1); }} aria-label="Next">→</button>
         </SelectorRow>
         <label className="cal-pick"><span className="cal-title" aria-live="polite">{title}</span><input type="date" value={cursor} aria-label="Go to date" onChange={(e) => { if (e.target.value) { pop.close(); setCursor(e.target.value); } }} /></label>
         <SelectorRow className="cal-views" role="group" aria-label="View">
-          {views.map((v) => <button key={v} type="button" className="cal-btn" aria-pressed={view === v} onClick={() => { pop.close(); setView(v); }}>{VIEW_LABEL[v]}</button>)}
+          {views.map((v) => <button key={v} type="button" className="cal-btn dh-control" aria-pressed={view === v} onClick={() => { pop.close(); setView(v); }}>{VIEW_LABEL[v]}</button>)}
         </SelectorRow>
       </div>
       {(calendarsShown.length > 0 || spec.tz) ? ( /* p21k: the zone label is drawn from the first paint (the reader's own zone is only an extra option once known), so nothing appears when the part wakes */
         <div className="cal-opts">
           <SelectorRow className="cal-legend" role="group" aria-label="Calendars">
-            {calendarsShown.map((c) => <button key={c.id} type="button" className={`cal-chipbtn pl-${c.colour}`} aria-pressed={!off.includes(c.id)} onClick={() => setOff((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id]))}><i />{c.name}</button>)}
+            {calendarsShown.map((c) => <button key={c.id} type="button" className={(`cal-chipbtn pl-${c.colour}`) + " dh-control"} aria-pressed={!off.includes(c.id)} onClick={() => setOff((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id]))}><i />{c.name}</button>)}
           </SelectorRow>
           {spec.tz ? <label className="cal-tz">Times in <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone"><option value={spec.tz}>{spec.tz}</option>{readerTz ? <option value={readerTz}>{readerTz} (yours)</option> : null}</select></label> : null}
         </div>

@@ -89,8 +89,8 @@ export function UnitsMenu({ spec, units, onChoose }: { spec: WxSpec; units: Unit
     <div className="wx-units" role="group" aria-label={WORDS.units} data-dh-slot="units">
       {GROUPS.filter((g) => has[g.key]).map((g) => (
         <SelectorRow key={g.key} className="wx-ug" role="group" aria-label={g.label}>
-          <span className="wx-ul" aria-hidden="true">{g.label}</span>
-          <span className="wx-seg dh-pill">{g.options.map(([v, w]) => <button key={v} type="button" data-unit={`${g.key}:${v}`} aria-pressed={units[g.key] === v} onClick={() => onChoose(g.key, v)}>{w}</button>)}</span>
+          <span className="wx-ul dh-control" aria-hidden="true">{g.label}</span>
+          <span className="wx-seg dh-pill dh-control">{g.options.map(([v, w]) => <button className="dh-control" key={v} type="button" data-unit={`${g.key}:${v}`} aria-pressed={units[g.key] === v} onClick={() => onChoose(g.key, v)}>{w}</button>)}</span>
         </SelectorRow>
       ))}
     </div>

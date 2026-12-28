@@ -29,10 +29,10 @@ export const PW = (ui: Ui): PW => ({ ...en, ...((ui as any).w11 ?? {}) });
 export function ScaleToggle({ log, onChange, w }: { log: boolean; onChange: (log: boolean) => void; w: PW }) {
   return (
     <SelectorRow className="pc-scale" role="group" aria-label={w.axisScale} data-dh-slot="scale-toggle">
-      <span className="pc-scale-label">{w.axisScale}</span>
-      <span className="pc-seg">
-        <button type="button" className="pc-seg-b" aria-pressed={!log} onClick={() => onChange(false)}>{w.linear}</button>
-        <button type="button" className="pc-seg-b" aria-pressed={log} onClick={() => onChange(true)}>{w.log}</button>
+      <span className="pc-scale-label dh-control">{w.axisScale}</span>
+      <span className="pc-seg dh-control">
+        <button type="button" className="pc-seg-b dh-control" aria-pressed={!log} onClick={() => onChange(false)}>{w.linear}</button>
+        <button type="button" className="pc-seg-b dh-control" aria-pressed={log} onClick={() => onChange(true)}>{w.log}</button>
       </span>
     </SelectorRow>
   );
@@ -120,7 +120,7 @@ export function Calculator({ calc, controls, vals, set, reset, vars, isStatic, w
   };
   return (
     <div className="pc-calc" data-dh-slot="calculator" data-inputs={calc.inputLook} data-formulas={calc.formulaLook}>
-      {!isStatic && presets.length > 0 && <SelectorRow className="pc-presets" role="group" aria-label={w.presets} data-dh-slot="presets">{presets.map((c) => <button key={c.name} type="button" className="btn btn-s" onClick={() => { for (const [k, v] of Object.entries(c.set ?? {})) set(k, v as Val); }}>{c.label ?? c.name}</button>)}</SelectorRow>}
+      {!isStatic && presets.length > 0 && <SelectorRow className="pc-presets" role="group" aria-label={w.presets} data-dh-slot="presets">{presets.map((c) => <button key={c.name} type="button" className="btn btn-s dh-control" onClick={() => { for (const [k, v] of Object.entries(c.set ?? {})) set(k, v as Val); }}>{c.label ?? c.name}</button>)}</SelectorRow>}
       <section className="pc-in" aria-label={w.inputs}>
         <div className="pc-head"><h4 className="pc-h">{w.inputs}</h4>{!isStatic && <div className="pc-actions"><button type="button" className="btn btn-s btn-quiet" onClick={reset}><ResetIco />{w.reset}</button></div>}</div>
         {isStatic ? (

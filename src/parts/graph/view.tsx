@@ -574,7 +574,7 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
       <div className="gr-bar" data-dh-slot="toolbar">
         <div className="gr-find" role="search">
           <svg className="gr-find-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M10.4 10.4 14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          <TapField><input type="search" className="gr-find-input" placeholder={t.find} aria-label={t.findLabel} value={query} disabled={!ready} onChange={(e) => search(e.target.value)} onKeyDown={onSearchKey} role="combobox" aria-expanded={hits.length > 0} aria-controls={`${uid}-hits`} aria-autocomplete="list" aria-activedescendant={hits.length ? `${uid}-hit-${hitAt}` : undefined} /></TapField>
+          <TapField><input type="search" className="gr-find-input dh-control" placeholder={t.find} aria-label={t.findLabel} value={query} disabled={!ready} onChange={(e) => search(e.target.value)} onKeyDown={onSearchKey} role="combobox" aria-expanded={hits.length > 0} aria-controls={`${uid}-hits`} aria-autocomplete="list" aria-activedescendant={hits.length ? `${uid}-hit-${hitAt}` : undefined} /></TapField>
           {hits.length ? (
             <ul className="gr-hits" role="listbox" id={`${uid}-hits`} data-dh-slot="search-results">
               {hits.map((h, k) => <li key={h.id} id={`${uid}-hit-${k}`} role="option" aria-selected={k === hitAt}><button type="button" tabIndex={-1} className={k === hitAt ? "is-on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h.id)}><span className={`gr-dot tone-${toneOf(h.id)}`} /><span className="gr-hit-l">{h.label}</span>{h.label !== h.id ? <code>{h.id}</code> : null}{h.where ? <span className="gr-hit-w">{h.where}</span> : null}</button></li>)}
@@ -583,8 +583,8 @@ function GraphLive({ spec, t, theme, motionOff }: { spec: GraphSpec; t: GUi; the
         </div>
         <span className="gr-focus"><span className="gr-seg-l" aria-hidden="true">{t.focus}</span>
           <SelectorRow className="gr-seg dh-pill" role="group" aria-label={t.focus}>
-          <button type="button" aria-pressed={steps === 1} onClick={() => setSteps(1)} disabled={!ready}>{t.step1}</button>
-          <button type="button" aria-pressed={steps === 2} onClick={() => setSteps(2)} disabled={!ready}>{t.step2}</button>
+          <button className="dh-control" type="button" aria-pressed={steps === 1} onClick={() => setSteps(1)} disabled={!ready}>{t.step1}</button>
+          <button className="dh-control" type="button" aria-pressed={steps === 2} onClick={() => setSteps(2)} disabled={!ready}>{t.step2}</button>
         </SelectorRow></span>
         {topGroups.length ? <button type="button" className="gr-btn" onClick={foldAll} disabled={!ready}>{anyOpen ? t.foldAll : t.openAll}</button> : null}
       </div>

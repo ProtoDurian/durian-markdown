@@ -13,7 +13,7 @@ export function TabsPart({ block }: { block: TabsBlock }) {
     <div className="tabs">
       <SelectorRow className="tab-bar" role="tablist">
         {tabs.map((t, k) => (
-          <button key={k} type="button" role="tab" id={`${t.id}-t`} aria-controls={`${t.id}-p`} aria-selected={k === i} tabIndex={k === i ? 0 : -1}
+          <button className="dh-control" key={k} type="button" role="tab" id={`${t.id}-t`} aria-controls={`${t.id}-p`} aria-selected={k === i} tabIndex={k === i ? 0 : -1}
             onClick={() => setI(k)} onKeyDown={(e) => { if (e.key === "ArrowRight") { go(i + 1, true); e.preventDefault(); } if (e.key === "ArrowLeft") { go(i - 1, true); e.preventDefault(); } }}>{t.title}</button>
         ))}
       </SelectorRow>

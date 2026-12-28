@@ -125,7 +125,7 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
   // the highlight options: in the menu on a live log, on the page itself in a static one (which has no menu)
   const hlList = (inMenu: boolean, close?: (refocus?: boolean) => void) => (
     <SelectorRow as="ol" rowRef={inMenu ? undefined : hlRow} className={inMenu ? "lg-hl-menu" : "lg-hl-list dh-rowfade"} tabIndex={inMenu ? undefined : 0} aria-label="Highlight options">{hOrder.map((i) => { const h = d.highlights[i]; return (
-      <li key={i}><button id={inMenu ? undefined : `${uid}option-${i}`} type="button" className={`lg-hl tone-${h.colour}`} aria-pressed={note === i} aria-label={`H${num[i]}: ${h.why}`} onClick={ev => { if (inMenu) { openNote(i, null, ev.currentTarget); close?.(false); return; } if(note===i&&activeLine===null)closeNote();else openNote(i,null,ev.currentTarget); }}><b>H{num[i]}</b> · {hlName(h)}{inMenu ? <span className="lg-hl-why"> — {h.why}</span> : null}</button></li>
+      <li className="dh-control" key={i}><button id={inMenu ? undefined : `${uid}option-${i}`} type="button" className={(`lg-hl tone-${h.colour}`) + " dh-control"} aria-pressed={note === i} aria-label={`H${num[i]}: ${h.why}`} onClick={ev => { if (inMenu) { openNote(i, null, ev.currentTarget); close?.(false); return; } if(note===i&&activeLine===null)closeNote();else openNote(i,null,ev.currentTarget); }}><b>H{num[i]}</b> · {hlName(h)}{inMenu ? <span className="lg-hl-why"> — {h.why}</span> : null}</button></li>
     ); })}</SelectorRow>
   );
   // the filter words: in the Options menu on the page; in a static copy (no menu) under the lines
@@ -140,11 +140,11 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
     <div className="lg-menu">
       <div className="dh-menu-sec" data-dh-slot="levels"><div className="dh-menu-h" id={`${uid}lv`}>Show levels</div>
         <SelectorRow className="dh-menu-row" role="group" aria-labelledby={`${uid}lv`}>{LEVELS.map((l) => (
-          <button key={l} type="button" className={`dh-opt lg-lvbtn lv-${l}`} aria-pressed={on[l]} onClick={() => setOn((s) => ({ ...s, [l]: !s[l] }))}>{l} <span className="lg-n">{counts[l] ?? 0}</span></button>
+          <button key={l} type="button" className={(`dh-opt lg-lvbtn lv-${l}`) + " dh-control"} aria-pressed={on[l]} onClick={() => setOn((s) => ({ ...s, [l]: !s[l] }))}>{l} <span className="lg-n">{counts[l] ?? 0}</span></button>
         ))}</SelectorRow></div>
       <div className="dh-menu-sec"><div className="dh-menu-h" id={`${uid}tm`}>Times</div>
         <SelectorRow className="dh-menu-row" role="group" aria-labelledby={`${uid}tm`}>{TIME_MODES.map((m) => (
-          <button key={m} type="button" className="dh-opt" aria-pressed={mode === m} disabled={m === "relative" ? !facts.counted : m !== "as-written" && !facts.dated} onClick={() => setMode(m)}>{MODE_NAMES[m]}</button>
+          <button key={m} type="button" className="dh-opt dh-control" aria-pressed={mode === m} disabled={m === "relative" ? !facts.counted : m !== "as-written" && !facts.dated} onClick={() => setMode(m)}>{MODE_NAMES[m]}</button>
         ))}</SelectorRow>
         <label className="dh-menu-h" htmlFor={`${uid}zn`}>Time zone</label>
         <select id={`${uid}zn`} value={zone} disabled={!moved} onChange={(e) => setZone(e.target.value)}>
@@ -156,7 +156,7 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
         <p className="dh-menu-note">{!facts.dated ? "These times have no date, so they cannot move to another zone." : moved ? `Times are shown in ${zoneName(zone, reader)}. A time with no zone is read as UTC.` : "Pick Time only or Date and time to choose a zone."}</p>
       </div>
       <div className="dh-menu-sec"><div className="dh-menu-h">Lines</div>
-        <SelectorRow className="dh-menu-row"><button type="button" className="dh-opt lg-wrap" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>Wrap long lines: {wrap ? "on" : "off"}</button></SelectorRow></div>
+        <SelectorRow className="dh-menu-row"><button type="button" className="dh-opt lg-wrap dh-control" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>Wrap long lines: {wrap ? "on" : "off"}</button></SelectorRow></div>
       {d.highlights.length ? <div className="dh-menu-sec" data-dh-slot="highlight"><div className="dh-menu-h">Highlights</div>{hlList(true, close)}</div> : null}
       {counts && Object.keys(counts).length ? <LogKey counts={counts} highlights={d.highlights} folded={d.entries.some((e) => e.repeat > 1)} search={!sx.on} noH /> : null}
       <div className="dh-menu-sec" data-dh-slot="help">{help}</div>
@@ -175,7 +175,7 @@ export default function LogView({ data: d, static: stp }: PartViewProps<D>) {
       ) : null}
       <div className="lg-bar" data-dh-slot="filter">
         <label className="lg-lab" htmlFor={`${uid}f`}>LogQL</label>
-        <TapField><input id={`${uid}f`} className="lg-input" type="text" spellCheck={false} autoCapitalize="off" autoComplete="off" value={filter} onChange={(e) => setFilter(e.target.value)} maxLength={d.caps.readerQueryChars} placeholder={'{level="error"} |= "timeout"   or just words'} aria-describedby={`${uid}s`} /></TapField>
+        <TapField><input id={`${uid}f`} className="lg-input dh-control" type="text" spellCheck={false} autoCapitalize="off" autoComplete="off" value={filter} onChange={(e) => setFilter(e.target.value)} maxLength={d.caps.readerQueryChars} placeholder={'{level="error"} |= "timeout"   or just words'} aria-describedby={`${uid}s`} /></TapField>
         {filter ? <button type="button" className="lg-btn" onClick={() => setFilter("")} aria-label="Clear the filter">Clear</button> : null}
         {sx.on ? null : <span className="lg-opts"><OptionsMenu label="Options" title="Log options" badge={changed} badgeLabel={`${changed} setting${changed === 1 ? "" : "s"} changed`}>{({ close }) => menu(close)}</OptionsMenu></span>}
       </div>

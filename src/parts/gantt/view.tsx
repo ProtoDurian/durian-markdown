@@ -76,7 +76,7 @@ export default function GanttView({ data: spec, ui, static: stp, stage }: PartVi
       {spec.title && <div className="gantt-title">{spec.title}</div>}
       {!st.sx.on && (
         <SelectorRow className="gantt-bar" data-dh-slot="scale-buttons" role="group" aria-label={W.scale}>
-          {SCALE_LIST.map((s) => <button key={s} type="button" className="btn btn-s" aria-pressed={L.scale === s} onClick={() => setScale(s)}>{W[s]}</button>)}
+          {SCALE_LIST.map((s) => <button key={s} type="button" className="btn btn-s dh-control" aria-pressed={L.scale === s} onClick={() => setScale(s)}>{W[s]}</button>)}
         </SelectorRow>
       )}
       <div className="gantt-body" style={{ minHeight: (st.sx.on ? L.totalH : bodyHeight) + 1 }}>

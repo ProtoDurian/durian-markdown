@@ -166,17 +166,17 @@ function DataExplorer({ d, staticOn, initialView = "raw" }: { d: D; staticOn: bo
     <div ref={host} className="dx dh-pop-host" data-lang={d.lang} data-dh-static={staticOn || undefined}>
       <div className="dx-head">{d.title ? <span className="dx-title">{d.title}</span> : null}<span className="chip dx-lang">{d.lang}</span>
         <SelectorRow className="dx-switch dh-pill" role="group" aria-label="View" data-dh-slot="switch">
-          <button type="button" className="dx-sw" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
-          <button type="button" className="dx-sw" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
+          <button type="button" className="dx-sw dh-control" aria-pressed={view === "raw"} onClick={() => setView("raw")}>Raw</button>
+          <button type="button" className="dx-sw dh-control" aria-pressed={view === "rich"} onClick={() => setView("rich")}>Rich</button>
         </SelectorRow></div>
       {d.errors.length ? <p className="dx-err" role="alert">{d.errors.map(e=>e.msg).join(' ')}</p> : null}
       {view === "raw" ? <><div className="dx-meta"><span className="dx-status">{d.raw.split("\n").length} lines</span>{copyAll}</div><RawView text={d.raw} lang={d.lang} hl={d.rawHl} /></> : d.lang==='csv' ? d.csv ? <CsvTable d={d} staticOn={staticOn}/> : <div className="dx-body">{d.errors.length?null:<><p className="dx-note">Legacy query result</p><pre><SourceTokens text={JSON.stringify(d.results??d.value,null,2)} lang="json" /></pre></>}</div> : <>
       <div className="dx-q" data-dh-slot="query">
         <label className="dx-lab" htmlFor={`${uid}q`}>{mode==='jq'&&!fallback?'jq':'Search'}</label>
-        <TapField><input id={`${uid}q`} className="dx-input" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} /></TapField>
+        <TapField><input id={`${uid}q`} className="dx-input dh-control" type="text" aria-label="Search keys and values or run jq" spellCheck={false} autoCapitalize="off" autoComplete="off" value={q} placeholder="Search words, or .items[] for jq" maxLength={d.caps.readerQueryChars} onChange={(e) => setQ(e.target.value)} aria-describedby={`${uid}h`} /></TapField>
         {q ? <button type="button" className="dx-btn" onClick={() => setQ("")} aria-label="Clear search or query">Clear</button> : null}
       </div>
-      {starters.length ? <SelectorRow rowRef={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => setQ(asQuery(s))}><SourceTokens text={s} lang="jq" /></button>)}</SelectorRow> : null}
+      {starters.length ? <SelectorRow rowRef={chipRow} className="dx-chips dh-rowfade" role="group" aria-label="Starter queries" tabIndex={0}>{starters.map((s) => <button key={s} type="button" className="dx-chip dh-control" onClick={() => setQ(asQuery(s))}><SourceTokens text={s} lang="jq" /></button>)}</SelectorRow> : null}
       <div className="dx-meta"><div className="dx-status" id={`${uid}h`} role="status" aria-live="polite" data-dh-slot="result">
         {fallback ? <span>Not jq; {found?.n??0} text match{found?.n===1?'':'es'}{found?.cut?' (stopped early)':''}. <span className="dx-note">{err?.message}</span></span> : err ? <span className={`dx-err dx-err-${err.kind}`}>{err.message}</span> : run ? <span>{roots.length} result{roots.length === 1 ? "" : "s"}</span> : <span>Search keys and values. Start with . or | for jq. Start with " for text.</span>}
       </div>{copyAll}</div>

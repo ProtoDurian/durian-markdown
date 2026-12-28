@@ -274,7 +274,7 @@ export default function AudioView({ data: spec }: PartViewProps<AudioSpec>) {
       </div>
       {spec.chapters.length && !spec.compact ? (
         <SelectorRow className="am-chapters" role="group" aria-label={STR.chapters}>
-          {spec.chapters.map((c, i) => <button key={i} type="button" className="m-chip" data-dh-slot="chapter" aria-current={i === chapterNow ? "true" : undefined} onClick={() => seek(c.t)}><span className="m-chip-t">{fmtTime(c.t)}</span>{c.title}</button>)}
+          {spec.chapters.map((c, i) => <button key={i} type="button" className="m-chip dh-control" data-dh-slot="chapter" aria-current={i === chapterNow ? "true" : undefined} onClick={() => seek(c.t)}><span className="m-chip-t">{fmtTime(c.t)}</span>{c.title}</button>)}
         </SelectorRow>
       ) : null}
       <div className="m-row">

@@ -143,16 +143,17 @@
 .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) { flex-wrap: nowrap; min-width: 0; max-width: 100%; width: fit-content; box-sizing: border-box; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; padding-block: 2px; }
 /* Shared flex layout is for screens; each part keeps its existing print visibility. */
 @media screen { .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) { display: flex; } }
-.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) > * { flex-shrink: 0; white-space: nowrap; }
-.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) button, .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) label { min-height: 32px; box-sizing: border-box; }
-.dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)) button { padding-inline: 10px; font-size: 12px; }
+.dh-selector-line > :where([data-dh-selector]:not(.dh-pill)) > .dh-control { flex-shrink: 0; white-space: nowrap; }
+.dh-selector-line > :where([data-dh-selector]:not(.dh-pill)) button.dh-control { min-height: 32px; box-sizing: border-box; }
+.dh-selector-line > :where([data-dh-selector]:not(.dh-pill)) label.dh-control { min-height: 32px; box-sizing: border-box; }
+.dh-selector-line > :where([data-dh-selector]:not(.dh-pill)) button.dh-control { padding-inline: 10px; font-size: 12px; }
 /* pass 21j (Kirin: "horizontal scroll on bar is kinda ugly"): a row of chips, segments or tabs never shows a scrollbar. It still scrolls (a wheel, a trackpad, a finger,
    the arrow keys, and a focused chip scrolls into view), and its faded edge still says there is more. Where a row sits in a panel with room (the options menu), it wraps instead. */
 .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill))::-webkit-scrollbar, .dx-chips::-webkit-scrollbar, .lg-hl-list::-webkit-scrollbar, .lg-levels::-webkit-scrollbar, .lg-key-list::-webkit-scrollbar,
 .tab-bar::-webkit-scrollbar, .ed-tabs::-webkit-scrollbar, .ide-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .dx-chips, .lg-hl-list, .lg-levels, .lg-key-list, .tab-bar, .ed-tabs, .ide-tabs { scrollbar-width: none; }
 .dh-menu .dh-selector-line > [data-dh-selector] { flex-wrap: wrap; width: 100%; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-block: 2px; }
-.dh-menu .dh-selector-line > [data-dh-selector] > * { flex-shrink: 1; min-width: 0; white-space: normal; }
+.dh-menu .dh-selector-line > :where([data-dh-selector]) > .dh-control { flex-shrink: 1; min-width: 0; white-space: normal; }
 .dh-menu .dh-selector-line > .lg-hl-menu[data-dh-selector] { display: grid; }
 /* the menu's own bar (a long panel) is thin and quiet, in light and dark */
 .dh-menu, .dh-menu-sheet { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; }
@@ -192,15 +193,20 @@
 
 /* Replaced elements cannot draw a hit-area pseudo element. The wrapper paints their slim surface instead. */
 .dh-tap-field { --dh-tap-bg: var(--surface); --dh-tap-line: var(--line-2); --dh-tap-radius: var(--r-s, 8px); display: flex; flex: 1 1 0; align-items: center; min-width: 0; cursor: text; }
-.dh-tap-field > :is(input, select) { flex: 1 1 0; min-width: 0; width: 100%; }
+:where(.dh-tap-field) > input.dh-control { flex: 1 1 0; min-width: 0; width: 100%; }
+:where(.dh-tap-field) > select.dh-control { flex: 1 1 0; min-width: 0; width: 100%; }
 .dh-tap-field.is-fit { --dh-tap-radius: 6px; flex: none; cursor: pointer; }
 .dh-tap-field.is-fit > select { flex: none; width: auto; }
 .gr-find > .dh-tap-field { --dh-tap-bg: var(--ctl-bg, var(--surface-2)); --dh-tap-line: var(--line); --dh-tap-radius: var(--ctl-radius, var(--r-pill)); }
 @media screen and (pointer: coarse) {
  /* The scroll box owns the extra space, so overflow cannot clip a hit area or put it over data. */
  .dh-selector-line > [data-dh-selector]:where(:not(.dh-pill)), .dh-selector-line > .ctl[data-dh-selector] { padding-block: 6px; }
- .dh-selector-line > [data-dh-selector] :is(button, label) { position: relative; overflow: visible; }
- .dh-selector-line > [data-dh-selector] :is(button, label)::after {
+ .dh-selector-line > :where([data-dh-selector]) button.dh-control { position: relative; overflow: visible; }
+ .dh-selector-line > :where([data-dh-selector]) label.dh-control { position: relative; overflow: visible; }
+ .dh-selector-line > :where([data-dh-selector]) button.dh-control::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: max(100%, 44px); transform: translateY(-50%);
+ }
+ .dh-selector-line > :where([data-dh-selector]) label.dh-control::after {
   content: ""; position: absolute; left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: max(100%, 44px); transform: translateY(-50%);
  }
  /* The native field itself is 44 px. A transparent label alone is not reliable: touch adjustment may choose a nearby control. */

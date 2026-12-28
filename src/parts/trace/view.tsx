@@ -284,8 +284,8 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
       {spec.title && <div className="chart-title">{spec.title}</div>}
       {!still && <div className="trace-bar" data-pop-avoid="">
         <SelectorRow className="trace-seg dh-pill" role="group" aria-label={w.view} data-dh-slot="view">
-          <button type="button" aria-pressed={view === "waterfall"} onClick={() => setView("waterfall")}>{w.waterfall}</button>
-          <button type="button" aria-pressed={view === "flame"} onClick={() => setView("flame")}>{w.flame}</button>
+          <button className="dh-control" type="button" aria-pressed={view === "waterfall"} onClick={() => setView("waterfall")}>{w.waterfall}</button>
+          <button className="dh-control" type="button" aria-pressed={view === "flame"} onClick={() => setView("flame")}>{w.flame}</button>
         </SelectorRow>
         {view === "waterfall" && (
           <>
@@ -308,7 +308,7 @@ export function TraceView({ spec, error, ui, stage, static: stp }: { spec: Trace
         <>
           {!still && <SelectorRow className="trace-legend" data-pop-avoid="" role="group" aria-label={w.services} data-dh-slot="service">
             {spec.services.map((s) => (
-              <button key={s.id} type="button" className="trace-chip" aria-pressed={svcOn === s.id} onClick={() => setSvcOn(svcOn === s.id ? null : s.id)} style={{ ["--trace-svc" as any]: colourVar(s.colour), ["--trace-svc-soft" as any]: colourVar(s.colour, "soft"), ["--trace-svc-ink" as any]: colourVar(s.colour, "ink") }}>
+              <button key={s.id} type="button" className="trace-chip dh-control" aria-pressed={svcOn === s.id} onClick={() => setSvcOn(svcOn === s.id ? null : s.id)} style={{ ["--trace-svc" as any]: colourVar(s.colour), ["--trace-svc-soft" as any]: colourVar(s.colour, "soft"), ["--trace-svc-ink" as any]: colourVar(s.colour, "ink") }}>
                 <span className="trace-dot" aria-hidden="true" />{s.label}<span className="trace-n">{s.spans}</span>
               </button>
             ))}
