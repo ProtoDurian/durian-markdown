@@ -1,0 +1,38 @@
+name: CSS selector proof
+on:
+  push:
+    branches: [proof/css-rule-tails]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.13
+      - name: Install candidate
+        run: nice -n 19 bun install --frozen-lockfile
+      - name: Targeted tests
+        run: nice -n 19 bun test test/css-rule-tails.test.ts test/css-control-markers.test.ts test/columns.test.tsx test/p21j-ui-browser.test.ts src/parts/compare/compare.test.ts test/engine/marks-key.test.tsx
+      - name: Build candidate site
+        run: NODE_ENV=production nice -n 19 bun --preload ./scripts/css-rule-tails-proof-seed.ts example/build.tsx proof-after
+      - name: Build baseline site
+        run: |
+          git worktree add ../css-baseline 4aed2de7
+          cd ../css-baseline
+          nice -n 19 bun install --frozen-lockfile
+          NODE_ENV=production nice -n 19 bun --preload "$GITHUB_WORKSPACE/scripts/css-rule-tails-proof-seed.ts" example/build.tsx "$GITHUB_WORKSPACE/proof-before"
+      - name: Compare every site page
+        run: nice -n 19 bun scripts/css-rule-tails-proof.ts proof-before proof-after proof-artifacts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: css-rule-tails-proof
+          path: proof-artifacts
+          retention-days: 7
