@@ -107,6 +107,7 @@ export default function MineView({ data, ui, static: stp, stage }: PartViewProps
   `"<n>"` step n from 1; anything else a step's title. Use `useSteps(n, static, titles)` from the kit: it handles the
   fence, the document, print and reduce-motion. A static part draws one state whole: no player, no control row, no motion.
 - **Steps:** `useSteps` + `<Stepper>` + `onKeyDown={stepKeys(st, n)}` on the part's root (left and right arrows).
+- **Internal controls:** native children of `SelectorRow` and `TapField`, including a row's descendant buttons and labels, need `dh-control` or they lose the shared 44 px touch area; the marker test discovers every part under `src/`, including new folders.
 - **The same box before and after the script:** a step changes what is shown, never the size; the controls never move.
 - **No HTML strings:** no `innerHTML`, `dangerouslySetInnerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`,
   `new Function`, `document.write`, string timers. Words are real text (SVG `<text>` or HTML), never pictures of words.

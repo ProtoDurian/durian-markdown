@@ -7,6 +7,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 ## Unreleased
 
 - CSS rules for selector rows, touch fields and readout slots now use class subjects to reduce selector matching work. Selector-row children and controls, and native touch fields, gain the additive `dh-control` class; existing classes, attributes, IDs and interactions are preserved. Segment-count rules are kept separate for bundlers that wrap selector lists in `:is()`. Static and reduced-motion animation stops still cover every descendant and pseudo-element.
+- In-repository part authors must put `dh-control` on native `SelectorRow`/`TapField` children and row button/label descendants to retain the shared 44 px touch area; these helpers are internal modules outside the supported package exports.
 
 ## 0.12.0
 
