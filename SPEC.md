@@ -1,6 +1,6 @@
 # DurianMarkdown: the format
 
-> Format version 13 (0.12.0, which also adds the document diff: see "Diffing two documents (0.12.0)" below). Version 12 (0.8.0) is the SPEC.md of tag v0.10.0; a version 12 page is a valid version 13 page, and every chart fence of 0.10.0 draws the same. Version 11 is the SPEC.md of tag v0.7.0, version 10 is the SPEC.md of tag v0.6.2, version 9 is in SPEC.v9.md, version 8 in SPEC.v8.md, version 7 in SPEC.v7.md, version 6 in SPEC.v6.md, version 5 in SPEC.v5.md, version 4 in SPEC.v4.md, version 3 in SPEC.v3.md, version 2 in SPEC.v2.md.
+> Format version 14 (0.13.0: a stepped part begins at a start frame, section 4; what is new is listed in "What changed from version 13"). Version 13 is 0.12.0 (the SPEC.md of tag v0.12.0), which also added the document diff ("Diffing two documents (0.12.0)" below); a version 13 page is a valid version 14 page. Version 12 (0.8.0) is the SPEC.md of tag v0.10.0; a version 12 page is a valid version 13 page, and every chart fence of 0.10.0 draws the same. Version 11 is the SPEC.md of tag v0.7.0, version 10 is the SPEC.md of tag v0.6.2, version 9 is in SPEC.v9.md, version 8 in SPEC.v8.md, version 7 in SPEC.v7.md, version 6 in SPEC.v6.md, version 5 in SPEC.v5.md, version 4 in SPEC.v4.md, version 3 in SPEC.v3.md, version 2 in SPEC.v2.md.
 
 **Answer first.** DurianMarkdown is plain Markdown plus a few parts. Plain Markdown is used wherever it already says the thing. A part with data is a fenced code block whose info string names the part (```` ```terminal ````, ```` ```animation ````). A part that holds prose is one of five containers (`:::tabs`, `:::accordion`, `:::columns`, `:::human`, `:::llm`). Steps are not a part: any part becomes step by step when it holds `@step` lines. An animation is one engine for everything: entities, layouts, a camera the reader can move, and steps (section 6). The same scene draws flat (2D) or in 3D, where its layers can be split apart and zoomed into (section 6.9). Every size, colour and placement on the stage comes from a small design system (section 6.10). The LLM view takes the wrapper off and keeps the content; only a chart (its data, as a table), a tier list (one line per tier), an alignment grid (a table of cells or points) and an animation (what it starts with, then its captions) get something in their place.
 
@@ -890,7 +890,7 @@ cli --> dev: project written
 
 - **Participants:** `participant`, `actor`, `database`, `queue`, `service` (`<kind> <id> "label"`), in the order written; one used with no line is added at the end. An id is letters, digits, `-`, `_` and `.`. At most 12.
 - **Messages:** `a -> b: text` (a call), `a --> b: text` (a reply, dashed), `a ->> b: text` (async), `a -x b: text` (lost), `a -> a: text` (to itself). **Blocks:** `loop`, `alt` / `else`, `opt`, `par` / `and`, each closed by `end`, 3 deep at most. `note <id>: text`, `note <a> <b>: text`. An activation bar runs from a call to its reply.
-- **Steps:** `@step <caption>` groups the messages after it; step k shows the messages up to its end, its own draw themselves, the earlier ones fade. `steps=each` on the fence makes every message a step (with no `@step` lines). **Static:** `static=` on the fence draws one step whole. The step's caption sits in a band under the picture, inside the part's frame (up to 3 lines; a longer one stays under the control row); doccheck warns over 90 characters.
+- **Steps:** `@start <words>` says what is to be seen before the first message (SPEC 4); `@step <caption>` groups the messages after it; step k shows the messages up to its end, its own draw themselves, the earlier ones fade. `steps=each` on the fence makes every message a step (with no `@step` lines). **Static:** `static=` on the fence draws one step whole. The step's caption sits in a band under the picture, inside the part's frame (up to 3 lines; a longer one stays under the control row); doccheck warns over 90 characters.
 - **Narration:** `narrate` (and `voice=bf_emma`) on the fence, or `narrate: true` in the front matter, reads each step's caption aloud; the audio is made at build time (SPEC 4.2).
 - **LLM view:** `Sequence: <title>. Participants: ...`, then the numbered messages, a block's messages indented under `loop <text>:`.
 - **Phone:** the heads stay at the top while the box scrolls; three or more participants scroll sideways in the part's own box.
@@ -1185,10 +1185,16 @@ A line joins the key to the column it points at. A key with no relationship line
 - **One marker:** a line `@step <title>` inside a fenced part. The text up to the next `@step` belongs to that step.
 - **Parts that take steps:** terminal, file tree, editor, code walk and animation. A chart has controls instead; doccheck refuses `@step` in a chart.
 - **At least 2 steps, or none.** One `@step` is refused, except in an editor: its files as they are come first, so one edit already makes two states.
+- **The start** (format version 14; animation, state, class and ER diagrams, sequence): the player begins at the **start frame**, the setup before the first `@step`, and says what is to be seen there. Each `@step` is one movement: it leads from the frame before it to its own frame, and its words show while it moves. The words of the start are one line before the first `@step`: `@start <what the reader sees before anything moves>`.
+  - With no `@start` line the player says a neutral line ("<title>: the starting point.", or "The starting point.") and doccheck warns and asks for the line.
+  - When the setup shows nothing, or the first step changes nothing, there is no start frame of its own: the first step is the start, as it was written, and a `@start` line there is refused.
+  - **The count says movements:** "Start", then "1 / 7" for the first `@step` to "7 / 7" for the last.
+  - Older pages need no change: they draw as before, with the start frame in front.
+  - A part whose steps are states (terminal, file tree, editor, code walk, chart, map) has no start frame: its first step is the first thing it shows.
 - **What may come before the first `@step`:** in an editor its files (and `@file` blocks), in an animation its setup lines. In a terminal or a file tree with `@step` lines, every line sits under a step; nothing comes before the first one.
 - **No nested steppers.** Containers do not nest and a part cannot hold a part, so a stepped part is never inside another stepped part.
-- **Play starts at once** (format version 10). Pressing Play does the next thing now: an animation steps to its next step (or back to the first, from the last) and a terminal moves on from a finished step or types its next key, with no wait for the step tick. The pause between steps comes after that first move. Measured on the 26 players of the Format page (a script clicks Play on each and times the first change): under 100 ms for all (before: 1.5 to 3.2 s).
-- **Every stepped part looks and works the same:** a fixed-size stage, the step's caption in a band at the foot of its frame, right under the picture (so the picture and its words are in view together; up to 3 lines, a longer caption stays under the control row; static draws the chosen caption there too; wave 1: animation, state, class and ER diagrams, sequence), and one control row (Back, Play where it plays, a slider, the count, Next); :kbd[Left] and :kbd[Right] step the part that has focus. Stepping never moves the buttons.
+- **Play moves at once.** Pressing Play begins the next movement in the next frame, from every frame, with a voice too: from the start it is the first movement; from the last frame the button reads "Replay" and the first movement begins again from the start. Then comes the time to read, then the next movement. The time to read is 0.3 seconds a word (at least 1.7), counted from the moment the words appear, so the movement is reading time too; the speed button scales both.
+- **Every stepped part looks and works the same:** a fixed-size stage; then, on animation, state, class, ER and sequence, the words of the frame, centred and bold, with room above and below them, right above one control row (Back, Play, the speed, a slider, the count, Next, and Voice when the page has audio). Short and long words stand in the same place, at most about 62 characters a line, in a box as tall as the longest words of the story need, so stepping never moves the picture or the buttons. On a phone the slider and the count have a line of their own above the buttons. The other stepped parts keep their caption at the foot of the frame. Under the row stand "All steps" and, small, how to move the picture; that line goes once the player starts or the reader moves the picture, and leaves its space, so nothing jumps. :kbd[Left] and :kbd[Right] step the part that has focus.
 - **The editor on a phone** (format version 10, 640 px and narrower): the file tree sits above the file (it starts as a closed "Files" drawer, a button in the crumbs row, when the repo has more than 4 tree rows), tree rows are at least 36 px tall, the code is 14 px (the chart rule's 12 px is the floor), the code pane is at least 8 lines tall, and nothing sticks out of the screen. A browser script measures all of it at 390 and 360 px.
 - **The old stepper part is gone.** Its job (a few states side by side) is a Markdown table; the article's worked example is now one.
 
@@ -1196,7 +1202,7 @@ A line joins the key to the column it points at. A key with no relationship line
 
 Any part that moves or steps can be drawn **static**: one state, drawn whole, with no player, no control row, no motion and no camera move. It is for a printed page, a PDF, an email, a slide, a reader who asks for less motion, or a picture that is simply meant to stand still. The same option works the same way on every part that has steps or moves: animation (and state, class and ER), terminal, file tree, editor, code walk, sequence, venn, fishbone, wardley, timeline, chart, sankey, gantt, flame and map.
 
-**Which state.** `static` alone is the finished state: the last step (a terminal has typed every step, an animation has done every step, a chart shows its last step, a code walk shows its last step). `static=<number>` is that step, counted from 1. `static=<title>` is the step whose `@step` title it is (case and spaces at the ends do not count). A part with no steps that only moves (a chart with motion, a map) is drawn at rest, as it first appears.
+**Which state.** `static` alone is the finished state: the last step (a terminal has typed every step, an animation has done every step, a chart shows its last step, a code walk shows its last step). `static=<number>` is that step, counted from 1; `static=start` is the start frame, on a part that has one (format version 14). `static=<title>` is the step whose `@step` title it is (case and spaces at the ends do not count). A part with no steps that only moves (a chart with motion, a map) is drawn at rest, as it first appears.
 
 ````
 ```animation layout=graph static
@@ -1240,13 +1246,13 @@ A page or host static draws each part's finished state, unless the part's own fe
 
 **For a renderer** (`src/parts/kit/static.ts`): one hook, `useStatic(prop, n, titles)`, gives `{ on, i }`: whether the part is static now and which step to draw. The part's props carry `static` when the fence, the page or the host asked (the fence through `staticOfAttr`, else `useDh().static`, which holds the host's prop or the page's front matter; so the server's HTML is already static); the reader's print and reduced-motion settings switch it on in the browser. A static part renders the state of step `i` with no `Controls`, no Play, no timers and no camera move, and puts `<StaticSteps>` under it.
 
-### 4.2 Narration: a voice reads each step (format version 13)
+### 4.2 Narration: a voice reads each step (format version 13, 14)
 
-A stepped part can be **read aloud**: the words of each step's caption, in a voice, one small audio file per step. The audio is made **at build time** (a host's build, or a dev box) with Kokoro, and shipped as files; a reader's browser only plays them. Nothing is made, loaded or fetched by a reader before they press the speaker button, and no model or phonemizer reaches a reader.
+A stepped part can be **read aloud**: the words of each step's caption, in a voice, one small audio file per step. The audio is made **at build time** (a host's build, or a dev box) with Kokoro, and shipped as files; a reader's browser only plays them. Nothing is made, loaded or fetched by a reader before they press **Voice**, and no model or phonemizer reaches a reader.
 
 **Which parts.** The three step players: **animation**, **state / class / ER** diagrams, and **sequence**. Another part with `narrate` is warned about by doccheck and ignored.
 
-**How an author asks (off by default).**
+**How a page gets a voice.** The host's build decides: with `narrate(doc, { all: true })` (or `dh-narrate --all`) every stepped part of these kinds is read, unless its fence or its page says `narrate=off`. Without `all`, only what asks for it:
 
 | Where | Words | Meaning |
 | --- | --- | --- |
@@ -1258,16 +1264,16 @@ A stepped part can be **read aloud**: the words of each step's caption, in a voi
 
 A fence reads `animation narrate voice=bf_emma`, `sequence narrate`, and so on; the front matter reads `narrate: true`. The same words work on every part above.
 
-**What is said.** The caption of the step, as written, with its marks (`code`, bold, italic) dropped; a step that has both a title and a caption says the title first ("Title. caption"). Nothing is added, and nothing new is written for the LLM view: an LLM already reads every caption. The same words in two places are one audio file. An edited caption is made again; an unchanged one never is.
+**What is said.** The words of each frame: first the start's (its `@start` line, or the neutral line), then the caption of each step, as written, with its marks (`code`, bold, italic) dropped; a step that has both a title and a caption says the title first ("Title. caption"). Nothing is added, and nothing new is written for the LLM view: an LLM already reads every caption. The same words in two places are one audio file. An edited caption is made again; an unchanged one never is.
 
 **The voices.** The 28 English voices of kokoro-js. American: `af_heart` (the default), `af_alloy`, `af_aoede`, `af_bella`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa`. British: `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis`.
 
 **In the player.**
 
-- A speaker button ("Read aloud", `aria-pressed`) sits in a thin strip under the caption, inside the frame, with the line that shows how far the voice is (a phone's control row has no room for one more button). It is **muted by default**; a reader's press turns it on and the line of the step on screen plays at once. The choice is **page-wide**, like the speed, and kept in this browser.
+- **The Voice button** (a speaker and the word "Voice", `aria-pressed`) is in the control row, on phones too. The voice is **off until it is pressed**; one press turns it on and plays the story: it reads the words of the frame on the screen (at the start, the start's) and then goes on, each movement with its words. Pressed again, it is off and the story goes on without it. The choice is **page-wide**, like the speed, and kept in this browser; it never starts by itself on the next page.
 - When it is on, each step change (Back, Next, the slider, Play) stops the old line and plays the new step's. The speed button sets the voice's rate too.
-- **Play waits** for the longer of the step's motion and its line, plus 400 ms, before the next step.
-- The line in that strip fills as the step's line plays.
+- **Play waits for the voice:** the next movement begins 400 ms after the line has really ended (and never before the movement of its own frame is over). Play itself always moves at once, with the voice on too: the voice then reads the words of the movement that begins.
+- A line that cannot play (a file that is not there, a browser that refuses it) does not stop the story: the time to read counts instead.
 - **Static, print and reduced motion** draw no player and so play no audio; the text and "All steps" stay. With no JavaScript there is no button, and the caption is in the band as always.
 - The audio is `preload="none"`: a page makes no request for audio until the button is pressed, then one file (about 21 KB) per step played. Each step has an Opus file (32 kbps, Ogg) and an MP3 fallback (48 kbps); a browser that cannot play Opus asks for the MP3.
 
@@ -1304,6 +1310,7 @@ We build it ourselves on SVG (RESEARCH-ENGINE.md compares 16 engines with their 
 ````
 ```animation
 <setup: the entities, connectors and notes on the stage at the start>
+@start <what the reader sees before anything moves>
 @step <caption: the sentence a reader sees>
 <changes in this step, one per line; they run together>
 @step <caption>
@@ -1311,7 +1318,7 @@ We build it ourselves on SVG (RESEARCH-ENGINE.md compares 16 engines with their 
 ```
 ````
 
-- Step k shows the setup plus the changes of steps 1 to k. At least 2 steps.
+- The start shows the setup, with the words of `@start` (section 4). Step k shows the setup plus the changes of steps 1 to k. At least 2 steps.
 - One line, one thing. `// text` is a comment. A label goes in double quotes; ids never do. The text after a colon (`say db: 3 rows`, `note db: holds users`, the values of `array a: 5 2 8`) needs no quotes.
 - After the fence: `3d` (```` ```animation 3d ````) opens the scene in 3D (section 6.9); without it, it opens flat. Either way the reader can switch. Also `size=s`, `m` or `l` (the whole scene's size, section 6.10; default m), `fill=soft` or `fill=none` (the family tint on or off for the whole scene, section 6.10; default soft), `layout=` (the stage's own layout, see 6.4; default: `graph` when top-level things are connected, else `row`) and `dir=right` or `dir=down` (which way a graph flows; default right).
 - An **id** is letters, digits, `-`, `_`, `.`; it names the entity in later lines. The **label** in quotes is what the reader sees; without one, the id is shown. A container shows a heading only when it has a label.
@@ -1467,6 +1474,8 @@ Animation, 2 steps. Starts with: pill router; group s1 "shard 1"; group s2 "shar
 - **Facing connectors stay square:** when a data container grows to fit its items, its connectors are routed against its drawn outline. Stacked boxes connect bottom to top and neighbours connect right to left where those spans face. Small differences in graph ports snap to a coordinate shared by both sides; if no shared span fits, the route keeps rounded orthogonal elbows. This also applies to state, class and ER connectors; explicitly diagonal tree edges keep their authored course.
 - **A box's words never break badly** (format version 12): a size whose wrap leaves 2 characters alone (`web-` / `3`) or a file's extension alone is passed over when a smaller one fits cleanly; in a graph scene whose boxes took different title sizes every box is drawn at the smallest. Words are fitted to the box the layout gave: the padding tightens first, then the title steps down (never under 11 px on a phone, 12 elsewhere), then the optional lines take what is left and the last ends in an ellipsis, last the title itself. A cut title keeps its whole words as a tip. A struck word has its own red line per row of words.
 - **A phone's foot is one row** (format version 12; 560 px and under): back, play, speed, the step count, next; the step slider shows on wider screens. The step slider's value text names the step by its title.
+- **From format version 14** a phone's foot is two lines: the slider and the count, then the buttons, each with its 44 px of room for a finger (section 4).
+- **A state chip keeps one place** (format version 14): the place on or beside its thing is chosen once for the whole story, free of its thing's name, of other things and of every line that ever comes while the chip shows.
 
 ### 6.9 Layers and 3D
 
@@ -1945,7 +1954,7 @@ The words above are unchanged. What changes is who draws them: the engine reads 
 
 **A still scene** is an `animation` with no `@step`: its setup, drawn once. It has the stage and the design system, and no player, no toolbar, no camera, no pan and no zoom. A thing's note still opens by a tap: that is reading, not a control. The word `zoom` on the fence (`animation zoom`) gives it pan and zoom, and `3d` the 3D stage with its controls. A colour key stays. It shows whole: when it is too wide it runs top to bottom; when it is still too wide for its words at the least size (11 px), it keeps that size and scrolls sideways in its own box, with a fade on the side that has more and a "Swipe to see all of it" line (as a wide table does). A tall one is as tall as it is (the page scrolls); a short one is as short as its drawing and its margin. Its LLM view is its setup lines. One `@step` is refused (a story needs two or more); a still scene with nothing to draw is refused.
 
-**The reader's camera comes only when asked.** An animation with steps shows the 3D button, zoom in and out, show everything, drag and wheel to move, and the line that tells how, only when its fence says `zoom` or `3d`. Without them its own camera still follows the story, the steps keep their player and keys, and a note still opens by a tap.
+**The camera's buttons come only when they are of use** (format version 14). The row above the picture (zoom out, zoom in, Show everything) shows when the fence says `zoom` or `3d`, and when the story's camera cuts something at that width. A picture that is all in view has no such row. A reader can still move and zoom every animation with steps (drag, wheel after a click, pinch, keys); once they have, the buttons and "Back to the story" come over the picture's corner, and nothing moves.
 
 **A scene wider than its stage is never cut.** The story camera never draws words under 11 px, so on a laptop a scene with steps can be wider than its stage at that size. It then lays out top to bottom (the phone's narrow layout) when that fits (there a row whose children are all containers, a cluster's nodes, not linked to each other and not a stage the story runs into and on out of, stacks into a column too, and so do those containers' own rows of things, while what links into the column from outside stands beside it, so no line runs down through the containers above; a column whose things link outside it turns into a row, its things' words wrapped tighter, never inside a word, where that lets the row and the scene's other things fit a 294 px stage; any other row of things wider than that (a container's row, not a data structure's cells) runs on in rows, in reading order, each centred under the one before, and a row of data structures (the story reads them one at a time) runs on in rows that fit a 360 px phone; a 3D scene keeps its rows); when even that is too wide, the reader may drag it sideways (without `zoom` too), and the shaded edge with "→ more beyond the edge" says there is more. The layout is chosen at the stage's layout width (16 px steps), and the server writes the stage's shape for each laptop width that takes the narrow layout in the part's `style` attribute (`--ar<width>`, picked by a container query), so nothing moves on load.
 
@@ -2236,6 +2245,7 @@ mediaPrefixes?: string[]   // the address forms the loader takes: "media:" (a sc
 | docs parse | a fence or container never closed; a container inside a container; `:::llm` after prose |
 | parts known | an unknown `:::` container (the known ones: tabs, accordion, columns, human, llm); a `.dh.md` page with no part; a `.md` page with one |
 | LLM text present | a fenced part over 400 tokens in the LLM view with no `:::llm`; `llm=none` on anything but `:::human` |
+| the start (format version 14) | a second `@start`, one with no words, one after the first `@step`, one in a part with no steps, and one where the setup shows nothing or the first step changes nothing (that step is the start). Warns: a stepped part with a start frame and no `@start` line; start words that take more lines than a caption may |
 | fence partner | a `:::human` with neither `:::llm` after it nor `llm=none` |
 | LLM text placed | an empty `:::llm`; warns above 160 words |
 | part data | each part's own rules (sections 3, 4, 6, 7, 8; the tier list and alignment grid rules are in section 3, own marks and prefixes in section 3.1, candlesticks in section 7), a front matter `banner:` (removed in version 10), a bad `marks:` or `prefixes:` definition, duplicate ids; an animation is replayed step by step (section 6.7), with one hop per step; a code walk's `animate=` is on, off or auto, and not on step 1 |
@@ -2275,6 +2285,18 @@ No new syntax: this is an operation on two documents, and the format version sta
 - **Not in this version:** a block that moved and changed (removed plus added), a column-level table diff, a diff inside a part (shown old beside new, or old above new), and the renumbering cascade of footnotes and citations (changed blocks).
 
 `durian-markdown/diff/view` draws a model: `renderDiff` (a React element), `renderDiffHtml` and `hydrate` (static HTML and a small script, no React), `hydrateReact`, and `lineForSelection` for a text selection. The `diff` fence (a pasted `git diff`) shares its line and word diff code with the document diff.
+
+## What changed from version 13
+
+Format 14 (0.13.0). Every version 13 page is a valid version 14 page and draws with no change to its source.
+
+- **The start frame** (section 4). Before, the first frame a reader saw was already the first step, so Play seemed to do nothing until the second one. Now the player begins at the setup, `@start <words>` says what is to be seen there, and each `@step` is the movement to its own frame. It holds for animations (2D, 3D, scenes), state, class and ER diagrams and sequences.
+- **What looks different in an old page:** one more frame in front, with the neutral line "The starting point." until the page says `@start`; the count reads "Start", "1 / 3" ... for three steps (before "1 / 3" was the first frame seen); what the first step brings, lights or says is not there at the start.
+- **`static=start`** draws the start (section 4.1). The numbers of the steps are as before.
+- **The LLM view** says `Start: <words>` before the numbered steps when the page has a `@start` line; without one it is as before.
+- **The words** stand centred and bold right above the control row, at the same place on every frame (section 4).
+- **The Voice button** is in the control row, the start is read too, and a build can read every stepped part (section 4.2). A page's audio is made again once: slot 0 of a part's list is now the start.
+- **The camera's buttons** show only where they are of use (section 6.14); a state chip keeps one place (section 6.8); the lines of a still picture stay inside its frame on a phone.
 
 ## What changed from version 11
 

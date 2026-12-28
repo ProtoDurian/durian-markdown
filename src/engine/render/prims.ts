@@ -215,7 +215,7 @@ function chipOn(out: Prim[], t: Thing, s: ThingState, r: Rect, words: { right: n
   const w = chipW(s.is), x = Math.max(r.x + 4, r.x + r.w - w - 8);
   let y = r.y - CHIP_H / 2;
   // the chip's lower edge is y + CHIP_H; the title's first line starts at its top (its glyphs reach ~LINE_H - 6 above its bottom)
-  if (words && x < words.right + 3 && y + CHIP_H > words.bottom - LINE_H.title + 6) y = Math.min(y, words.bottom - LINE_H.title + 6 - CHIP_H);
+  if (words && x < words.right + 3 && y + CHIP_H > words.bottom - LINE_H.title + 3) y = Math.min(y, words.bottom - LINE_H.title + 3 - CHIP_H);
   out.push({ k: "chip", key: `t:${t.id}:is`, id: t.id, x, y, words: s.is, role: t.role, tone: toneOf(s), cls: s.dim ? "eng-state eng-dim" : "eng-state" });
 }
 

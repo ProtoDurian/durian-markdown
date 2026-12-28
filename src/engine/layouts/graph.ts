@@ -9,6 +9,8 @@ import { leafGeom } from "./graph/leaf";
 import { legacyGraph } from "./graph/legacy";
 import { structureMember } from "./graph/draw";
 import { chartRoom } from "./chart-room"; // fmt12
+import { cardPad } from "../render/prims";
+import { TITLE_GAP, wrapWords } from "../render/prims/fit";
 
 type Mode = "graph" | "free" | "row" | "column" | "grid";
 const modes: readonly string[] = ["graph", "free", "row", "column", "grid"];
@@ -72,8 +74,14 @@ function memberSize(input: LayoutInput, ctx: LayoutCtx, thing: Thing): [number, 
   let w = Math.max(z.minW, Math.min(z.maxW, Math.max(titleW, bodyW, chipW) + 2 * z.px));
   const wrap = (t: string, f: Font) => ctx.look === "classic" ? wrapEven(t, f === "title" ? z.font : CHIP.font, w - 2 * z.px) : ctx.wrap(t, w - 2 * z.px, f);
   let h = Math.max(z.minH, wrap(thing.title, font).length * LINE_H.title + 2 * z.py
-    + Math.max(0, ...texts.map((ls) => ls.reduce((n, t) => n + wrap(t, "body").length * LINE_H.body, 0)))
-    + (chips.length ? CHIP.h + CHIP.gap : 0)) + (meter ? METER_ROOM : 0);
+    + Math.max(0, ...texts.map((ls) => ls.reduce((n, t) => n + wrap(t, "body").length * LINE_H.body, 0))) /* the state chip stands on the edge, not inside: no room for it */) + (meter ? METER_ROOM : 0);
+  // a card is as tall as its words as they are drawn (render/prims.ts: the same padding, fonts and wrap), with the longest of its texts:
+  // measured in the body size, and with room for a chip inside, a box stood up to a third taller than anything it ever holds
+  if (ctx.look !== "classic" && thing.shape === "box" && !thing.values?.length && !input.states.some((s) => s.things[thing.id]?.values?.length)) {
+    const { px, pt } = cardPad(ctx.phone), inner = (w - 2 * px) * 0.97;
+    const rows = Math.max(0, ...texts.map((ls) => ls.filter((l) => l !== "").reduce((n, l) => n + wrapWords(l, inner, "sub", 99).length, 0)));
+    h = Math.max(z.minH, (thing.title ? wrapWords(thing.title, inner / 0.93, "title", 99).length * LINE_H.title : 0) + (rows ? TITLE_GAP + rows * LINE_H.sub : 0) + 2 * pt) + (meter ? METER_ROOM : 0);
+  }
   // The old leafGeom reserves the silhouettes outside their words.
   if (thing.shape === "circle" || thing.shape === "dot") w = h = Math.max(w, h);
   if (thing.shape === "diamond") { w *= 1.4; h *= 1.4; }

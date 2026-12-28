@@ -37,6 +37,7 @@ export function candidates(pad: Pad): Cand[] {
   return [
     { tf: "title", sf: "sub", ...pad },
     { tf: "title", sf: "sub", ...tight },
+    { tf: "body", sf: "sub", ...pad },
     { tf: "body", sf: "sub", ...tight },
     { tf: "sub", sf: "sub", px: Math.min(tight.px, 5), pt: Math.min(tight.pt, 3) },
   ];

@@ -144,8 +144,80 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
 const frameCache = new WeakMap<Plan, Map<number, Prim[]>>();
 export function frameOf(plan: Plan, step: number): Prim[] {
   let m = frameCache.get(plan); if (!m) { m = new Map(); frameCache.set(plan, m); }
-  let f = m.get(step); if (!f) { f = chipsOffWires(touchEnds(stackTokens(plan.frame(step)), plan.rects(step)), plan.rects(step), plan.phone); m.set(step, f); }
+  let f = m.get(step); if (!f) { f = oneSpot(plan, step, offWires(plan, step)); m.set(step, f); }
   return f;
+}
+const offCache = new WeakMap<Plan, Map<number, Prim[]>>();
+/** a step's frame with its lines on their targets and its chips off the lines, judged by that step alone */
+function offWires(plan: Plan, step: number): Prim[] {
+  let m = offCache.get(plan); if (!m) { m = new Map(); offCache.set(plan, m); }
+  let f = m.get(step); if (!f) { f = chipsOffWires(touchEnds(stackTokens(plan.frame(step)), plan.rects(step)), plan.rects(step), plan.phone, wholeOf(planIn(plan, step))); m.set(step, f); }
+  return f;
+}
+/** the plan a step is drawn from: the nested scene's own inside a scene */
+const planIn = (plan: Plan, step: number): Plan => { const id = plan.inside?.(step); return id && plan.scene ? plan.scene(id) : plan; };
+type ChipBox = { x: number; y: number; w: number; h: number };
+const WIRE_CLEAR = 3.8; // chipsOffWires: 2 px of ink between a chip and a line
+const wiresOf = (frame: Prim[]): Pt[][] => frame.flatMap((p) => { if (p.k !== "path" || !(p.key.startsWith("rel:") || p.key.startsWith("tree:") || !!p.arrow)) return [];
+  const pts = curvePoints(p.d), b = pts[pts.length - 1], a = [...pts].reverse().find((q) => b && Math.hypot(q.x - b.x, q.y - b.y) >= 6);
+  if ((p.arrow !== "end" && p.arrow !== "both") || !a || !b) return [pts];
+  const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, back = (s: number) => ({ x: b.x - ux * 10 - uy * 4 * s, y: b.y - uy * 10 + ux * 4 * s }); // the head's own width too
+  return [pts, [back(1), b, back(-1)]]; });
+const onWire = (wires: Pt[][], b: ChipBox) => wires.some((pts) => { for (let j = 1; j < pts.length; j++) { const p = pts[j - 1], q = pts[j];
+  if (Math.max(p.x, q.x) < b.x - WIRE_CLEAR || Math.min(p.x, q.x) > b.x + b.w + WIRE_CLEAR || Math.max(p.y, q.y) < b.y - WIRE_CLEAR || Math.min(p.y, q.y) > b.y + b.h + WIRE_CLEAR) continue;
+  const L = Math.hypot(q.x - p.x, q.y - p.y), k = Math.max(1, Math.ceil(L)); for (let u = 0; u <= k; u++) { const x = p.x + ((q.x - p.x) * u) / k, y = p.y + ((q.y - p.y) * u) / k; if (Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)) < WIRE_CLEAR) return true; } } return false; });
+const boxesMeet = (a: ChipBox, b: ChipBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** where a thing's state chip stands, from the thing's own box: `x` from its left or its right side (the chip's side of the same name) */
+type Spot = { side: "l" | "r"; x: number; y: number };
+const spotCache = new WeakMap<Plan, Map<string, Map<Id, Spot>>>();
+const isState = (p: Prim): p is Extract<Prim, { k: "chip" }> => p.k === "chip" && !!p.id && /(^|\s)eng-state(\s|$)/.test(p.cls ?? "") && p.key === `t:${p.id}:is`;
+/**
+ * One thing keeps one place for its state chip in all steps (the owner's rule: nothing jumps). Judged by each step alone the chip stood on
+ * the thing's top edge until a line came, then beside it. The place is chosen once for the story, free in every step that shows the chip:
+ * off every line, every word, every other thing and chip; nearest to where the chip stands by itself. With no such place each step keeps
+ * its own (a chip never sits on a line).
+ */
+function spotsOf(plan: Plan, where: Id | null): Map<Id, Spot> {
+  const key = where ?? ""; let byScene = spotCache.get(plan); if (!byScene) { byScene = new Map(); spotCache.set(plan, byScene); }
+  const hit = byScene.get(key); if (hit) return hit;
+  const spots = new Map<Id, Spot>(); byScene.set(key, spots);
+  const steps = Array.from({ length: plan.steps ?? 0 }, (_, k) => k).filter((k) => k > 0 && (plan.inside?.(k) ?? null) === where);
+  type Seen = { r: Rect; w: number; was: ChipBox; frame: Prim[]; rects: Record<string, Rect> };
+  const seen = new Map<Id, Seen[]>(), marks = new Set<Id>();
+  for (const k of steps) { const frame = offWires(plan, k), rects = plan.rects(k);
+    for (const p of frame) { if (!isState(p)) continue; const r = rects[p.id!]; if (!r) continue;
+      if (/stg-keymark/.test(p.cls ?? "")) { marks.add(p.id!); continue; }
+      const w = atSizes(plan.phone, () => chipW(p.words)); seen.set(p.id!, [...(seen.get(p.id!) ?? []), { r, w, was: { x: p.x, y: p.y, w, h: CHIP_H }, frame, rects }]); } }
+  const parts = new Map<Prim[], { wires: Pt[][]; words: ChipBox[] }>();
+  const partsOf = (f: Prim[]) => { let h = parts.get(f); if (!h) { h = { wires: wiresOf(f), words: f.flatMap((q) => (q.k === "text" ? [textBox(q, plan.phone)] : [])) }; parts.set(f, h); } return h; };
+  const wide = wholeOf(steps.length ? planIn(plan, steps[0]) : plan);
+  for (const [id, all] of seen) {
+    if (marks.has(id)) continue;
+    const same = (f: (s: Seen) => number) => all.every((s) => Math.abs(f(s) - f(all[0])) < 0.6);
+    const box = (s: Seen, at: Spot): ChipBox => ({ x: at.side === "r" ? s.r.x + s.r.w - at.x - s.w : s.r.x + at.x, y: s.r.y + at.y, w: s.w, h: CHIP_H });
+    const free = (s: Seen, b: ChipBox) => { const { wires, words } = partsOf(s.frame);
+      return b.x >= wide.x + 1 && b.x + b.w <= wide.x + wide.w - 1 && b.y >= 1 && !onWire(wires, b) && !words.some((q) => boxesMeet(b, q))
+        && !s.frame.some((q) => q.k === "chip" && q.key !== `t:${id}:is` && boxesMeet(b, { x: q.x, y: q.y, w: atSizes(plan.phone, () => chipW(q.words)), h: CHIP_H }))
+        && !Object.entries(s.rects).some(([o, q]) => o !== id && !(q.x <= s.r.x && q.y <= s.r.y && q.x + q.w >= s.r.x + s.r.w && q.y + q.h >= s.r.y + s.r.h) && boxesMeet(b, q)); };
+    const level = same((s) => s.was.y - s.r.y) && (same((s) => s.r.x + s.r.w - s.was.x - s.was.w) || same((s) => s.was.x - s.r.x));
+    if (level && all.every((s) => free(s, s.was))) continue; // it stands still already, and well
+    const s0 = all[0], h0 = Math.min(...all.map((s) => s.r.h)), w0 = Math.min(...all.map((s) => s.r.w)), top = Math.max(...all.map((s) => s.was.y - s.r.y).filter((y) => y <= 0), -CHIP_H);
+    const cands: Spot[] = [];
+    for (const y of [...new Set([top, -CHIP_H / 2, -CHIP_H + 3])]) for (let d = -24; d <= w0 - 8; d += 4) cands.push({ side: "r", x: d, y }, { side: "l", x: d, y });
+    if (same((s) => s.r.h)) for (let d = -8; d <= w0 - 8; d += 4) cands.push({ side: "r", x: d, y: h0 - CHIP_H / 2 }, { side: "l", x: d, y: h0 - CHIP_H / 2 });
+    for (const y of [h0 / 2 - CHIP_H / 2, 4, h0 - CHIP_H - 4]) cands.push({ side: "l", x: w0 + 4, y }, { side: "r", x: w0 + 4, y });
+    const home: Spot = { side: "r", x: 8, y: -CHIP_H / 2 }, H = box(s0, home), far = (c: Spot) => { const b = box(s0, c); return Math.hypot(b.x - H.x, b.y - H.y); };
+    const spot = cands.filter((c) => c.x <= w0 || same((s) => s.r.w)).sort((a, b) => far(a) - far(b)).find((c) => all.every((s) => free(s, box(s, c))));
+    if (spot) spots.set(id, spot);
+  }
+  return spots;
+}
+function oneSpot(plan: Plan, step: number, frame: Prim[]): Prim[] {
+  if (!plan.steps || step < 1 || !frame.some(isState)) return frame;
+  const spots = spotsOf(plan, plan.inside?.(step) ?? null); if (!spots.size) return frame;
+  const rects = plan.rects(step);
+  return frame.map((p) => { const at = isState(p) ? spots.get(p.id!) : undefined, r = at && rects[(p as { id: string }).id]; if (!at || !r || p.k !== "chip") return p;
+    return { ...p, x: at.side === "r" ? r.x + r.w - at.x - atSizes(plan.phone, () => chipW(p.words)) : r.x + at.x, y: r.y + at.y }; });
 }
 /** pass 20 (C2, "heads not touching their target"): a router that stops its lines a few px short of a shape (render/route.ts
  * and the graph's PORT_GAP, 3 px) left a gap between the head and the box. Each step's frame moves an arrow's tip (and, for a
@@ -192,11 +264,11 @@ export function touchEnds(frame: Prim[], rects: Record<string, Rect>): Prim[] {
 /** pass 20 (C3, "the chips are still on lines"): a thing's state chip (`is`, on its top edge) or a token chip that a line of the
  * frame runs through slides along its thing's top edge, then along its foot, to the nearest place 2 px clear of every line and
  * covering no word, no other chip and no other thing; with no such place it stays (the key stays the same: a glide still glides) */
-export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone: boolean): Prim[] {
+export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone: boolean, canvas?: Rect): Prim[] {
   // pass 21c r4: a tree's edges are lines too (binary search tree insert, stage look: the token "6", on n8's foot where both edges
   // leave, lay on n8 -> n10), and a chip keeps 2 px of ink off a line: the line up to 1.1 px either side of its middle, the chip's
   // 1.2 px stroke 0.6 px (WIRE_CLEAR, 2 px of ink and 0.1 to spare; it kept 2 px from the middle)
-  const wires = frame.flatMap((p) => (p.k === "path" && (p.key.startsWith("rel:") || p.key.startsWith("tree:") || !!p.arrow) ? [curvePoints(p.d)] : []));
+  const wires = wiresOf(frame);
   if (!wires.length) return frame;
   type B = { x: number; y: number; w: number; h: number };
   const WIRE_CLEAR = 3.8;
@@ -218,7 +290,7 @@ export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone:
     for (const y of [p.y, r.y + r.h - CHIP_H / 2]) for (let d = 0; d <= r.w + w; d += 4) for (const x of [p.x - d, p.x + d]) if (x >= lo && x <= hi) cands.push({ x, y, w, h: CHIP_H });
     for (const x of [r.x + r.w + 4, r.x - w - 4]) cands.push({ x, y: r.y + r.h / 2 - CHIP_H / 2, w, h: CHIP_H });
     cands.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
-    const ok = cands.find((c) => !hitsWire(c) && !words.some((b) => meets(c, b)) && !others.some((b) => meets(c, b)) && !things.some((b) => meets(c, b)));
+    const ok = cands.find((c) => (!canvas || (c.x >= canvas.x + 1 && c.x + c.w <= canvas.x + canvas.w - 1)) && !hitsWire(c) && !words.some((b) => meets(c, b)) && !others.some((b) => meets(c, b)) && !things.some((b) => meets(c, b)));
     if (!ok) return;
     out ??= frame.slice(); out[i] = { ...p, x: ok.x, y: ok.y };
     const k = placed.findIndex((b) => b.x === me.x && b.y === me.y); if (k >= 0) placed[k] = ok;
@@ -295,6 +367,23 @@ export function cameraOf(c: Compiled, plan: Plan, step: number, px = 0): Rect {
 }
 /** phonecam: what of a thing's edge the view may cut with no shaded edge: less than a card's padding, so never its words */
 export const BORDER_CUT = 6;
+/**
+ * Does the reader need the camera's buttons at this layout? Yes when the page asks for them (`zoom` or `3d` on the fence) and when the
+ * story's own camera cuts something in some step; a picture that is all in view has no row above it. Judged from the plan alone (not from
+ * the pixels of the stage), so the server and the browser say the same.
+ */
+const needCache = new WeakMap<Plan, boolean>();
+export function needsCamera(c: Compiled, plan: Plan): boolean {
+  if ("zoom" in c.model.fence || "3d" in c.model.fence) return true;
+  let hit = needCache.get(plan);
+  if (hit === undefined) {
+    hit = false; const n = c.model.steps.length;
+    for (let k = n ? 1 : 0; k <= n && !hit; k++) { const cam = cameraOf(c, plan, k), W = wholeOf(planAt(c, plan, k)), rects = Object.values(plan.rects(k));
+      hit = !(within(padR(cam, 0.5), W) || rects.length > 0 && rects.every((r) => within(padR(cam, BORDER_CUT), r))); }
+    needCache.set(plan, hit);
+  }
+  return hit;
+}
 const padR = (r: Rect, m: number): Rect => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
 /** phonecam: the smallest words a step draws, in px at natural size: its things' words and chips, its lines' words (a
  * line's own label or what a send carries) and its speech (the sizes fontStyle gives; Infinity when it draws none) */
@@ -1275,6 +1364,9 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // pass 21k: before the plan, the caption carries the step's notes; a plan that draws them itself (words "own": a sheet in its narrow
   // wrap, a grid, lanes) drops them, so the caption would shrink once live. The server writes the widths whose plan owns them
   // (data-own, of the 14 SSR_W screenPlanWidth picks from) and engine.css hides the server's notes there
+  // the layouts whose picture needs the camera's buttons, for the bar before the plan comes (engine.css; the same thresholds)
+  const camSsr0 = typeof window === "undefined" && !plan && !st.on && !want3 ? SSR_W.filter((x) => needsCamera(c, c.plan(x))).join(" ") : undefined;
+  const camRow = mode3 || want3 || !plan || needsCamera(c, plan); // in the bar; else the buttons come over the picture's corner once the reader has moved it (nothing jumps)
   const ownSsr0 = typeof window === "undefined" && !plan ? SSR_W.filter((x) => c.plan(x).words === "own").join(" ") || undefined : undefined;
   const notes = plan?.words === "own" ? [] : (c.motions[k]?.events ?? []).filter((e): e is Extract<Event, { k: "note" | "foot" }> => e.k === "note" || e.k === "foot");
   goRef.current = (k) => go(k); msRef.current = (k) => (mode3 ? stepMs(c, k) : stepTiming(c, plan, Math.max(lo, k - 1), k).ms) / speed;
@@ -1299,30 +1391,32 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const noteTip = useLinkedNotes(root, `${k}:${w}:${cam.x}:${cam.y}:${cam.w}:${cam.h}`, !st.on && !mode3);
   const fitted = cam.x <= whole.x + 0.5 && cam.y <= whole.y + 0.5 && cam.x + cam.w >= whole.x + whole.w - 0.5 && cam.y + cam.h >= whole.y + whole.h - 0.5;
   const hintLine = <p className="eng-hint dh-hint" data-gone={hintGone || undefined} aria-hidden={hintGone || undefined}>{gone3 && plan ? <span style={{ display: "grid" }}><span style={{ gridArea: "1 / 1" }}>{hint}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>{(ui as any).hintOff3d ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom"}</span></span> : pre3 && !mode3 ? hint3 : plan || mode3 ? hint : <><span className="eng-hint-wide">{ui.hintOff}</span><span className="eng-hint-phone">{ui.hintShort ?? ui.hintOff}</span></>}</p>;
+  const cameraButtons = (over = false) => (
+    <span className={over ? "stg-ctl eng-cam-over" : "stg-ctl"} role="group" aria-label={ui.camera}>
+      {/* pass 21k: the zoom buttons look live from the first paint (the server has no plan; a press before it is live is replayed, turn.tsx) */}
+      <button type="button" className="stg-btn" onClick={() => plan && zoomBy(0.8)} aria-label={ui.zoomOut} title={ui.zoomOut}>−</button>
+      <button type="button" className="stg-btn" onClick={() => plan && zoomBy(1.25)} aria-label={ui.zoomIn} title={ui.zoomIn}>+</button>
+      <button type="button" className="stg-btn" onClick={() => plan && (mode3 ? api3.current?.fit() : setUser({ ...all }))} disabled={!!plan && !mode3 && fitted}>{ui.fitAll}</button>
+      {user && !mode3 && <button type="button" className="stg-btn" onClick={() => setUser(null)}>{ui.backToStory}</button>}
+    </span>
+  );
   return (
     <div ref={root} {...noteTip.bind} className={`stg eng eng-stage${st.on ? " stg-static" : ""}`} data-look={m.look} data-origin={m.origin} data-dh-slot="stage" data-engine="12" data-steps={Math.max(0, n - 1)} data-step={k - lo} data-bar-steps={n || 1}
       tabIndex={n && !st.on ? 0 : undefined} aria-label={m.title || undefined} onKeyDown={onKey}>
-      <div className="stg-bar">
+      <div className="eng-barq" data-cam={camSsr0} suppressHydrationWarning><div className="stg-bar">
         {m.title && <span className="stg-title"><b>{m.title}</b>{m.note && <code className="stg-note">{m.note}</code>}</span>}
         {inside && <span className="eng-inside" style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--lk-hairline-2, var(--line-2))", color: "var(--lk-ink-2, var(--ink-2))" }}>{ui.inScene ?? "Inside"} · {m.scenes[inside]?.title || inside}</span>}
         {legend.length > 0 && <span className="eng-legend" style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 12, color: "var(--lk-ink-2, var(--ink-2))" }}>{legend.map(([id, r]) => <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" className="eng-key-box" style={{ width: 12, height: 12, borderRadius: 3, background: keyPaint(id, r.colour).fill, border: `2px solid ${keyPaint(id, r.colour).line}`, boxSizing: "border-box" }} /><span aria-hidden="true" className="eng-key-line" style={{ width: 12, height: 2.5, borderRadius: 2, marginLeft: -3, background: keyPaint(id, r.colour).line }} />{r.label}</span>)}</span>}
         {gone3 && !only3 && <button type="button" className="scn-mode" disabled tabIndex={-1} aria-hidden="true" style={{ visibility: "hidden" }}>3D</button>}
         {(probed ? ok3 : want3) && !only3 && !st.on && <button type="button" className="scn-mode" onClick={switchMode} aria-pressed={mode3} aria-label={mode3 ? ((ui as any).show2d ?? "Show flat (2D)") : ((ui as any).show3d ?? "Show in 3D")}>{mode3 ? "2D" : "3D"}</button>}
         {/* hydrate: the server draws the camera buttons too (off until the live plan), so the bar does not grow a row when the stage hydrates */}
-        {!st.on && (
-          <span className="stg-ctl" role="group" aria-label={ui.camera}>
-            {/* pass 21k: the zoom buttons look live from the first paint (the server has no plan; a press before it is live is replayed, turn.tsx) */}
-            <button type="button" className="stg-btn" onClick={() => plan && zoomBy(0.8)} aria-label={ui.zoomOut} title={ui.zoomOut}>−</button>
-            <button type="button" className="stg-btn" onClick={() => plan && zoomBy(1.25)} aria-label={ui.zoomIn} title={ui.zoomIn}>+</button>
-            <button type="button" className="stg-btn" onClick={() => plan && (mode3 ? api3.current?.fit() : setUser({ ...all }))} disabled={!!plan && !mode3 && fitted}>{ui.fitAll}</button>
-            {user && !mode3 && <button type="button" className="stg-btn" onClick={() => setUser(null)}>{ui.backToStory}</button>}
-          </span>
-        )}
-      </div>
+        {!st.on && camRow && cameraButtons()}
+      </div></div>
       <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" onPointerMove={mode3 && !hintGone ? (e) => { if (e.buttons) setHintGone(true); } : undefined} style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} from={from} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
         : plan ? <div className={hold3 ? hold3cls : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
+        {plan && user && !camRow && !st.on && cameraButtons(true)}
       </div>
       {plan && !mode3 && <ChipKey plan={plan} k={k} n={n} label={(ui as any).lineWords} />}
       {!plan && !auto3 && serverKeys /* hydrate: the key row the browser's plan will have (ServerKeys) */}

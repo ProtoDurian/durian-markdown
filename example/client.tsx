@@ -8,6 +8,8 @@ import { readDocument, HydrationOrder, TurnContext } from "../src/react/hydrate"
 import { taskBlock, hostInlines } from "./host-block";
 
 const doc = readDocument("dh-doc");
+// the spoken lines the build made for this page (SPEC 4.2): with them the stepped parts have a Voice button
+const narration = (() => { try { const t = document.getElementById("dh-narration")?.textContent; return t ? JSON.parse(t) : undefined; } catch { return undefined; } })();
 const el = document.getElementById("dh-root");
 const q = new URLSearchParams(location.search);
 let variant = q.get("variant") ?? "";
@@ -16,7 +18,7 @@ let root: Root | null = null;
 const order = new HydrationOrder();
 document.documentElement.classList.add("js");
 const view = (p: ReturnType<typeof props>) => <TurnContext.Provider value={order}><DhDocument {...p} /></TurnContext.Provider>;
-const props = () => ({ doc: doc!, blocks: [taskBlock], inlines: hostInlines, variant: variant || undefined, motion: (variant === "bold" ? "off" : "on") as "on" | "off" });
+const props = () => ({ doc: doc!, narration, blocks: [taskBlock], inlines: hostInlines, variant: variant || undefined, motion: (variant === "bold" ? "off" : "on") as "on" | "off" });
 if (doc && el && el.dataset.mode === "csr") { root = createRoot(el); root.render(<DhDocument {...props()} />); }
 else if (doc && el) { root = hydrateRoot(el, view({ ...props(), variant: undefined, motion: "on" }), { onRecoverableError: (e) => console.warn("hydrate", e) }); order.watch(el); }
 const apply = () => {

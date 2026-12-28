@@ -225,7 +225,9 @@ export function cardPrims(t: Thing, st: ThingState, r: Rect, c: CardCtx): Prim[]
     // router pass: off the lines of its step, along its card's top edge (its own words kept clear on a phone, where it stands half on the card)
     const tw = chipW(st.is), box = { x: cx - tw / 2, y: y0 + (20 - CHIP_H) / 2, w: tw, h: CHIP_H }, inset = kid ? 0 : 6;
     const own = textRects(out);
-    const x = c.tagSpot ? c.tagSpot(t.id, c.step, box, r.x + inset, Math.min(r.x + r.w - inset, c.width - pad) - tw, own) : box.x;
+    let x: number | null = box.x;
+    // where the card's own name reaches under it, a few px higher, before its words give way to a number
+    if (c.tagSpot) for (const up of [0, 3, 6]) { const at = { ...box, y: box.y - up }; x = c.tagSpot(t.id, c.step, at, r.x + inset, Math.min(r.x + r.w - inset, c.width - pad) - tw, own); if (x !== null) { box.y = at.y; break; } }
     // a tag with no free spot on its edge (a line leaves its own card through it): a number on the edge, its words in the key
     const n = x === null ? c.tagMark?.(t.id, c.step) : undefined, mw = n ? chipW(String(n)) : 0;
     const mx = n ? c.tagSpot!(t.id, c.step, { ...box, x: box.x + tw - mw, w: mw }, r.x + inset, Math.min(r.x + r.w - inset, c.width - pad) - mw, own) : null;

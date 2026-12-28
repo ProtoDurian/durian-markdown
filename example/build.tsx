@@ -13,6 +13,7 @@ import { highlight } from "../src/server";
 import { DhDocument } from "../src/react/index";
 import { documentJson } from "../src/react/hydrate";
 import { buildCss } from "../scripts/build-css";
+import { narrate } from "../src/node/narrate";
 import { taskBlock, hostInlines } from "./host-block";
 import { exampleRefs } from "./refs-store";
 import { exampleSections } from "./catalog";
@@ -51,12 +52,19 @@ mkdirSync(join(OUT, "media"), { recursive: true });
 writeFileSync(join(OUT, "media/test-tile.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"));
 for (const name of ["map-tiles.html", "tt-map-tiles.html"]) writeFileSync(join(OUT, name), shell("Local map tiles", '<div id="dh-root"></div>', "", "client-map-tiles"));
 
+// Every stepped part gets a voice (SPEC 4.2), unless it says narrate=off. The lines are made once and kept in example/narration (or
+// DH_NARRATION); without kokoro-js the build uses the lines that are there, says so once, and the parts without lines have no Voice button.
+const VOICE = resolve(process.env.DH_NARRATION ?? join(HERE, "narration")), voiced = { made: 0, cached: 0, missing: 0, why: "" };
+
 let n = 0;
 for (const p of pages) {
   const text = readFileSync(join(PKG, "fixtures", p.file), "utf8");
   const doc = await highlight(parse(text, { blocks: [taskBlock], inlines: hostInlines, path: p.file, ...(/references\.dh\.md$/.test(p.file) ? { resolveReference: exampleRefs } : {}) }));
   p.title = doc.title ?? p.file;
-  const html = renderToString(<DhDocument doc={doc} blocks={[taskBlock]} inlines={hostInlines} />);
+  const say = await narrate(doc, { outDir: VOICE, urlBase: "narration/", all: true, checkOnly: !!voiced.why });
+  voiced.made += say.made; voiced.cached += say.cached; voiced.missing += say.missing.length; voiced.why ||= say.warnings[0] ?? "";
+  const narration = Object.keys(say.manifest).length ? say.manifest : undefined;
+  const html = renderToString(<DhDocument doc={doc} blocks={[taskBlock]} inlines={hostInlines} narration={narration} />);
   // every fixture shows its source and what an LLM reads, each behind a closed toggle above its part: no script, and a part
   // that grows as it loads moves nothing it did not move before (under the part they moved with it)
   const llm = llmView(doc).trim();
@@ -67,7 +75,7 @@ for (const p of pages) {
   // every page again, rendered in the browser only, for the Trusted Types check: the strict entry, and the full one to compare
   writeFileSync(join(OUT, "tt-" + p.href), shell(p.title, `<p class="ex-crumb"><a href="index.html">All fixtures</a> · strict entry, rendered in the browser only</p><div id="dh-root"></div>`, documentJson(doc), "client-tt"));
   writeFileSync(join(OUT, "ttfull-" + p.href), shell(p.title, `<p class="ex-crumb"><a href="index.html">All fixtures</a> · full entry, rendered in the browser only</p><div id="dh-root"></div>`, documentJson(doc), "client-ttfull"));
-  writeFileSync(join(OUT, p.href), shell(p.title, `<p class="ex-crumb"><a href="index.html">All fixtures</a> · ${esc(p.group)} · <code>${esc(p.file)}</code></p>${probs}${views}<div id="dh-root">${html}</div>`, documentJson(doc)));
+  writeFileSync(join(OUT, p.href), shell(p.title, `<p class="ex-crumb"><a href="index.html">All fixtures</a> · ${esc(p.group)} · <code>${esc(p.file)}</code></p>${probs}${views}<div id="dh-root">${html}</div>${narration ? `<script type="application/json" id="dh-narration">${JSON.stringify(narration)}</script>` : ""}`, documentJson(doc)));
   n++;
 }
 const list = exampleSections(pages, groups.flatMap(([dir, g]) => (dir === "stage" ? [g, STAGE_TESTS] : [g]))).map(({ title, pages: entries }) => `<h2>${esc(title)}</h2><ul class="ex-list">${entries.map((p) => `<li><a href="${p.href}">${esc(p.title)}</a> <code>${esc(p.file)}</code></li>`).join("")}</ul>`).join("");
@@ -76,4 +84,6 @@ writeFileSync(join(OUT, "_control.html"), `<!doctype html><html><head><meta char
 // the Trusted Types control page: its script puts a plain string into innerHTML; under the policy that must be refused
 writeFileSync(join(OUT, "_tt-control.html"), `<!doctype html><html><head><meta charset="utf-8"><title>tt control</title><script type="module" src="assets/tt-control.js"></script></head><body><div class="dh-doc" id="box"></div></body></html>`);
 writeFileSync(join(OUT, "index.html"), shell("All fixtures", `<h1>durian-markdown: every fixture</h1><p>Each page is rendered on the server with <code>renderToString(&lt;DhDocument doc={doc} /&gt;)</code> and hydrated in the browser. The style buttons switch the variant; the last button switches light and dark.</p>${list}`));
+if (existsSync(VOICE)) cpSync(VOICE, join(OUT, "narration"), { recursive: true });
+console.log(`voice: ${voiced.cached} lines there, ${voiced.made} made, ${voiced.missing} steps with none${voiced.why ? ` (${voiced.why})` : ""}`);
 console.log(`example: ${n} pages in ${OUT}`);

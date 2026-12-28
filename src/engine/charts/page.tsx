@@ -341,7 +341,7 @@ export function ChartView({ spec: specRaw, controls, initial, ui, static: stp }:
       {nSteps > 1 && sx.on && <StaticSteps titles={titles} i={sx.i} print={sx.print} plain={pins === true} />}
       {nSteps > 1 && !sx.on && (
         <div className="chart-steps">
-          <Controls ui={ui} i={step} n={nSteps} stepNames={titles} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { if (step >= nSteps - 1) setStep(0); setPlaying(true); } }} />
+          <Controls ui={ui} i={step} n={nSteps} stepNames={titles} onGo={(k) => { setPlaying(false); setStep(Math.max(0, Math.min(nSteps - 1, k))); }} playing={playing} onPlay={() => { if (playing) setPlaying(false); else { setStep(step >= nSteps - 1 ? 0 : step + 1); setPlaying(true); } }} />
           <p className="step-cap" aria-live="polite">{spec.steps[step]?.title}</p>
         </div>
       )}

@@ -287,6 +287,8 @@ export interface Plan {
   rects(step: number): Record<Id, Rect>;
   caption(step: number): string[];  // words the layouts add to the step's caption (after the author's)
   key?(step: number): { n: number; s: string }[]; // the numbered key under the picture (a line's words shown as a number on it)
+  steps?: number;               // how many states the story has (a chip keeps one place through all of them)
+  inside?(step: number): Id | null; // the nested scene a step stands in
   words?: "own";                // the stage's layout draws its says, notes and feet itself (its lines carry cls eng-words-own)
 }
 

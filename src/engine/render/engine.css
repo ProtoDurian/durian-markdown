@@ -99,6 +99,26 @@
 @container engck (min-width: 968px) and (max-width: 1062.98px) { .eng-ck-ssr.ck-968 { display: block; } }
 @container engck (min-width: 1063px) { .eng-ck-ssr.ck-1178 { display: block; } }
 @media print { .eng-ck-ssrs { display: none; } }
+/* the camera's buttons have a row only where the story's camera cuts the picture, or the page asks (svg.tsx needsCamera). Before the plan
+   comes the server marks the widths that need it (data-cam); after a reader has moved a picture that is all in view, they come over its
+   corner, so nothing moves */
+.eng-barq { container: engbar / inline-size; }
+.eng .stg-box-wrap { position: relative; }
+@container engbar (max-width: 311.98px) { .eng-barq[data-cam]:not([data-cam~="286"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 312px) and (max-width: 325.98px) { .eng-barq[data-cam]:not([data-cam~="312"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 326px) and (max-width: 340.98px) { .eng-barq[data-cam]:not([data-cam~="326"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 341px) and (max-width: 355.98px) { .eng-barq[data-cam]:not([data-cam~="341"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 356px) and (max-width: 379.98px) { .eng-barq[data-cam]:not([data-cam~="356"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 380px) and (max-width: 414.98px) { .eng-barq[data-cam]:not([data-cam~="380"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 415px) and (max-width: 499.98px) { .eng-barq[data-cam]:not([data-cam~="458"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 500px) and (max-width: 601.98px) { .eng-barq[data-cam]:not([data-cam~="551"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 602px) and (max-width: 729.98px) { .eng-barq[data-cam]:not([data-cam~="664"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 730px) and (max-width: 799.98px) { .eng-barq[data-cam]:not([data-cam~="730"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 800px) and (max-width: 879.98px) { .eng-barq[data-cam]:not([data-cam~="800"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 880px) and (max-width: 967.98px) { .eng-barq[data-cam]:not([data-cam~="880"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 968px) and (max-width: 1062.98px) { .eng-barq[data-cam]:not([data-cam~="968"]) .stg-ctl { display: none; } }
+@container engbar (min-width: 1063px) { .eng-barq[data-cam]:not([data-cam~="1178"]) .stg-ctl { display: none; } }
+.stg-ctl.eng-cam-over { position: absolute; top: 6px; right: 8px; z-index: 3; margin: 0; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
 /* pass 21k: before the plan comes, the caption carries the step's notes; a plan that draws them itself drops them (svg.tsx ownSsr0).
    The server marks the widths whose plan owns them (data-own, of the 14 SSR_W) and its notes are hidden where the browser will pick
    such a plan (screenPlanWidth's thresholds, as the key row above; the caption box is as wide as the picture's box) */

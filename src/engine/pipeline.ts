@@ -255,7 +255,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
   // a step past either end (a caller counting steps differently, a story with no steps) is the nearest real step
   const near = (step: number) => Math.max(0, Math.min(states.length - 1, Math.floor(Number.isFinite(step) ? step : 0)));
   return {
-    width, w: root.w, h: root.h, phone, problems,
+    width, w: root.w, h: root.h, phone, problems, steps: states.length, inside: (k) => states[near(k)]?.scene ?? null,
     frame: (k) => { const step = near(k); return at(step)?.frame(step) ?? frame(step); },
     rects: (k) => { const step = near(k); return at(step)?.rects(step) ?? rects(step); },
     caption: (k) => { const step = near(k); return at(step)?.caption(step) ?? caption(step); },
