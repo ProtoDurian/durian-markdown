@@ -14,26 +14,35 @@ const normalize = (html: string) => html.replace(/ class="([^"]*)"/g, (whole, va
   return kept ? ` class="${kept}"` : "";
 });
 for (const page of pages) {
-  if (normalize(readFileSync(join(after, page), "utf8")) !== readFileSync(join(before, page), "utf8"))
+  const baseline = readFileSync(join(before, page), "utf8"), candidate = normalize(readFileSync(join(after, page), "utf8"));
+  if (candidate !== baseline) {
+    let offset = 0; while (candidate[offset] === baseline[offset] && offset < Math.min(candidate.length, baseline.length)) offset++;
+    const mismatch = { page, offset, baseline: baseline.slice(Math.max(0, offset - 150), offset + 250), candidate: candidate.slice(Math.max(0, offset - 150), offset + 250) };
+    writeFileSync(join(out, "html-mismatch.json"), JSON.stringify(mismatch, null, 2));
+    writeFileSync(join(out, "html-before.html"), baseline);
+    writeFileSync(join(out, "html-after.html"), candidate);
+    console.error(mismatch);
     throw new Error(`HTML changed beyond the additive class: ${page}`);
+  }
 }
 const oldCss = readFileSync(join(before, "assets/styles.css"), "utf8");
 const newCss = readFileSync(join(after, "assets/styles.css"), "utf8");
 const server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(req) {
   const path = decodeURIComponent(new URL(req.url).pathname).slice(1);
   if (path.includes("..")) return new Response("", { status: 400 });
-  if (path === "__before.css") return new Response(oldCss, { headers: { "content-type": "text/css" } });
-  if (path === "__after.css") return new Response(newCss, { headers: { "content-type": "text/css" } });
+  // Keep the original assets/ base, including every relative font URL.
+  if (path === "assets/__before.css") return new Response(oldCss, { headers: { "content-type": "text/css" } });
+  if (path === "assets/__after.css") return new Response(newCss, { headers: { "content-type": "text/css" } });
   const file = Bun.file(join(after, path));
   if (!await file.exists()) return new Response("", { status: 404 });
-  if (path.endsWith(".html")) return new Response((await file.text()).replace('href="assets/styles.css"', 'id="proof-sheet" href="__before.css"'), {
+  if (path.endsWith(".html")) return new Response((await file.text()).replace('href="assets/styles.css"', 'id="proof-sheet" href="assets/__before.css"'), {
     // Server HTML is compared without outside scripts or network-loaded content.
     headers: { "content-type": "text/html", "content-security-policy": "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'" },
   });
   return new Response(file);
 } });
 const browser = await launch();
-const results: { page: string; width: number; theme: string; differences: unknown[] }[] = [];
+const results: { page: string; width: number; theme: string; media: string; differences: unknown[] }[] = [];
 const selected = new Set(pages.filter(p => /columns|calendar|log|chart|tabs|trace|compare|gallery|gantt/.test(p)).slice(0, 12));
 // Every element's layout, and every computed property (including both pseudo-elements) under the changed controls.
 const snapshot = `() => {
@@ -47,21 +56,26 @@ try {
   for (const [width, mobile] of [[390, true], [1280, false]] as const) {
     await browser.viewport(width, 900, mobile);
     for (const theme of ["light", "dark"]) {
-      await browser.dark(theme === "dark");
-      for (const name of pages) {
+      for (const media of ["screen", "print"]) {
+        await browser.send("Emulation.setEmulatedMedia", { media, features: [{ name: "prefers-color-scheme", value: theme }] });
+        for (const name of media === "screen" ? pages : [...selected]) {
         await browser.goto(`http://127.0.0.1:${server.port}/${name}`);
         await browser.eval(`(async()=>{
           document.documentElement.dataset.theme=${JSON.stringify(theme)};
           const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';document.head.append(s);
           document.querySelectorAll('figure.part').forEach(e=>e.dataset.dhShown='');
+          for (const family of ['Poppins','DMD Data','IBM Plex Mono']) {
+            const faces=await document.fonts.load('400 16px "'+family+'"');
+            if (!faces.length || faces.some(f=>f.status!=='loaded')) throw Error('proof font not loaded: '+family);
+          }
           await document.fonts.ready;
           await Promise.all([...document.images].map(i=>i.complete?null:Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))])));
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           window.__cssBefore=(${snapshot})();
         })()`);
-        const stem = `${name.replace(/\.html$/, "")}-${width}-${theme}`;
+        const stem = `${name.replace(/\.html$/, "")}-${width}-${theme}-${media}`;
         if (selected.has(name)) await browser.shot(join(out, `${stem}-before.png`));
-        await browser.eval(`new Promise((resolve,reject)=>{const link=document.getElementById('proof-sheet');link.onload=()=>requestAnimationFrame(()=>requestAnimationFrame(resolve));link.onerror=()=>reject(Error('candidate CSS failed to load'));link.href='__after.css';})`);
+        await browser.eval(`new Promise((resolve,reject)=>{const link=document.getElementById('proof-sheet');link.onload=async()=>{await document.fonts.ready;requestAnimationFrame(()=>requestAnimationFrame(resolve));};link.onerror=()=>reject(Error('candidate CSS failed to load'));link.href='assets/__after.css';})`);
         const differences = await browser.eval<unknown[]>(`(()=>{
           const a=window.__cssBefore,b=(${snapshot})();const diff=[];
           for(const group of ['layout','styles']) {
@@ -71,8 +85,9 @@ try {
           return diff.slice(0,20);
         })()`);
         if (selected.has(name) || differences.length) await browser.shot(join(out, `${stem}-after.png`));
-        results.push({ page: name, width, theme, differences });
+        results.push({ page: name, width, theme, media, differences });
         console.log(`${differences.length ? "FAIL" : "PASS"} ${stem}`);
+      }
       }
     }
   }
@@ -81,7 +96,7 @@ try {
   writeFileSync(join(out, "computed-styles.json"), JSON.stringify(results, null, 2) + "\n");
 }
 const failed = results.filter(r => r.differences.length);
-const summary = { pages: pages.length, cases: results.length, failures: failed.length, html: "identical after removing dh-control", widths: [390, 1280], themes: ["light", "dark"], screenshots: selected.size * 8 };
+const summary = { pages: pages.length, cases: results.length, failures: failed.length, html: "identical after removing dh-control (same random seed for both builds)", scope: "server-rendered first paint on every page; print on representative pages; dynamic controls covered by browser tests", widths: [390, 1280], themes: ["light", "dark"], screenshots: selected.size * 16 };
 writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
 console.log(summary);
 if (failed.length) process.exitCode = 1;
