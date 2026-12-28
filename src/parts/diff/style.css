@@ -84,9 +84,9 @@ button.diff-fb { cursor: pointer; } button.diff-fb:focus-visible { outline: 2px 
   .diff[data-wrap="off"] .diff-t { white-space: pre; overflow-wrap: normal; padding: 0 0 0 6px; text-indent: 0; }
   .diff[data-wrap="off"] .diff-clip { overflow: hidden; overflow: clip; }
   .diff[data-wrap="off"] .diff-x { display: inline-block; min-width: 1px; transform: translateX(var(--diff-x, 0)); }
-  .diff[data-wrap="off"] .diff-body[data-more="r"] .diff-clip { -webkit-mask-image: linear-gradient(to left, transparent, #000 32px); mask-image: linear-gradient(to left, transparent, #000 32px); }
-  .diff[data-wrap="off"] .diff-body[data-more="l"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
-  .diff[data-wrap="off"] .diff-body[data-more="lr"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+  .diff[data-wrap="off"] .diff-body[data-more="r"] .diff-clip { -webkit-mask-image: linear-gradient(to left, transparent, var(--ink) 32px); mask-image: linear-gradient(to left, transparent, var(--ink) 32px); }
+  .diff[data-wrap="off"] .diff-body[data-more="l"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, var(--ink) 32px); mask-image: linear-gradient(to right, transparent, var(--ink) 32px); }
+  .diff[data-wrap="off"] .diff-body[data-more="lr"] .diff-clip { -webkit-mask-image: linear-gradient(to right, transparent, var(--ink) 32px, var(--ink) calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, var(--ink) 32px, var(--ink) calc(100% - 32px), transparent); }
   /* the changed words of a line are all beside the view: its edge on that side has their colour. Its width is 0 or 28 px,
      by how far the first mark's start is past the right edge, or the last mark's end past the left one. */
   .diff[data-wrap="off"] .diff-t[data-marked] { position: relative; }
