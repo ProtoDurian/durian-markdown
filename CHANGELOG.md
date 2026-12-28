@@ -4,18 +4,6 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
-## Unreleased
-
-- **A diff is split in an article column** (`diff`). It splits from 620 px of its own width (it was 760 px, which a 736 px column never reached) and stays unified on a phone. `view=` still wins, and the two buttons still switch it.
-- **The halves of a split diff scroll together.** A long line runs on at every width (before, a wide part wrapped it) and the part scrolls inside its own box: each half shows the same columns of its text, the numbers, the signs and the hunk heads stand still, and a soft edge says there is more. `wrap=on` and the Wrap button still wrap the lines; a static part, print and a page with no script always do. Below 900 px the number and sign columns are slimmer, the code is 13 px as the part asks (a page's table size made it 15), the buttons share the title's row, and a diff of one file says its counts once.
-- **Less noise in a diff.** The `@@ -1,6 +1,10 @@` line is left out when it says nothing (one hunk that starts at line 1) and is grey otherwise. A pair of lines that shares few words is no longer marked word by word: from 60 percent new words, in 3 places or more, the colour of the line says it. When the changed words of a line lie beside the view, the soft edge on that side has their colour.
-- **Conflict marks stay plain in every language.** A `<<<<<<<`, `=======` or `>>>>>>>` line in a code block, code walk, editor or diff was coloured as an error of the language (pink on green in a YAML diff), and could spoil the colours after it.
-- The `+` and `−` of a diff are quiet: the colour, the side and the marked words say what changed. In print and in forced colours the signs are as strong as the text.
-- Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
-- **A page that only shows a document loads about a fifth less script.** The Markdown reader and KaTeX (650 KB, 200 KB gzipped) came with every page, though the server had already read the document: one import from `markdown.ts` brought them, and in `dist/` so did any name taken from the package's root (`defineBlock`, `defaultUrlPolicy` ...). Now only a page that calls `parse()` loads them. Nothing to change for a host; the drawn pages are the same byte for byte. `react/document` and `react/containers` go from 1.1 MB to about 100 KB.
-- Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
-- **A code walk reads on a phone.** At 560 px and below, a long line wraps, its next rows 2 characters in and its number at the top; before, the reader had to scroll sideways at every step. The box is as tall as the fullest step's wrapped rows (at most 24), so no step moves the page. A long comment wraps as text, not as a block beside its line, and a host page's own hanging indent no longer shifts every piece of a line. Laptops are unchanged.
-
 ## 0.13.0
 
 Format version 14. Every version 13 page is a valid version 14 page and draws with no change to its source; what looks different is listed below.
@@ -30,6 +18,24 @@ Format version 14. Every version 13 page is a valid version 14 page and draws wi
 - **The hint** ("Drag to move ...") is small and quiet under the row. It goes when the player starts or the reader moves the picture, and does not come back while the page is open. Its place stays, so nothing jumps.
 - **Voice** is a named button in the control row, on phones too. One press turns the voice on and the player plays: at the start it reads the start's words, then moves. Play always moves at once, with the voice too, and waits for the end of the line. The voice is off until it is pressed, and the choice is kept.
 - **Audio for every stepped part:** `narrate(doc, { all: true })` and `dh-narrate --all` read every part with steps; `narrate=off` on a fence leaves one out. The example site does it.
+
+### Changed: diffs and code walks
+
+- **A diff is split in an article column** (`diff`). It splits from 620 px of its own width (it was 760 px, which a 736 px column never reached) and stays unified on a phone. `view=` still wins, and the two buttons still switch it.
+- **The halves of a split diff scroll together.** A long line runs on at every width (before, a wide part wrapped it) and the part scrolls inside its own box: each half shows the same columns of its text, the numbers, the signs and the hunk heads stand still, and a soft edge says there is more. `wrap=on` and the Wrap button still wrap the lines; a static part, print and a page with no script always do. Below 900 px the number and sign columns are slimmer, the code is 13 px as the part asks (a page's table size made it 15), the buttons share the title's row, and a diff of one file says its counts once.
+- **Less noise in a diff.** The `@@ -1,6 +1,10 @@` line is left out when it says nothing (one hunk that starts at line 1) and is grey otherwise. A pair of lines that shares few words is no longer marked word by word: from 60 percent new words, in 3 places or more, the colour of the line says it. When the changed words of a line lie beside the view, the soft edge on that side has their colour.
+- The `+` and `−` of a diff are quiet: the colour, the side and the marked words say what changed. In print and in forced colours the signs are as strong as the text.
+- **A code walk reads on a phone.** At 560 px and below, a long line wraps, its next rows 2 characters in and its number at the top; before, the reader had to scroll sideways at every step. The box is as tall as the fullest step's wrapped rows (at most 24), so no step moves the page. A long comment wraps as text, not as a block beside its line, and a host page's own hanging indent no longer shifts every piece of a line. Laptops are unchanged.
+
+### Faster
+
+- **A page that only shows a document loads about a fifth less script.** The Markdown reader and KaTeX (650 KB, 200 KB gzipped) came with every page, though the server had already read the document: one import from `markdown.ts` brought them, and in `dist/` so did any name taken from the package's root (`defineBlock`, `defaultUrlPolicy` ...). Now only a page that calls `parse()` loads them. Nothing to change for a host; the drawn pages are the same byte for byte. `react/document` and `react/containers` go from 1.1 MB to about 100 KB.
+
+### Fixed: cards and conflict marks
+
+- Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
+- Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
+- **Conflict marks stay plain in every language.** A `<<<<<<<`, `=======` or `>>>>>>>` line in a code block, code walk, editor or diff was coloured as an error of the language (pink on green in a YAML diff), and could spoil the colours after it.
 
 ### Fixed: the drawing engine
 
