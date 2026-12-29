@@ -27,7 +27,7 @@ const CHART_HEAD: Record<string, "dots" | "bar" | "units"> = { columns: "dots", 
 /** words that mean something on cards too: a line is the block's only when its ids are not cards */
 const GENERIC = new Set(["show", "light", "hide", "tag", "dim", "fill", "move", "tone", "set", "title", "arrow", "dot", "mark", "off", "tile", "value", "text", "state", "dashed", "cross"]);
 const TAIL = new Set(["good", "bad", "warn", "acc", "accent", "hot", "muted", "off", "corner", "plain"]);
-const SETUP_ONLY = new Set(["##", "...", "title", "layout", "lines", "flow", "notes", "align", "phone", "key at", "zoom", "panels", "next row"]);
+const SETUP_ONLY = new Set(["##", "...", "title", "layout", "lines", "flow", "notes", "align", "phone", "words", "key at", "zoom", "panels", "next row"]);
 
 export function lowerStage(src: EngineSrc): Model {
   const sp = splitBody(src.body, src.line0);
@@ -49,6 +49,7 @@ export function lowerStage(src: EngineSrc): Model {
   if (m.keyAt) model.fence["key-at"] = m.keyAt;
   if (m.cx.align) model.fence.align = "top";
   if (m.phoneCols) model.fence.phone = "columns";
+  if (m.wordsStay) model.fence.words = "stay";
   model.fence["lanes-at"] = String(m.lanesAt);
 
   // ---- lanes -> regions

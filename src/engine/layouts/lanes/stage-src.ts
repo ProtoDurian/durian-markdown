@@ -164,6 +164,7 @@ export function printStage(model: Model): StageSrc {
   const fo = model.fence;
   if (fo.align === "top") head.push("align: top");
   if (fo.phone) head.push(`phone: ${fo.phone}`);
+  if (fo.words) head.push(`words: ${fo.words}`);
   if (fo.lines === "straight") head.push("lines: straight");
   if (fo.flow === "off") head.push("flow: off");
   if (fo.notes === "above" || fo.notes === "roomy") head.push(`notes: ${fo.notes}`);

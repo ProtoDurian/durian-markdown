@@ -4,9 +4,10 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
-import { cameraOf, Draw, textBox } from "../../../src/engine/render/svg";
+import { cameraOf, Draw, textBox, tweenFrames } from "../../../src/engine/render/svg";
 import { print12 } from "../../../src/engine/parse/print12";
 import { layoutFindings } from "../../../src/engine/core/check-layout";
+import { pathPts } from "../../../src/engine/layouts/lanes/wire-pts";
 import { litLines } from "../../../src/engine/render/line-light";
 import type { Compiled, EngineSrc, Prim, Rect, StepState } from "../../../src/engine/types";
 
@@ -112,6 +113,10 @@ describe("a line lit with a word", () => {
       for (const [id, words] of [["a", "long words ".repeat(n).trim()], ["c", "other words ".repeat(n).trim()]]) expect(plan.problems.some((p) => p.msg.startsWith(`light ${id}.1:`))).toBe(!whole(id, words));
     }
   });
+  test("a box inside another box: its word stands beside the line, the outer box is no obstacle", () => {
+    const c = ok("phone: columns\n## A\nn out [group]: Outside\n  p in1: Check | chip | scratch\n## B\ns b: Copy | chip\n@step One: x\nlight in1.2: new");
+    for (const w of [356, 1000]) { const plan = c.plan(w), f = plan.frame(2); expect(plan.problems).toEqual([]); const row = rect(f, "t:in1:lit2")!, tag = rect(f, "t:in1:tag2")!; expect(tag.x).toBeCloseTo(row.x + row.w + 1, 1); expect(Math.abs(mid(tag)[1] - mid(row)[1])).toBeLessThan(1); }
+  });
   test("no free place at all: the word is left out and the check says so, the line keeps its dark ground", () => {
     const boxes: Prim[] = ["x", "y"].map((id, i) => ({ k: "box", key: `t:${id}`, id, rect: { x: 0, y: i * 44, w: 80, h: 40 }, shape: "box", role: null }) as unknown as Prim), words = { k: "text", key: "t:x:lines", x: 8, y: 30, lines: ["one"], font: "sub", anchor: "start" } as unknown as Prim, said: string[] = [];
     const m = compile(src("## A\np x: X | one\ns y: Y")).model, out = litLines([...boxes, words], m, { things: { x: {}, y: {} } } as unknown as StepState, [{ k: "light", ids: ["x.1"], note: "a long word for it", beat: 0 }], { w: 80 }, (id, line) => said.push(`${id}.${line}`));
@@ -152,4 +157,47 @@ describe("a quiet arrow", () => {
     const c = compile({ ...src("## A\nn a: A\n## B\ns b: B\n@step One: x\na -> b (quiet): x"), roles: { n: 0, s: 1, quiet: 5 } }); expect(c.model.steps[0].facts[0]).toMatchObject({ role: "quiet" });
   });
   test("the page is written back with the new words", () => { const out = print12(compile(src(HEAD() + STORY)).model); for (const s of ["phone: columns", "base -> mine (quiet): same", "light next.1: changed"]) expect(out).toContain(s); });
+});
+
+describe("words: stay", () => {
+  const body = (flag: string) => `${flag}phone: columns\nalign: top\n## A\np a: One\np b: Two\n## B\nn c: Three\ns d: Four\n@step First: x\na -> b: hour 1\n@step Second: x\nb -> d: hour 2\n@step Third: x\na -> b: again\n@step Last: x\nclear\nc -> d: end`;
+  const graph = (flag: string) => `layout: graph\n${flag}p a: One\np b: Two\ns d: Four\n@step First: x\na -> b: hour 1\n@step Second: x\nb -> d: hour 2\n@step Third: x\na -> b: again\n@step Last: x\nclear\nb -> d: end`;
+  const seen = (c: Compiled, w: number, k: number) => { const html = renderToStaticMarkup(<Draw c={c} plan={c.plan(w)} from={k} to={k} t={1} still={false} cam={cameraOf(c, c.plan(w), k)} />); return ["hour 1", "hour 2", "again", "end"].filter((x) => html.includes(">" + x + "<")); };
+  for (const [name, make] of [["columns", body], ["a graph", graph]] as const) for (const w of [356, 1000]) {
+    test(`${name}, ${w} px: an arrow's words stay until clear or until it says something else`, () => { const c = ok(make("words: stay\n")); expect([2, 3, 4, 5].map((k) => seen(c, w, k))).toEqual([["hour 1"], ["hour 1", "hour 2"], ["hour 2", "again"], ["end"]]); });
+    test(`${name}, ${w} px: without the word, in their own step only, as ever`, () => { const c = ok(make("")); expect([2, 3, 4, 5].map((k) => seen(c, w, k))).toEqual([["hour 1"], ["hour 2"], ["again"], ["end"]]); });
+  }
+  test("the words of an earlier step are not lit", () => { const chips = ok(body("words: stay\n")).plan(356).frame(3).filter((p) => p.k === "rect" && /stg-chip/.test(p.cls ?? "")); expect(chips.map((p) => /stg-hot/.test(p.cls ?? ""))).toEqual([false, true]); });
+  test("written back, and only one value", () => { expect(print12(compile(src(body("words: stay\n"))).model)).toContain("words: stay"); for (const b of [body("words: go\n"), graph("words: go\n")]) expect(compile(src(b)).problems.some((p) => !p.warn && /words: stay/.test(p.msg))).toBe(true); });
+});
+
+describe("a strong mark comes and goes", () => {
+  const T = [0.02, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.85, 0.98];
+  const HEADS = "phone: columns\n## A\np a: Bowl | chip | scratch | crack\n## B\ns b: Copy | chip | scratch\n@step One: x\nlight a.2: new\n";
+  for (const [name, next] of [["it ends", "light b"], ["a weak one follows", "light a.2"], ["the next line", "light a.3: new"], ["its line changes", "text a: chip | mended | crack"], ["another line changes", "text a: chip | scratch | mended\nlight a.2: new"], ["it comes on a new line", "text a: chip | mended | crack\nlight a.2: new"]] as const) test(`${name}: light words only ever stand on the dark ground, dark ones never do`, () => {
+    for (const w of [356, 1000]) for (const scene of [1, 0.5]) { const plan = ok(`${HEADS}@step Two: x\n${next}`).plan(w); for (const [from, to] of [[1, 2], [2, 3], [3, 2]]) for (const t of T) {
+      const drawn = tweenFrames(plan.frame(from), plan.frame(to), t, scene, undefined, plan.phone), grounds = drawn.filter((d) => d.p.k === "rect" && /eng-line-strong/.test(d.p.cls ?? "") && d.o > 0.01);
+      for (const g of grounds) { // it is to be seen: over its box, under the box's words
+        expect(g.o).toBe(1); const id = g.p.key.split(":lit")[0], n = drawn.indexOf(g); expect(drawn.findIndex((d) => d.p.key === id)).toBeLessThan(n); expect(drawn.findIndex((d) => d.o > 0.02 && d.p.k === "text" && d.p.key.startsWith(id + ":lines"))).toBeGreaterThan(n);
+      }
+      for (const d of drawn) if (d.p.k === "text" && d.o > 0.02 && /^t:[ab]:lines/.test(d.p.key)) { const p = d.p; p.lines.forEach((l, i) => {
+        const runs = p.runs?.[i], shown = (runs ?? [{ text: l }]).filter((x) => !("hide" in x && x.hide) && x.text.trim()); if (!shown.length) return;
+        const y = p.y + i * 16 - 5, on = grounds.some((g) => { const q = (g.p as Extract<Prim, { k: "rect" }>).rect; return p.x >= q.x && p.x <= q.x + q.w && y > q.y && y < q.y + q.h; }), light = shown.some((x) => "strong" in x && x.strong);
+        expect([name, w, scene, from, to, t, l, light]).toEqual([name, w, scene, from, to, t, l, on]);
+      }); }
+    } }
+  });
+});
+
+describe("an arrow and the word of a strong mark", () => {
+  const body = "align: top\nphone: columns\n## Now\nn a: Base | port = 3000 | timeout = 30 | log = info\np b: Mine | port = 8080 | timeout = 30 | log = debug\n## Next\ns c: Theirs | port = 3000 | timeout = 60 | log = warn\nd d: Result | port = ? | timeout = ? | log = ?\n@step Port: x\nlight b.1: changed\na -> b\nthen\nb -> d: 8080\n@step Log: x\nclear\nlight b.3,c.3: changed\nb -> d: debug\nc -> d: warn\nlight d.3: conflict\n@step Both: x\nclear\nlight b.1,b.2: changed\nb -> d: go";
+  test("on a phone no word of a mark lies on an arrow, its head or its words, and each arrow still joins its boxes", () => {
+    for (const w of [340, 356, 390, 414]) { const c = ok(body), plan = c.plan(w); expect(plan.problems).toEqual([]);
+      for (const k of [2, 3, 4]) { const f = plan.frame(k), r = plan.rects(k), tags = f.filter((p): p is Extract<Prim, { k: "rect" }> => /:tag\d$/.test(p.key)), path = f.find((p) => p.key === "rel:b->d") as Extract<Prim, { k: "path" }>, n = path.d.match(/-?\d+(\.\d+)?/g)!.map(Number), [x0, y0] = n, [x1, y1] = n.slice(-2);
+        expect(tags.length).toBeGreaterThan(0); expect(Math.abs(x0 - r.b.x - r.b.w)).toBeLessThan(4); expect(Math.abs(x1 - r.d.x)).toBeLessThan(8); for (const [y, q] of [[y0, r.b], [y1, r.d]] as const) { expect(y).toBeGreaterThan(q.y + 4); expect(y).toBeLessThan(q.y + q.h - 4); }
+        for (const t of tags) { const line = pathPts(path.d); for (let i = 1; i < line.length; i++) for (let u = 0; u <= 1; u += 0.1) expect(meets(t.rect, { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * u, y: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * u - 5, w: 0.1, h: 10 })).toBe(false); /* the arrow and its head */ for (const q of f) if (q.k === "rect" && /stg-chip/.test(q.cls ?? "")) expect(meets(t.rect, q.rect)).toBe(false); }
+        if (k !== 4) for (const t of tags) if (/^t:b/.test(t.key)) { const row = rect(f, t.key.replace("tag", "lit"))!; expect(Math.abs(mid(t.rect)[1] - mid(row)[1])).toBeLessThan(1); } // right of its line, not at the foot
+        expect(plan.key?.(k) ?? []).toEqual([]); } }
+  });
+  test("without a word that sticks out nothing is moved", () => { const plain = body.replace(/^light .*\n/gm, ""), weak = body.replace(/: (changed|conflict)$/gm, ""); for (const w of [356, 1000]) for (const k of [2, 3, 4]) { const at = (b: string) => (ok(b).plan(w).frame(k).find((p) => p.key === "rel:b->d") as Extract<Prim, { k: "path" }>).d; expect(at(weak)).toBe(at(plain)); } });
 });

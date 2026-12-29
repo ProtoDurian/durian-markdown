@@ -78,13 +78,15 @@ function lerpPath(a: string, b: string, t: number): string | null {
   return ca.replace(/#/g, () => { const v = lerp(na[i], nb[i], t); i++; return String(Math.round(v * 10) / 10); });
 }
 const LIT_WORDS = /(^|\s)eng-lit-words(\s|$)/; // a box's words with a lit line fade over into the plain ones
+/** the ground of a line lit with a word, and which of a box's rows stand on one (their words are in the page's ground colour) */
+const STRONG = /(^|\s)eng-line-strong(\s|$)/, strongWords = (p: Prim): string => (p.k === "text" && p.runs ? p.runs.map((l) => (l?.some((r) => r.strong) ? "1" : "0")).join("") : "").replace(/^0+$/, "");
 /** one primitive between its place in frame A and frame B */
 function blend(a: Prim, b: Prim, t: number): Prim | null {
   if (a.k !== b.k) return null;
   switch (b.k) {
-    case "box": case "rect": { const ra = (a as typeof b).rect; return { ...b, rect: lerpRect(ra, b.rect, t) }; }
+    case "box": case "rect": { const ra = (a as typeof b).rect; return { ...(t < 0.5 && STRONG.test(a.cls ?? "") !== STRONG.test(b.cls ?? "") ? (a as typeof b) : b), rect: lerpRect(ra, b.rect, t) }; }
     // (an annotation's label says its value too: it glides like a chip, its words change half way; a funnel word that moves fades instead, so it never crosses a moving bar)
-    case "text": { const A = a as typeof b; if (LIT_WORDS.test(A.cls ?? "") !== LIT_WORDS.test(b.cls ?? "")) return null; if (A.lines.join("\n") !== b.lines.join("\n") && !b.key.startsWith("ann:")) return null; if (FUN_WORD.test(b.cls ?? "") && (Math.abs(A.x - b.x) > 0.5 || Math.abs(A.y - b.y) > 0.5 || A.anchor !== b.anchor)) return null; return { ...b, lines: t < 0.5 ? A.lines : b.lines, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
+    case "text": { const A = a as typeof b; if (LIT_WORDS.test(A.cls ?? "") !== LIT_WORDS.test(b.cls ?? "")) return null; if (A.lines.join("\n") !== b.lines.join("\n") && !b.key.startsWith("ann:")) return null; if (FUN_WORD.test(b.cls ?? "") && (Math.abs(A.x - b.x) > 0.5 || Math.abs(A.y - b.y) > 0.5 || A.anchor !== b.anchor)) return null; return { ...(t < 0.5 && strongWords(A) !== strongWords(b) ? A : b), lines: t < 0.5 ? A.lines : b.lines, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
     // (pass 20 ANNOT: an annotation's tag says its value, so its words change with the data: it glides, its words change half way, it never fades)
     case "chip": { const A = a as typeof b; if (A.words !== b.words && !b.key.startsWith("ann:")) return null; return { ...b, words: t < 0.5 ? A.words : b.words, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
     case "dot": { const A = a as typeof b; return { ...b, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t), r: lerp(A.r, b.r, t) }; }
@@ -236,7 +238,27 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
     const w = wordBox(d.p, d.p.x, d.p.y);
     if (shapes.some((b) => w[2] > b[0] + 0.5 && w[0] < b[2] - 0.5 && w[3] > b[1] + 0.5 && w[1] < b[3] - 0.5)) d.o = 0;
   }
-  return keepSame(out, te, phone);
+  return strongAtOnce(keepSame(out, te, phone), te);
+}
+/** the words on a strong mark's dark ground are light: they would be lost on the box while the ground fades. So the ground and its words change
+ *  over at one moment, half way, where a line's look changes (keepSame) */
+function strongAtOnce(out: Drawn[], t: number): Drawn[] {
+  const grounds = out.filter((d) => d.side && d.p.k === "rect" && STRONG.test(d.p.cls ?? "")); if (!grounds.length && !out.some((d) => d.side && strongWords(d.p))) return out;
+  const boxOf = (side: "in" | "out") => grounds.flatMap((d) => (d.side === side ? [d.p.key.split(":lit")[0] + ":"] : [])), comes = boxOf("in"), goes = boxOf("out");
+  // what goes is drawn first, under the rest: under its own box too. A mark that goes is taken up again, its ground right under the box's words, its tag on top
+  const isTag = (d: Drawn) => d.side === "out" && /(^|\s)eng-(line-tag|tag-word)(\s|$)/.test(d.p.cls ?? ""), low = new Set(out.filter((d) => d.side === "out" && (grounds.includes(d) || isTag(d))));
+  const at = new Map<Drawn, Drawn[]>(), top: Drawn[] = [];
+  for (const d of low) { const id = d.p.key.split(/:(?:lit|tag)/)[0] + ":", over = isTag(d) ? undefined : out.find((q) => !low.has(q) && q.p.k === "text" && q.p.key.startsWith(id)); if (over) (at.get(over) ?? at.set(over, []).get(over)!).push(d); else top.push(d); }
+  const ordered = [...out.filter((d) => !low.has(d)).flatMap((d) => [...(at.get(d) ?? []), d]), ...top];
+  return ordered.map((d) => {
+    if (!d.side) return d;
+    if (grounds.includes(d)) return { ...d, o: (d.side === "in") === (t >= 0.5) ? 1 : 0 };
+    if (d.p.k !== "text") return d;
+    if (strongWords(d.p)) return (d.side === "in") === (t >= 0.5) ? d : { ...d, o: 0 };
+    // plain words that go are gone when the ground comes, and those that come wait until it is gone
+    const over = d.side === "out" ? t >= 0.5 && comes.some((id) => d.p.key.startsWith(id)) : t < 0.5 && goes.some((id) => d.p.key.startsWith(id));
+    return over ? { ...d, o: 0 } : d;
+  });
 }
 
 // ------------------------------------------------------------------ frames, cached per plan and step
@@ -815,10 +837,10 @@ function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string,
   const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(); for (const e of events) if (e.k === "send" && e.words) said.set(e.rel, e.words);
-  const placedLabels: Rect[] = [], out = new Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }>();
+  const held = heldWords(c, to), placedLabels: Rect[] = [], out = new Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }>();
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
-    const words = said.get(rel.id) ?? rel.label; if (!words) continue;
+    const words = said.get(rel.id) ?? held.get(rel.id) ?? rel.label; if (!words) continue;
     const hot = said.has(rel.id), obstacles = [...things, ...wordBoxes, ...placedLabels], points = curvePoints(p.d);
     let rows = [words], s = labelSpot(points, words, obstacles, plan.phone, bound, drawnLines, hot, open, [...things, ...rings]);
     // Keep a clear one-line label as it was. If the semibold words cannot fit
@@ -837,6 +859,24 @@ function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string,
   }
   return out;
 }
+/** "words: stay": what each arrow last said, as long as it is drawn, until a step clears */
+const heldCache = new WeakMap<Compiled, Map<Id, string>[]>();
+function heldWords(c: Compiled, k: number): Map<Id, string> {
+  if (c.model.fence.words !== "stay") return NONE_HELD;
+  let all = heldCache.get(c);
+  if (!all) {
+    all = []; let now = new Map<Id, string>();
+    c.states.forEach((s, j) => {
+      now = new Map(now); if (j > 0 && c.model.steps[j - 1]?.facts.some((f) => f.k === "clear")) now.clear();
+      for (const id of [...now.keys()]) if (!s.relations[id]?.visible) now.delete(id);
+      for (const e of c.motions[j]?.events ?? []) if (e.k === "send" && e.words) now.set(e.rel, e.words);
+      all!.push(now);
+    });
+    heldCache.set(c, all);
+  }
+  return all[k] ?? NONE_HELD;
+}
+const NONE_HELD = new Map<Id, string>();
 /** the words of a step as they stand at rest in `cam` (one of the step's own frames, held by its plan), worked out once */
 const restCache = new WeakMap<Rect, Map<number, ReturnType<typeof placeWords>>>();
 function placedAt(c: Compiled, plan: Plan, to: number, cam: Rect): ReturnType<typeof placeWords> {
@@ -951,18 +991,18 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // while the writer's camera glides, what a step says stands where it will rest (the view comes to it), not at a place by the moving edge
   const rested = now && camB ? placedAt(c, plan, to, camB) : null;
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
-  const said = new Map<string, string>(), saidRole = new Map<string, string | null>(), hush = new Set(events.flatMap((e) => (e.k === "send" && e.quiet ? [e.rel] : [])));
+  const held = heldWords(c, to), heldWas = heldWords(c, from), said = new Map<string, string>(), saidRole = new Map<string, string | null>(), hush = new Set(events.flatMap((e) => (e.k === "send" && e.quiet ? [e.rel] : [])));
   const saidBeat = new Map<string, number>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); saidBeat.set(e.rel, Math.min(saidBeat.get(e.rel) ?? Infinity, e.beat)); }
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
-    const words = said.get(rel.id) ?? rel.label; if (!words) continue;
+    const words = said.get(rel.id) ?? held.get(rel.id) ?? rel.label; if (!words) continue;
     const hot = said.has(rel.id) && !hush.has(rel.id), { s, rows } = (hot ? rested?.get(rel.id) : null) ?? placed.get(rel.id)!;
     placedLabels.push(s.box);
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
     // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
-    const were = c.motions[from]?.events.find((q) => q.k === "send" && q.rel === rel.id && q.words), stays = A.length > 0 && A.some((q) => q.key === p.key) && words === ((were?.k === "send" && were.words) || mFrom.relations[rel.id]?.label);
+    const were = c.motions[from]?.events.find((q) => q.k === "send" && q.rel === rel.id && q.words), stays = A.length > 0 && A.some((q) => q.key === p.key) && words === ((were?.k === "send" && were.words) || heldWas.get(rel.id) || mFrom.relations[rel.id]?.label);
     const o = Math.min(hot && forward && !stays ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the

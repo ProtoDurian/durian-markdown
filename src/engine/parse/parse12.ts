@@ -147,6 +147,7 @@ class P12 {
         const c = this.lastChart; if (!c) { this.bad(l.n, `"x:" names a chart's categories and goes under a chart line: out spent [chart bar]: title, then "x: a, b, c"`); return; }
         c.chart!.x = arg.split(",").map((x) => x.trim()).filter(Boolean); return;
       }
+      if (w === "words" && arg !== "stay") return this.bad(l.n, `"words: stay" keeps an arrow's words beside it until "clear"; "stay" is the one value (by default they show in their own step only)`), void 0;
       if (STAGE_OPTS.includes(w)) { m.fence[w] = arg; return; }
       this.layoutWord(w, arg, body, l, "setup"); return;
     }

@@ -5,7 +5,7 @@ import { paceText } from "../../core/pace";
 
 const ARROWS: Record<string, string> = { arrow: "->", dashed: "-->", line: "--", both: "<->", lost: "-x", stream: "~>" };
 export const SETUP_HEADS: Record<string, string> = { time: "timeline", sheet: "sheet", labels: "sheet", spacing: "sheet", track: "track", carry: "track", where: "track", form: "track", place: "track", nest: "wrap", matrix: "grid", bins: "grid" };
-export const STAGE_OPTS = ["lines", "flow", "notes", "align", "phone", "key-at", "zoom", "legacy-layout", "lanes-at"]; // eng-migrate2: lanes-at
+export const STAGE_OPTS = ["lines", "flow", "notes", "align", "phone", "words", "key-at", "zoom", "legacy-layout", "lanes-at"]; // eng-migrate2: lanes-at
 
 const enc = (v: string) => v.replace(/%/g, "%25").replace(/"/g, "%22");
 export const dec = (v: string) => v.replace(/%22/g, '"').replace(/%25/g, "%");

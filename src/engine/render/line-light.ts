@@ -10,7 +10,8 @@ import { parseMarks } from "./marks";
 import { plainLine } from "../layouts/lanes/cards";
 
 type Text = Extract<Prim, { k: "text" }>;
-const PAD = 5, TAG_H = 16, TAG_PX = 5, TAG_GAP = 1;
+export const TAG_H = 16;
+const PAD = 5, TAG_PX = 5, TAG_GAP = 1;
 /** a line's width as the browser draws it, plain or semibold (the lit words are set at 600) */
 const plainW = (s: string, f: Font) => poppinsW(s, f), boldW = (s: string, f: Font) => (poppinsW(s, "small-b") * fontSize(f)) / fontSize("small-b");
 /** letters and digits only: what is left of a line when it is wrapped, cut or marked up */
@@ -52,12 +53,13 @@ export function litLines(prims: Prim[], model: Model, state: StepState, events: 
   return [...out, ...tags];
 }
 
-/** where a drawing's words and boxes are, for a tag that must cover none of them */
-function rectsOf(prims: readonly Prim[], but: string): Rect[] {
+/** where a drawing's words and boxes are, for a tag that must cover none of them (a box that holds the tag's own box is no obstacle) */
+function rectsOf(prims: readonly Prim[], but: string, own?: Rect): Rect[] {
+  const holds = (q: Rect) => !!own && q.x <= own.x + 0.5 && q.y <= own.y + 0.5 && q.x + q.w >= own.x + own.w - 0.5 && q.y + q.h >= own.y + own.h - 0.5;
   const out: Rect[] = [];
   for (const p of prims) {
     if (p.k === "text") p.lines.forEach((l, i) => { const w = plainW(l, p.font), x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x; out.push({ x, y: p.y + i * LINE_H[p.font] - 11, w, h: 14 }); });
-    else if (p.k === "box" && !p.container && p.id !== but) out.push(p.rect);
+    else if (p.k === "box" && !p.container && p.id !== but && !holds(p.rect)) out.push(p.rect);
     else if (p.k === "rect" && /(^|\s)(stg-chip|eng-line-tag)(\s|$)/.test(p.cls ?? "")) out.push(p.rect);
     else if (p.k === "chip") out.push({ x: p.x, y: p.y, w: boldW(p.words, "chip") + 14, h: 18 });
   }
@@ -82,7 +84,7 @@ function tagsOf(marks: Mark[], prims: readonly Prim[], stage: { x?: number; w: n
       { k: "text", key: `t:${m.id}:tag${m.line}:w`, x: x + w / 2, y: y + 12, lines: [word], font: "chip", anchor: "middle", ink: "tone", tone: "accent", cls: `eng-tag-word eng-top${m.dim}` });
   };
   for (const id of new Set(marks.map((m) => m.id))) {
-    const mine = marks.filter((m) => m.id === id), taken = [...rectsOf(prims, id), ...rectsOf(out, id)], b = mine[0].box;
+    const mine = marks.filter((m) => m.id === id), b = mine[0].box, taken = [...rectsOf(prims, id, b), ...rectsOf(out, id)];
     const beside = (m: Mark): [number, number] => [m.mark.x + m.mark.w + TAG_GAP, m.mark.y + (m.mark.h - TAG_H) / 2];
     const free = (x: number, y: number, w: number) => x >= left && x + w <= right && !taken.some((q) => x < q.x + q.w + 1 && q.x < x + w + 1 && y + 0.5 < q.y + q.h && q.y + 0.5 < y + TAG_H);
     if (mine.every((m) => { const [x, y] = beside(m); return free(x, y, tagW(m.word)); })) { for (const m of mine) put(m, ...beside(m)); continue; }

@@ -21,6 +21,7 @@ import { PANEL_WORDS } from "./grid/legacy"; // eng-migrate2
 import { lanesLlm } from "./lanes/llm"; // llm3
 import { lineOf } from "../core/lines";
 import { markRoom } from "../render/line-light";
+import { wiresOffTags } from "./lanes/off-tags";
 import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
 import { atSizes } from "../render/font"; // router pass: the tags' key is found at the sizes the cards are drawn at
@@ -130,7 +131,8 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const wide = Math.round(input.avail ?? ctx.width), last0 = Math.max(1, input.states.length - 1);
   const room = model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined;
   let laid = layStage(model, wide, ctx.problem, room); // a lanes scene inside another layout lays out at the width its parent gives it
-  const settle = () => chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  const offTags = (list: Item[]) => wiresOffTags(list, model, input.states, ctx.phone, laid.w);
+  const settle = () => chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(laid.items), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   let items = settle();
   // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and
   // where that does not help (the boxes need the width), the phone takes its usual form
