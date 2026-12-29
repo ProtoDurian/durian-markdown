@@ -3,16 +3,24 @@ import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { resolve,join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodePng } from '../png.ts';
+import { parse } from '../../src/index.ts';
+import { diffDocuments } from '../../src/diff/index.ts';
+import { taskBlock } from '../../example/host-block.tsx';
 const root=resolve(import.meta.dir,'../..'),out=resolve(process.env.CSS_VISUAL_OUT??'css-visual-results');mkdirSync(out,{recursive:true});
 if(!process.env.CSS_BASE||!process.env.CSS_CANDIDATE)throw Error('CSS_BASE and CSS_CANDIDATE must name built before/after stylesheets');
 const before=readFileSync(process.env.CSS_BASE,'utf8'),after=readFileSync(process.env.CSS_CANDIDATE,'utf8');
 const js=readFileSync(resolve(process.env.CSS_VISUAL_JS??'css-gate-out/entry.js'));
 const widths=process.env.CSS_WIDTH?[Number(process.env.CSS_WIDTH)]:[1280,390],themes=process.env.CSS_THEME?[process.env.CSS_THEME]:['light','dark'];
-const cases=[];function collect(dir){for(const file of readdirSync(join(root,'fixtures',dir),{withFileTypes:true})){const name=join(dir,file.name);if(file.isDirectory())collect(name);else if(name.endsWith('.md'))cases.push({name,fixture:readFileSync(join(root,'fixtures',name),'utf8')});}}
+// YAML parsing belongs on Bun, as in the package's other browser tests. The browser receives only document data.
+const documentFixture=text=>({doc:parse(text,{blocks:[taskBlock]})});
+const cases=[];function collect(dir){for(const file of readdirSync(join(root,'fixtures',dir),{withFileTypes:true})){const name=join(dir,file.name);if(file.isDirectory())collect(name);else if(name.endsWith('.md'))cases.push({name,text:readFileSync(join(root,'fixtures',name),'utf8')});}}
 collect('');cases.sort((a,b)=>a.name.localeCompare(b.name));
 const discovered=cases.length,onlyIndex=process.argv.indexOf('--only');
 if(onlyIndex>=0){const filter=new RegExp(process.argv[onlyIndex+1]??'');for(let i=cases.length-1;i>=0;i--)if(!filter.test(cases[i].name))cases.splice(i,1);}
-const diffs=[{name:'narrow-diff-split',fixture:{diffMode:'split'}},{name:'narrow-diff-unified',fixture:{diffMode:'unified'}}];
+for(const fixture of cases)fixture.fixture=documentFixture(fixture.text);
+const headingText=side=>Array.from({length:4},(_,i)=>`${'#'.repeat(i+1)} Heading level ${i+1}: ${side} words\n\nA short paragraph under heading ${i+1}.\n\n`).join('');
+const headingModel=diffDocuments(headingText('previous'),headingText('revised'));
+const diffs=[{name:'narrow-diff-split',fixture:{diffMode:'split',model:headingModel}},{name:'narrow-diff-unified',fixture:{diffMode:'unified',model:headingModel}}];
 const rows=[];const hash=buf=>createHash('sha256').update(buf).digest('hex');
 const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){const url=new URL(req.url),sheet=url.searchParams.get('sheet')??'before';if(url.pathname==='/e.js')return new Response(js,{headers:{'content-type':'text/javascript'}});if(url.pathname==='/s.css')return new Response(sheet==='after'?after:before,{headers:{'content-type':'text/css'}});return new Response(`<!doctype html><html data-theme="${url.searchParams.get('theme')??'light'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css?sheet=${sheet}"></head><body><div class="dh-doc-host" id="root" style="max-width:760px;margin:0 auto"></div><script type="module" src="/e.js"></script></body></html>`,{headers:{'content-type':'text/html'}});}});
 const origin=`http://127.0.0.1:${server.port}`,browser=await chromium.launch({headless:true,executablePath:process.env.CHROME,args:['--no-sandbox']});
@@ -27,7 +35,7 @@ async function capture(sheet,fixture,width,theme,print){
     await page.evaluate(()=>scrollTo(0,0));await tick(page);await page.waitForTimeout(300);
     if(print){await page.emulateMedia({media:'print'});await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));await tick(page);}
     const structure=await page.evaluate(()=>({height:document.documentElement.scrollHeight,nodes:document.querySelectorAll('#root *').length,diffMode:document.querySelector('.dh-diff')?.getAttribute('data-mode'),headings:[...document.querySelectorAll('.dh-diff .dh-cell :is(h1,h2,h3,h4)')].map(el=>({tag:el.tagName,fontSize:getComputedStyle(el).fontSize,width:el.getBoundingClientRect().width,containerWidth:el.closest('.dh-cell').getBoundingClientRect().width}))}));
-    if(typeof fixture!=='string'){
+    if('diffMode' in fixture){
       if(structure.diffMode!==fixture.diffMode)throw Error('narrow diff did not retain its requested layout');
       for(const tag of ['H1','H2','H3','H4'])if(!structure.headings.some(h=>h.tag===tag&&h.containerWidth<=340))throw Error(`narrow diff positive control missing${tag}`);
     }
@@ -36,6 +44,7 @@ async function capture(sheet,fixture,width,theme,print){
   }finally{await context.close();}
 }
 async function pair(name,fixture,width,theme,print,control=false){
+  console.log(JSON.stringify({capture:name,width,theme,print,control}));
   const a=await capture('before',fixture,width,theme,print),b=await capture(control?'before':'after',fixture,width,theme,print);
   const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
   const {shots:_a,...left}=a,{shots:_b,...right}=b;
@@ -48,7 +57,7 @@ try{
   writeFileSync(join(out,'metadata.json'),JSON.stringify({browser:browser.version(),fixtures:cases.length,discoveredFixtures:discovered,widths,themes,beforeCssSha256:hash(before),afterCssSha256:hash(after),jsSha256:hash(js),motion:'static/off',externalRequests:'blocked'},null,2)+'\n');
   for(const width of widths)for(const theme of themes){
     // The checker must also reproduce itself without a stylesheet change.
-    await pair('same-css-control','# Control heading\n\nPlain **text** and `code`.\n',width,theme,false,true);
+    await pair('same-css-control',documentFixture('# Control heading\n\nPlain **text** and `code`.\n'),width,theme,false,true);
     for(const fixture of diffs)for(const print of [false,true])await pair(fixture.name,fixture.fixture,width,theme,print);
   }
   for(const fixture of cases)for(const width of widths)for(const theme of themes)await pair(fixture.name,fixture.fixture,width,theme,false);

@@ -2,6 +2,8 @@
 
 The renderer and markup are identical for both stylesheets. The driver compares
 all Markdown fixtures at desktop and phone widths, in light and dark themes.
+Fixtures are parsed on Bun and sent to the browser as document data, so YAML
+parts use the same parser as the package's existing browser tests.
 Narrow diff headings (h1–h4, split and unified) are also compared in screen and
 print media. A before/before control checks that the capture is stable.
 
