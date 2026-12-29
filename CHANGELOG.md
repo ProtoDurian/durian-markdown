@@ -8,8 +8,13 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 Format version 14, as 0.13.3. Every page draws as it did, except where a `camera` line in a flat picture (`format: 12`) cuts a box.
 
+### Changed
+
+- A custom `Frame` caption placed before its children stays visible while the part is held; place the caption after the children to hold it with the drawing.
+
 ### Fixed
 
+- Pending-part selectors no longer make a surrounding chat restyle unrelated replies during structural updates.
 - **A box the camera cuts keeps its words.** A box that is wholly in view shows all of them; before, a line near the edge vanished. In a box that is cut, the name and the lines under it stay where they are, and are broken or shortened only at the edge; before, the lines vanished and the name moved to the side.
 - **On a phone, an animation whose start has no words shows its whole picture.** The empty caption covered the lower part while the page scrolled; now only the buttons do.
 - A word that begins a line before and after a step stays, also when the lines are broken in another way (`money` / `reserved` to `money taken`). Words that change places with each other fade.
