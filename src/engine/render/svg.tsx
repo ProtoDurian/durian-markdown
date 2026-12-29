@@ -20,7 +20,7 @@ import { useLinkedNotes } from "../../parts/kit/linked-notes";
 import { LabelMarks } from "./note-marks";
 import { useSpeed } from "../../ui/speed";
 import { usePlayClock, useVoice } from "../../ui/voice";
-import { frameMs, REST_AFTER_MS, startWords } from "../../core/start"; // the start frame and how long Play stays on a frame
+import { frameMs, readsFirst, REST_AFTER_MS, startWords } from "../../core/start"; // the start frame and how long Play stays on a frame
 import { useStepLink } from "../../ui/step-link"; // 21g: one outside row may drive this stage
 import { screenPlanWidth, PRINT_W, followBy, SSR_W } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
 import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
@@ -1245,15 +1245,20 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // narration: Play stays on a step until its line has been heard (+400 ms), when the line is longer than the motion
   // without a voice: until its movement is over and its words are read (core/start.ts frameMs), from the moment the words appeared
   const motion = from === kLive || kLive <= lo ? 0 : mode3 ? stepMs(c, kLive) : stepTiming(c, plan, from, kLive).ms, cap = capAt(kLive);
-  const dwell = voice?.says(kLive - lo) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(kLive - lo)) : frameMs(motion, cap ? `${titleOf(cap) ?? ""} ${plainOf(cap.caption ?? "")}` : "") / speed;
-  usePlayClock(playing && !st.on, kLive, kLive >= n ? motion / speed : dwell, kLive >= n ? null : voice, () => { if (kLive >= n) setPlaying(false); else go(kLive + 1, true); });
+  const reads0 = readsFirst(first, plainOf(capAt(lo)?.caption ?? "")); // Play reads the first frame's words before it moves (core/start.ts)
+  const dwell = voice?.says(kLive - lo) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(kLive - lo)) : kLive <= lo && !reads0 ? 0 : frameMs(motion, cap ? `${titleOf(cap) ?? ""} ${plainOf(cap.caption ?? "")}` : "") / speed;
+  // (at the last frame Play is over when its movement is, and its line)
+  usePlayClock(playing && !st.on, kLive, kLive >= n ? motion / speed : dwell, voice, () => { if (kLive >= n) setPlaying(false); else go(kLive + 1, true); }, kLive === lo && reads0);
+  const toStart = () => { cancelAnimationFrame(raf.current); setFrom(lo); setK(lo); setT(1); setUser(null); };
   const onPlay = () => {
     wantFollow.current = false; // 0.8.1: pressing Play (or Pause) drops a pending reader-step follow
     if (playing) { setPlaying(false); voice?.stop(); return; }
-    // one rule (the owner: "when we press play, it should do the animation from frame 1 to 2"): the next movement starts now, from every
-    // frame, with the voice too; from the last frame it is the first movement, from the start (Replay)
-    if (kLive >= n) go(lo + 1, true, lo); else go(kLive + 1, true);
-    setPlaying(true);
+    // two rules (the owner). A first frame with words of its author is read first (and heard, with the voice on), then the story moves: the
+    // clock does that. From every other frame the next movement starts now. Replay does the same from the start
+    if (kLive >= n) { if (reads0) toStart(); else { go(lo + 1, true, lo); if (kLive === lo + 1) voice?.speak(); } }
+    else if (kLive === lo && reads0) voice?.speak();
+    else go(kLive + 1, true);
+    setPlaying(true); setHintGone(true);
   };
   // the Voice button: voice on, and the player plays, from the line of the frame shown (the start's line at the start); at the end, from the
   // beginning. Pressed again: voice off, and playing goes on
@@ -1262,7 +1267,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
     if (voice.on) { voice.toggle(); return; }
     wantFollow.current = false; setHintGone(true);
     const end = kLive >= n; voice.toggle(end);
-    if (end) { cancelAnimationFrame(raf.current); setFrom(lo); setK(lo); setT(1); setUser(null); }
+    if (end) toStart();
     setPlaying(true);
   };
 
@@ -1380,7 +1385,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // the words of the frame shown (format version 14): between the picture and the control row, directly above the row, the same place for
   // short and long ones. Every frame's words lie hidden in the same cell, so the height never changes
   const words = n > 0 && <div className="stg-capbox dh-words" data-band="row" aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
-    <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
+    <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([k === lo && startSays && !st.on ? "" : step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
     {caps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
   </div>;
   const hint3 = (active ? (ui as any).hintOn3d : (ui as any).hintOff3d) ?? "Drag to turn, right-drag or Shift + drag to move · wheel or pinch: zoom";
@@ -1435,18 +1440,18 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
         <>
           <div className="stg-foot">
             {words}
-            {!link.linked && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map(stepName)} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
+            {!link.linked && frames > 1 && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map(stepName)} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
           </div>
           <div className="dh-under">
-            <details className="scn-steps">
+            {frames > 1 && <details className="scn-steps">
               <summary>{ui.allSteps ?? "All steps"} ({frames - 1})</summary>
               <ol start={0}>{caps.map((s, f) => <li key={f} className={f ? undefined : "is-start"} data-start={f ? undefined : ui.start ?? "Start"}><button type="button" className={k === lo + f ? "is-cur" : undefined} aria-current={k === lo + f ? "step" : undefined} onClick={() => go(lo + f)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
-            </details>
+            </details>}
             {hintLine}
           </div>
         </>
       )}
-      {st.on && n > 0 && <StaticSteps titles={caps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - lo} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
+      {st.on && frames > 1 && <StaticSteps titles={caps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - lo} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
     </div>
   );
 }

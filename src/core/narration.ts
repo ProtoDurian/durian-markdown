@@ -9,7 +9,7 @@
 import type { Block, Document } from "../types";
 import { tryEngine } from "../engine/bridge";
 import { plain } from "./inline";
-import { withStart, type StartFrame } from "./start";
+import { sceneStart, withStart, type SceneSteps, type StartFrame } from "./start";
 
 /** the 28 English voices of kokoro-js 1.2.1 (American 20, British 8) */
 export const NARRATE_VOICES = [
@@ -55,21 +55,21 @@ export function spoken(s: string): string {
   return t && !/[.!?…:;]$/.test(t) ? `${t}.` : t;
 }
 
+/** a scene part's lines: a start with no words of its author says nothing */
+const startLines = (a: SceneSteps): string[] => { const f = sceneStart(a); return withStart(a).steps.map((s, k) => (k === 0 && f.own && !f.said ? "" : spoken(s.title))); };
 /** the lines of each frame of a part, in order: the start first when it is a frame of its own (core/start.ts), then each step (empty when the part has no player or its source is not drawn) */
 function stepLines(b: Block): string[] {
   if (b.type === "animation") {
     const t = tryEngine(b);
     if (t.c) {
-      // the band shows "Title. caption" when a step has both (render/svg.tsx leadOf)
-      return t.c.model.steps.map((s) => { // (the player's story: the start is its first step)
-        const title = s.title && s.title !== s.caption ? spoken(s.title) : "";
-        return [title, spoken(s.caption || "")].filter(Boolean).join(" ");
-      });
+      // a step's short name before the colon ("Queue: ...") is shown, never spoken; the voice says the sentence (a step that has only a name says that)
+      // (the player's story: the start is its first step; one with no words of its author says nothing)
+      return t.c.model.steps.map((s, k) => (k === 0 && t.c!.start.own && !t.c!.start.said ? "" : spoken(s.caption || s.title || "")));
     }
-    return (b.stage ? b.anim : withStart(b.anim)).steps.map((s) => spoken(s.title)); // the frozen composed stage has no start frame
+    return (b.stage ? b.anim.steps.map((s) => spoken(s.title)) : startLines(b.anim)); // the frozen composed stage has no start frame
   }
-  if (b.type === "state" || b.type === "class" || b.type === "er") return b.refused?.length ? [] : withStart(b.anim).steps.map((s) => spoken(s.title));
-  if (b.type === "sequence") { const d = (b as { data?: { steps?: { title: string }[]; first?: StartFrame } }).data; return [...(d?.first?.own ? [spoken(d.first.words)] : []), ...(d?.steps ?? []).map((s) => spoken(s.title))]; }
+  if (b.type === "state" || b.type === "class" || b.type === "er") return b.refused?.length ? [] : startLines(b.anim);
+  if (b.type === "sequence") { const d = (b as { data?: { steps?: { title: string }[]; first?: StartFrame } }).data; return [...(d?.first?.own ? [d.first.said ? spoken(d.first.words) : ""] : []), ...(d?.steps ?? []).map((s) => spoken(s.title))]; }
   return [];
 }
 

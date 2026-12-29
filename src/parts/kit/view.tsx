@@ -6,7 +6,7 @@ import { useSpeed } from "../../ui/speed";
 import { nextFrame, onSight, onSize, onWindow, runJobs, setMore, type Job } from "../../ui/measure";
 import { useStepLink } from "../../ui/step-link";
 import { usePlayClock, useVoice } from "../../ui/voice";
-import { frameMs, readMs, startWords, type StartFrame } from "../../core/start";
+import { frameMs, readMs, readsFirst, startWords, type StartFrame } from "../../core/start";
 import type { Ui } from "../../ui/ui";
 import { useStatic, StaticSteps } from "./static";
 import type { StaticProp } from "../types";
@@ -29,7 +29,7 @@ export const oldAt = (s: number, i: number, n: number) => n >= 2 && s >= 0 && s 
 /** The pause between two steps while a kit part plays, at speed 1. */
 export const KIT_DWELL = 1600;
 /** The step state of a part with n steps. Play starts at once and stops at the last step; static draws one step.
- * Play always moves at once: to the next step, or from the last one back to the first. The page's speed (ui/speed.ts) divides the pause.
+ * Play moves at once: to the next step, or from the last one back to the first; a start with words of its author is read first. The page's speed (ui/speed.ts) divides the pause.
  * first: a part whose steps are movements (core/start.ts). n and titles then count its frames, the start first (framesOf). */
 export function useSteps(n: number, stp: StaticProp, titles: string[] = [], first?: StartFrame) {
   const [i, setI] = useState(0);
@@ -42,18 +42,21 @@ export function useSteps(n: number, stp: StaticProp, titles: string[] = [], firs
   const link = useStepLink(n, titles, (k) => { setPlaying(false); setI(k); }, () => 0);
   // 21g 11b: narration made at build time (SPEC 4.2); Play stays on a step until its line has been heard (+400 ms)
   const voice = useVoice(i, speed, n > 1 && !sx.on && !link.linked);
-  const words = titles[i] ?? "", said = voice?.says(i);
-  const dwell = said ? Math.max(KIT_DWELL / speed, voice!.hold(i)) : (first ? frameMs(i > 0 ? 600 : 0, words) : Math.max(KIT_DWELL, words ? readMs(words) : 0)) / speed;
-  usePlayClock(playing && i < n - 1, i, dwell, voice, () => setI((v) => Math.min(n - 1, v + 1)));
-  useEffect(() => { if (playing && i >= n - 1) setPlaying(false); }, [playing, i, n]); // the last step is shown: the button says so at once
+  const reads0 = readsFirst(first, titles[0] ?? ""), words = titles[i] ?? "", said = voice?.says(i);
+  const dwell = said ? Math.max(KIT_DWELL / speed, voice!.hold(i)) : (first ? (i === 0 && !reads0 ? 0 : frameMs(i > 0 ? 600 : 0, words)) : Math.max(KIT_DWELL, words ? readMs(words) : 0)) / speed;
+  // the last step is shown: Play is over at once, or when its line is
+  usePlayClock(playing, i, i >= n - 1 ? 0 : dwell, voice, () => { if (i >= n - 1) setPlaying(false); else setI(i + 1); }, i === 0 && reads0);
   const raf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const play = () => {
     if (playing) { setPlaying(false); voice?.stop(); return; }
-    // Play moves now, from every step; from the last one it begins again (a part with a start: the start stands for a frame, then its first movement)
+    // a start with words of its author is read (and heard) first, by the clock; from every other step Play moves now; from the last one it
+    // begins again (a start with no words stands for one frame, then its first movement)
     cancelAnimationFrame(raf.current);
-    if (i < n - 1) setI(i + 1);
-    else { setI(0); if (first && n > 1) raf.current = requestAnimationFrame(() => setI(1)); }
+    const reads = reads0 && !reducedMotion(); // (reduced motion: Play is one step on)
+    if (i >= n - 1) { setI(0); if (first && n > 1 && !reads) raf.current = requestAnimationFrame(() => setI(1)); }
+    else if (i === 0 && reads) voice?.speak();
+    else setI(i + 1);
     setPlaying(!reducedMotion());
   };
   // the Voice button: on, and the player plays, from the line of the frame shown (from the last frame: from the beginning); pressed again, off, and playing goes on
@@ -81,7 +84,7 @@ export function StepTitle({ titles, index }: { titles: string[]; index: number }
  * has its number and its caption line. Static draws the chosen step's words here too (the list of all steps is under them). */
 export const StepCap = React.forwardRef<HTMLDivElement, { n: number; titles: string[]; st: Steps; ui: Ui }>(function StepCap({ n, titles, st, ui }, ref) {
   if (n < 2) return null;
-  if (st.first) return <div ref={ref} className="dh-words" data-band="row" aria-live={st.sx.on ? undefined : "polite"}><StepTitle titles={titles} index={st.i} /></div>;
+  if (st.first) return <div ref={ref} className="dh-words" data-band="row" aria-live={st.sx.on ? undefined : "polite"}><StepTitle titles={titles} index={st.first.own && !st.first.said && st.i === 0 && !st.sx.on ? -1 : st.i} /></div>;
   return <div ref={ref} className="anim-cap dh-cap" data-band="below" aria-live={st.sx.on ? undefined : "polite"}><span className="cw-num" aria-label={`${ui.step} ${st.i + 1}`} style={{ minWidth: `max(22px, calc(${String(n).length}ch + 12px))` }}>{st.i + 1}</span><StepTitle titles={titles} index={st.i} /></div>;
 });
 

@@ -18,7 +18,7 @@ describe("a step's title shows", () => {
     expect(cap.replace(/<[^>]+>/g, "")).toBe("Start. The client asks.");
   });
   test("a title that ends in its own mark gets no second one; a step with no title shows its sentence alone", () => {
-    expect(live).toBe("The starting point.");
+    expect(live).toBe(""); // the start of a page with no @start: no words
     expect(rooms.map((x) => x.replace(/<[^>]+>/g, ""))).toEqual(["The starting point.", "Start. The client asks.", "Why? Because it can.", "A sentence with no title."]);
   });
   test("the step control names the step by its title", () => {

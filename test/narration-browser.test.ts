@@ -21,9 +21,9 @@ const enabled = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0" && !
 const root = join(import.meta.dir, "..");
 
 const PARTS: Record<string, string> = {
-  animation: "```animation narrate\nrole app c1: the app\nrole data c3: the data\napp web [box]: app\ndata db [cylinder]: db\nweb -> db: read\n@step The client sends a request.\nlight web\n@step The server answers.\nlight db\n@step Done.\nlight web,db\n```\n",
-  state: "```state narrate\n[start] -> cart\ncart -> paying \"check out\"\n@step Idle.\nat cart\n@step Busy now.\nfire check out\n```\n",
-  sequence: "```sequence narrate\nactor u \"user\"\nparticipant s \"server\"\n@step The user asks.\nu -> s: ask\n@step The server replies.\ns --> u: reply\n@step The user reads it.\n```\n",
+  animation: "```animation narrate\nrole app c1: the app\nrole data c3: the data\napp web [box]: app\ndata db [cylinder]: db\nweb -> db: read\n@start The app and the database are ready.\n@step The client sends a request.\nlight web\n@step The server answers.\nlight db\n@step Done.\nlight web,db\n```\n",
+  state: "```state narrate\n[start] -> cart\ncart -> paying \"check out\"\n@start The cart is empty.\n@step Idle.\nat cart\n@step Busy now.\nfire check out\n```\n",
+  sequence: "```sequence narrate\nactor u \"user\"\nparticipant s \"server\"\n@start Nothing is sent yet.\n@step The user asks.\nu -> s: ask\n@step The server replies.\ns --> u: reply\n@step The user reads it.\n```\n",
 };
 const MS = 6000; // what the manifest says a line lasts (the real files are 3 s: Play waits for the manifest's number)
 const md = (kind: string, front = "") => `---\nformat: 12\n---\n${front}# Page\n\n${PARTS[kind]}`;
@@ -41,7 +41,8 @@ beforeAll(async () => {
   }
   for (const kind of Object.keys(PARTS)) {
     const got = collectNarration(parse(md(kind), { path: "p.dh.md" }));
-    manifests[kind] = { [got[0].part]: got.map((g) => ({ src: `/audio/line.ogg?k=${kind}&s=${g.step}`, alt: `/audio/line.mp3?k=${kind}&s=${g.step}`, ms: MS })) };
+    const slots: unknown[] = []; for (const g of got) slots[g.step] = { src: `/audio/line.ogg?k=${kind}&s=${g.step}`, alt: `/audio/line.mp3?k=${kind}&s=${g.step}`, ms: MS };
+    manifests[kind] = { [got[0].part]: Array.from(slots, (x) => x ?? null) };
   }
   const J = (p: string) => JSON.stringify(join(root, p));
   const entry = join(dir, "fixture.ts");

@@ -53,9 +53,9 @@ describe("every player has the control", () => {
 });
 
 describe("Play on the first step", () => {
-  test("the kit moves to the next step at once, from the first one too; the pause comes after it (format version 14)", () => {
+  test("the kit moves to the next step at once, from the first one too (a start with words of its author is read first: band/player-browser.test.ts)", () => {
     const s = read("src/parts/kit/view.tsx"), play = s.slice(s.indexOf("const play = "), s.indexOf("const onVoice = "));
-    expect(play).toContain("if (i < n - 1) setI(i + 1);");
+    expect(play).toContain("else setI(i + 1);");
     expect(play).not.toContain("setTimeout");
   });
   test("the composed stage moves on at once from a middle step and stays on step 1", () => {

@@ -399,7 +399,7 @@ if (missing.length) throw new Error("a narrated step has no audio file");
 - **Make once, commit the files.** `narrate()` writes `<key>.ogg` (Opus 32 kbps), `<key>.mp3` (48 kbps) and `<key>.json` to `outDir`; the key is a hash of the words, voice, model and version, so an unchanged caption is never made twice. A CI or a hosting build that holds the committed files needs no model: `narrate()` returns every file already there and lists the rest in `missing`. `dh-narrate <pages> --out <dir> --check` is the same check from a shell (exit 1 when a narrated step has no file).
 - **Serve the files** from `urlBase` with a `media-src 'self'` (or your CDN) in the page's Content Security Policy. A reader's browser asks for nothing before the **Voice** button is pressed, then for one file (about 21 KB) per step played.
 - **No manifest, no button.** Without `narration` the player draws no Voice button, so a host that does not narrate changes nothing.
-- **The first line is the start's** (format version 14). A part's list in the manifest holds one slot per frame: slot 0 is the starting point (`@start`), then one per `@step`. A manifest made by 0.12 begins at the first step, so make it again with this version; captions that did not change keep their files.
+- **The first line is the start's** (format version 14). A part's list in the manifest holds one slot per frame: slot 0 is the starting point (`@start`; empty when the page has no words for it), then one per `@step`. A step's title before the colon is not in the audio since 0.13, so those lines are made again too. A manifest made by 0.12 begins at the first step, so make it again with this version; captions that did not change keep their files.
 
 ## 8. The host's own blocks and references
 

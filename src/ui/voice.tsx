@@ -39,7 +39,7 @@ function audio(): HTMLAudioElement | null {
   el.addEventListener("ended", () => { current = null; emitPlay(); });
   el.addEventListener("error", () => {
     // a browser that cannot play the Opus file asks for the MP3
-    if (current && !current.triedAlt && current.entry.alt && el) { current.triedAlt = true; el.src = current.entry.alt; void el.play()?.catch?.(() => {}); } else { current = null; emitPlay(); }
+    if (current && !current.triedAlt && current.entry.alt && el) { const line = current; line.triedAlt = true; el.src = current.entry.alt; void el.play()?.catch?.(() => { if (current === line) { current = null; emitPlay(); } }); } else { current = null; emitPlay(); }
   });
   return el;
 }
@@ -56,12 +56,13 @@ export function stopLine() {
 function playLine(owner: object, e: NarrationEntry) {
   const a = audio(); if (!a) return;
   if (current) { try { a.pause(); } catch { /* nothing loaded */ } }
-  current = { entry: e, owner, triedAlt: false };
+  const line = current = { entry: e, owner, triedAlt: false };
   a.defaultPlaybackRate = speed; // a new src resets the rate to the default
   a.src = fileOf(a, e);
   a.playbackRate = speed;
   emitPlay();
-  try { void a.play()?.catch?.(() => { if (current?.owner === owner) { current = null; emitPlay(); } }); } catch { current = null; emitPlay(); }
+  // the refusal of an older line comes late, when the next one plays already: it ends only its own line, else the new one played on and Pause could not stop it
+  try { void a.play()?.catch?.(() => { if (current === line && !line.triedAlt) { current = null; emitPlay(); } }); } catch { current = null; emitPlay(); }
 }
 
 // ---- what a part has to say
@@ -78,6 +79,8 @@ export interface Voice {
   playing: boolean;
   /** press the Voice button (a reader's press: the sound may start here). quiet: turn it on without reading the frame shown (the player goes to another one now) */
   toggle(quiet?: boolean): void;
+  /** read the frame shown, when the voice is on (Play on a frame that is read first; Replay of the frame shown) */
+  speak(): void;
   /** stop the line (Pause) */
   stop(): void;
   /** how long Play stays on step k so the line is heard whole: the line + 400 ms, at the page's speed; 0 when muted or no line */
@@ -127,6 +130,7 @@ export function useVoice(step: number, pageSpeed: number, enabled = true): Voice
       if (e && !quiet) playLine(owner, e); // inside the reader's press: the browser lets the sound start
       emit();
     },
+    speak() { const e = wantOn ? entries?.[stepRef.current] : null; if (e) playLine(owner, e); },
     stop() { if (current?.owner === owner) stopLine(); },
     hold: (k) => { const e = wantOn ? entries?.[k] : null; return e ? e.ms / Math.max(0.25, pageSpeed) + VOICE_TAIL : 0; },
     says: (k) => wantOn && !!entries?.[k],
@@ -150,11 +154,13 @@ export function useVoice(step: number, pageSpeed: number, enabled = true): Voice
 /**
  * Play's clock: while `active`, it calls `next` when the frame shown has had its time, `ms` from the moment it appeared (its words, or
  * its movement: core/start.ts frameMs), and never before the voice has said its line. One clock for every step player.
+ * `reads`: this frame is read first when Play is pressed (core/start.ts readsFirst), so its time counts from the press, however long it was on the screen.
  */
-export function usePlayClock(active: boolean, frame: number, ms: number, voice: Voice | null, next: () => void) {
+export function usePlayClock(active: boolean, frame: number, ms: number, voice: Voice | null, next: () => void, reads = false) {
   const on = !!voice?.on, t0 = useRef(0), nextRef = useRef(next), voiceRef = useRef(voice);
   nextRef.current = next; voiceRef.current = voice;
   useEffect(() => { t0.current = performance.now(); }, [frame, on]);
+  useEffect(() => { if (active && reads) t0.current = performance.now(); }, [active]);
   useEffect(() => {
     if (!active) return;
     let cancel = () => {};

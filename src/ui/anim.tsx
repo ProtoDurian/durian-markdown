@@ -35,7 +35,7 @@ import { EndLabels, LineEnds } from "./line-ends";
 import { FieldRow, RecordBox } from "./record";
 import { hasMarks, plain } from "../core/inline";
 import { Rich, RichWords } from "./inline";
-import { frameMs, REST_AFTER_MS, sceneStart, startWords, withStart, type StartLine } from "../core/start"; // the start frame
+import { frameMs, readsFirst, REST_AFTER_MS, sceneStart, startWords, withStart, type StartLine } from "../core/start"; // the start frame
 import { useStepLink } from "./step-link"; // 21g: one outside row may drive this player
 import { lineSlots, slotOf, wordOf, type LineSlots } from "./diagram-slots";
 
@@ -362,20 +362,25 @@ export function Animation({ src: srcIn, ui, srText, static: staticProp, moment }
   }, [active]);
   // Play stays on a frame until its movement is over and its words are read, or its line is heard
   const motion = from === i || !n ? 0 : stepOf(from, i).ms, words = plain(src.steps[i]?.title ?? "");
-  const dwell = voice?.says(i) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(i)) : frameMs(motion, words) / speed;
-  usePlayClock(playing && !st.on, i, i >= n - 1 ? motion / speed : dwell, i >= n - 1 ? null : voice, () => { if (i >= n - 1) setPlaying(false); else go(i + 1); });
-  // one rule: the next movement starts now, from every frame; from the last one, the first movement from the start (Replay)
+  const reads0 = readsFirst(first, plain(src.steps[0]?.title ?? "")); // Play reads the first frame's words before it moves (core/start.ts)
+  const dwell = voice?.says(i) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(i)) : i === 0 && !reads0 ? 0 : frameMs(motion, words) / speed;
+  usePlayClock(playing && !st.on, i, i >= n - 1 ? motion / speed : dwell, voice, () => { if (i >= n - 1) setPlaying(false); else go(i + 1); }, i === 0 && reads0);
+  const toStart = () => { cancelAnimationFrame(raf.current); setFrom(0); setI(0); setT(1); setUser(null); };
+  // a first frame with words of its author is read (and heard) first, then the story moves; from every other frame the next movement starts
+  // now; Replay does the same from the start
   const onPlay = () => {
     if (playing) { setPlaying(false); voice?.stop(); return; }
-    if (i >= n - 1) go(1, false, 0); else go(i + 1);
-    setPlaying(true);
+    if (i >= n - 1) { if (reads0) toStart(); else { go(1, false, 0); if (i === 1) voice?.speak(); } }
+    else if (i === 0 && reads0) voice?.speak();
+    else go(i + 1);
+    setPlaying(true); setHintGone(true);
   };
   // the Voice button: voice on, and the player plays from the line of the frame shown (at the end: from the beginning); again: voice off
   const onVoice = () => {
     if (!voice) return;
     if (voice.on) { voice.toggle(); return; }
     const end = i >= n - 1; voice.toggle(end); setHintGone(true);
-    if (end) { cancelAnimationFrame(raf.current); setFrom(0); setI(0); setT(1); setUser(null); }
+    if (end) toStart();
     setPlaying(true);
   };
   useEffect(() => { if (user || user3) setHintGone(true); }, [user, user3]);
@@ -747,15 +752,15 @@ export function Animation({ src: srcIn, ui, srText, static: staticProp, moment }
       {/* format version 9: one line; on a phone a short one; the ? button shows the whole of it */}
       {swipeW > 0 && <p className="table-more scn-swipe-more">{U.hintSwipe ?? "↔ Swipe to see all of it"}</p>}
       {!still && n > 0 && <div className="scn-caps dh-words" aria-live={st.on ? undefined : "polite"} data-band="row">
-        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}><span><SceneChip c={c} k={k} ui={U} /><Rich text={s.title} />{zoomCue(k)}</span></div>)}
+        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}><span><SceneChip c={c} k={k} ui={U} />{k || !first.own || first.said || st.on ? <Rich text={s.title} /> : null}{zoomCue(k)}</span></div>)}
       </div>}
-      {!still && !st.on && !link.linked && <Controls ui={ui} i={i} n={n} start stepNames={src.steps.map((s) => plain(s.title))} bands={sceneBands(c)} onGo={(k) => { setPlaying(false); go(k); }} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={dwell} onPlay={onPlay} voice={voice} onVoice={onVoice} />}
-      {st.on && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
+      {!still && !st.on && !link.linked && n > 1 && <Controls ui={ui} i={i} n={n} start stepNames={src.steps.map((s) => plain(s.title))} bands={sceneBands(c)} onGo={(k) => { setPlaying(false); go(k); }} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={dwell} onPlay={onPlay} voice={voice} onVoice={onVoice} />}
+      {st.on && n > 1 && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
       {!still && !st.on && <>
-      <div className="dh-under"><details className="scn-steps">
+      <div className="dh-under">{n > 1 && <details className="scn-steps">
         <summary>{ui.allSteps ?? "All steps"} ({n - 1})</summary>
         {c.nest ? <StepList start={ui.start ?? "Start"} c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol start={0}>{src.steps.map((s, k) => <li key={k} className={k ? undefined : "is-start"} data-start={k ? undefined : ui.start ?? "Start"}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}
-      </details>
+      </details>}
       {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint" data-gone={hintGone || undefined}><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}</div>
       {howFull}</>}
       {still && !(listOnly && no3d) && !st.on && !steady && <div className="scn-hint" data-gone={hintGone || undefined}><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}

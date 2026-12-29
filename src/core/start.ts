@@ -48,6 +48,10 @@ export function startFrame(a: { start: StartLine | null | undefined; title: stri
   return { own: a.shows && a.moves, words: startWords(a.title), said: false };
 }
 
+/** does Play read the first frame before it moves? Yes when an author wrote its words: the @start line, or the words of a first step that
+ *  is the start itself. A start nobody wrote words for says nothing, and Play moves at once */
+export const readsFirst = (f: { own: boolean; said: boolean } | null | undefined, words: string): boolean => !!f && (f.own ? f.said : words.trim() !== "");
+
 /** a scene part (state, class, ER, a graph on the old engine) with its start as frame 0 of its steps: what its player, its static
  *  list, its narration and the diff count */
 export interface SceneSteps { head: string; steps: { title: string; raw: string; line: number }[]; base: number; title?: string; start?: StartLine | null; info?: Record<string, string> }

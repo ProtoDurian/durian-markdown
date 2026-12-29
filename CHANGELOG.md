@@ -11,12 +11,12 @@ Format version 14. Every version 13 page is a valid version 14 page and draws wi
 ### Changed: a stepped part begins at its start, and Play moves at once
 
 - **The start frame** (the owner: "when I press play, nothing happens for 2 seconds"). The first picture of an animation (2D, 3D, scenes), a state, class or ER diagram and a sequence is now the starting point: the setup, before anything has moved. Each `@step` is the movement from the frame before it to its own, and its words show while it moves. Before, the first picture was already the first step, so Play had nothing to move and only waited.
-- **Play moves in the next frame**, from every frame. After a movement it stays about 0.3 s for each word, at least 1.7 s, counted from the moment the words appear, so the movement is reading time too; the speed button scales it. At the end the button says **Replay**: it goes to the start and moves at once. The parts whose steps are states (code walk, terminal, editor, file tree, map, charts) keep their frames, and their Play moves at once too.
-- **New line `@start <words>`**, before the first `@step`: what the reader sees before anything moves. Without it the player says "The starting point." (with the part's title in front, when it has one) and doccheck warns. When the setup shows nothing, or the first step changes nothing, that first step is the start and there is no extra frame.
+- **Play reads the start, then moves.** A start with words of its author is read first: heard whole with the voice on, else for as long as it takes to read. A start with no words does not hold Play, and from every other frame Play moves in the next frame. After a movement it stays about 0.3 s for each word, at least 1.7 s, counted from the moment the words appear, so the movement is reading time too; the speed button scales it. At the end the button says **Replay**: it does the same from the start. The last line of the voice is heard to its end first. The parts whose steps are states (code walk, terminal, editor, file tree, map, charts) keep their frames, and their Play moves at once too.
+- **New line `@start <words>`**, before the first `@step`: what the reader sees before anything moves. Without it the start shows no words and doccheck warns. When the setup shows nothing, or the first step changes nothing, that first step is the start and there is no extra frame.
 - **The count says movements:** "Start", then "1 / 7". `static=start` draws the start; `static=2` is still the second `@step`. "All steps", the print and reduced-motion views, narration, the LLM view (a line `Start: ...`, only when the page has `@start`), step links and the document diff all know the start.
 - **The words stand between the picture and the control row**, directly above the row: centred, bold, 18 px (17 on a phone), with air above and below, at most about 65 characters a line, at the same place for short and long words. No step moves the row.
 - **The hint** ("Drag to move ...") is small and quiet under the row. It goes when the player starts or the reader moves the picture, and does not come back while the page is open. Its place stays, so nothing jumps.
-- **Voice** is a named button in the control row, on phones too. One press turns the voice on and the player plays: at the start it reads the start's words, then moves. Play always moves at once, with the voice too, and waits for the end of the line. The voice is off until it is pressed, and the choice is kept.
+- **Voice** is a named button in the control row, on phones too. One press turns the voice on and the player plays: at the start it reads the start's words, then moves, and waits for the end of each line. **The voice says the sentence only:** a step's short title before the colon ("Queue: ...") is shown, not spoken. A line that was refused late no longer ends the next one, so Pause always stops the sound. The voice is off until it is pressed, and the choice is kept.
 - **Audio for every stepped part:** `narrate(doc, { all: true })` and `dh-narrate --all` read every part with steps; `narrate=off` on a fence leaves one out. The example site does it.
 
 ### Changed: diffs and code walks
@@ -39,6 +39,7 @@ Format version 14. Every version 13 page is a valid version 14 page and draws wi
 
 ### Fixed: the drawing engine
 
+- A part with one step has no Play and no "All steps (0)" any more.
 - A thing's state chip keeps one place in all steps, free of the thing's name, of every arrow (its head too) and of the frame's edge, counted with the chip's own width.
 - The camera's buttons (minus, plus, Show everything) show only where the picture does not fit, or where the fence asks for `zoom` or `3d`. When the reader has moved another picture they come over its corner, so nothing jumps.
 - A card is as high as the words it draws; some were far too high for them.
@@ -49,7 +50,7 @@ Format version 14. Every version 13 page is a valid version 14 page and draws wi
 
 ### What looks different in an old page
 
-- One more frame in front of every part named above, with a neutral line until the page says `@start`.
+- One more frame in front of every part named above, with no words until the page says `@start`.
 - What the first step brings, lights or says is not there at the start: it comes with the first movement.
 - Long words (over 100 characters) moved from under the control row to above it.
 - A page's audio is made again once: the first line of a part's list is now the start's.
