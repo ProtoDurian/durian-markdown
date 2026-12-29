@@ -18,7 +18,7 @@ const SLOW: Record<string, number> = {
   "./test/first-paint-final-browser.test.ts": 141, "./test/engine/polish/place-p21b-cards.test.tsx": 116,
   "./test/late-net-browser.test.ts": 109, "./test/media-phone-browser.test.ts": 105,
   "./test/diff/view-round3-browser.test.ts": 101, "./test/band/caption-loop-browser.test.ts": 83,
-  "./test/funnel-phone-browser.test.ts": 75, "./test/engine/render/appear-before-move.test.tsx": 71,
+  "./test/funnel-phone-browser.test.ts": 75, "./test/engine/render/appear-before-move.test.tsx": 71, "./test/engine/render/still-words.test.ts": 70,
   "./src/parts/sankey/labels.test.tsx": 70, "./test/engine/lanes/chips-off-lines.test.ts": 67,
   "./test/tooltip-clear-browser.test.ts": 62, "./test/media-viewer-browser.test.ts": 61,
   "./test/diff/view-browser.test.ts": 60, "./test/diff/view-split-fit-browser.test.ts": 53,

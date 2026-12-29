@@ -90,7 +90,41 @@ function blend(a: Prim, b: Prim, t: number): Prim | null {
     case "path": { const d = lerpPath((a as typeof b).d, b.d, t); return d === null ? null : { ...b, d }; }
   }
 }
-type Drawn = { p: Prim; o: number; key: string };
+/** `side`: a piece that fades out of the picture before, or into the one after; none: it is in both. `of`: for one line of a box's words,
+ *  the whole words it belongs to before and after the step (the camera judges those), and whether it is their first line */
+type Drawn = { p: Prim; o: number; key: string; side?: "out" | "in"; of?: { a: Prim; b: Prim; first: boolean } };
+type Words = Extract<Prim, { k: "text" }>;
+/** a piece's key without what a tween adds to it: `~out`, `~was`, a single line of its words (`~r2` fading, `~s2` staying) */
+const baseKey = (k: string) => k.replace(/(~(out|was))?(~[rs]\d+)?$/, "");
+/** what is the same before and after a step stays: only what differs fades over. A piece that is the same in every way under another key
+ *  is one piece; and of a box's words, a line that says the same stays in full (gliding along with its box), while the lines that differ
+ *  go and come. A line whose look changes (lit: bold and in full ink) takes the new look half way, in place */
+function keepSame(out: Drawn[], t: number): Drawn[] {
+  const gone = out.filter((d) => d.side === "out"); if (!gone.length || !out.some((d) => d.side === "in")) return out;
+  const same = (p: Prim) => JSON.stringify({ ...p, key: "" }), left = new Map<string, Drawn[]>(), drop = new Set<Drawn>();
+  for (const d of gone) { const k = same(d.p); (left.get(k) ?? left.set(k, []).get(k)!).push(d); }
+  for (const d of out) { if (d.side !== "in") continue; const was = left.get(same(d.p))?.shift(); if (was) { drop.add(was); d.o = 1; d.side = undefined; } }
+  type Line = { d: Drawn; p: Words; i: number; y: number; to?: Line };
+  const lines = (side: "out" | "in"): Line[] => out.flatMap((d) => (d.side !== side || drop.has(d) || d.p.k !== "text" || TURNED.test(d.p.cls ?? "") ? [] : d.p.lines.map((_, i) => ({ d, p: d.p as Words, i, y: (d.p as Words).y + i * (LINE_H[(d.p as Words).font] ?? 16) }))));
+  const old = lines("out"), now = lines("in"), byWords = new Map<string, Line[]>();
+  for (const l of old) { const k = l.p.lines[l.i]; if (k.trim()) (byWords.get(k) ?? byWords.set(k, []).get(k)!).push(l); }
+  const near = (a: Line, b: Line) => Math.abs(a.p.x - b.p.x) < 1 && Math.abs(a.y - b.y) < 1;
+  const own = (a: Line, b: Line) => baseKey(a.d.key) === baseKey(b.d.key) && !!a.p.id && a.p.id === b.p.id && !FUN_WORD.test(b.p.cls ?? "");
+  for (const how of [near, own]) for (const b of now) { if (b.to) continue; const a = byWords.get(b.p.lines[b.i])?.find((x) => !x.to && x.p.anchor === b.p.anchor && how(x, b)); if (a) { a.to = b; b.to = a; } }
+  const cut = new Map<Drawn, Line[]>(); for (const l of [...old, ...now]) (cut.get(l.d) ?? cut.set(l.d, []).get(l.d)!).push(l);
+  const one = (p: Words, i: number, x: number, y: number): Words => ({ ...p, x, y, lines: [p.lines[i]], runs: p.runs?.[i] ? [p.runs[i]] : undefined });
+  return out.flatMap((d) => {
+    if (drop.has(d)) return [];
+    const ls = cut.get(d); if (!ls?.some((l) => l.to)) return [d];
+    return ls.flatMap((l): Drawn[] => {
+      if (!l.to) return [{ ...d, p: one(l.p, l.i, l.p.x, l.y), key: `${d.key}~r${l.i}`, of: { a: l.p, b: l.p, first: l.i === 0 } }];
+      if (d.side === "out") return []; // it is drawn where it stands after the step
+      const a = l.to, look = t < 0.5 ? a : l;
+      return [{ p: one(look.p, look.i, lerp(a.p.x, l.p.x, t), lerp(a.y, l.y, t)), o: 1, key: `${d.key}~s${l.i}`, of: { a: a.p, b: l.p, first: l.i === 0 } }];
+    });
+  });
+}
+const TURNED = /(^|\s)stg-rot/;
 /** the funnel's words (names, counts, shares, step words): where they move between two looks they never travel through a shape */
 const FUN_WORD = /(^|\s)(kd-st-(name|val|share|drop)|kd-drop|kd-rise|kd-conv)(\s|$)/;
 const numsOf = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
@@ -119,19 +153,19 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
   // what goes fades out first, under the rest (pass 21c: a card that goes waits for its lines: they go in the first half)
   const going = A.filter((p) => !inB.has(p.key)), split = !!body && going.some((p) => body(p)) && going.some((p) => !body(p));
   const foutLink = 1 - ease(clamp01(ts / 0.25)), foutBody = 1 - ease(clamp01((ts - 0.25) / 0.25));
-  for (const p of going) { const d = { p, o: !split ? fout : body!(p) ? foutBody : foutLink, key: p.key + "~out" }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); } // p21j: a funnel word that only one look has (the phone's drop-off words) is not seen over a moving shape either
+  for (const p of going) { const d = { p, o: !split ? fout : body!(p) ? foutBody : foutLink, key: p.key + "~out", side: "out" as const }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); } // p21j: a funnel word that only one look has (the phone's drop-off words) is not seen over a moving shape either
   for (const p of B) {
     const a = byKey.get(p.key);
-    if (!a) { const d = { p, o: fin, key: p.key }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); continue; }
+    if (!a) { const d = { p, o: fin, key: p.key, side: "in" as const }; out.push(d); if (p.k === "text" && FUN_WORD.test(p.cls ?? "")) hop.push(d); continue; }
     const m = blend(a, p, te);
     if (m) out.push({ p: m, o: 1, key: p.key });
     else {
       // the words or the shape of the line changed: the old one fades out where it was going, the new one fades in
       const moved = blend({ ...a, ...(a.k === "text" || a.k === "chip" ? {} : {}) } as Prim, a, 1);
       // a funnel word that moves between two looks does not travel: it fades out where it was (early) and in where it goes (late), the bars move in between
-      if (a.k === "text" && p.k === "text" && FUN_WORD.test(p.cls ?? "")) { const was = { p: a, o: 1 - ease(clamp01(t / 0.2)), key: p.key + "~was" }, now = { p, o: ease(clamp01((t - 0.8) / 0.2)), key: p.key }; out.push(was, now); hop.push(was, now); }
-      else if (scene < 1 && (p.k === "text" || p.k === "chip")) out.push({ p: moved ?? a, o: woutT, key: p.key + "~was" }, { p, o: winT, key: p.key });
-      else out.push({ p: moved ?? a, o: fout, key: p.key + "~was" }, { p, o: fin, key: p.key });
+      if (a.k === "text" && p.k === "text" && FUN_WORD.test(p.cls ?? "")) { const was = { p: a, o: 1 - ease(clamp01(t / 0.2)), key: p.key + "~was", side: "out" as const }, now = { p, o: ease(clamp01((t - 0.8) / 0.2)), key: p.key, side: "in" as const }; out.push(was, now); hop.push(was, now); }
+      else if (scene < 1 && (p.k === "text" || p.k === "chip")) out.push({ p: moved ?? a, o: woutT, key: p.key + "~was", side: "out" }, { p, o: winT, key: p.key, side: "in" });
+      else out.push({ p: moved ?? a, o: fout, key: p.key + "~was", side: "out" }, { p, o: fin, key: p.key, side: "in" });
     }
   }
   // and while a funnel's shapes move, a word is not seen over one (a word that would sit over a shape at this moment is not drawn)
@@ -141,7 +175,7 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
     const w = wordBox(d.p, d.p.x, d.p.y);
     if (shapes.some((b) => w[2] > b[0] + 0.5 && w[0] < b[2] - 0.5 && w[3] > b[1] + 0.5 && w[1] < b[3] - 0.5)) d.o = 0;
   }
-  return out;
+  return keepSame(out, te);
 }
 
 // ------------------------------------------------------------------ frames, cached per plan and step
@@ -804,20 +838,21 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const wholeA = wholeOf(planAt(c, plan, from)), wholeB = wholeOf(P);
   // words the frame at rest cuts too (a box larger than the stage) stay as they were there; only the glide's own cuts fade
   const standing = (p: Prim, o: number, view: Rect, W: Rect) => { const b = boxOf(p), v = b ? inView(b, view, W) : 1; return v > 0.05 ? { rest: v, cut: 0 } : { rest: 1, cut: o > 0.05 ? 1 : 0 }; };
-  const inA = new Set(A.map((p) => p.key)), changed = new Set(drawn.flatMap((d) => (d.key.endsWith("~was") ? [d.key.slice(0, -4)] : []))); // a piece that comes in this step was nowhere before
   const leave = 1 - clamp01(t * 4), arrive = clamp01(t * 4 - 3);
   if (aiming) for (let i = drawn.length - 1; i >= 0; i--) {
-    const d = drawn[i], plain = d.key.replace(/~(out|was)$/, "");
-    const nameA = aimA?.name(d.p) ?? null, nameB = aimB?.name(d.p) ?? null;
-    const oA = aimA?.of(d.p) ?? 1, oB = aimB?.of(d.p) ?? 1;
-    const end = gliding ? standing(nameB ?? d.p, oB, camB ?? cam, wholeB) : { rest: 1, cut: 1 }, fresh = plain === d.key && (!inA.has(d.key) || changed.has(d.key));
+    const d = drawn[i], plain = baseKey(d.key);
+    const pA = d.of?.a ?? d.p, pB = d.of?.b ?? d.p, later = d.of?.first === false; // a pale name is drawn once, for the first of its lines
+    let nameA = aimA?.name(pA) ?? null, nameB = aimB?.name(pB) ?? null, oA = aimA?.of(pA) ?? 1, oB = aimB?.of(pB) ?? 1;
+    if (later && nameA) { nameA = null; oA = 0; } if (later && nameB) { nameB = null; oB = 0; }
+    const end = gliding ? standing(nameB ?? d.p, oB, camB ?? cam, wholeB) : { rest: 1, cut: 1 }, fresh = d.side === "in"; // a piece that comes in this step was nowhere before
     const before: AimBit[] = !gliding ? [] : fresh ? [{ p: nameB, o: oB, rest: end.rest, cut: 0 }] : was?.bits.get(d.key) ?? was?.bits.get(plain) ?? [{ p: nameA, o: oA, ...standing(nameA ?? d.p, oA, camA ?? cam, wholeA) }];
     // the same words in the same place go from strength to strength; a name that stands elsewhere fades out there and in here
     const same = (p: Prim | null) => (!p && !nameB) || (!!p && !!nameB && p.k === "text" && nameB.k === "text" && p.lines.join() === nameB.lines.join() && Math.abs(p.x - nameB.x) < 0.5 && Math.abs(p.y - nameB.y) < 0.5);
     const at = before.findIndex((b) => same(b.p)), bits: AimBit[] = before.map((b, j) => ({ p: j === at ? nameB : b.p, o: mix(b.o, j === at ? oB : 0), rest: j === at ? lerp(b.rest, end.rest, clamp01(t)) : b.rest, cut: Math.max(b.cut * leave, j === at ? end.cut * arrive : 0) }));
     if (at < 0) bits.push({ p: nameB, o: mix(0, oB), rest: end.rest, cut: end.cut * arrive });
     if (!gliding) bits[bits.length - 1].o = oB;
-    now?.bits.set(d.key, bits.map((b) => ({ ...b, o: b.o * d.o }))); // as seen: a piece that was still coming in goes on from there
+    const seen = bits.map((b) => ({ ...b, o: b.o * d.o })); // as seen: a piece that was still coming in goes on from there
+    now?.bits.set(d.key, seen); if (d.side !== "out" && (plain === d.key || !now?.bits.has(plain))) now?.bits.set(plain, seen); // (the next glide knows a box's words by their own key)
     const main = at < 0 ? bits.length - 1 : at;
     drawn.splice(i, 1, ...bits.map((b, j) => {
       const p = b.p ?? d.p, box = gliding ? boxOf(p) : null;
@@ -866,7 +901,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
     // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
-    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
+    const were = c.motions[from]?.events.find((q) => q.k === "send" && q.rel === rel.id && q.words), stays = A.length > 0 && A.some((q) => q.key === p.key) && words === ((were?.k === "send" && were.words) || mFrom.relations[rel.id]?.label);
+    const o = Math.min(hot && forward && !stays ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
@@ -885,10 +921,68 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const words = [...wordBoxes, ...placedLabels];
   // pass 19: the lines of this frame as points, so a say's bubble can keep off them (it is opaque: a line under it looks cut)
   const wires: Pt[][] = []; for (const p of paths.values()) if (p.key.startsWith("rel:")) wires.push(curvePoints(p.d));
-  const wiresThrough = (b: { x: number; y: number; w: number; h: number }) => wires.reduce((n, pts) => {
-    for (let j = 1; j < pts.length; j++) { const { x: x0, y: y0 } = pts[j - 1], { x: x1, y: y1 } = pts[j], L = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(L / 4)); for (let u = 0; u <= k; u++) { const x = x0 + ((x1 - x0) * u) / k, y = y0 + ((y1 - y0) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return n + 1; } }
-    return n;
-  }, 0);
+  type Round = { blockers: Rect[]; open: (r: Rect) => boolean; words: Rect[]; wires: Pt[][]; bound: Rect };
+  /** what stands round the bubbles of another step at rest */
+  const round = (k: number, view: Rect): Round => {
+    const mk = modelAt(c, k), R = plan.rects(k), F = frameOf(plan, k), W = wholeOf(planAt(c, plan, k)), x = Math.max(W.x, view.x), y = Math.max(W.y, view.y);
+    const inside = new Set(Object.entries(R).flatMap(([id, r]) => (mk.things[id]?.container || (!mk.things[id] && mk.things[id.split(".")[0]]?.container) ? [r] : [])));
+    return { blockers: Object.values(R), open: (r) => inside.has(r), words: [...F.flatMap((q) => boxOf(q) ?? []), ...[...(view === camA ? placedAt : placeWords)(c, plan, k, view).values()].map((q) => q.s.box)],
+      wires: F.flatMap((q) => (q.k === "path" && q.key.startsWith("rel:") ? [curvePoints(q.d)] : [])), bound: { x, y, w: Math.min(W.x + W.w, view.x + view.w) - x, h: Math.min(W.y + W.h, view.y + view.h) - y } };
+  };
+  const sayPlace = (e: Extract<Event, { k: "say" }>, r: Rect, { blockers, open, words, wires, bound }: Round): Rect & { lines: string[] } => {
+    const wiresThrough = (b: { x: number; y: number; w: number; h: number }) => wires.reduce((n, pts) => {
+      for (let j = 1; j < pts.length; j++) { const { x: x0, y: y0 } = pts[j - 1], { x: x1, y: y1 } = pts[j], L = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(L / 4)); for (let u = 0; u <= k; u++) { const x = x0 + ((x1 - x0) * u) / k, y = y0 + ((y1 - y0) * u) / k; if (x > b.x - 2 && x < b.x + b.w + 2 && y > b.y - 2 && y < b.y + b.h + 2) return n + 1; } }
+      return n;
+    }, 0);
+    // the words on one line (two when long), else wrapped narrower when that finds a free spot the wide one does not
+    const said = plainOf(e.words), forms = [said.length > 34 ? splitWords(said, 30) : [said]];
+    if (said.length > 12) forms.push(splitWords(said, Math.ceil(said.length / 2) + 2));
+    // pass 21 (mesh): and in three lines, narrower still (a phone's "retries twice on failure" fits past node 1's edge only so)
+    if (said.length > 20) forms.push(splitWords(said, Math.ceil(said.length / 3) + 2));
+    // (round 3: and as narrow as its longest word, for a phone whose view leaves a gap only just wider than that)
+    const longest = Math.max(...said.split(" ").map((x) => x.length));
+    if (said.length > 20 && longest < Math.ceil(said.length / 3) + 2) forms.push(splitWords(said, longest));
+    let lines = forms[0], w = 0, h = 0, bx = 0, by = 0, bestAll = Infinity;
+    for (const ls of forms) {
+    w = Math.ceil(Math.max(...ls.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = ls.length * LINE_H.sub + 10;
+    // the side the author asked for first, then above, right, below, left; above and below may slide along the thing; the
+    // first that covers no thing and no word (else the one that covers least)
+    const spot = (sd: string) => { const [side, sh] = sd.split(":"), dx = (+sh || 0) * w; return side === "right" ? { x: r.x + r.w + 10, y: r.y + r.h / 2 - h / 2 } : side === "left" ? { x: r.x - 10 - w, y: r.y + r.h / 2 - h / 2 } : side === "below" ? { x: r.x + r.w / 2 - w / 2 + dx, y: r.y + r.h + 10 } : { x: r.x + r.w / 2 - w / 2 + dx, y: r.y - h - 10 }; };
+    const base = ["above", "right", "below", "left"], first = e.side ? [e.side] : [];
+    const sides = [...first, ...base.filter((x) => x !== e.side), ...[0.15, -0.15, 0.3, -0.3, 0.45, -0.45].flatMap((d) => [`above:${d}`, `below:${d}`])];
+    // pass 21 (place): a container is excused only when it holds the whole bubble; its border crossed (the van's "ready" on the
+    // road group's edge: the thing's own holder was left out whole) costs as any big thing's does
+    // (round 3: the bubble keeps SAY_CLEAR px off every outline and word: flush against the node's border it read as touching it)
+    const cost = (q: { x: number; y: number }) => { const b = { x: q.x - SAY_CLEAR, y: q.y - SAY_CLEAR, w: w + 2 * SAY_CLEAR, h: h + 2 * SAY_CLEAR }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !(within(x, b) && open(x)) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
+    let best = spot(sides[0]), bc = cost(best);
+    for (const sd of sides.slice(1)) { if (bc === 0) break; const q = spot(sd), k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } }
+    // pass 21 (place): then just outside each container that holds the thing (over, under, beside it): on a desktop the road
+    // group's van had a line under it and the group's border on every other side
+    for (const x of blockers) { if (bc === 0) break; if (x === r || !within(x, r) || !open(x)) continue;
+      for (const q of [{ x: r.x + r.w / 2 - w / 2, y: x.y - h - 6 }, { x: r.x + r.w / 2 - w / 2, y: x.y + x.h + 6 }, { x: x.x + x.w + 8, y: r.y + r.h / 2 - h / 2 }, { x: x.x - 8 - w, y: r.y + r.h / 2 - h / 2 }]) { const k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } } }
+    // pass 21 (mesh): when no side is clear, a wider ring: every spot on a 6 px grid whose bubble is within 60 px of the thing;
+    // the clearest wins, then the nearest. On a phone a say by a thing deep in a pod in a node had no clear side (the pod's
+    // and the node's borders all round it) though the room just past the node was free
+    if (bc > 0) {
+      const gap = (q: { x: number; y: number }) => Math.hypot(Math.max(r.x - (q.x + w), 0, q.x - (r.x + r.w)), Math.max(r.y - (q.y + h), 0, q.y - (r.y + r.h)));
+      let bd = gap(best);
+      // (round 2: and every spot flush against an outline or the view's edge: a 6 px grid stepped over a gap one bubble wide,
+      // 66 px beside node 1 for a 65 px bubble on a 327 px phone)
+      const grid = (lo: number, hi: number, size: number, edges: number[]) => [...new Set([...Array.from({ length: Math.floor((hi - lo) / 6) + 1 }, (_, i) => lo + i * 6), ...edges.flatMap((v) => [v + SAY_CLEAR + 1, v - size - SAY_CLEAR - 1]).filter((v) => v >= lo && v <= hi)])];
+      const ys = grid(r.y - h - 60, r.y + r.h + 60, h, [bound.y - 2, bound.y + bound.h + 2, ...blockers.flatMap((o) => [o.y, o.y + o.h])]);
+      const xs = grid(r.x - w - 60, r.x + r.w + 60, w, [bound.x - 2, bound.x + bound.w + 2, ...blockers.flatMap((o) => [o.x, o.x + o.w])]);
+      for (const y of ys) for (const x of xs) {
+        const q = { x, y }, d = gap(q); if (d > 60 || d < 4) continue;
+        const k2 = cost(q); if (k2 < bc - 0.05 || (Math.abs(k2 - bc) <= 0.05 && d < bd)) { bc = k2; best = q; bd = d; }
+      }
+    }
+    // (pass 21: a clear spot always beats one that is not, however small the difference in cost)
+    if (bc < bestAll - 0.5 || (bc === 0 && bestAll > 0)) { bestAll = bc; lines = ls; bx = best.x; by = best.y; }
+    if (bestAll === 0) break;
+    }
+    w = Math.ceil(Math.max(...lines.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = lines.length * LINE_H.sub + 10;
+    return { lines, x: bx, y: by, w, h };
+  };
   for (const [i, e] of events.entries()) {
     if (e.k === "send") {
       const p = paths.get(`rel:${e.rel}`); if (!p) continue;
@@ -913,55 +1007,12 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       }
     } else if (e.k === "say") {
       const r = rects[e.id]; if (!r || plan.words === "own") continue; // the stage's layout draws its says itself
-      // the words on one line (two when long), else wrapped narrower when that finds a free spot the wide one does not
-      const said = plainOf(e.words), forms = [said.length > 34 ? splitWords(said, 30) : [said]];
-      if (said.length > 12) forms.push(splitWords(said, Math.ceil(said.length / 2) + 2));
-      // pass 21 (mesh): and in three lines, narrower still (a phone's "retries twice on failure" fits past node 1's edge only so)
-      if (said.length > 20) forms.push(splitWords(said, Math.ceil(said.length / 3) + 2));
-      // (round 3: and as narrow as its longest word, for a phone whose view leaves a gap only just wider than that)
-      const longest = Math.max(...said.split(" ").map((x) => x.length));
-      if (said.length > 20 && longest < Math.ceil(said.length / 3) + 2) forms.push(splitWords(said, longest));
-      let lines = forms[0], w = 0, h = 0, bx = 0, by = 0, bestAll = Infinity;
-      for (const ls of forms) {
-      w = Math.ceil(Math.max(...ls.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = ls.length * LINE_H.sub + 10;
-      // the side the author asked for first, then above, right, below, left; above and below may slide along the thing; the
-      // first that covers no thing and no word (else the one that covers least)
-      const spot = (sd: string) => { const [side, sh] = sd.split(":"), dx = (+sh || 0) * w; return side === "right" ? { x: r.x + r.w + 10, y: r.y + r.h / 2 - h / 2 } : side === "left" ? { x: r.x - 10 - w, y: r.y + r.h / 2 - h / 2 } : side === "below" ? { x: r.x + r.w / 2 - w / 2 + dx, y: r.y + r.h + 10 } : { x: r.x + r.w / 2 - w / 2 + dx, y: r.y - h - 10 }; };
-      const base = ["above", "right", "below", "left"], first = e.side ? [e.side] : [];
-      const sides = [...first, ...base.filter((x) => x !== e.side), ...[0.15, -0.15, 0.3, -0.3, 0.45, -0.45].flatMap((d) => [`above:${d}`, `below:${d}`])];
-      // pass 21 (place): a container is excused only when it holds the whole bubble; its border crossed (the van's "ready" on the
-      // road group's edge: the thing's own holder was left out whole) costs as any big thing's does
-      // (round 3: the bubble keeps SAY_CLEAR px off every outline and word: flush against the node's border it read as touching it)
-      const cost = (q: { x: number; y: number }) => { const b = { x: q.x - SAY_CLEAR, y: q.y - SAY_CLEAR, w: w + 2 * SAY_CLEAR, h: h + 2 * SAY_CLEAR }; return (q.y < bound.y || q.x < bound.x || q.x + w > bound.x + bound.w || q.y + h > bound.y + bound.h ? 50 : 0) + blockers.reduce((n, x) => (x !== r && !(within(x, b) && open(x)) && overlapR(b, x) ? n + (x.w * x.h > 6 * w * h ? 0.4 : 1) : n), 0) + words.filter((x) => overlapR(b, x)).length * 3 + wiresThrough(b) * 2; };
-      let best = spot(sides[0]), bc = cost(best);
-      for (const sd of sides.slice(1)) { if (bc === 0) break; const q = spot(sd), k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } }
-      // pass 21 (place): then just outside each container that holds the thing (over, under, beside it): on a desktop the road
-      // group's van had a line under it and the group's border on every other side
-      for (const x of blockers) { if (bc === 0) break; if (x === r || !within(x, r) || !open(x)) continue;
-        for (const q of [{ x: r.x + r.w / 2 - w / 2, y: x.y - h - 6 }, { x: r.x + r.w / 2 - w / 2, y: x.y + x.h + 6 }, { x: x.x + x.w + 8, y: r.y + r.h / 2 - h / 2 }, { x: x.x - 8 - w, y: r.y + r.h / 2 - h / 2 }]) { const k2 = cost(q); if (k2 < bc) { bc = k2; best = q; } } }
-      // pass 21 (mesh): when no side is clear, a wider ring: every spot on a 6 px grid whose bubble is within 60 px of the thing;
-      // the clearest wins, then the nearest. On a phone a say by a thing deep in a pod in a node had no clear side (the pod's
-      // and the node's borders all round it) though the room just past the node was free
-      if (bc > 0) {
-        const gap = (q: { x: number; y: number }) => Math.hypot(Math.max(r.x - (q.x + w), 0, q.x - (r.x + r.w)), Math.max(r.y - (q.y + h), 0, q.y - (r.y + r.h)));
-        let bd = gap(best);
-        // (round 2: and every spot flush against an outline or the view's edge: a 6 px grid stepped over a gap one bubble wide,
-        // 66 px beside node 1 for a 65 px bubble on a 327 px phone)
-        const grid = (lo: number, hi: number, size: number, edges: number[]) => [...new Set([...Array.from({ length: Math.floor((hi - lo) / 6) + 1 }, (_, i) => lo + i * 6), ...edges.flatMap((v) => [v + SAY_CLEAR + 1, v - size - SAY_CLEAR - 1]).filter((v) => v >= lo && v <= hi)])];
-        const ys = grid(r.y - h - 60, r.y + r.h + 60, h, [bound.y - 2, bound.y + bound.h + 2, ...blockers.flatMap((o) => [o.y, o.y + o.h])]);
-        const xs = grid(r.x - w - 60, r.x + r.w + 60, w, [bound.x - 2, bound.x + bound.w + 2, ...blockers.flatMap((o) => [o.x, o.x + o.w])]);
-        for (const y of ys) for (const x of xs) {
-          const q = { x, y }, d = gap(q); if (d > 60 || d < 4) continue;
-          const k2 = cost(q); if (k2 < bc - 0.05 || (Math.abs(k2 - bc) <= 0.05 && d < bd)) { bc = k2; best = q; bd = d; }
-        }
-      }
-      // (pass 21: a clear spot always beats one that is not, however small the difference in cost)
-      if (bc < bestAll - 0.5 || (bc === 0 && bestAll > 0)) { bestAll = bc; lines = ls; bx = best.x; by = best.y; }
-      if (bestAll === 0) break;
-      }
-      w = Math.ceil(Math.max(...lines.map((l) => poppinsAt(l, "sub", plan.phone)))) + 18; h = lines.length * LINE_H.sub + 10;
+      const at = sayPlace(e, r, { blockers, open, words, wires, bound }), { lines, w, h } = at; let { x: bx, y: by } = at;
+      // the same words said by the same thing in the step before: the bubble stays (and glides where its place changed)
+      const stays = forward && A.length > 0 && (c.motions[from]?.events ?? []).some((q) => q.k === "say" && q.id === e.id && q.words === e.words);
+      if (stays) { const r0 = plan.rects(from)[e.id], q = r0 && sayPlace(e, r0, round(from, camA ?? cam)); if (q) { bx = lerp(q.x, bx, ease(tScene)); by = lerp(q.y, by, ease(tScene)); } }
       const runs = runsOfLines(e.words, lines);
-      const o = forward ? ease(clamp01((local(e.beat) - 0.2) / 0.5)) : 1, n = pal(e.role ?? roleOf(e.id));
+      const o = forward && !stays ? ease(clamp01((local(e.beat) - 0.2) / 0.5)) : 1, n = pal(e.role ?? roleOf(e.id));
       // pass 21c (STATE): a say by a toned thing is edged in its tone, as its thing is ("hit" by a cache marked good is green, not the cache's red-orange)
       const toned = B.find((q): q is Extract<Prim, { k: "box" }> => q.k === "box" && q.id === e.id)?.tone, sayTone = toned && toned !== "off" ? toned : null;
       speechBoxes.push({ x: bx, y: by, w, h });

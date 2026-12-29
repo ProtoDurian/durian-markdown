@@ -13,6 +13,10 @@ Format version 14, as 0.13.1. Every page draws as it did.
 - **`continue=<id>` on an animation** (`format: 12`) goes on from the last picture of the animation above it with that id, and holds only its own steps: the boxes are written once. The lines before its first `@step` say how it begins (a changed line, a `camera` on a part). SPEC.md section 6.16.
 - **`text list.1: words` changes one line of a box** and leaves the others: by its number, or by its word before a colon (`text web.port: 443` keeps `port:`). Before, this was refused.
 
+### Fixed
+
+- **Words that do not change stay still.** When one line of a box lit up or changed, all words of the box faded out and in again. Now only that line changes, in its place; the others do not fade, and a line that moves up or down glides there. The same for a bubble or a message that says the same words as in the step before.
+
 ## 0.13.1
 
 Format version 14, as 0.13.0. Every page draws as it did, with two exceptions, both on `format: 12` pages: a `camera` line in a flat picture had no effect and now has one, and in columns the words of an arrow that stood by another arrow move to their own.
