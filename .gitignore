@@ -3,3 +3,5 @@ dist/
 example/dist/
 *.log
 example/narration/
+code-diagnostic-out/
+code-visual-results/
