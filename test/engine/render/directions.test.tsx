@@ -4,8 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
-import { Draw, textBox } from "../../../src/engine/render/svg";
+import { cameraOf, Draw, textBox } from "../../../src/engine/render/svg";
 import { print12 } from "../../../src/engine/parse/print12";
+import { layoutFindings } from "../../../src/engine/core/check-layout";
 import type { Compiled, EngineSrc, Prim, Rect } from "../../../src/engine/types";
 
 const src = (body: string): EngineSrc => ({ body, line0: 1, fence: {}, roles: { p: 2, s: 1, d: 4, n: 0 }, format12: true });
@@ -38,6 +39,18 @@ describe("phone: columns", () => {
     expect(mine.x).toBeGreaterThan(base.x + base.w); expect(next.y).toBeGreaterThan(base.y + base.h);
   });
   test("on a wide page it changes nothing", () => { expect(ok(HEAD() + STORY).plan(1000).frame(1)).toEqual(ok(HEAD("") + STORY).plan(1000).frame(1)); });
+  test("an arrow down whose words have no room beside it: the old form and a warning, never a number without one", () => {
+    const body = (words: string) => `phone: columns\nalign: top\n## One\np a: A\ns b: B\n## Two\np c: C\ns d: D\n@step Go: x\na -> b: ${words}`;
+    for (const w of [300, 356]) {
+      const far = ok(body("the vertical direction means the copy with several extra words")).plan(w); expect(far.problems.map((p) => [p.warn, /phone: columns: at \d+ px the words of an arrow \("the vertical/.test(p.msg)])).toEqual([[true, true]]);
+      expect(far.rects(1).c.y).toBeGreaterThan(far.rects(1).a.y + far.rects(1).a.h);
+      const near = ok(body("my notes")).plan(w); expect(near.problems).toEqual([]); expect(near.rects(1).c.y).toBe(near.rects(1).a.y); expect(near.key?.(2) ?? []).toEqual([]);
+    }
+  });
+  test("two arrows of a step with the same words: the columns stand further apart, and both keep their words", () => {
+    const c = ok("align: top\nphone: columns\n## Kept\nn a: Shelf | red books: 4\np b: List | red books: 3\n## People\ns c: Reader | asks for more\nd d: Helper | brings them\n@step All: x\na -> c: 5 now\nthen\nc -> b: 5 now");
+    for (const w of [340, 356, 414]) { const p = c.plan(w); expect(p.problems).toEqual([]); expect(p.key?.(2) ?? []).toEqual([]); expect(p.rects(1).c.y).toBe(p.rects(1).a.y); }
+  });
   test("words too long for a phone's column: the old form, and a warning that says so", () => {
     const c = ok(HEAD().replace("Tue: chess", "internationalizationandmuchmoreinoneword") + STORY), plan = c.plan(356), { base, next } = plan.rects(0);
     expect(next.y).toBeGreaterThan(base.y + base.h);
@@ -75,6 +88,26 @@ describe("a line lit with a word", () => {
   test("a box too narrow for the word: it stands at the foot, once for several lines", () => {
     const f = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.1,b.2: changed since yesterday").plan(300).frame(2), tags = f.filter((p) => /^t:b:tag\d$/.test(p.key)) as Extract<Prim, { k: "rect" }>[], box = (f.find((p) => p.key === "t:b") as Extract<Prim, { k: "box" }>).rect;
     if (tags.length === 1) expect(tags[0].rect.y).toBeGreaterThan(box.y + box.h - 10); else expect(tags.length).toBe(2);
+  });
+  test("long words of two lines: each whole in a row of its own at the foot, on nothing, and the picture is high enough in every step", () => {
+    const body = "layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.1: the initial unexpected state\nlight b.2: the final unexpected state\n@step Wait: y";
+    for (const w of [300, 356, 1000]) {
+      const plan = ok(body).plan(w), f = plan.frame(2), a = rect(f, "t:b:tag1")!, b = rect(f, "t:b:tag2")!, side = Math.max(0, w - plan.w) / 2;
+      expect(meets(a, b)).toBe(false); expect(plan.problems).toEqual([]);
+      for (const t of [a, b]) { expect(t.x).toBeGreaterThanOrEqual(-side); expect(t.x + t.w).toBeLessThanOrEqual(plan.w + side); expect(t.y + t.h).toBeLessThanOrEqual(plan.h); expect(meets(t, plan.rects(2).a)).toBe(false); }
+      expect(f.filter((p) => p.k === "text" && /^t:b:tag\d:w$/.test(p.key)).map((p) => (p as Extract<Prim, { k: "text" }>).lines[0])).toEqual(["the initial unexpected state", "the final unexpected state"]);
+    }
+  });
+  test("the view that goes close to a small graph holds the words outside the boxes too", () => {
+    const c = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.1: the initial unexpected state");
+    for (const w of [356, 800, 1178]) { const plan = c.plan(w), t = rect(plan.frame(2), "t:b:tag1")!, cam = cameraOf(c, plan, 2); expect(t.x).toBeGreaterThanOrEqual(cam.x); expect(t.x + t.w).toBeLessThanOrEqual(cam.x + cam.w); expect(t.y + t.h).toBeLessThanOrEqual(cam.y + cam.h); }
+  });
+  test("a word beside a short line is not over the longer line next to it: the check stays quiet", () => {
+    const c = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.2: changed"), said = layoutFindings(c); expect(said.filter((f) => /overlap/.test(f.msg))).toEqual([]);
+  });
+  test("words that fit nowhere are cut, on nothing, and the check says so", () => {
+    const plan = ok(`layout: graph\np a: Kettle | full\ns b: Cup | cold\na -> b\n@step Pour: x\nlight b.1: ${"very long words ".repeat(5).trim()}`).plan(300), t = rect(plan.frame(2), "t:b:tag1")!, side = (300 - plan.w) / 2;
+    expect(t.x).toBeGreaterThanOrEqual(-side); expect(t.x + t.w).toBeLessThanOrEqual(plan.w + side); expect(plan.problems.map((p) => [p.warn, /do not fit beside the line or under the box/.test(p.msg)])).toEqual([[true, true]]);
   });
   test("an LLM reads which line, what it says and the word", () => { expect(ok(HEAD() + STORY).llm()).toMatch(/Lit: next\.1 \(Mon: music\) \(changed\)/); });
   test("a line in a tone (`(warn) words`) can be lit with a word in the step that writes it, in either order", () => {

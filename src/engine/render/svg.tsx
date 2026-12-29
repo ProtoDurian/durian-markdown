@@ -38,6 +38,7 @@ import { bandsOf, holdProps, type Band } from "../../ui/hold"; // pass 21k: the 
 import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a container's heading rides with the view (v0.7.0 149ccb8)
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
 import { aimFrame, aimMoves, aimOf, aims, SHADE, strengthOf } from "./aim"; // the writer's camera
+import { marksAt } from "./line-light";
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
 
 // ------------------------------------------------------------------ paint: roles and tones to page tokens
@@ -436,7 +437,7 @@ export function baseCameraOf(c: Compiled, plan: Plan, step: number, px = 0): Rec
     const usedOf = (P: Plan): Rect => {
       const hit = used.get(P); if (hit) return hit;
       const W = wholeOf(P), rs: Rect[] = [];
-      for (let k = 0; k < c.states.length; k++) if (planAt(c, plan, k) === P) rs.push(...Object.values(P.rects(k)));
+      for (let k = 0; k < c.states.length; k++) if (planAt(c, plan, k) === P) rs.push(...Object.values(P.rects(k)), ...marksAt(c, P, k));
       const u = (rs.length ? union(rs) : null) ?? W, pad = 8; things.set(P, u);
       // things that fit the stage fill it (centred, the margin split); things a little wider (up to 6 px a side: less than a
       // card's padding, so only outer borders are cut, never words) are centred in it; else they keep a margin of `pad`

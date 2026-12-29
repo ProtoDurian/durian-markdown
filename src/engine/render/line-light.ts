@@ -3,7 +3,7 @@
 // (`t:<id>:title`, `t:<id>:lines`) has it.
 // A light with a word (`light list.1: changed`) is the strong mark: the same row on a dark ground, and the word in a tag beside it. A step
 // can light a row weakly in every box (where to look) and strongly in one (what changed there); the strong one wins, in either order.
-import type { Event, Model, Prim, Rect, StepState, TextRun } from "../types";
+import type { Compiled, Event, Model, Plan, Prim, Rect, StepState, TextRun } from "../types";
 import { lineOf } from "../core/lines";
 import { fontSize, LINE_H, poppinsW, type Font } from "../../core/stage-core";
 import { parseMarks } from "./marks";
@@ -16,7 +16,7 @@ const plainW = (s: string, f: Font) => poppinsW(s, f), boldW = (s: string, f: Fo
 /** letters and digits only: what is left of a line when it is wrapped, cut or marked up */
 const bare = (s: string) => s.replace(/[\s*_`…]+/g, "");
 
-export function litLines(prims: Prim[], model: Model, state: StepState, events: readonly Event[], stage: { w: number; h: number } = { w: Infinity, h: Infinity }): Prim[] {
+export function litLines(prims: Prim[], model: Model, state: StepState, events: readonly Event[], stage: { x?: number; w: number } = { w: Infinity }, onCut?: (id: string, line: number, word: string) => void): Prim[] {
   const parts = new Map<string, { id: string; line: number; word?: string }>();
   for (const e of events) if (e.k === "light") for (const id of e.ids) { const p = lineOf(model, state.things[id.slice(0, id.lastIndexOf("."))], id); if (p) { const key = `${p.id}.${p.line}`, word = e.note ?? parts.get(key)?.word; parts.set(key, { ...p, ...(word ? { word } : {}) }); } }
   if (!parts.size) return prims;
@@ -47,7 +47,9 @@ export function litLines(prims: Prim[], model: Model, state: StepState, events: 
       out[out.indexOf(p)] = { ...p, runs, cls: [p.cls, "eng-lit-words"].filter(Boolean).join(" ") };
     }
   }
-  return marks.length ? [...out, ...tagsOf(marks, out, stage)] : out;
+  if (!marks.length) return out;
+  const { tags, cut } = tagsOf(marks, out, stage); for (const m of cut) onCut?.(m.id, m.line, m.word);
+  return [...out, ...tags];
 }
 
 /** where a drawing's words and boxes are, for a tag that must cover none of them */
@@ -68,25 +70,50 @@ export const markRoom = (line: string, word: string, pad: number) => pad + boldW
 
 type Mark = { id: string; line: number; word: string; mark: Rect; box: Rect; dim: string };
 /** the words of one box's strong marks, each in the one place a reader learns: right of its line, over the box's border when the box is
- *  narrow. Where that would cover other words, another box or a line's words, or leave the picture, all of the box's words stand at its foot,
- *  at the right (a word several lines share once). Never over the box's name, and never at the left */
-function tagsOf(marks: Mark[], prims: readonly Prim[], stage: { w: number; h: number }): Prim[] {
-  const out: Prim[] = [], put = (m: Mark, x: number, y: number) => {
-    const w = tagW(m.word);
+ *  narrow. Where that would cover other words, another box or a line's words, or leave the picture, all of the box's words stand at its foot
+ *  (a word several lines share once), in as many rows as they need; the picture is made higher for them (markFoot). Where even that has no
+ *  place, they are cut to one row, and doccheck says so. Never over the box's name, and never left of a line */
+function tagsOf(marks: Mark[], prims: readonly Prim[], stage: { x?: number; w: number }): { tags: Prim[]; cut: Mark[] } {
+  const left = (stage.x ?? 0) + 2, right = (stage.x ?? 0) + stage.w - 1;
+  const out: Prim[] = [], cut: Mark[] = [], put = (m: Mark, x: number, y: number, word = m.word) => {
+    const w = tagW(word);
     out.push({ k: "rect", key: `t:${m.id}:tag${m.line}`, rect: { x, y, w, h: TAG_H }, fill: "soft", tone: "accent", edge: "role", r: TAG_H / 2, cls: `eng-line-tag eng-top${m.dim}` },
-      { k: "text", key: `t:${m.id}:tag${m.line}:w`, x: x + w / 2, y: y + 12, lines: [m.word], font: "chip", anchor: "middle", ink: "tone", tone: "accent", cls: `eng-tag-word eng-top${m.dim}` });
+      { k: "text", key: `t:${m.id}:tag${m.line}:w`, x: x + w / 2, y: y + 12, lines: [word], font: "chip", anchor: "middle", ink: "tone", tone: "accent", cls: `eng-tag-word eng-top${m.dim}` });
   };
   for (const id of new Set(marks.map((m) => m.id))) {
-    const mine = marks.filter((m) => m.id === id), taken = [...rectsOf(prims, id), ...rectsOf(out, id)];
+    const mine = marks.filter((m) => m.id === id), taken = [...rectsOf(prims, id), ...rectsOf(out, id)], b = mine[0].box;
     const beside = (m: Mark): [number, number] => [m.mark.x + m.mark.w + TAG_GAP, m.mark.y + (m.mark.h - TAG_H) / 2];
-    const free = (x: number, y: number, w: number) => x + w <= stage.w - 1 && !taken.some((q) => x < q.x + q.w + 1 && q.x < x + w + 1 && y + 0.5 < q.y + q.h && q.y + 0.5 < y + TAG_H);
+    const free = (x: number, y: number, w: number) => x >= left && x + w <= right && !taken.some((q) => x < q.x + q.w + 1 && q.x < x + w + 1 && y + 0.5 < q.y + q.h && q.y + 0.5 < y + TAG_H);
     if (mine.every((m) => { const [x, y] = beside(m); return free(x, y, tagW(m.word)); })) { for (const m of mine) put(m, ...beside(m)); continue; }
-    const words = mine.filter((m, i) => mine.findIndex((q) => q.word === m.word) === i), b = mine[0].box, y = Math.min(b.y + b.h - 4, stage.h - TAG_H - 1);
-    let x = Math.min(b.x + b.w - 6, stage.w - 2);
-    for (const m of [...words].reverse()) { x -= tagW(m.word); put(m, Math.max(2, x), y); x -= 3; }
+    const words = mine.filter((m, i) => mine.findIndex((q) => q.word === m.word) === i), y0 = b.y + b.h - 4, avail = right - 1 - left;
+    type Spot = { m: Mark; word: string; x: number; y: number };
+    /** the words in rows under each other, their right end, middle or left end at the box's */
+    const rowsAt = (said: { m: Mark; word: string }[], side: number, most: number): Spot[] => {
+      const rows: { m: Mark; word: string }[][] = []; let wide = Infinity;
+      for (const s of said) { const t = tagW(s.word); if (wide + 3 + t > most) { rows.push([]); wide = -3; } rows.at(-1)!.push(s); wide += 3 + t; }
+      return rows.flatMap((row, i) => {
+        const total = row.reduce((a, s) => a + tagW(s.word) + 3, -3), at = side === 0 ? b.x + b.w - 6 - total : side === 1 ? b.x + (b.w - total) / 2 : b.x + 6;
+        let x = Math.max(left, Math.min(at, right - 1 - total));
+        return row.map((s) => { const spot = { ...s, x, y: y0 + i * (TAG_H + 2) }; x += tagW(s.word) + 3; return spot; });
+      });
+    };
+    const holds = (spots: Spot[]) => spots.every((s) => free(s.x, s.y, tagW(s.word)));
+    const whole = words.map((m) => ({ m, word: m.word })), share = (avail - 3 * (words.length - 1)) / words.length;
+    const short = whole.map(({ m, word }) => { let s = word; while (s.length > 1 && tagW(s === word ? s : s + "…") > share) s = s.slice(0, -1).trimEnd(); return { m, word: s === word ? s : s + "…" }; });
+    const long = Math.max(...whole.map((s) => tagW(s.word))), sides = long > b.w - 12 ? [2, 1, 0] : [0, 1, 2]; // words wider than the box begin at its left end
+    const tries = [...(long <= avail ? [b.w - 12, avail].flatMap((most) => sides.map((side) => rowsAt(whole, side, most))) : []), ...sides.map((side) => rowsAt(short, side, avail))];
+    const got = tries.find(holds) ?? tries.at(-3)!;
+    for (const s of got) put(s.m, s.x, s.y, s.word);
+    if (!holds(got) || got.some((s) => s.word !== s.m.word)) cut.push(...words);
   }
-  return out;
+  return { tags: out, cut };
 }
+
+const tagRects = (lit: readonly Prim[]): Rect[] => lit.flatMap((p) => (p.k === "rect" && /(^|\s)eng-line-tag(\s|$)/.test(p.cls ?? "") ? [p.rect] : []));
+/** how far down the words of a step's strong marks reach (pipeline.ts: the picture's height) */
+export const markFoot = (lit: readonly Prim[]): number => Math.max(0, ...tagRects(lit).map((r) => r.y + r.h + 2));
+/** the words of a step's strong marks may stand outside their boxes: what a view of the whole story has to hold beside the boxes */
+export const marksAt = (c: Compiled, plan: Plan, k: number): Rect[] => (c.motions[k]?.events.some((e) => e.k === "light" && e.note) ? tagRects(plan.frame(k)) : []);
 
 /** which drawn rows hold line `at` of `said` (each line wrapped on its own, in order; the last may end in an ellipsis) */
 export function rowsOf(rows: string[], said: string[], at: number): number[] {

@@ -69,10 +69,21 @@ function keepColumns(steps: { panels: { block: { word: string }; node: unknown }
   }
 }
 
-type Laid = { items: Item[]; w: number; h: number; phone: boolean };
+type Laid = { items: Item[]; w: number; h: number; phone: boolean; columns?: boolean };
+
+/** "phone: columns" does not hold at this width */
+const columnsGone = (model: Model, width: number, what: string) => ({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${width} px ${what} do not fit beside each other, so the columns stand one below another there and right and down change places; use shorter words in the boxes or on the arrows, or fewer columns` });
+
+/** the first words of an arrow that have no place of their own beside it: numbered (chipsToKey), out of the picture, or on a card or other words */
+function lostWords(items: Item[], w: number, last: number): string | null {
+  const chips = items.filter((it): it is Extract<Item, { k: "box" }> => it.k === "box" && it.bar?.["edge-label"] !== undefined), cards = items.filter((it): it is Extract<Item, { k: "box" }> => it.k === "box" && !!it.id && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && it.cls !== SLOT);
+  const over = (a: Rect, b: Rect) => a.x + 1 < b.x + b.w && b.x + 1 < a.x + a.w && a.y + 1 < b.y + b.h && b.y + 1 < a.y + a.h;
+  const lost = chips.find((c, i) => c.bar!.mark !== undefined || c.x < 0 || c.x + c.w > w || Array.from({ length: last }, (_, k) => k + 1).some((k) => shownAt(c, k) && (chips.some((o, j) => j !== i && shownAt(o, k) && over(c, o)) || cards.some((o) => shownAt(o, k) && over(c, o)))));
+  return lost ? String(lost.bar!["edge-label"]) : null;
+}
 
 /** compile and lay out the stage for a Model at one width; problems go to the context */
-export function layStage(model: Model, width: number, problem: LayoutCtx["problem"], markRoom?: Map<Id, number>): Laid {
+export function layStage(model: Model, width: number, problem: LayoutCtx["problem"], markRoom?: Map<Id, number>, more: number | null = 0): Laid {
   const src = stageSrcOf(model);
   for (const p of src.problems ?? []) problem(p);
   return withStageBudget(newBudget(STAGE_WORK, STAGE_MEMORY), () => {
@@ -89,9 +100,10 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
       }
       keepColumns(c.model.steps); // render3
       if (markRoom?.size) c.model.markRoom = markRoom;
+      if (more === null) c.model.phoneCols = false; else if (more) c.model.phoneGap = more;
       const plan = layoutStage(c.model, width);
-      if (plan.stacked) problem({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${width} px the words do not fit beside each other, so the columns stand one below another there and right and down change places; use shorter words in the boxes or on the arrows, or fewer columns` });
-      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone };
+      if (plan.stacked) problem(columnsGone(model, width, "the words"));
+      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone, ...(plan.columns ? { columns: true } : {}) };
     } catch (e) {
       if (e instanceof BudgetError) { problem({ line: 0, msg: "this scene is too large to lay out" }); return { items: [], w: width, h: 80, phone: false }; }
       throw e;
@@ -115,9 +127,19 @@ function marksRoom(model: Model, states: LayoutInput["states"], phone: boolean):
 
 export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
-  const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem, model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined); // a lanes scene inside another layout lays out at the width its parent gives it
-  const last0 = Math.max(1, input.states.length - 1);
-  const items = chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  const wide = Math.round(input.avail ?? ctx.width), last0 = Math.max(1, input.states.length - 1);
+  const room = model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined;
+  let laid = layStage(model, wide, ctx.problem, room); // a lanes scene inside another layout lays out at the width its parent gives it
+  const settle = () => chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  let items = settle();
+  // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and
+  // where that does not help (the boxes need the width), the phone takes its usual form
+  const lost = laid.columns ? lostWords(items, laid.w, last0) : null;
+  if (lost !== null) {
+    let held = false;
+    for (const more of [12, 24, 36, 48]) { laid = layStage(model, wide, () => {}, room, more); if (!laid.columns) break; items = settle(); if (lostWords(items, laid.w, last0) === null) { held = true; break; } }
+    if (!held) { ctx.problem(columnsGone(model, wide, `the words of an arrow ("${lost}")`)); laid = layStage(model, wide, () => {}, undefined, null); items = settle(); }
+  }
   const known = new Set(Object.keys(model.things));
   // the stage draws a line to or from a card inside a card at the card that holds it, and names it by the holders
   const top = (id: Id): Id => { let t = id; for (let i = 0; i < 8; i++) { const p = model.things[t]?.parent; if (!p) break; t = p; } return t; };
