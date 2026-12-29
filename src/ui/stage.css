@@ -79,6 +79,8 @@
    buttons and the caption stay at the foot of the screen while a tall stage scrolls under them (screen only; print and
    static keep the page's order) */
 @media screen and (max-width: 560px) { .stg-foot { position: sticky; bottom: 0; z-index: 3; background: var(--stg-bg); box-shadow: 0 -1px 0 var(--stg-edge); } }  /* no padding or border: the stage is exactly as tall as before */
+/* a start without words has an empty caption: only the buttons cover the picture then, the empty room above them lets it be seen */
+@media screen and (max-width: 560px) { .stg-foot[data-quiet] { background: transparent; box-shadow: none; pointer-events: none; } .stg-foot[data-quiet] > .dh-words { background: transparent; border-top-color: transparent; } .stg-foot[data-quiet] .ctl { pointer-events: auto; } }
 /* a stage over its budget: its still form in words (site/src/stage.tsx StageOver) */
 .stg-over-msg { margin: 8px 14px 0; font-size: 14px; color: var(--ink-2); }
 .stg-still { margin: 8px 14px 0; padding-left: 1.4em; font-size: 15px; color: var(--ink-2); }

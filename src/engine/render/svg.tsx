@@ -123,6 +123,13 @@ function shared(a: string[], b: string[]): [number, number][] {
   for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) out.push([i++, j++]); else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
   return out;
 }
+/** of the shared words, those that begin a line in both sayings, one after the other (lines that change places with each other share only
+ *  what keeps its order: the rest fades, it does not fly past the others) */
+function firstWords(all: [number, number][], ofA: (i: number) => [unknown, number], ofB: (j: number) => [unknown, number]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [i, j] of all) { const [la, ka] = ofA(i), [lb, kb] = ofB(j), last = out.at(-1); if (ka === kb && (ka === 0 || (last && last[0] === i - 1 && last[1] === j - 1 && ofA(last[0])[0] === la && ofB(last[1])[0] === lb))) out.push([i, j]); }
+  return out;
+}
 /** what is the same before and after a step stays: only what differs fades over. A piece that is the same in every way under another key
  *  is one piece; and of a box's words, a line that says the same stays in full (gliding along with its box), while the lines that differ
  *  go and come. In a line that differs the words that are the same stay too (`flow 35` to `flow 60`: only the number changes), and glide
@@ -141,14 +148,14 @@ function keepSame(out: Drawn[], t: number, phone: boolean): Drawn[] {
   const near = (a: Line, b: Line) => Math.abs(a.p.x - b.p.x) < 1 && Math.abs(a.y - b.y) < 1;
   const own = (a: Line, b: Line) => baseKey(a.d.key) === baseKey(b.d.key) && a.p.id === b.p.id && !FUN_WORD.test(b.p.cls ?? "");
   for (const how of [near, own]) for (const b of now) { if (b.to) continue; const a = byWords.get(b.p.lines[b.i])?.find((x) => !x.to && x.p.anchor === b.p.anchor && how(x, b)); if (a) { a.to = b; b.to = a; } }
-  // the words that stay in the lines that change: the first ones always; the others when at least half of all the box says stays (else it
+  // the words that stay in the lines that change: the first ones of a line always; the others when at least half of all the box says stays (else it
   // is another sentence that happens to use the same small words)
   const stays = new Map<Drawn, Stay[]>();
   for (const d of new Set(now.map((l) => l.d))) {
     const p = d.p as Words, was = old.filter((l) => baseKey(l.d.key) === baseKey(d.key)), is = now.filter((l) => l.d === d), q = was[0]?.p; if (!q || [p, q].some((x) => FUN_WORD.test(x.cls ?? "") || STRUCK.test(x.cls ?? ""))) continue;
     if (p.id !== q.id) continue;
     const list = (ls: Line[]) => ls.filter((l) => !l.to).flatMap((l) => l.words.map((w, k) => ({ l, k, w }))), a = list(was), b = list(is), count = (ls: Line[]) => ls.reduce((n, l) => n + l.words.length, 0), whole = count(is.filter((l) => l.to));
-    const all = shared(a.map((x) => x.w), b.map((x) => x.w)), keep = (whole + all.length) * 2 >= Math.max(count(was), count(is)) ? all : all.filter(([i, j], n) => i === n && j === n), runs: Stay[] = [];
+    const all = shared(a.map((x) => x.w), b.map((x) => x.w)), keep = (whole + all.length) * 2 >= Math.max(count(was), count(is)) ? all : firstWords(all, (i) => [a[i].l, a[i].k], (j) => [b[j].l, b[j].k]), runs: Stay[] = [];
     for (const [i, j] of keep) {
       const x = a[i], y = b[j], last = runs.at(-1); (x.l.stays ??= new Set()).add(x.k); (y.l.stays ??= new Set()).add(y.k);
       if (last && last.a === x.l && last.b === y.l && last.i + last.n === x.k && last.j + last.n === y.k) last.n++; else runs.push({ a: x.l, b: y.l, i: x.k, j: y.k, n: 1 });
@@ -1558,6 +1565,8 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const phone = !!plan?.phone;
   // the words of the frame shown (format version 14): between the picture and the control row, directly above the row, the same place for
   // short and long ones. Every frame's words lie hidden in the same cell, so the height never changes
+  // a start without words: its caption keeps its room, but hides nothing of a tall picture that scrolls under it (stage.css)
+  const quiet = k === lo && !!startSays && !notes.length && !(plan?.caption(k) ?? []).length;
   const words = n > 0 && <div className="stg-capbox dh-words" data-band="row" aria-live={st.on ? undefined : "polite"} data-own={ownSsr0} suppressHydrationWarning>
     <p className="stg-cap" data-bar-caption="">{leadOf(step)}{marked([k === lo && startSays && !st.on ? "" : step?.caption, ...(plan?.caption(k) ?? [])].filter(Boolean).join(" "))}{notes.map((x, i) => <span key={i} className={`eng-note eng-${x.k}${plan ? "" : " eng-note-ssr"}`}>{" "}{marked(x.words)}</span>)}</p>
     {caps.map((s, i) => <p key={i} className="stg-cap stg-cap-room" aria-hidden="true">{leadOf(s)}{marked(s.caption)}</p>)}
@@ -1612,7 +1621,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
       {srText && <p className="sr-only">{srText}</p>}
       {n > 0 && !st.on && (
         <>
-          <div className="stg-foot">
+          <div className="stg-foot" data-quiet={quiet ? "" : undefined}>
             {words}
             {!link.linked && frames > 1 && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map((s, i) => (i === 0 && startSays ? "" : stepName(s)))} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
           </div>

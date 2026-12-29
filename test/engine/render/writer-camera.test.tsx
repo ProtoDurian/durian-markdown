@@ -58,6 +58,25 @@ describe("the writer's camera", () => {
       expect(strength(c, plan, 5)!.of(frameOf(plan, 5).find((p) => p.key === "t:web")!)).toBe(PALE);
     }
   });
+  test("the words of a box the view cuts stay where they are: all of them while the box is wholly in view, else shortened at the edge, never a scrap", () => {
+    let whole = 0, cut = 0, moved = 0;
+    for (const body of Object.values(PAGES)) for (const w of [328, 358, 390, 560, 730, 1000]) {
+      const c = player(body), plan = c.plan(w);
+      for (let k = 2; k < c.states.length; k++) {
+        const st = strength(c, plan, k); if (!st) continue; const cam = cameraOf(c, plan, k), rects = plan.rects(k), box = boxOf(plan);
+        for (const p of frameOf(plan, k)) {
+          if (p.k !== "text" || !p.id || !/^t:[^:]+:(title|lines)$/.test(p.key) || !rects[p.id]) continue;
+          const r = rects[p.id], id = [p.key, w, k], o = st.of(p), as = st.name(p);
+          if (holds({ x: cam.x + 2, y: cam.y + 2, w: cam.w - 4, h: cam.h - 4 }, r)) { whole++; expect([...id, o >= PALE, as]).toEqual([...id, true, null]); continue; }
+          if (!as || as.k !== "text" || o === 0) continue;
+          cut++; const a = box(p)!, b = box(as)!; expect([...id, holds(cam, b)]).toEqual([...id, true]);
+          if (a.x >= cam.x + cam.w * 0.045 && a.x + a.w <= cam.x + cam.w * 0.955) expect([...id, Math.abs(a.x - b.x) < 0.6]).toEqual([...id, true]); else moved++; // in view from side to side: not a pixel to the side
+          for (const l of as.lines) expect([...id, l, l.replace("…", "").length > 1]).toEqual([...id, l, true]);
+        }
+      }
+    }
+    expect(whole).toBeGreaterThan(100); expect(cut).toBeGreaterThan(5); expect(moved).toBeGreaterThan(0);
+  }, 60000);
   test("a still drawing (print, no script) is the whole at full strength", () => {
     const c = player(PAGES.columns), plan = c.plan(730), html = renderToStaticMarkup(<Draw c={c} plan={plan} from={3} to={3} t={1} cam={baseCameraOf(c, plan, 3)} still={true} />);
     const live = renderToStaticMarkup(<Draw c={c} plan={plan} from={3} to={3} t={1} cam={cameraOf(c, plan, 3)} still={false} />);
