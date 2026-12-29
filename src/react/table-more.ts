@@ -49,13 +49,18 @@ const placeLine = (w: HTMLElement): Job => () => {
   return () => { if (y !== was || !line.style.transform) { moved.set(line, y); line.style.transform = `translateY(${y}px)`; } };
 };
 /** mark one table box: its faded sides, and the swipe line under it while it scrolls */
-const markJob = (w: HTMLElement, hint: string): Job => () => {
+type HintOwner = { line: HTMLElement | null };
+const markJob = (w: HTMLElement, hint: string, owner?: HintOwner): Job => () => {
   const wide = w.scrollWidth > w.clientWidth + 2, sides = moreSides(w.scrollLeft, w.clientWidth, w.scrollWidth);
   return () => {
     setMore(w, sides);
     const line = lineOf(w);
-    if (!wide) { line?.remove(); return; }
-    if (!line) { const p = w.ownerDocument.createElement("p"); p.className = "table-more"; p.textContent = hint; w.after(p); }
+    // A wrapper can move without its generated sibling. Keep its former line from becoming an orphan.
+    if (owner?.line && owner.line !== line) { owner.line.remove(); owner.line = null; }
+    if (!wide) { line?.remove(); if (owner) owner.line = null; return; }
+    let placed = line;
+    if (!placed) { placed = w.ownerDocument.createElement("p"); placed.className = "table-more"; placed.textContent = hint; w.after(placed); }
+    if (owner) owner.line = placed;
     return placeLine(w);
   };
 };
@@ -70,25 +75,44 @@ const all = (jobs: Job[]): (() => Job | void) | void => {
 const closed = (w: Element) => !!w.closest("details:not([open])");
 /** does this change of the page concern a table? (a playing animation adds and removes marks many times a second: its document's tables are not measured for that) */
 const aboutTables = (r: MutationRecord) => r.type === "attributes" || !!(r.target as Element).closest?.(".table-wrap")
-  || [...r.addedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(".table-wrap") || !!(n as Element).querySelector(".table-wrap")));
+  || [...r.addedNodes, ...r.removedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(".table-wrap") || !!(n as Element).querySelector(".table-wrap")));
 /** keep every table box under `root` marked: on scroll, on resize, and when parts add or grow tables */
 export function useTableMore(root: RefObject<HTMLElement | null>, hint: string): void {
   useEffect(() => {
     const el = root.current, win = el?.ownerDocument.defaultView;
     if (!el || !win) return;
-    const seen = new WeakSet<HTMLElement>(), offs: (() => void)[] = [];
+    type Table = HintOwner & { offs: (() => void)[]; mark: Job };
+    const seen = new Map<HTMLElement, Table>(), offs: (() => void)[] = [];
+    let disposed = false;
+    const forget = (table: Table) => {
+      table.offs.forEach(f => f());
+      // A line moved together with its table into another document is no longer ours to remove.
+      if (table.line && (el.contains(table.line) || !table.line.isConnected)) table.line.remove();
+    };
     // every document's tables are measured together (ui/measure.ts): each step below reads, or writes, for all of them
     const run: Job = () => {
+      if (disposed) return;
       const fits: Job[] = [];
+      const prune = (w: HTMLElement, table: Table) => {
+        const line = table.line;
+        if (line && line.previousElementSibling !== w) fits.push(() => () => {
+          if (table.line === line && line.previousElementSibling !== w) { line.remove(); table.line = null; }
+        });
+      };
       el.querySelectorAll<HTMLElement>(".table-wrap").forEach((w) => {
-        const mark = markJob(w, hint);
-        if (!seen.has(w)) {
-          seen.add(w); const on = () => runJobs([mark]); w.addEventListener("scroll", on, { passive: true }); offs.push(() => w.removeEventListener("scroll", on));
-          const sized: Job = () => (waiting(w) || closed(w) ? undefined : mark()); // (opening a <details> gives its table a size: it is marked before it is painted)
-          offs.push(onSize(w, sized)); const t = w.querySelector("table"); if (t) offs.push(onSize(t, sized));
+        let table = seen.get(w);
+        if (!table) {
+          const owned: Table = { line: null, offs: [], mark: () => {} }, mark = markJob(w, hint, owned);
+          owned.mark = () => (disposed || !el.contains(w) || waiting(w) || closed(w) ? undefined : mark());
+          seen.set(w, table = owned);
+          const on = () => runJobs([owned.mark]); w.addEventListener("scroll", on, { passive: true }); owned.offs.push(() => w.removeEventListener("scroll", on));
+          owned.offs.push(onSize(w, owned.mark)); const t = w.querySelector("table"); if (t) owned.offs.push(onSize(t, owned.mark));
         }
-        if (!waiting(w) && !closed(w)) fits.push(roomJob(w, mark));
+        // A move into a sleeping part or closed details still leaves a displaced line to clear. No size read is needed.
+        prune(w, table);
+        if (!waiting(w) && !closed(w)) fits.push(roomJob(w, table.mark));
       });
+      for (const [w, table] of seen) if (!el.contains(w)) { table.offs.forEach(f => f()); prune(w, table); seen.delete(w); }
       return all(fits);
     };
     const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver((rs) => { if (rs.some(aboutTables)) nextFrame(run); }) : null;
@@ -97,6 +121,6 @@ export function useTableMore(root: RefObject<HTMLElement | null>, hint: string):
     offs.push(onWindow(run), nextFrame(run));
     // pass 21i: the room of the document's edge-to-edge parts before they hydrate (frame-box.ts)
     const fit = docRoomJob(el.closest<HTMLElement>(".dh-doc") ?? el); offs.push(nextFrame(fit), onWindow(fit));
-    return () => { mo?.disconnect(); offs.forEach((f) => f()); el.querySelectorAll(".table-more").forEach((p) => p.remove()); };
+    return () => { disposed = true; mo?.disconnect(); offs.forEach((f) => f()); seen.forEach(forget); seen.clear(); el.querySelectorAll(".table-more").forEach((p) => p.remove()); };
   }, [root, hint]);
 }

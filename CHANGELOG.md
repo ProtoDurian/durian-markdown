@@ -4,6 +4,14 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.13.5
+
+Format version 14, as 0.13.4.
+
+### Fixed
+
+- Removing a wide table clears its swipe hint and size observers. Moving one keeps a single hint beside its new position.
+
 ## 0.13.4
 
 Format version 14, as 0.13.3. Every page draws as it did, except where a `camera` line in a flat picture (`format: 12`) cuts a box.
