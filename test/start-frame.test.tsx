@@ -65,6 +65,15 @@ describe("the start frame is the setup", () => {
   });
 });
 
+describe("a start nobody wrote words for", () => {
+  for (const [name, md] of [["animation", GRAPH("")], ["state", STATE("")]] as const) test(`${name}: the list of steps says only "Start", and the words' line is empty`, () => {
+    const h = page(md), li = /<li[^>]*class="is-start"[^>]*>[\s\S]*?<\/li>/.exec(h)![0];
+    expect(li.replace(/<[^>]+>/g, "")).toBe("Start"); expect(li).not.toContain("data-start"); // (the stylesheet writes "Start:" before the author's words)
+    expect(/class="stg-cap" data-bar-caption="">([^<]*)<|scn-cap is-active"[^>]*><span>([^<]*)</.exec(h)!.slice(1).join("")).toBe("");
+  });
+  test("with the author's words the list says them", () => { expect(/<li[^>]*class="is-start"[^>]*>[\s\S]*?<\/li>/.exec(page(GRAPH()))![0]).toMatch(/data-start="Start"[\s\S]*Two boxes\./); });
+});
+
 describe("doccheck", () => {
   test("a stepped part with no @start is asked for one; with one it is clean", () => {
     for (const md of [GRAPH(""), SEQ(""), STATE("")]) { const m = messages(md); expect(m).toHaveLength(1); expect(m[0]).toMatch(/^warn: .*@start </); }

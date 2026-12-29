@@ -33,7 +33,7 @@ export async function playerPages(docs: Record<string, string>, o: { narration?:
     async open(name, w, h = w < 600 ? 844 : 900, mobile = w < 600, dark = false) {
       await page.dark(dark); await page.viewport(w, h, mobile);
       await page.goto(`http://127.0.0.1:${server.port}/${name}`);
-      for (let i = 0; i < 100; i++) { if (await page.eval<boolean>(`!!document.querySelector(".ctl .btn-play") && !document.querySelector(".eng-plan-ssr")`)) break; await page.sleep(50); }
+      for (let i = 0; i < 100; i++) { if (await page.eval<boolean>(`(() => { const b = document.querySelector(".ctl .btn-play"); return !!b && Object.keys(b).some((k) => k.startsWith("__reactProps")) && !document.querySelector(".eng-plan-ssr"); })()`)) break; await page.sleep(50); } // drawn, and awake: a press before that is lost
       await page.eval(`document.documentElement.dataset.theme = ${JSON.stringify(dark ? "dark" : "light")}`);
       await page.sleep(400);
     },

@@ -1445,7 +1445,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
           <div className="dh-under">
             {frames > 1 && <details className="scn-steps">
               <summary>{ui.allSteps ?? "All steps"} ({frames - 1})</summary>
-              <ol start={0}>{caps.map((s, f) => <li key={f} className={f ? undefined : "is-start"} data-start={f ? undefined : ui.start ?? "Start"}><button type="button" className={k === lo + f ? "is-cur" : undefined} aria-current={k === lo + f ? "step" : undefined} onClick={() => go(lo + f)}>{marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
+              <ol start={0}>{caps.map((s, f) => <li key={f} className={f ? undefined : "is-start"} data-start={f || startSays ? undefined : ui.start ?? "Start"}><button type="button" className={k === lo + f ? "is-cur" : undefined} aria-current={k === lo + f ? "step" : undefined} onClick={() => go(lo + f)}>{!f && startSays ? ui.start ?? "Start" : marked(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`)}</button></li>)}</ol>
             </details>}
             {hintLine}
           </div>

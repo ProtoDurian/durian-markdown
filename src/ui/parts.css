@@ -85,7 +85,7 @@
 @media print { .dh-hint, .dh-under > .scn-hint { display: none; } }
 /* the start is not a movement: it has its word in place of a number */
 .scn-steps li.is-start, .dh-static-steps li.is-start { list-style: none; position: relative; }
-.scn-steps li.is-start::before, .dh-static-steps li.is-start::before { content: attr(data-start) ": "; float: left; margin-right: 5px; color: var(--muted); font-weight: 600; }
+.scn-steps li[data-start]::before, .dh-static-steps li[data-start]::before { content: attr(data-start) ": "; float: left; margin-right: 5px; color: var(--muted); font-weight: 600; }
 .cw-num.is-word { font-family: var(--font-sans); }
 .btn-s { padding: 5px 12px; }
 .btn-choice { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc-soft); }

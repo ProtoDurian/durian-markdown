@@ -362,6 +362,7 @@ export function Animation({ src: srcIn, ui, srText, static: staticProp, moment }
   }, [active]);
   // Play stays on a frame until its movement is over and its words are read, or its line is heard
   const motion = from === i || !n ? 0 : stepOf(from, i).ms, words = plain(src.steps[i]?.title ?? "");
+  const bare = first.own && !first.said; // nobody wrote words for the start: the player shows none
   const reads0 = readsFirst(first, plain(src.steps[0]?.title ?? "")); // Play reads the first frame's words before it moves (core/start.ts)
   const dwell = voice?.says(i) ? Math.max((motion ? motion + REST_AFTER_MS : 0) / speed, voice.hold(i)) : i === 0 && !reads0 ? 0 : frameMs(motion, words) / speed;
   usePlayClock(playing && !st.on, i, i >= n - 1 ? motion / speed : dwell, voice, () => { if (i >= n - 1) setPlaying(false); else go(i + 1); }, i === 0 && reads0);
@@ -752,14 +753,14 @@ export function Animation({ src: srcIn, ui, srText, static: staticProp, moment }
       {/* format version 9: one line; on a phone a short one; the ? button shows the whole of it */}
       {swipeW > 0 && <p className="table-more scn-swipe-more">{U.hintSwipe ?? "↔ Swipe to see all of it"}</p>}
       {!still && n > 0 && <div className="scn-caps dh-words" aria-live={st.on ? undefined : "polite"} data-band="row">
-        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}><span><SceneChip c={c} k={k} ui={U} />{k || !first.own || first.said || st.on ? <Rich text={s.title} /> : null}{zoomCue(k)}</span></div>)}
+        {src.steps.map((s, k) => (st.on && k !== i) ? null : <div key={k} className={cx("scn-cap", k === i && "is-active")} data-band-room="" aria-hidden={k !== i}><span><SceneChip c={c} k={k} ui={U} />{k || !bare || st.on ? <Rich text={s.title} /> : null}{zoomCue(k)}</span></div>)}
       </div>}
       {!still && !st.on && !link.linked && n > 1 && <Controls ui={ui} i={i} n={n} start stepNames={src.steps.map((s) => plain(s.title))} bands={sceneBands(c)} onGo={(k) => { setPlaying(false); go(k); }} playing={playing} speed={speed} onSpeed={cycleSpeed} dwell={dwell} onPlay={onPlay} voice={voice} onVoice={onVoice} />}
       {st.on && n > 1 && <StaticSteps titles={src.steps.map((s) => s.title)} i={i} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
       {!still && !st.on && <>
       <div className="dh-under">{n > 1 && <details className="scn-steps">
         <summary>{ui.allSteps ?? "All steps"} ({n - 1})</summary>
-        {c.nest ? <StepList start={ui.start ?? "Start"} c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol start={0}>{src.steps.map((s, k) => <li key={k} className={k ? undefined : "is-start"} data-start={k ? undefined : ui.start ?? "Start"}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}><Rich text={s.title} /></button></li>)}</ol>}
+        {c.nest ? <StepList start={ui.start ?? "Start"} bare={bare} c={c} titles={src.steps.map((s) => s.title)} i={i} go={(k) => go(k)} /> : <ol start={0}>{src.steps.map((s, k) => <li key={k} className={k ? undefined : "is-start"} data-start={k || bare ? undefined : ui.start ?? "Start"}><button type="button" className={cx(k === i && "is-cur")} onClick={() => go(k)}>{!k && bare ? ui.start ?? "Start" : <Rich text={s.title} />}</button></li>)}</ol>}
       </details>}
       {!(listOnly && no3d) && !st.on && !steady && <div className="scn-hint" data-gone={hintGone || undefined}><span className="scn-hint-t" aria-hidden="true" title={hint}>{phone ? shortHint : hint}</span><button type="button" className="scn-how" aria-expanded={howOpen} aria-label={U.howTo ?? "How to move"} title={hint} onClick={() => setHowOpen((o) => !o)}>?</button></div>}</div>
       {howFull}</>}
