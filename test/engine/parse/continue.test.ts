@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { parse, llmView } from "../../../src/index";
 import { collectNarration } from "../../../src/core/narration";
 import { tryEngine } from "../../../src/engine/bridge";
+import { viewAt } from "../../../src/engine/render/three";
 import { baseCameraOf, cameraOf, frameOf } from "../../../src/engine/render/svg";
 
 const F = "---\nformat: 12\n---\n# Page\n\n", fence = (words: string, body: string) => `\`\`\`animation ${words}\n${body}\n\`\`\`\n\nWords between.\n\n`;
@@ -46,6 +47,23 @@ describe("continue=<id>", () => {
     expect(c.states[1].things.rooms.dim).toBe(true);
     const tabs: any = parse(F + ":::tabs\n\n## One\n\n" + said + "## Two\n\n" + next + ":::\n", { path: "t.dh.md" }), inner = tabs.blocks.find((b: any) => b.type === "tabs").items[1].body.find((b: any) => b.type === "animation");
     expect(tryEngine(inner).err).toBeNull();
+  });
+  test("a focus and a zoom end with the part before, in 3D too: the later part begins with the whole", () => {
+    const [a, b] = drawn(F + fence("3d #f", `${HEAD}\n@step A: One.\nlight web\n@step B: Two.\nfocus front`) + fence("continue=f", "text rooms.2: 10 free\n@step C: Three.\ntone pay good"));
+    expect(a.states.at(-1)!.focus).toBe("front"); expect(b.model.view).toBe("3d"); expect(b.states.map((s) => s.focus)).toEqual(["all", "all", "all"]); expect(viewAt(b, b.plan(356), 0).focus).toBe(viewAt(a, a.plan(356), 0).focus);
+    const box = "title: Inside\nrole s c1: services\ns home [closed]: House\n  s room: Room\ns yard: Yard\n", [c, d] = drawn(F + fence("#z", `${box}@step A: One.\nlight yard\n@step B: Two.\nzoom into home`) + fence("continue=z", "@step C: Three.\nlight yard"));
+    expect(c.states.at(-1)!.zoom).toEqual([["home"]]); expect(d.states.every((s) => !s.zoom.length)).toBe(true);
+  });
+  test("the text that is repeated counts for the page", () => {
+    const md = F + ONE + Array.from({ length: 6 }, () => fence("continue=booking", "@step S: Again.\nlight web")).join(""), one = /#booking\n([\s\S]*?)\n```/.exec(md)![1].length;
+    const all = (parse(md, { path: "t.dh.md", limits: { maxPageEvalChars: Math.round(one * 3.5) } }) as any).blocks.filter((b: any) => b.anim);
+    expect(all.map((b: any) => !!b.anim.before)).toEqual([false, true, true, true, false, false, false]); expect(all[4].anim.noBefore).toContain("repeat too much text");
+  });
+  test("a host's own limits count the whole story: steps and characters", () => {
+    const drawnWith = (limits: object) => { const bs = (parse(F + ONE + TWO, { path: "t.dh.md", limits }) as any).blocks, at = (from: number) => bs.some((b: any) => b.type === "animation" && b.line === from); return [at(6), at(F.split("\n").length + ONE.split("\n").length - 1)]; };
+    const chars = ONE.length + 20, all = drawnWith({}); expect(all).toEqual([true, true]);
+    expect(drawnWith({ maxAnimSteps: 4 })).toEqual([true, true]); expect(drawnWith({ maxAnimSteps: 3 })).toEqual([true, false]); // two steps each
+    expect(drawnWith({ maxAnimChars: chars })).toEqual([true, false]);
   });
   test("a page goes on with a picture at most 24 times", () => {
     const md = F + ONE + Array.from({ length: 25 }, (_, i) => fence("continue=booking", `@step S${i}: Again.\nlight web`)).join(""), all = anims(md);

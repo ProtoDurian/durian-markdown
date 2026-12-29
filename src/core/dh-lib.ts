@@ -445,7 +445,12 @@ function continueAnims(every: PartNode[], format12: boolean) {
     if (!format12) p.noBefore = "continue=<id> works on a page that says format: 12";
     else if (seen.size > MAX_CONTINUES) p.noBefore = `continue: a page can go on with a picture ${MAX_CONTINUES} times`;
     else if (!from) p.noBefore = `continue=${id}: there is no animation #${id} above this one`;
-    else p.continues = from;
+    else {
+      // the parts before are copied into this one: what that adds beyond the page's text is charged to the page, as a YAML alias is
+      const chars = [from, ...toldBefore(from)].reduce((n, q) => n + q.body.length, 0);
+      try { currentBudget()?.charge(1, 0, chars); p.continues = from; }
+      catch (e) { if (!(e instanceof BudgetError)) throw e; p.noBefore = "continue: the pictures that go on repeat too much text on this page; make the first one smaller or go on with it fewer times"; }
+    }
   }
 }
 /** the fences an animation goes on from, the first one first */

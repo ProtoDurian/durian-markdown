@@ -2129,12 +2129,12 @@ web -> pay: 180
 ```
 ````
 
-- **It begins with the last picture of the part before:** the same boxes in the same order, with the words and tones they had then. (The rows can stand a little further apart than in the first drawing, when a later step needs the room.) What the last step lit or said is gone. A change in the first drawing reaches every later part.
+- **It begins with the last picture of the part before:** the same boxes in the same order, with the words and tones they had then. The camera, a `focus` and a `zoom` do not go on. (The rows can stand a little further apart than in the first drawing, when a later step needs the room.) What the last step lit or said is gone. A change in the first drawing reaches every later part.
 - **Its beginning:** the lines before its first `@step` are step lines, not setup lines, and the reader sees them already done. Here the part begins at Payment, with 11 rooms free. With no `camera` line it begins at the whole picture. `title:` and `@start` are its own too; with no `title:` it keeps the first one's.
 - **It has its own player, count, voice and LLM text.** The count starts again at 1.
 - **A part with an id can be continued as well,** so a page can tell one story in three or more places.
 - **Refused:** an id that no animation above it has, a page that is not `format: 12`, a part before that cannot be drawn, and a part before that ends inside a scene (end it with a step that says `leave`).
-- **Limits:** a page can go on with a picture 24 times, and the limits of one animation (steps, characters) count the parts before it too.
+- **Limits:** a page can go on with a picture 24 times, and the limits of one animation (things, steps, characters) count the parts before it too.
 - Before the page's script has run, a part that begins close is drawn whole.
 
 #### What `dh migrate` writes

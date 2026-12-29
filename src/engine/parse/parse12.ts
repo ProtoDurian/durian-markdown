@@ -62,7 +62,7 @@ export function parse12(src: EngineSrc): Model {
   ps.setup(lines(sp.head, sp.base), model, "");
   for (const [i, part] of parts.entries()) {
     if (i) {
-      const facts: Fact[] = [{ k: "camera", ids: "all", src: { line: part.base } }];
+      const src0 = { line: part.base }, facts: Fact[] = [{ k: "camera", ids: "all", src: src0 }, { k: "focus", target: "all", src: src0 }, { k: "zoom", into: null, all: true, begin: true, src: src0 }];
       for (const l of lines(part.head, part.base)) { const t = /^title:\s*(.+)$/.exec(l.t); if (t) { if (part === own) model.title = t[1].trim(); } else ps.fact(l, facts, false, []); }
       model.steps.push({ title: "", caption: "", facts, src: { line: part.base } });
       if (part === own) model.from = model.steps.length;

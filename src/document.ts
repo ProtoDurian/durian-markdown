@@ -287,19 +287,20 @@ function parseWith(text: string, opts: ParseOptions): Document {
       // caps that must hold before the part is compiled or evaluated
       let animTexts: string[] = [];
       if (p.name === "animation") {
-        const chars = toldBefore(p).reduce((n, q) => n + q.body.length, p.body.length); // with the parts it goes on from (`continue=`)
+        // the whole story counts: the parts it goes on from (`continue=`), whose first one has the boxes, and its own
+        const told = [...toldBefore(p), p], body = told.length > 1 ? told.map((q) => q.body).join("\n") : p.body, chars = told.reduce((n, q) => n + q.body.length, 0), steps = told.reduce((n, q) => n + q.steps.length, 0);
         if (chars > lim.maxAnimChars) return refuse(p, `${chars.toLocaleString("en-US")} characters; the limit is ${lim.maxAnimChars.toLocaleString("en-US")}`);
-        if (p.steps.length > lim.maxAnimSteps) return refuse(p, `${p.steps.length} steps; the limit is ${lim.maxAnimSteps}`);
+        if (steps > lim.maxAnimSteps) return refuse(p, `${steps} steps; the limit is ${lim.maxAnimSteps}`);
         // a composed stage (0.7.0) is compiled once (core/stage-part.ts stageOf); over the stage budget of the page it
         // is refused here (core/stage-budget.ts), and its own caps (cards, rows, steps) are doccheck errors
         // llm3: the rough count of things holds before any compile, the one engine's too (it ran only before the old compile,
         // so engine "new" compiled a 1,201-value list and its LLM view said "Starts with: nothing" in place of the cap note)
         const stagePart = isStagePart(p);
-        if (!stagePart) {
-          const lines = p.head.split("\n").filter((l) => l.trim() && !/^\s*(#|\/\/)/.test(l)).length;
+        if (!isStagePart(told[0])) {
+          const lines = told[0].head.split("\n").filter((l) => l.trim() && !/^\s*(#|\/\/)/.test(l)).length;
           // the list values: [...p.body.matchAll(/\[([^\]]*)\]/g)], found in one pass (the pattern scanned to the end from every [ with no ])
           let values = 0;
-          for (let i = p.body.indexOf("["); i >= 0; i = p.body.indexOf("[", i + 1)) { const j = p.body.indexOf("]", i + 1); if (j < 0) break; values += p.body.slice(i + 1, j).split(",").length; i = j; }
+          for (let i = body.indexOf("["); i >= 0; i = body.indexOf("[", i + 1)) { const j = body.indexOf("]", i + 1); if (j < 0) break; values += body.slice(i + 1, j).split(",").length; i = j; }
           if (lines + values > lim.maxAnimEntities * 2) return refuse(p, `about ${lines + values} things on the stage; the limit is ${lim.maxAnimEntities}`);
         }
         const eng = engineOf(p); // the one engine draws this block: its texts, its own caps (core check), no old compile

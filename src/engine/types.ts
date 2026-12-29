@@ -99,7 +99,7 @@ export type Fact =
   | { k: "merge"; ids: Id[]; into: Id; src: Src }
   | { k: "drop"; ids: Id[]; at?: Id; src: Src }
   | { k: "focus"; target: Id | "all"; src: Src }
-  | { k: "zoom"; into: Id[] | null; all?: boolean; src: Src }    // `zoom into a b`; `zoom out` (into null); `zoom out all`
+  | { k: "zoom"; into: Id[] | null; all?: boolean; begin?: true; src: Src }    // `zoom into a b`; `zoom out` (into null); `zoom out all`
   | { k: "lift" | "putback"; ids: Id[]; src: Src }
   | { k: "enter"; scene: Id; from: Id; src: Src } | { k: "leave"; scene?: Id; src: Src }
   | { k: "layers"; apart: boolean; src: Src }

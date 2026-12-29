@@ -276,6 +276,7 @@ function zoomFact(r: Run, f: Extract<Fact, { k: "zoom" }>) {
     while (top() && !ids.every((id) => top().some((z) => id !== z && within(up, id, z)))) putBackInside(r, zs.pop()!);
     zs.push([...ids]);
   } else {
+    if (!zs.length && f.begin) return; // a part that goes on (`continue=`) begins with nothing zoomed into
     if (!zs.length) { r.problems.push({ line, msg: `zoom out: nothing is zoomed into; write zoom into <id> in an earlier step` }); return; }
     for (let n = f.all ? zs.length : 1; n > 0; n--) putBackInside(r, zs.pop()!);
   }
