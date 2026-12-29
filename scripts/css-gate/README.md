@@ -5,7 +5,7 @@ all Markdown fixtures at desktop and phone widths, in light and dark themes.
 Fixtures are parsed on Bun and sent to the browser as document data, so YAML
 parts use the same parser as the package's existing browser tests.
 Narrow diff headings (h1–h4, split and unified) are also compared in screen and
-print media. A before/before control checks that the capture is stable.
+print media. Every fixture has a before/before control to check capture stability.
 
 ```sh
 bun scripts/css-gate/prepare.ts
@@ -21,7 +21,9 @@ the default is `origin/main`. No host application CSS is used.
 Any pixel, geometry, or node-count difference stops the run and saves both
 pictures. There is no tolerance or snapshot update. External requests are
 blocked. Both pages use static content and disabled motion, and visit the whole
-page before capture. Results include stylesheet and renderer hashes.
+page before capture. Overlapping visible viewport tiles cover the whole page,
+including the bottom, and record their scroll positions. No offscreen paint is
+requested during a screenshot. Results include stylesheet and renderer hashes.
 
 Full runs belong on GitHub's free runners. For a small local check, `--only '^$'`
 runs just the capture control and the four narrow diff/print comparisons.

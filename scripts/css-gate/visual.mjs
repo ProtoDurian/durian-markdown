@@ -39,7 +39,16 @@ async function capture(sheet,fixture,width,theme,print){
       if(structure.diffMode!==fixture.diffMode)throw Error('narrow diff did not retain its requested layout');
       for(const tag of ['H1','H2','H3','H4'])if(!structure.headings.some(h=>h.tag===tag&&h.containerWidth<=340))throw Error(`narrow diff positive control missing${tag}`);
     }
-    const shots=[];for(let y=0;y<structure.height;y+=8000)shots.push(await page.screenshot({fullPage:true,clip:{x:0,y,width,height:Math.min(8000,structure.height-y)},animations:'disabled',caret:'hide'}));
+    // Capture what a reader sees at each scroll position. Capturing beyond a mobile viewport can race
+    // offscreen painting even after the DOM and geometry have settled; overlapping visible tiles cover
+    // the complete page without asking Chrome to paint an unseen area during the screenshot itself.
+    const shots=[],positions=[];
+    for(const y of [...new Set([...Array.from({length:Math.ceil(structure.height/800)},(_,i)=>Math.min(i*800,Math.max(0,structure.height-844))),Math.max(0,structure.height-844)])]){
+      await page.evaluate(y=>scrollTo(0,y),y);await tick(page);
+      positions.push(await page.evaluate(()=>scrollY));
+      shots.push(await page.screenshot({animations:'disabled',caret:'hide'}));
+    }
+    structure.positions=positions;
     if(errors.length)throw Error(errors.join('\n'));return{...structure,shots};
   }finally{await context.close();}
 }
@@ -49,7 +58,7 @@ async function pair(name,fixture,width,theme,print,control=false){
   const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
   const {shots:_a,...left}=a,{shots:_b,...right}=b;
   const row={name,width,theme,print,control,before:left,after:right,beforeHashes:a.shots.map(hash),afterHashes:b.shots.map(hash),diffs};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
-  if(a.height!==b.height||a.nodes!==b.nodes||a.shots.length!==b.shots.length||diffs.some(diff=>!diff.geometry||diff.pixels!==0)){
+  if(a.height!==b.height||a.nodes!==b.nodes||JSON.stringify(a.positions)!==JSON.stringify(b.positions)||a.shots.length!==b.shots.length||diffs.some(diff=>!diff.geometry||diff.pixels!==0)){
     const label=`${name}-${width}-${theme}-${print}`.replace(/[^a-z0-9.-]/gi,'_');a.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-before-${i}.png`),shot));b.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-after-${i}.png`),shot));throw Error('visual difference: stop the CSS candidate');
   }
 }
