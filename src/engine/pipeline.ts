@@ -34,13 +34,37 @@ export function frontEnd(src: EngineSrc): Model["origin"] {
 
 export function readModel(src: EngineSrc): Model {
   const o = frontEnd(src);
-  const m = o === "format12" ? parse12(src) : o === "stage11" ? lowerStage(src) : lowerGraph(src);
+  const m = o === "format12" || src.noBefore ? parse12(src) : o === "stage11" ? lowerStage(src) : lowerGraph(src);
   const start = splitBody(src.body, src.line0).start;
   if (start) m.start = start;
   return m;
 }
 
-export function compile(src: EngineSrc): Compiled { return compileModel(readModel(src)); }
+export function compile(src: EngineSrc): Compiled { return fromHere(compileModel(readModel(src)), src); }
+
+/**
+ * A fence that continues another one (`continue=<id>`): the whole story is compiled and laid out as one, so every box keeps its place, and
+ * this part shows it from its own beginning on. Step 0 is the picture as the steps before left it.
+ */
+function fromHere(c: Compiled, src: EngineSrc): Compiled {
+  const n = c.model.from; if (!n) return c;
+  const own = (line: number) => line >= src.line0 - 1 && line < src.line0 + src.body.split("\n").length;
+  const shift = (p: Plan): Plan => {
+    const scenes = new Map<Id, Plan>();
+    return { ...p, frame: (k) => p.frame(k + n), focus: (k) => p.focus(k + n), rects: (k) => p.rects(k + n), caption: (k) => p.caption(k + n),
+      ...(p.key ? { key: (k: number) => p.key!(k + n) } : {}), ...(p.steps !== undefined ? { steps: p.steps - n } : {}), ...(p.inside ? { inside: (k: number) => p.inside!(k + n) } : {}),
+      ...(p.scene ? { scene: (id: Id) => { const hit = scenes.get(id) ?? shift(p.scene!(id)); scenes.set(id, hit); return hit; } } : {}) };
+  };
+  const plans = new Map<Plan, Plan>(), problems = c.problems.filter((p) => own(p.line)), told = c.problems.find((p) => !own(p.line) && !p.warn);
+  if (told) problems.splice(0, problems.length, { line: src.line0 - 1, msg: `continue: the animation it goes on from cannot be drawn (line ${told.line}: ${told.msg})` });
+  const states = c.states.slice(n).map((s, k) => ({ ...s, step: k })), model: Model = { ...c.model, setup: [], steps: c.model.steps.slice(n) };
+  if (c.states[n]?.scene) problems.push({ line: src.line0 - 1, msg: "continue: the animation it goes on from ends inside a scene; end it with a step that says leave" });
+  return {
+    ...c, model, states, problems, from: n, motions: [still(0), ...c.motions.slice(n + 1)], start: startOf(model, states),
+    plan: (w) => { const p = c.plan(w), hit = plans.get(p) ?? shift(p); plans.set(p, hit); return hit; },
+    llm: () => llm(model, states),
+  };
+}
 
 /**
  * The story a player shows (format version 14, SPEC 4): the start is a step of its own, put before the author's first one, that changes
@@ -52,10 +76,10 @@ export function compilePlayer(raw: Compiled, src: EngineSrc): Compiled {
   const body = src.body.split("\n"), at = body.findIndex((l) => /^@step\b/.test(l));
   const model = readModel({ ...src, body: [...body.slice(0, at), "@step Start", ...body.slice(at)].join("\n") });
   const { words } = raw.start;
-  model.steps[0] = { ...model.steps[0], title: words, caption: words };
+  model.steps[model.from ?? 0] = { ...model.steps[model.from ?? 0], title: words, caption: words };
   // the refusals and warnings are the written story's (its line numbers, its step count)
   model.problems = [];
-  const c = compileModel(model, false);
+  const c = fromHere(compileModel(model, false), src);
   return { ...c, plan: c.plan, start: raw.start, lead: 1 };
 }
 

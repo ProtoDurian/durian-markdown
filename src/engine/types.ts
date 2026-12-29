@@ -99,7 +99,7 @@ export type Fact =
   | { k: "merge"; ids: Id[]; into: Id; src: Src }
   | { k: "drop"; ids: Id[]; at?: Id; src: Src }
   | { k: "focus"; target: Id | "all"; src: Src }
-  | { k: "zoom"; into: Id[] | null; all?: boolean; src: Src }    // `zoom into a b`; `zoom out` (into null); `zoom out all`
+  | { k: "zoom"; into: Id[] | null; all?: boolean; begin?: true; src: Src }    // `zoom into a b`; `zoom out` (into null); `zoom out all`
   | { k: "lift" | "putback"; ids: Id[]; src: Src }
   | { k: "enter"; scene: Id; from: Id; src: Src } | { k: "leave"; scene?: Id; src: Src }
   | { k: "layers"; apart: boolean; src: Src }
@@ -114,6 +114,7 @@ export interface Model {
   format: 12;
   origin: "format12" | "stage11" | "graph10";   // which front-end made it (the LLM view and doccheck may say so)
   title: string | null; note: string | null;    // `title: Name | note`
+  from?: number;                                // `continue=<id>`: how many steps were told before this fence
   look: Look;
   view: "2d" | "3d" | "3d-only";
   layout: LayoutName;                           // the stage's own layout
@@ -276,6 +277,7 @@ export interface Compiled {
   llm(): string;                // the LLM view
   problems: Problem[];          // doccheck: refusals and warnings, each with its line
   start: StartFrame;            // the frame before the first movement (core/start.ts): a frame of its own, or step 1 itself
+  from?: number;                // `continue=<id>`: how many steps were told before this part (its step 0 is the picture they ended with)
   lead?: 0 | 1;                 // the player's story (pipeline.ts compilePlayer): 1 when step 1 is the start, put before the author's first step
 }
 export interface Plan {
@@ -299,4 +301,6 @@ export interface EngineSrc {
   fence: Record<string, string>; // the fence's words: `3d` -> "", `look` -> "classic", `size` -> "s" ...
   roles: Record<string, number>; // the page's roles and their colours (front matter)
   format12: boolean;            // the page says `format: 12`
+  before?: { body: string; line0: number }[]; // `continue=<id>`: the fences this one goes on from, the first with the boxes (SPEC 6.16)
+  noBefore?: string;            // why the fence that `continue=` names cannot be gone on from
 }
