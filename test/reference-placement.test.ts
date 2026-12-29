@@ -76,7 +76,7 @@ describe.skipIf(!enabled)("reference card placement in Chrome", () => {
     await page!.key("Escape", "Escape", 27);
     await page!.mouse("mouseMoved", 0, 0);
     await page!.sleep(30);
-    expect(await page!.eval(`document.querySelector('.cite-card') === null`)).toBe(true);
+    expect(await page!.eval<boolean>(`document.querySelector('.cite-card') === null`)).toBe(true);
     await open(0, true);
     await compact();
   }, 20000);
@@ -92,7 +92,7 @@ describe.skipIf(!enabled)("reference card placement in Chrome", () => {
   test("an open bottom sheet switches to compact geometry when the window grows", async () => {
     await fixture(390);
     await open();
-    expect(await page!.eval(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
     expect(await page!.eval(`document.querySelector('.cite-card').getBoundingClientRect().bottom`)).toBeCloseTo(844, 0);
     await page!.viewport(1280, 900, false);
     await page!.sleep(100);
@@ -103,7 +103,7 @@ describe.skipIf(!enabled)("reference card placement in Chrome", () => {
   test("an open top sheet switches to compact geometry and back, keeping clear of the header", async () => {
     await fixture(640);
     await open(1);
-    expect(await page!.eval(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
     expect(await page!.eval(`document.querySelector('.cite-card').getBoundingClientRect().top`)).toBeCloseTo(64, 0);
     await page!.viewport(1280, 900, false);
     await page!.sleep(100);
@@ -111,7 +111,7 @@ describe.skipIf(!enabled)("reference card placement in Chrome", () => {
     expect(Math.abs(got.top + got.height + 8 - got.wordTop)).toBeLessThan(2);
     await page!.viewport(390, 900, true);
     await page!.sleep(100);
-    expect(await page!.eval(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.cite-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
     expect(await page!.eval(`document.querySelector('.cite-card').getBoundingClientRect().top`)).toBeCloseTo(64, 0);
   }, 20000);
 });
