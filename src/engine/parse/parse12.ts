@@ -5,6 +5,7 @@ import { paceTime, paceTimeOk, PACE_SAYS } from "../../core/pace"; // pass 19: p
 import { layoutForWord } from "../layouts";
 import { blockParts } from "../layouts/block-parts"; // eng-blocks2
 import { goneMessage } from "../core/gone";
+import { lineOf, lineOwner } from "../core/lines";
 import { STAGE_OPTS, SETUP_HEADS, dec } from "./print12";
 import { emptyModel, expandIds, isLayout, nearest, problem, rolesOf, slug, splitBody } from "./common";
 
@@ -53,20 +54,47 @@ const list = (s: string): string[] => (s.match(/"[^"]*"|[^\s,"]+/g) ?? []).map((
 export function parse12(src: EngineSrc): Model {
   const model = emptyModel(src, "format12");
   rolesOf(model, src.roles);
-  const sp = splitBody(src.body, src.line0);
+  // a fence that continues another (`continue=<id>`): the first fence's boxes, every step told so far, then its own. What it writes before
+  // its first @step is a step of its own that nobody sees (its beginning); it begins with the whole picture
+  const own = splitBody(src.body, src.line0), told = (src.before ?? []).map((b) => splitBody(b.body, b.line0)), parts = [...told, own], sp = parts[0];
+  if (src.noBefore) { problem(model, src.line0 - 1, src.noBefore); return model; } // (one message, not one for each box it cannot know)
   const ps = new P12(model, src);
   ps.setup(lines(sp.head, sp.base), model, "");
-  for (const s of sp.steps) {
+  for (const [i, part] of parts.entries()) {
+    if (i) {
+      const facts: Fact[] = [{ k: "camera", ids: "all", src: { line: part.base } }];
+      for (const l of lines(part.head, part.base)) { const t = /^title:\s*(.+)$/.exec(l.t); if (t) { if (part === own) model.title = t[1].trim(); } else ps.fact(l, facts, false, []); }
+      model.steps.push({ title: "", caption: "", facts, src: { line: part.base } });
+      if (part === own) model.from = model.steps.length;
+    }
+    for (const s of part.steps) {
     const [title, caption] = stepTitle(s.title);
     if (!s.title) problem(model, s.line, `@step needs a title: "@step Title: the sentence a reader sees"`);
     const facts: Fact[] = [];
     const sl = lines(s.raw, s.line + 1);
     for (let i = 0; i < sl.length; i++) { const h = sl[i], body: Ln[] = []; while (i + 1 < sl.length && sl[i + 1].ind > h.ind) body.push(sl[++i]); ps.fact(h, facts, false, body); }
     model.steps.push({ title, caption, facts, src: { line: s.line } });
+    }
   }
+  oneLine(model);
   ps.finish();
   blockParts(model); // eng-blocks2: what a head-block layout shows at a step is Model things and facts, made here once
   return model;
+}
+
+/** `text list.1: words` sets one line of a box: written out as the box's lines at that step, so every layout and view reads one form */
+function oneLine(model: Model) {
+  const all = [model, ...Object.values(model.scenes)] as Model[], now = new Map<Id, string[]>();
+  const homeOf = (id: Id) => all.find((m) => m.things[id] || lineOwner(m, id));
+  for (const f of [...model.setup, ...model.steps.flatMap((s) => s.facts)]) {
+    if (f.k !== "text") continue;
+    const m = homeOf(f.id), box = m && lineOwner(m, f.id);
+    if (!m || !box) { now.set(f.id, f.lines); continue; }
+    const was = now.get(box) ?? m.things[box].lines, at = lineOf(m, { text: was }, f.id);
+    if (!at || !at.line) { problem(model, f.src.line, at ? `text ${f.id}: line 0 is the name of ${box}, and text sets the lines under it` : `text ${f.id}: ${box} has ${was.length === 1 ? "1 line" : `${was.length} lines`} in this step`); f.id = box; f.lines = was; continue; }
+    const key = /^\d+$/.test(f.id.slice(box.length + 1)) ? null : /^\s*[^:]+?\s*:/.exec(was[at.line - 1])![0].trim(); // `text web.port: 443` keeps `port:`
+    f.id = box; f.lines = was.map((l, i) => (i === at.line - 1 ? (key ? `${key} ${f.lines.join(" ")}` : f.lines.join(" ")) : l)); now.set(box, f.lines);
+  }
 }
 
 class P12 {

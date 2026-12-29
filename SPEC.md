@@ -2052,7 +2052,7 @@ web -> db: read /a
 - **A relation** is `a -> b: label`, `a --> b` (dashed), `a -- b` (a line), `a <-> b`; `a, b -> c` makes one per pair; `(role)` after the target colours it.
 - **Roles of one block** (format version 12): `role name cN: words`, before the first thing, names a role for this block only. It wins over a page role of the same name, so samples from several pages can share one page. A role with words is in the colour key above the stage; without words it only colours.
 - **A step's title:** `@step Title: caption` ends the title at the first `: ` within 48 characters; `\:` is a colon of the words. The caption leads with the title in bold ("**Title.** caption", with no extra full stop after a title that ends in . ! ? : ; or …); the step control names each step by its title (the slider's value text and tooltip; Back and Next name the step they go to). The LLM view keeps `Title: caption`. An author's step title is never dropped.
-- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line`, `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, `camera ids [close|far]`, `camera all`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
+- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line` (or one line of it, `text id.1: line`, 0.13.2), `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, `camera ids [close|far]`, `camera all`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
 - **Never ids:** `title layout show hide at in is text tone dim clear light say note foot split merge drop focus zoom lift put enter leave layers then pace all plain off from into`.
 - **A gone word is refused with its new spelling** in format 12 (`add remove move swap push pop send join highlight spotlight tag state hush keep off fill dashed cross mark inside peak limit bars units counts calc chips grid rows map list cells`). So is a word of a layout the scene does not use (`unwrap` in a graph); the message names the layout. In format 10 and 11 blocks an unowned word is a warning, because the lanes layout reads it from the block's own text. `set` has two forms: `set id k=v` (the core's) and `set box: a => b` (the wrap layout's; the id ends in a colon).
 - **Binary tree:** a child with no side takes the side its siblings leave free, left first; write `[right]` only on a right child.
@@ -2069,6 +2069,42 @@ title: Booking a room
 role p c2: people
 role s c1: services
 role d c4: data
+#### One picture in several places of a page (0.13.2)
+
+A story with text between its parts needs its boxes written only once. Give the first animation an id; a later one goes on from it with `continue=<id>` and holds only its own steps.
+
+````
+```animation #booking
+title: Booking a room
+role s c1: services
+s web: Website | takes the booking
+s pay: Payment | charges the card
+s rooms: Rooms | 40 rooms | 12 free
+web -> rooms
+web -> pay
+@step Look: Twelve rooms are free.
+camera web rooms close
+```
+
+Words between the two pictures.
+
+```animation continue=booking
+@start One room is taken now.
+text rooms.2: 11 free
+camera pay close
+@step Pay: The card is charged.
+camera all
+web -> pay: 180
+```
+````
+
+- **It begins with the last picture of the part before:** every box stands where it stood, with the words and tones it had then. What the last step lit or said is gone. A change in the first drawing reaches every later part.
+- **Its beginning:** the lines before its first `@step` are step lines, not setup lines, and the reader sees them already done. Here the part begins at Payment, with 11 rooms free. With no `camera` line it begins at the whole picture. `title:` and `@start` are its own too; with no `title:` it keeps the first one's.
+- **It has its own player, count, voice and LLM text.** The count starts again at 1.
+- **A part with an id can be continued as well,** so a page can tell one story in three or more places.
+- **Refused:** an id that no animation above it has, a page that is not `format: 12`, a part before that cannot be drawn, and a part before that ends inside a scene (end it with a step that says `leave`).
+- Before the page's script has run, a part that begins close is drawn whole.
+
 ## People
 p ana [person]: Ana
 ## Services

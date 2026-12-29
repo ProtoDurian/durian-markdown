@@ -14,7 +14,7 @@ export function lineOwner(model: Model, id: Id): Id | null {
   return base && speaks(model, base) ? base : null;
 }
 /** a line id read against the box's words at one step; null when the box has no such line then */
-export function lineOf(model: Model, st: ThingState | undefined, id: Id): LinePart | null {
+export function lineOf(model: Model, st: Pick<ThingState, "text"> | undefined, id: Id): LinePart | null {
   const base = lineOwner(model, id); if (!base) return null;
   const name = id.slice(base.length + 1), lines = st?.text ?? model.things[base].lines;
   if (/^\d+$/.test(name)) return Number(name) <= lines.length ? { id: base, line: Number(name) } : null;

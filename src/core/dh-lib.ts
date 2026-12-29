@@ -84,6 +84,7 @@ export interface PartNode {
   head: string; steps: Step[];       // fenced: text before the first @step, and the steps
   start?: StartLine;                 // fenced, a part whose steps are movements: its `@start <words>` line (format version 14, core/start.ts)
   nodes: Node[]; items: Item[];      // container: its content, and (tabs, accordion) one item per heading, (columns) one item per column
+  continues?: PartNode; noBefore?: string; // an animation with `continue=<id>`: the animation it goes on from, or why there is none; set by parseDoc
   llm?: PartNode;                    // a :::llm right after this part
   defs?: Defs;                       // the page's and the site's own marks and prefixes (format version 10), set by parseDoc
   fm?: Record<string, unknown>;      // the page's front matter (an object, else {}), set by parseDoc, for folder parts
@@ -429,9 +430,22 @@ export function parseDoc(path: string, text?: string, opts: { frontMatter?: bool
   const texts = mdTexts(body);
   const every = [...allParts(body), ...itemParts(body)]; // a tab or accordion item parses its lines again: those parts need the page facts too (the format above all)
   for (const p of every) { p.defs = defs.defs; p.fm = fmObj; p.texts = texts; }
+  continueAnims(every, String(fmObj.format ?? "") === "12");
   setStageRoles(every, fm); // the composed stage: the page's roles
   return { path, fmRaw, fm, body, bodyText, bodyStart, defErrors: defs.errors };
 }
+/** `continue=<id>` on an animation (SPEC 6.16): the animation above it with that id, whose boxes and last picture it goes on from */
+function continueAnims(every: PartNode[], format12: boolean) {
+  for (const p of every) {
+    if (p.name !== "animation" || p.attrs.continue === undefined) continue;
+    const id = p.attrs.continue.replace(/^#/, ""), from = every.find((q) => q.name === "animation" && q.attrs.id === id && q.line < p.line);
+    if (!format12) p.noBefore = "continue=<id> works on a page that says format: 12";
+    else if (!from) p.noBefore = `continue=${id}: there is no animation #${id} above this one`;
+    else p.continues = from;
+  }
+}
+/** the fences an animation goes on from, the first one first */
+const toldBefore = (p: PartNode): PartNode[] => { const out: PartNode[] = []; for (let q = p.continues; q; q = q.continues) out.unshift(q); return out; };
 // the Markdown text nodes of a page, as written, in page order (containers' and tabs' too)
 function mdTexts(nodes: Node[], out: string[] = []): string[] {
   for (const n of nodes) {
@@ -860,9 +874,10 @@ export function stepTextSize(doc: Doc, p: PartNode): number {
 export { chartControls, evalChart, chartMeta, chartCheck, CHART_KINDS, CHART_KEYS, SERIES_KEYS, type ChartControl } from "./chart";
 // animation: see tools/scene.ts (pure, shared with the browser)
 export function animSrc(p: PartNode) {
-  const info: Record<string, string> = {};
-  for (const k of ["layout", "dir", "kind", "view", "size", "fill", "pace", "only", "labels", "zoom", "look"]) if (p.attrs[k]) info[k] = p.attrs[k]; // fmt12: look=stage|classic reaches the one engine (it was dropped: every fence drew in its origin's default look)
-  return { head: p.head, steps: p.steps.map((s) => ({ title: s.title, raw: s.raw, line: s.line })), base: p.bodyLine, info, ...(p.start ? { start: p.start } : {}) };
+  const info: Record<string, string> = {}, before = toldBefore(p);
+  for (const q of [...before, p]) for (const k of ["layout", "dir", "kind", "view", "size", "fill", "pace", "only", "labels", "zoom", "look"]) if (q.attrs[k]) info[k] = q.attrs[k]; // fmt12: look=stage|classic reaches the one engine (it was dropped: every fence drew in its origin's default look)
+  return { head: p.head, steps: p.steps.map((s) => ({ title: s.title, raw: s.raw, line: s.line })), base: p.bodyLine, info, ...(p.start ? { start: p.start } : {}),
+    ...(before.length ? { before: before.map((q) => ({ body: q.body, line0: q.bodyLine })) } : {}), ...(p.noBefore ? { noBefore: p.noBefore } : {}) };
 }
 // one compile per part: the page, its JSON, its LLM view and its checks share it (a part over its work budget keeps
 // the BudgetError and throws it again, without compiling again)

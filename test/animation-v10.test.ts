@@ -42,7 +42,7 @@ const fences = (): Fence[] => {
 const ALL = fences();
 
 describe("format version 11: the numbers", () => {
-  test("format version 14, package 0.13.1", () => { expect(FORMAT_VERSION).toBe(14); expect(VERSION).toBe("0.13.1"); expect(JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8")).version).toBe("0.13.1"); });
+  test("format version 14, package 0.13.2", () => { expect(FORMAT_VERSION).toBe(14); expect(VERSION).toBe("0.13.2"); expect(JSON.parse(readFileSync(join(import.meta.dir, "../package.json"), "utf8")).version).toBe("0.13.2"); });
   test("every Format fixture parses and its animations compile with no refusal", () => {
     expect(ALL.length).toBeGreaterThanOrEqual(27);
     expect(ALL.flatMap((x) => x.c.errors.map((e) => `${x.name}: ${e.msg}`))).toEqual([]);

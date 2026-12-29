@@ -26,7 +26,7 @@ const shared = (a: Rect, b: Rect) => ({ x: Math.min(a.x + a.w, b.x + b.w) - Math
 /** the boxes the camera names at a step; null: the whole picture */
 export function aimOf(c: Compiled, k: number): Aim | null {
   if (c.model.origin !== "format12" || c.model.view !== "2d") return null;
-  if (k < (c.lead || !c.start.own ? 2 : 1)) return null; // the first frame shows the whole
+  if (!c.from && k < (c.lead || !c.start.own ? 2 : 1)) return null; // the first frame shows the whole (a part that continues a picture says how it begins)
   const s = stateAt(c, k), cam = s?.camera;
   if (!s || !cam || cam.ids === "all" || !cam.ids.length) return null;
   const ids = cam.ids.filter((id) => s.things[id]?.visible || s.things[id.split(".")[0]]?.visible);

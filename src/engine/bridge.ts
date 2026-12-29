@@ -14,7 +14,7 @@ export const ENGINE_DEFAULT: EngineMode = "new";
 export function engineSrcOf(block: Pick<AnimationBlock, "anim" | "engine">): EngineSrc {
   const a = block.anim;
   const body = [putStart(a.head, a.start, a.base), ...a.steps.map((s) => `@step ${s.title}\n${s.raw}`)].join("\n").replace(/\n+$/, "");
-  return { body, line0: a.base, fence: { ...a.info }, roles: block.engine?.roles ?? {}, format12: !!block.engine?.format12 };
+  return { body, line0: a.base, fence: { ...a.info }, roles: block.engine?.roles ?? {}, format12: !!block.engine?.format12, ...(a.before ? { before: a.before } : {}), ...(a.noBefore ? { noBefore: a.noBefore } : {}) };
 }
 
 /** the two widths the safety net draws at: a desktop page's and a 390 px phone's live plan (screenPlanWidth of their stage
