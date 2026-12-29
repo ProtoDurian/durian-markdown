@@ -21,11 +21,11 @@ describe("which side of a table box has more", () => {
   });
 });
 describe("markTable: the fade mark and the swipe line follow the box", () => {
-  test("a wide table gets data-more and one swipe line under it, placed 1 px under its bottom", () => {
+  test("a wide table gets data-more and one swipe line directly under it", () => {
     const w = box(900); markTable(w as any, "↔ Swipe the table to see all of it");
     expect(w.dataset.more).toBe("r");
     expect(w.nextElementSibling.textContent).toBe("↔ Swipe the table to see all of it");
-    expect(w.nextElementSibling.style.transform).toBe("translateY(11px)");
+    expect(w.nextElementSibling.style.transform).toBeUndefined(); // in the flow: nothing places it
     markTable(w as any, "x"); expect(w.nextElementSibling.textContent).toBe("↔ Swipe the table to see all of it"); // one line, not two
     w.scrollLeft = 300; markTable(w as any, "x"); expect(w.dataset.more).toBe("l");
   });
@@ -62,10 +62,11 @@ describe("wired into every document, styled, and gone in print", () => {
     const src = readFileSync(join(import.meta.dir, "../src/react/document.tsx"), "utf8");
     expect(src).toMatch(/useTableMore\(root, /); expect(src).toMatch(/<div ref=\{root\} className=\{cx\("dh-doc"/);
   });
-  test("base.css fades the marked side, keeps the line out of the flow, and drops both in print", () => {
+  test("base.css fades the marked side, keeps the line in the flow under its table, and drops both in print", () => {
     const css = readFileSync(join(import.meta.dir, "../src/ui/base.css"), "utf8");
     for (const s of ["r", "l", "lr"]) expect(css).toContain(`.table-wrap[data-more="${s}"] {`);
-    expect(css).toMatch(/\.table-more \{ position: absolute;/);
+    expect(css).not.toMatch(/\.table-more \{[^}]*position: absolute/);
+    expect(css).toMatch(/\.table-wrap \+ \.table-more \{ height: 0; margin: -20px 0 20px;/);
     expect(css).toMatch(/@media print \{ \.table-wrap\[data-more\] \{ -webkit-mask-image: none; mask-image: none; \} \.table-more \{ display: none; \} \}/);
   });
 });

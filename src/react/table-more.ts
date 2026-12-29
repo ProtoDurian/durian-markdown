@@ -2,8 +2,9 @@
 // nothing to say there was more). Every `.table-wrap` inside a document scrolls sideways already (base.css); this marks
 // the side that has more of the table (`data-more` "l", "r" or "lr": base.css fades that edge out) and adds one line
 // under a table that scrolls ("↔ Swipe the table to see all of it"). Both follow the scroll and any change of size.
-// The line is out of the flow (base.css), so adding it never moves the page. No markup and no inline style text is
-// written: the line is a plain element with textContent, placed with a CSSOM transform (strict CSP and Trusted Types).
+// The line sits in the flow, directly under its table (base.css), so it is always where the table ends, whatever moves
+// around it. It uses the usual margin under the table; a chart table without that margin takes one extra line (base.css).
+// No markup and no inline style text is written: the line is a plain element with textContent (strict CSP and Trusted Types).
 import { useEffect, type RefObject } from "react";
 import { roomOf, docRoomJob, FRAME_INSET } from "../ui/frame-box";
 import { nextFrame, onSize, onWindow, runJobs, setMore, setVar, type Job } from "../ui/measure";
@@ -40,14 +41,7 @@ const roomJob = (w: HTMLElement, then: Job): Job => () => {
   return () => { setVar(w, "--dh-room-max", max); return then; };
 };
 
-/** how far each swipe line is moved from its own place (its transform), so its place can be read without taking the transform off */
-const moved = new WeakMap<Element, number>();
 const lineOf = (w: HTMLElement) => { const next = w.nextElementSibling as HTMLElement | null; return next?.classList.contains("table-more") ? next : null; };
-const placeLine = (w: HTMLElement): Job => () => {
-  const line = lineOf(w); if (!line) return;
-  const was = moved.get(line) ?? 0, y = Math.round(w.getBoundingClientRect().bottom + 1 - (line.getBoundingClientRect().top - was));
-  return () => { if (y !== was || !line.style.transform) { moved.set(line, y); line.style.transform = `translateY(${y}px)`; } };
-};
 /** mark one table box: its faded sides, and the swipe line under it while it scrolls */
 type HintOwner = { line: HTMLElement | null };
 const markJob = (w: HTMLElement, hint: string, owner?: HintOwner): Job => () => {
@@ -61,7 +55,6 @@ const markJob = (w: HTMLElement, hint: string, owner?: HintOwner): Job => () => 
     let placed = line;
     if (!placed) { placed = w.ownerDocument.createElement("p"); placed.className = "table-more"; placed.textContent = hint; w.after(placed); }
     if (owner) owner.line = placed;
-    return placeLine(w);
   };
 };
 export const markTable = (w: HTMLElement, hint: string): void => runJobs([markJob(w, hint)]);
