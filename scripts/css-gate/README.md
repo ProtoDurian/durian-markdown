@@ -6,13 +6,20 @@ all Markdown fixtures at desktop and phone widths, in light and dark themes.
 Fixtures are parsed on Bun and sent to the browser as document data, so YAML
 parts use the same parser as the package's existing browser tests.
 Narrow diff headings (h1–h4, split and unified) are also compared in screen and
-print media. Every fixture has an identical-CSS swap control to check capture stability.
+print media. Every fixture has two identical-CSS swap controls. Each image must
+match the next consecutive image within five seconds; otherwise the run stops.
+The workflow also proves that a planted one-pixel change is rejected.
+
+Identical `@font-face` declarations stay mounted during swaps so the browser keeps
+the same FontFace objects. A change to those declarations stops this rule-only
+gate. This checks post-swap appearance, not candidate CSS cold-mount equivalence;
+the normal browser suite separately tests hydration and delayed fonts.
 
 ```sh
 bun scripts/css-gate/prepare.ts
 bun build scripts/css-gate/entry.tsx --outdir css-gate-out --target browser --minify
 bun install --cwd scripts/css-gate --frozen-lockfile
-CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css CHROME=google-chrome bun scripts/css-gate/visual.mjs
+CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css CHROME="$(command -v google-chrome)" bun scripts/css-gate/visual.mjs
 ```
 
 Use the preinstalled Chrome executable via `CHROME`. Set `CSS_WIDTH` and
