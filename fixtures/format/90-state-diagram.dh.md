@@ -16,6 +16,7 @@ paid -> shipped "ship"
 shipped -> [end]
 state paying "Paying" note="waits up to 10 minutes for the bank"
 group done "Fulfilment": paid, shipped
+@start The order has not begun.
 @step A shopper fills the cart.
 at cart
 @step They check out.
@@ -39,6 +40,7 @@ paid -> shipped "ship"
 shipped -> [end]
 state paying "Paying" note="waits up to 10 minutes for the bank"
 group done "Fulfilment": paid, shipped
+@start The order has not begun.
 @step A shopper fills the cart.
 at cart
 @step They check out.

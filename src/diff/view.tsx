@@ -22,10 +22,11 @@ import { ALL_PARTS } from "../react/index";
 import { DEFAULT_SLOTS, type Slots } from "../react/context";
 import { UI } from "../ui/ui";
 import { Controls } from "../ui/parts";
+import { frameMs } from "../core/start";
 import { useSpeed } from "../ui/speed";
 import { StepLinkProvider, type StepLinkContextValue, type StepLinkInfo } from "../ui/step-link";
 import { diffWords } from "diff";
-import { alignSteps, heldOf, stepTitlesOf, type StepRow } from "./steps";
+import { alignSteps, heldOf, startOf, stepTitlesOf, type StepRow } from "./steps";
 import { Inline } from "../react/markdown";
 import { SourceTokens } from "../ui/source";
 import { splitPairs } from "../core/textdiff";
@@ -266,7 +267,8 @@ function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "sta
   const ui = useMemo(() => ({ ...UI.en, ...(opts.ui ?? {}) }), [opts.ui]);
   const oldT = useMemo(() => stepTitlesOf(treeOf(model, ob)[0]), [model, ob]);
   const newT = useMemo(() => stepTitlesOf(treeOf(model, nb)[0]), [model, nb]);
-  const rows = useMemo<StepRow[]>(() => alignSteps(oldT ?? [], newT ?? []), [oldT, newT]);
+  const starts = useMemo(() => !!startOf(treeOf(model, ob)[0]) && !!startOf(treeOf(model, nb)[0]), [model, ob, nb]);
+  const rows = useMemo<StepRow[]>(() => alignSteps(oldT ?? [], newT ?? [], starts), [oldT, newT, starts]);
   const [at, setAt] = useState(0);
   const [live, setLive] = useState(false);   // the shared buttons do nothing in static HTML: they are disabled (same size) until React has hydrated
   useEffect(() => setLive(true), []);
@@ -305,7 +307,7 @@ function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "sta
   useEffect(() => {
     if (!playing) return;
     if (at >= n - 1) { setPlaying(false); return; }
-    const wait = (Math.max(ms.current.old, ms.current.new) + 1700) / speed;
+    const wait = frameMs(Math.max(ms.current.old, ms.current.new), [oldTitle, newTitle].reduce<string>((a, b) => (b && b.length > a.length ? b : a), "")) / speed;
     const t = setTimeout(() => setAt((x) => Math.min(n - 1, x + 1)), wait);
     return () => clearTimeout(t);
   }, [playing, at, n, speed]);
@@ -340,7 +342,7 @@ function PartPair({ r, ob, nb, cellProps, onFlat }: { r: Extract<Row, { op: "sta
     {stepped && mode === "split" && (
       <fieldset className="dh-pair-ctl" ref={root} disabled={!live} role="group" aria-label={words.timeline} onKeyDown={keys} data-row={r.id}>
         <Controls ui={ui} i={Math.min(at, n - 1)} n={n} onGo={go} playing={playing} speed={speed} onSpeed={cycleSpeed}
-          onPlay={() => { if (!playing && at >= n - 1) setAt(0); setPlaying(!playing); }} stepNames={rows.map((x) => (x.new != null ? newT![x.new] : oldT![x.old!]))} />
+          onPlay={() => { if (!playing) { if (at < n - 1) setAt(at + 1); else { setAt(0); requestAnimationFrame(() => setAt(1)); } } setPlaying(!playing); }} start={starts} stepNames={rows.map((x) => (x.new != null ? newT![x.new] : oldT![x.old!]))} />
         <p className="dh-pair-cap dh-sr" aria-live="polite">{pairCaption(oldTitle, newTitle, words)}</p>
         <button type="button" className="btn dh-pair-reset" onClick={resetBoth}>{words.resetBoth}</button>
       </fieldset>

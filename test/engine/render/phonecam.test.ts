@@ -25,7 +25,7 @@ const compiled = (prefix: string) => {
   const file = readdirSync(join(ROOT, "fixtures/format")).find((x) => x.startsWith(prefix))!;
   setPhoneFont(true);
   const doc = parse(readFileSync(join(ROOT, "fixtures/format", file), "utf8"), { path: "x.dh.md" });
-  return tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).c!;
+  return tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).raw!;
 };
 const within = (o: Rect, r: Rect) => o.x <= r.x + 0.5 && o.y <= r.y + 0.5 && o.x + o.w >= r.x + r.w - 0.5 && o.y + o.h >= r.y + r.h - 0.5;
 

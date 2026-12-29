@@ -32,7 +32,7 @@ export const THREE_H = { css: "max(320px, min(70vh, 620px))", at: ({ vh }: { vh:
 export const canThree = (only: boolean): boolean => typeof window !== "undefined" && (only || !reduced()) && hasWebGL();
 
 /** the 3D stage for step `k` of a compiled story; `onFail` when it cannot start (the caller goes back to 2D) */
-export function ThreeHost({ c, k, apiRef, onFail, loading, speed = 1 }: { c: Compiled; k: number; apiRef?: React.MutableRefObject<ThreeApi | null>; onFail: () => void; loading?: string; /** the page's step speed (eng-3d3: the 3D move follows it) */ speed?: number }) {
+export function ThreeHost({ c, k, from = k, apiRef, onFail, loading, speed = 1 }: { c: Compiled; k: number; /** the step the move leaves from (Replay: the start, not the step shown last) */ from?: number; apiRef?: React.MutableRefObject<ThreeApi | null>; onFail: () => void; loading?: string; /** the page's step speed (eng-3d3: the 3D move follows it) */ speed?: number }) {
   const host = useRef<HTMLDivElement>(null), h = useRef<{ step(k: number): void; jump(k: number): void; dispose(): void } | null>(null), kRef = useRef(k);
   const [wait, setWait] = useState(true);
   const speedRef = useRef(speed);
@@ -51,7 +51,8 @@ export function ThreeHost({ c, k, apiRef, onFail, loading, speed = 1 }: { c: Com
     }).catch(() => { if (!dead) { onFail(); setWait(false); } });
     return () => { dead = true; mounted?.dispose(); h.current = null; if (apiRef) apiRef.current = null; };
   }, [c]);
-  useEffect(() => { h.current?.step(k); }, [k]);
+  const last = useRef(k);
+  useEffect(() => { if (from !== k && from !== last.current) h.current?.jump(from); last.current = k; h.current?.step(k); }, [k, from]);
   return (
     <div ref={host} className="scn3 eng-3d" role="img" aria-label={c.model.title || undefined} data-engine-3d="" style={{ position: "relative", width: "100%", height: THREE_H.css, background: "var(--surface-2)", borderRadius: 6 }}>
       {wait && <div className="scn3-loading">{loading ?? ""}</div>}

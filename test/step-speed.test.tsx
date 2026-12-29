@@ -42,8 +42,8 @@ describe("every player has the control", () => {
     expect(read("src/parts/kit/view.tsx")).toContain("speed={st.speed} onSpeed={st.cycleSpeed} dwell={st.dwell}");
     expect(read("src/parts/kit/view.tsx")).toContain("KIT_DWELL / speed");
     expect(read("src/ui/parts.tsx")).toContain("setTimeout(() => setTyped(typed + 1), delay / speed)");
-    expect(read("src/ui/anim.tsx")).toContain("(stepOf(i - 1, i).ms + 1700) / speed");
-    expect(read("src/ui/anim.tsx")).toContain("d = stepOf(i, to).ms / speed");
+    expect(read("src/ui/anim.tsx")).toContain("frameMs(motion, words) / speed");   // the time a frame stays (core/start.ts)
+    expect(read("src/ui/anim.tsx")).toMatch(/d = stepOf\(\w+, to\)\.ms \/ speed/);
     expect(read("src/ui/stage.tsx")).toContain("STAGE_DWELL / speed");
   });
   test("the speed button hides wherever Play hides (static, print)", () => {
@@ -52,9 +52,11 @@ describe("every player has the control", () => {
   });
 });
 
-describe("Play on the first step plays it", () => {
-  test("the kit stays on the first step and starts the pause", () => {
-    expect(read("src/parts/kit/view.tsx")).toContain("setI((v) => (v >= n - 1 || v === 0 ? 0 : v + 1))");
+describe("Play on the first step", () => {
+  test("the kit moves to the next step at once, from the first one too (a start with words of its author is read first: band/player-browser.test.ts)", () => {
+    const s = read("src/parts/kit/view.tsx"), play = s.slice(s.indexOf("const play = "), s.indexOf("const onVoice = "));
+    expect(play).toContain("else setI(i + 1);");
+    expect(play).not.toContain("setTimeout");
   });
   test("the composed stage moves on at once from a middle step and stays on step 1", () => {
     expect(read("src/ui/stage.tsx")).toContain("if (k >= n) setK(1); else if (k > 1) setK(k + 1); setPlaying(true);");

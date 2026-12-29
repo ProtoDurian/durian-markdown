@@ -16,8 +16,8 @@ describe("diff pair view", () => {
   test("the model has the stacked part row and both sides' step titles", () => {
     expect(m.rows.some((r) => r.op === "stacked")).toBe(true);
     const part = (side: "old" | "new") => m.docs[side].blocks.find((b) => b.type === "animation");
-    expect(stepTitlesOf(part("old") as any)).toHaveLength(3);
-    expect(stepTitlesOf(part("new") as any)).toHaveLength(4);
+    expect(stepTitlesOf(part("old") as any)).toHaveLength(4); // the start and 3 steps
+    expect(stepTitlesOf(part("new") as any)).toHaveLength(5);
   });
   test("split: one .dh-pair row with 2 cells and ONE shared control row; the server draws it (React = static HTML)", () => {
     const o = { mode: "split" as const, collapse: false, modeToggle: false };
@@ -31,7 +31,7 @@ describe("diff pair view", () => {
   test("the shared row counts the timeline: 4 rows for 3 old + 4 new steps with one renamed (the added step is its own row)", () => {
     const h = renderDiffHtmlSync(m, { mode: "split", collapse: false, modeToggle: false });
     const ctl = h.slice(h.indexOf('class="dh-pair-ctl"'));
-    expect(ctl).toContain("1 / 4");
+    expect(ctl).toContain(">Start<"); expect(ctl).toContain("4 / 4");
   });
   test("unified stays stacked: no pair, no shared row", () => {
     const h = renderDiffHtmlSync(m, { mode: "unified", collapse: false, modeToggle: false });

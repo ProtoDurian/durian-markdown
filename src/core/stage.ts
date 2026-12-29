@@ -454,6 +454,9 @@ function moreSteps(m: Model, l: Lane): { from: number; to?: number } {
 /** a phone plan whose connectors never use the right-hand channel is laid out again
  * without it (the lanes take that width), kept only when its connectors still need no channel */
 let noChannel = false;
+/** Three lanes of one card on a phone (format version 14): beside each other, or all below each other at one width, never two and a wide third.
+ * A layout says which it took; beside each other is given up when a line has to go round a card at the right */
+let threeStack = false, threeTook: { row: boolean; ids: string[] } | null = null;
 const usesChannel = (p: Plan, w: number) => p.items.some((it) => it.k === "path" && (it as { arrow?: boolean }).arrow && (it as { pts: [number, number][] }).pts.some(([x]) => x > w - NPAD - CHAN + 2));
 export function layoutStage(m: Model, w: number): Plan {
   return layoutWithGapMode(m, w, {});
@@ -465,7 +468,9 @@ const HEAD_LEG = HEAD_RUN + 8;
 function layoutWithGapMode(m: Model, w: number, gapMode: { narrow?: boolean; clips?: boolean }): Plan {
   try {
     fellGaps.clear(); bandRoom = null;
-    let p = layoutAt(m, w, gapMode), kept: Map<number, [number, number]> | null = null;
+    let p = layoutAt(m, w, gapMode);
+    if (p.phone && threeTook?.row && usesChannel(p, w)) { threeStack = true; fellGaps.clear(); p = layoutAt(m, w, gapMode); }
+    let kept: Map<number, [number, number]> | null = null;
     // when lines between two stacked rows fall back to the right edge, their gap grows
     // over the upper row's caption ("above") and under the gap's heading row ("below"): each gap tries every 4 px pair up
     // to BAND_GAP_MAX, then the stage takes, within BAND_ROOM_MAX in all, the pairs that send the most lines through
@@ -501,7 +506,7 @@ function layoutWithGapMode(m: Model, w: number, gapMode: { narrow?: boolean; cli
     if (m.headOn?.size) for (const [li, on] of m.headOn) { const t = m.lanes[li]?.title; if (!t) continue; p.items = p.items.map((it) => (it.k === "text" && it.f === "lane" && (it.s === t || (it as { tip?: string }).tip === t) ? ({ ...it, on: on.length ? on : [0] } as Item) : it)); }
     const fills = Object.entries(m.theme ?? {}).filter(([k]) => /^fill-c[0-8]$/.test(k)); if (fills.length) p.fills = Object.fromEntries(fills.map(([k, v]) => [k.slice(5), v.split(" ") as [string, string]]));
     return p;
-  } finally { setPhone(false); setCardPad(false); setPhoneLines(false); setPhoneFont(false); } // phone badge rows only inside a narrow layout
+  } finally { threeStack = false; setPhone(false); setCardPad(false); setPhoneLines(false); setPhoneFont(false); } // phone badge rows only inside a narrow layout
 }
 /** The wide layout and its breakpoint share the same card minima and labelled gaps. */
 function wideLaneSizes(m: Model) {
@@ -555,7 +560,7 @@ function laterLanes(m: Model, from: number): Model {
 
 function layoutAt(m: Model, w: number, gapMode: { narrow?: boolean; clips?: boolean }): Plan {
   const budget = docBudget();
-  moreW.clear();
+  moreW.clear(); threeTook = null;
   budget.charge("stage layout", 50 + m.cards.size * 8 + m.steps.length * 4, m.cards.size * 4);
   const items: Item[] = [], n = m.steps.length || 1;
   const box: Box = { w: w - 2 * PAD, narrow: false, steps: n, stepTitles: m.steps.map((s) => s.title), theme: m.theme, ...(m.notesLines ? { noteMin: m.notesLines * 18 } : {}) };
@@ -1165,7 +1170,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
     // beside it carries its label on the line in the gap; the gap is as wide as that chip and 12 px of line each side (each
     // card keeps its least width, every word whole), so the chip never covers its own line or the two frames
     const least = Math.max(PHONE.cardMinW, ...ids.map((id) => cardMin(m)(m.cards.get(id)!))), roomy = ids.length > 1 ? (iw - ids.length * least) / (ids.length - 1) : 0;
-    const gap = es.length ? Math.max(24, Math.min(acrossW(ids), roomy)) : 8;
+    const gap = es.length ? Math.max(ids.length === 3 ? 18 : 24, Math.min(acrossW(ids), roomy)) : 8;
     return { gap, strip: es.some((e) => e.label) ? 26 : 0 }; };
   const strip = (ids: string[], at: number) => { for (const id of ids) nav.sideY.set(id, at); };
   let y = top;
@@ -1174,11 +1179,21 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
   // every other lane is one row of its own. A row is one stacked lane for the connectors' gaps and labels.
   const one = (x: { l: Lane }) => !x.l.span && x.l.cards.length === 1 && !x.l.more.length;
   const least = (c: Card) => Math.max(140, Math.min(cardMin(m)(c), 150));
+  const whole = (c: Card, cw: number) => (c.kids.length || c.pills.length || c.tokens.length || c.keys.length || c.state) ? cw >= cardMin(m)(c) : wholeAt(cDraw(m, c, { x: 0, y: 0, w: cw, h: hOf(c, cw) }, tagged, said, new Map(), slots), [{ s: c.title, f: "title" }, ...c.subs.map((s) => ({ s, f: "sub" as const })), ...c.badges.map((b) => ({ s: b.s, f: "sub" as const }))], cw - 2 * CARD_PAD());
+  // three lanes of one card beside each other are things to compare: all three in one row when every word, heading and tag is whole
+  // there, else all three as wide as each other, one under another; never two and a wide third (format version 14)
+  const tagsOf = (id: string) => m.steps.flatMap((st) => st.tags.filter(([ids]) => ids.includes(id)).map(([, t]) => measure(t, "chip") + 18));
+  const three = (g: { l: Lane; i: number }[]): number => {
+    const ids = g.map((x) => x.l.cards[0].id), fits = (room: number) => { const cw = (room - 2 * sideOf(ids).gap) / 3; return cw >= PHONE.cardMinW && g.every((x) => whole(x.l.cards[0], cw) && measure(x.l.title, "lane") <= cw && Math.max(0, ...tagsOf(x.l.cards[0].id)) <= cw); };
+    const row = !threeStack && (fits(iw) || fits(w - 2 * NPAD)); threeTook = { row, ids };
+    return row ? 3 : 1;
+  };
   const groups: { l: Lane; i: number }[][] = [];
   for (const x of all) { const g = groups.at(-1); if (g && one(x) && one(g[0])) g.push(x); else groups.push([x]); }
   const rows: { l: Lane; i: number }[][] = [];
   for (const g of groups) {
     if (g.length === 1 || !one(g[0])) { rows.push(g); continue; }
+    if (g.length === 3) { const n = three(g); if (n === 3) rows.push(g); else rows.push(...g.map((x) => [x])); continue; }
     let k = 0;
     while (k < g.length) {
       let n = 1, wsum = least(g[k].l.cards[0]);
@@ -1200,7 +1215,6 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
   const gapWidest = (gi: number) => { let most = 0; for (const s of m.steps) for (const e of s.edges) { if (!e.label) continue; const a = nav.order.get(m.cards.get(e.from)!.lane) ?? 0, b = nav.order.get(m.cards.get(e.to)!.lane) ?? 0; if (Math.min(a, b) === gi) most = Math.max(most, measure(e.label, "chip") + 24); } return most; };
   const headInGap = (ri: number) => ri > 0 && rows[ri].length === 1 && !!rows[ri][0].l.title && headingRect(rows[ri][0].l.title, NPAD, 0).w + Math.min(gapLabels(ri - 1), gapWidest(ri - 1)) <= w - 2 * NPAD;
   const gapRowW = (gi: number) => gapLabels(gi) + (gapLabels(gi) && headInGap(gi + 1) ? headingRect(rows[gi + 1][0].l.title, NPAD, 0).w : 0);
-  const whole = (c: Card, cw: number) => (c.kids.length || c.pills.length || c.tokens.length || c.keys.length || c.state) ? cw >= cardMin(m)(c) : wholeAt(cDraw(m, c, { x: 0, y: 0, w: cw, h: hOf(c, cw) }, tagged, said, new Map(), slots), [{ s: c.title, f: "title" }, ...c.subs.map((s) => ({ s, f: "sub" as const })), ...c.badges.map((b) => ({ s: b.s, f: "sub" as const }))], cw - 2 * CARD_PAD());
   const recs: { at: number; top: number; heads: number; end: number; next: number }[] = [];
   rows.forEach((row, ri) => {
     const ltop = y, at = items.length;
@@ -1208,7 +1222,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
     if (row.length > 1) {
       // side by side: a gap wide enough for an arrow when a connector joins two of them
       const sd = sideOf(row.map((x) => x.l.cards[0].id)), gap = sd.gap, cw = (iw - (row.length - 1) * gap) / row.length;
-      const titled = row.some((x) => x.l.title), extraTop = row.some((x) => tagged.has(x.l.cards[0].id)) ? PHONE.tagTop : 0;
+      const titled = row.some((x) => x.l.title), under = row.length > 2 && row.some((x) => x.l.title && Math.max(0, ...tagsOf(x.l.cards[0].id)) + measure(x.l.title, "lane") + 12 > cw), extraTop = row.some((x) => tagged.has(x.l.cards[0].id)) ? PHONE.tagTop + (under ? 8 : 0) : 0; // under: a tag stands below its lane's heading, not over it
       if (titled) y += 24;
       y += extraTop;
       const h = Math.max(...row.map((x) => hOf(x.l.cards[0], cw)));
@@ -1244,7 +1258,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
       let inlineAt: [number, number] | null = null; // where the shared line sits after the heading, on its baseline
       // a lane of one card: its heading at the card's left when the card stays whole there and that is shorter than a
       // heading row
-      const c1 = l.cards.length === 1 && !fold && !l.more.length && l.title && !(ri === 0 && tagged.has(l.cards[0].id)) && !headInGap(ri) ? l.cards[0] : undefined;
+      const c1 = l.cards.length === 1 && !fold && !l.more.length && l.title && !(ri === 0 && tagged.has(l.cards[0].id)) && !headInGap(ri) && !(threeTook && !threeTook.row && threeTook.ids.includes(l.cards[0].id)) /* three of one width */ ? l.cards[0] : undefined;
       const bw = c1 ? headingRect(l.title, 0, 0).w + 6 : 0, beside = !!c1 && iw - bw >= PHONE.cardMinW && whole(c1, iw - bw) && hOf(c1, iw - bw) + sayRoom(m, c1.id, iw - bw) < hOf(c1, iw) + sayRoom(m, c1.id, iw) + 26;
       if (l.title) {
         const r0 = l.cards.slice(0, per), tags0 = r0.filter((c) => tagged.has(c.id));
@@ -1252,7 +1266,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
         const tagLeft = Math.min(...tags0.map((c) => { const q = r0.indexOf(c), rx = NPAD + q * (cw + lg), cwid = Math.max(...m.steps.flatMap((s) => s.tags.filter(([ids]) => ids.includes(c.id)).map(([, t]) => measure(t, "chip") + 18))); return Math.min(rx + cw - cwid / 2 + 6, w - NPAD - cwid / 2) - cwid / 2; }));
         const hw = headingRect(l.title, NPAD, 0).w, sw = fold && sharedTxt.length === 1 ? measure(sharedTxt[0], "sub") + 6 : 1e9;
         if (headInGap(ri)) { const gy = nav.gapY.get(ri - 1)!; items.push({ k: "text", x: NPAD, y: gy + 14, s: l.title, f: "lane", ink: "muted" }); const room = w - 2 * NPAD - gapLabels(ri - 1); if (hw + sw <= room) { inlineAt = [NPAD + hw, gy + 14]; nav.heads.push(headingRect(l.title, NPAD - 3, gy), { x: NPAD + hw - 3, y: gy, w: sw, h: 20 }); } else nav.heads.push(headingRect(l.title, NPAD - 3, gy)); }
-        else if (ri === 0 && tags0.length && hw + NPAD <= tagLeft && (!fold || hw + sw + NPAD <= tagLeft)) { items.push({ k: "text", x: NPAD, y: y + 14, s: l.title, f: "lane", ink: "muted" }); if (hw + sw + NPAD <= tagLeft) inlineAt = [NPAD + hw, y + 14]; y += 8; }
+        else if (ri === 0 && tags0.length && hw + NPAD <= tagLeft && (!fold || hw + sw + NPAD <= tagLeft)) { items.push({ k: "text", x: NPAD, y: y + 14, s: l.title, f: "lane", ink: "muted" }); if (hw + sw + NPAD <= tagLeft) inlineAt = [NPAD + hw, y + 14]; y += 17; /* the card under it begins below the heading's foot (at 8 the heading stood in the card's top edge, and the engine took it for a word of the card) */ }
         else if (beside) { items.push({ k: "text", x: NPAD, y: y + 16, s: l.title, f: "lane", ink: "muted" }); x0 = NPAD + bw; cw = iw - bw; }
         else {
           // a heading wider than the phone wraps onto lines of its own

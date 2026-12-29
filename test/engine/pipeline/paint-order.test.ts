@@ -26,7 +26,7 @@ import { join } from "node:path";
 describe("a container's layout decor is painted over the container", () => {
   test("format/95: the buffer's own title and cells come after the buffer's box", () => {
     const p = parse(readFileSync(join(import.meta.dir, "../../../fixtures/format/95-animation-sent-items.dh.md"), "utf8"), { path: "95.dh.md" });
-    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).c!;
+    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).raw!;
     const plan = c.plan(1000);
     let checked = 0;
     for (let k = 0; k < c.states.length; k++) {

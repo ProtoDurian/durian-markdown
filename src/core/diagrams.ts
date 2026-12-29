@@ -8,7 +8,7 @@ const BY: Record<string, (p: DiagramIn) => Diagram> = { state: stateDiagram, cla
 export const DIAGRAMS = Object.keys(BY) as DiagramName[];
 export const isDiagram = (name: string): name is DiagramName => name in BY && Object.prototype.hasOwnProperty.call(BY, name);
 
-type Part = { name: string; attrs: Record<string, string>; head: string; bodyLine: number; steps: { title: string; raw: string; line: number }[] };
+type Part = { name: string; attrs: Record<string, string>; head: string; bodyLine: number; steps: { title: string; raw: string; line: number }[]; start?: { words: string; line: number } | null };
 // once per part: the LLM view, doccheck and the build all ask, and the budget is charged for the work once
 const DONE = new WeakMap<Part, Diagram>();
 export function diagramOf(p: Part): Diagram {

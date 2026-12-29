@@ -1,6 +1,7 @@
 // ```er: entities as records, crow's-foot relationships, drawn by the animation engine.
 import { build, NAME_RE, q, tailOf, type Diagram, type DiagramIn } from "./diagram";
 import { around, columnWords, joinBrackets } from "./scan";
+import { startLine } from "./start";
 
 const RIGHT = /^(\S+)\s+([^\s"]+)(?:\s+"([^"]*)")?$/;
 
@@ -141,7 +142,7 @@ export function erDiagram(p: DiagramIn): Diagram {
     });
     const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
     const said = rels.map((r) => `${cap(article(r.a))} ${r.a} ${r.verb || "has"} ${some(r.cb, r.b)}; ${article(r.b)} ${r.b} ${r.ca === "1" || r.ca === "0..1" ? "belongs to" : "goes with"} ${some(r.ca, r.a)}.`);
-    const steps = p.steps.map((s, k) => `${k + 1}. ${s.title}${trail[k].length ? `\n   lit: ${trail[k].join(", ")}` : ""}`).join("\n");
+    const steps = (p.start?.words && p.steps.length ? `${startLine(p.start)}\n` : "") + p.steps.map((s, k) => `${k + 1}. ${s.title}${trail[k].length ? `\n   lit: ${trail[k].join(", ")}` : ""}`).join("\n");
     return {
       llm: [`ER diagram${p.attrs.title ? `: ${p.attrs.title}` : ""}.`, about.join("\n"), said.join(" "), steps].filter(Boolean).join("\n\n"),
       shape: JSON.stringify([[...all.values()].map((e) => [e.id, e.step, e.colour, !!e.note, e.cols.map((c) => [c.name, c.keys, c.fk])]), rels.map((r) => [r.a, r.ca, r.cb, r.b, r.step]), lights.map((h) => [h.id, h.col, h.step])]),

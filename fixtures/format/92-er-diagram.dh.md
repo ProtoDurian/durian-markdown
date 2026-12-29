@@ -21,6 +21,7 @@ entity line "Order line" [c2]
   quantity int
 customer 1 -- 0..* order "places"
 order 1 -- 1..* line "holds"
+@start Three tables, and the lines between them.
 @step Start from the customer's key.
 highlight customer.id
 @step Each order keeps it in `customer_id`.
@@ -46,6 +47,7 @@ entity line "Order line" [c2]
   quantity int
 customer 1 -- 0..* order "places"
 order 1 -- 1..* line "holds"
+@start Three tables, and the lines between them.
 @step Start from the customer's key.
 highlight customer.id
 @step Each order keeps it in `customer_id`.

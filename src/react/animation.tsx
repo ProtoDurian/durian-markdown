@@ -9,11 +9,14 @@ import { staticOfAttr } from "../parts/react";
 import type { AnimationBlock } from "../types";
 import { ENGINE_DEFAULT, tryEngine } from "../engine/bridge";
 import { EngineStage } from "../engine/render/svg";
+import { beginPart } from "../core/stage-budget";
+import { STAGE_MEMORY, STAGE_WORK } from "../core/stage";
 export function AnimationPart({ block }: { block: AnimationBlock }) {
   const { ui, static: docStatic, engine, animation3d } = useDh();
   // the one engine (src/engine): "new" always, "auto" where it draws this block, and a format 12 page always
   const mode = block.engine?.format12 ? "new" : engine ?? ENGINE_DEFAULT;
   if (mode !== "old") {
+    beginPart(STAGE_WORK, STAGE_MEMORY); // read again on a budget of its own, whatever this process drew before
     const t = tryEngine(block);
     const fence = staticOfAttr(block.attrs?.static);
     if (t.c) return <EngineStage compiled={t.c} ui={ui} animation3d={animation3d} srText={block.llm ?? undefined} static={fence !== undefined ? fence : docStatic} pageStatic={docStatic !== undefined && docStatic !== false} />;

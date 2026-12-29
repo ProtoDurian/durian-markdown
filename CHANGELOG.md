@@ -4,17 +4,61 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
-## Unreleased
+## 0.13.0
+
+Format version 14. Every version 13 page is a valid version 14 page and draws with no change to its source; what looks different is listed below.
+
+### Changed: a stepped part begins at its start, and Play moves at once
+
+- **The start frame** (the owner: "when I press play, nothing happens for 2 seconds"). The first picture of an animation (2D, 3D, scenes), a state, class or ER diagram and a sequence is now the starting point: the setup, before anything has moved. Each `@step` is the movement from the frame before it to its own, and its words show while it moves. Before, the first picture was already the first step, so Play had nothing to move and only waited.
+- **Play reads the start, then moves.** A start with words of its author is read first: heard whole with the voice on, else for as long as it takes to read. A start with no words does not hold Play, and from every other frame Play moves in the next frame. After a movement it stays about 0.3 s for each word, at least 1.7 s, counted from the moment the words appear, so the movement is reading time too; the speed button scales it. At the end the button says **Replay**: it does the same from the start. The last line of the voice is heard to its end first. The parts whose steps are states (code walk, terminal, editor, file tree, map, charts) keep their frames, and their Play moves at once too.
+- **New line `@start <words>`**, before the first `@step`: what the reader sees before anything moves. Without it the start shows no words and doccheck warns. When the setup shows nothing, or the first step changes nothing, that first step is the start and there is no extra frame.
+- **The count says movements:** "Start", then "1 / 7". `static=start` draws the start; `static=2` is still the second `@step`. "All steps", the print and reduced-motion views, narration, the LLM view (a line `Start: ...`, only when the page has `@start`), step links and the document diff all know the start.
+- **The words stand between the picture and the control row**, directly above the row: centred, bold, 18 px (17 on a phone), with air above and below, at most about 65 characters a line, at the same place for short and long words. No step moves the row.
+- **The hint** ("Drag to move ...") is small and quiet under the row. It goes when the player starts or the reader moves the picture, and does not come back while the page is open. Its place stays, so nothing jumps.
+- **Voice** is a named button in the control row, on phones too. One press turns the voice on and the player plays: at the start it reads the start's words, then moves, and waits for the end of each line. **The voice says the sentence only:** a step's short title before the colon ("Queue: ...") is shown, not spoken. A line that was refused late no longer ends the next one, so Pause always stops the sound. The voice is off until it is pressed, and the choice is kept.
+- **Audio for every stepped part:** `narrate(doc, { all: true })` and `dh-narrate --all` read every part with steps; `narrate=off` on a fence leaves one out. The example site does it.
+
+### Changed: diffs and code walks
 
 - **A diff is split in an article column** (`diff`). It splits from 620 px of its own width (it was 760 px, which a 736 px column never reached) and stays unified on a phone. `view=` still wins, and the two buttons still switch it.
 - **The halves of a split diff scroll together.** A long line runs on at every width (before, a wide part wrapped it) and the part scrolls inside its own box: each half shows the same columns of its text, the numbers, the signs and the hunk heads stand still, and a soft edge says there is more. `wrap=on` and the Wrap button still wrap the lines; a static part, print and a page with no script always do. Below 900 px the number and sign columns are slimmer, the code is 13 px as the part asks (a page's table size made it 15), the buttons share the title's row, and a diff of one file says its counts once.
 - **Less noise in a diff.** The `@@ -1,6 +1,10 @@` line is left out when it says nothing (one hunk that starts at line 1) and is grey otherwise. A pair of lines that shares few words is no longer marked word by word: from 60 percent new words, in 3 places or more, the colour of the line says it. When the changed words of a line lie beside the view, the soft edge on that side has their colour.
-- **Conflict marks stay plain in every language.** A `<<<<<<<`, `=======` or `>>>>>>>` line in a code block, code walk, editor or diff was coloured as an error of the language (pink on green in a YAML diff), and could spoil the colours after it.
 - The `+` and `−` of a diff are quiet: the colour, the side and the marked words say what changed. In print and in forced colours the signs are as strong as the text.
-- Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
-- **A page that only shows a document loads about a fifth less script.** The Markdown reader and KaTeX (650 KB, 200 KB gzipped) came with every page, though the server had already read the document: one import from `markdown.ts` brought them, and in `dist/` so did any name taken from the package's root (`defineBlock`, `defaultUrlPolicy` ...). Now only a page that calls `parse()` loads them. Nothing to change for a host; the drawn pages are the same byte for byte. `react/document` and `react/containers` go from 1.1 MB to about 100 KB.
-- Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
 - **A code walk reads on a phone.** At 560 px and below, a long line wraps, its next rows 2 characters in and its number at the top; before, the reader had to scroll sideways at every step. The box is as tall as the fullest step's wrapped rows (at most 24), so no step moves the page. A long comment wraps as text, not as a block beside its line, and a host page's own hanging indent no longer shifts every piece of a line. Laptops are unchanged.
+
+### Faster
+
+- **A page that only shows a document loads about a fifth less script.** The Markdown reader and KaTeX (650 KB, 200 KB gzipped) came with every page, though the server had already read the document: one import from `markdown.ts` brought them, and in `dist/` so did any name taken from the package's root (`defineBlock`, `defaultUrlPolicy` ...). Now only a page that calls `parse()` loads them. Nothing to change for a host; the drawn pages are the same byte for byte. `react/document` and `react/containers` go from 1.1 MB to about 100 KB.
+
+### Fixed: cards and conflict marks
+
+- Glossary cards measure their compact layout before desktop placement, including after a phone sheet is closed or resized, so they stay beside the term without waiting for a scroll.
+- Reference cards remeasure their compact layout when an open phone sheet becomes a desktop card, keeping the card beside its citation without a corrective scroll.
+- **Conflict marks stay plain in every language.** A `<<<<<<<`, `=======` or `>>>>>>>` line in a code block, code walk, editor or diff was coloured as an error of the language (pink on green in a YAML diff), and could spoil the colours after it.
+
+### Fixed: the drawing engine
+
+- A part with one step has no Play and no "All steps (0)" any more.
+- A thing's state chip keeps one place in all steps, free of the thing's name, of every arrow (its head too) and of the frame's edge, counted with the chip's own width.
+- The camera's buttons (minus, plus, Show everything) show only where the picture does not fit, or where the fence asks for `zoom` or `3d`. When the reader has moved another picture they come over its corner, so nothing jumps.
+- A card is as high as the words it draws; some were far too high for them.
+- Three short columns stay side by side on a phone when their words fit; else all three stand below each other at the same width (before: two, and a wide third under them).
+- The lines of a picture with no steps stay inside its frame on a phone.
+- A part's title has more room above it.
+- A server that has drawn many parts no longer runs out of a shared work budget and draws a later part differently from the browser: each part draws on a budget of its own.
+
+### What looks different in an old page
+
+- One more frame in front of every part named above, with no words until the page says `@start`.
+- What the first step brings, lights or says is not there at the start: it comes with the first movement.
+- Long words (over 100 characters) moved from under the control row to above it.
+- A page's audio is made again once: the first line of a part's list is now the start's.
+
+### For hosts
+
+- A narration manifest made by 0.12 has no line for the start, so its slots are one off. Run the build's `narrate()` again after the update: unchanged captions keep their files, only the start's lines are made.
+- `Ui` has the words `start`, `startPoint`, `again` and `voice` (all with a default).
 
 ## 0.12.0
 

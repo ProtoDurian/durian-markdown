@@ -30,9 +30,8 @@ export function stateChipsOnLines(useFrame: boolean, widths = [700, 380, 356]): 
 }
 test("no state or token chip stands on a line where its thing's edge has a free place", () => {
   const before = stateChipsOnLines(false), after = stateChipsOnLines(true);
-  // 76 before; one left: the seven layers' "encrypted" token at 700 rides a 40 px segment box among four lines, and no spot on
-  // the box's edges or beside it is clear of them
+  // 76 before; none left: where a thing's own edges and sides have no free place inside the picture, the chip stands over or under it
   // pass 21g: square connectors leave fewer chips on lines even before the slide (76 -> 63 raw)
   expect(before.length).toBeGreaterThan(55);
-  expect([...new Set(after.map((r) => r.replace(/ k\d+/, "")))]).toEqual(['format/69-3d-the-seven-network-layers-and-a-scene-inside-the-scene#1 w700 "encrypted"']);
+  expect([...new Set(after.map((r) => r.replace(/ k\d+/, "")))]).toEqual([]);
 }, 300000);

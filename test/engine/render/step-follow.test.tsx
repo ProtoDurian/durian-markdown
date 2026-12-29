@@ -41,6 +41,9 @@ tone start good
       await page.viewport(width, 900, width < 600);
       await page.goto(`http://127.0.0.1:${server.port}/`);
       await page.sleep(1100);
+      await page.eval(`document.querySelector('.btn-go').click()`); // the first step (the start lights nothing)
+      await page.sleep(1800);
+      await page.eval(`scrollTo(0, 0)`); await page.sleep(200);
       const before = await target("cache");
       expect(before.top).toBeGreaterThan(before.hi);
       await page.eval(`document.querySelector('.btn-go').click()`);
@@ -55,7 +58,7 @@ tone start good
       expect(returned.top).toBeGreaterThanOrEqual(returned.lo - 1);
       expect(returned.bottom).toBeLessThanOrEqual(returned.hi + 1);
       // The outline remains a usable jump list on the phone too.
-      await page.eval(`document.querySelector('.scn-steps').open = true; document.querySelectorAll('.scn-steps button')[1].click()`);
+      await page.eval(`document.querySelector('.scn-steps').open = true; document.querySelectorAll('.scn-steps button')[2].click()`);
       await page.sleep(1800);
       expect(await page.eval<string>(`document.querySelector('.eng').dataset.step`)).toBe("2");
     }

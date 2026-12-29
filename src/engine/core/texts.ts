@@ -26,6 +26,7 @@ export function modelTexts(model: Model): string[] {
   for (const id of model.order) { const t = model.things[id]; if (t.flags.includes("part")) continue; /* a head-block layout's own part, not a thing the author wrote */ if (t.title !== t.id || !t.layout) add(t.title); add(...t.lines); if (t.chart) add(t.chart.title, ...t.chart.x); }
   for (const r of Object.values(model.relations)) add(r.label);
   for (const f of model.setup) add(...factTexts(f));
+  add(model.start?.words);
   for (const s of model.steps) { add(s.title, s.caption === s.title ? null : s.caption); for (const f of s.facts) add(...factTexts(f)); }
   for (const sc of Object.values(model.scenes)) add(...modelTexts(sc));
   return out;

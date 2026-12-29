@@ -27,11 +27,12 @@ describe.skipIf(!withBrowser)("slim controls have separate drawn and touch boxes
     const p=await page!.eval<any>(`(()=>{const e=document.querySelectorAll(${JSON.stringify(selector)})[${i}];e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect(),ps=getComputedStyle(e,'::after'),row=e.closest('.ctl,.stg-ctl').getBoundingClientRect();e.dataset.case='player-${i}';return {x:r.x+r.width/2,y:${edge==='top'?'r.top-5':'r.bottom+5'},drawn:r.height,hit:parseFloat(ps.height),inside:r.top-6>=row.top&&r.bottom+6<=row.bottom,disabled:e.disabled};})()`);
     expect(p.drawn).toBe(32);expect(p.hit).toBeGreaterThanOrEqual(44);expect(p.inside).toBe(true);expect(p.disabled).toBe(false);
     await page!.eval(`delete document.documentElement.dataset.lastTap`);await page!.touch('touchStart',[{x:p.x,y:p.y}]);await page!.touch('touchEnd',[]);await page!.sleep(20);expect(await page!.eval<string>('document.documentElement.dataset.lastTap')).toBe(`player-${i}`);
-    if(i===0||i===next)expect(await page!.eval<string>(`document.querySelector(${JSON.stringify(selector)}).closest('.stg').dataset.step`)).toBe(i===0?'1':'2');
+    if(i===0||i===next)expect(await page!.eval<string>(`document.querySelector(${JSON.stringify(selector)}).closest('.stg').dataset.step`)).toBe(selector.includes('engine')?(i===0?'0':'1'):i===0?'1':'2'); // (the engine counts movements: 0 is the start)
    }
    if(selector.includes('engine')){
-    const range=await page!.eval<any>(`(()=>{const row=document.querySelector('[data-player="engine"] .ctl'),c=getComputedStyle(row),mid=row.querySelector('.ctl-mid'),buttons=[...row.children].filter(e=>e.tagName==='BUTTON'),px=s=>parseFloat(s)||0,free=row.clientWidth-px(c.paddingLeft)-px(c.paddingRight)-buttons.reduce((w,b)=>w+b.getBoundingClientRect().width,0)-buttons.length*px(c.columnGap)-row.querySelector('.ctl-count').getBoundingClientRect().width-px(getComputedStyle(mid).columnGap);return {free,shown:getComputedStyle(row.querySelector('.ctl-range')).display!=='none'};})()`);
-    expect(range.shown).toBe(range.free>=80);
+    // the player's slider is there at every width: a narrow row gives it a line of its own above the buttons
+    const range=await page!.eval<any>(`(()=>{const row=document.querySelector('[data-player="engine"] .ctl'),range=row.querySelector('.ctl-range').getBoundingClientRect(),go=row.querySelector('.btn-go').getBoundingClientRect();return {w:range.width,above:range.bottom<=go.top+1,narrow:row.clientWidth<=600};})()`);
+    expect(range.w).toBeGreaterThanOrEqual(80);expect(range.above).toBe(range.narrow);
    }
   }
  });

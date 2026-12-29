@@ -250,5 +250,8 @@ export function printStage(model: Model): StageSrc {
     const raw = [...(i === 0 ? pre : []), ...joinRels(withSrc(s.facts)), ...bars.flatMap((t) => barSteps(t, i + 1))].join("\n");
     return { title: s.title && s.caption && s.caption !== s.title ? `${s.title}: ${s.caption}` : s.title || s.caption, raw, line: (line += 10) };
   });
+  // a still scene has no step to carry them: it gets one, so the lanes keep room for its lines and its tags (without it the lines of a
+  // still picture were left to the engine's own router, which on a phone ran them round the cards and out of the frame)
+  if (!steps.length && pre.length) steps.push({ title: "Start", raw: pre.join("\n"), line: 1 });
   return { head: head.join("\n"), steps, base: 1, info: {}, problems };
 }

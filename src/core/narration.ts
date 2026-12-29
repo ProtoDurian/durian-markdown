@@ -9,6 +9,7 @@
 import type { Block, Document } from "../types";
 import { tryEngine } from "../engine/bridge";
 import { plain } from "./inline";
+import { sceneStart, withStart, type SceneSteps, type StartFrame } from "./start";
 
 /** the 28 English voices of kokoro-js 1.2.1 (American 20, British 8) */
 export const NARRATE_VOICES = [
@@ -22,7 +23,7 @@ export const DEFAULT_VOICE = "af_heart";
 export const NARRATE_PARTS = ["animation", "state", "class", "er", "sequence"] as const;
 export const NARRATE_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
 
-/** one line to read: step is 0-based */
+/** one line to read: step is the frame, 0-based (0 = the start) */
 export interface NarrationItem { part: string; step: number; text: string; voice: string }
 export { partKey, type NarrationEntry, type NarrationManifest } from "./narration-part";
 import { partKey } from "./narration-part";
@@ -36,11 +37,11 @@ function wanted(v: unknown): boolean | undefined {
   const s = String(v).trim().toLowerCase();
   return !OFF.includes(s);
 }
-/** is narration asked for this part: its fence first, then the page's front matter */
-export function narrateAsked(attrs: Record<string, string> | undefined, fm: Record<string, unknown> | null | undefined): boolean {
+/** is narration asked for this part: its fence first, then the page's front matter, then the build (all: every stepped part) */
+export function narrateAsked(attrs: Record<string, string> | undefined, fm: Record<string, unknown> | null | undefined, all = false): boolean {
   const own = wanted(attrs?.narrate);
   if (own !== undefined) return own;
-  return wanted(fm?.narrate) === true;
+  return wanted(fm?.narrate) ?? all;
 }
 /** the voice of a part: its fence, then the page's front matter, then af_heart */
 export function voiceOf(attrs: Record<string, string> | undefined, fm: Record<string, unknown> | null | undefined): string {
@@ -54,30 +55,30 @@ export function spoken(s: string): string {
   return t && !/[.!?…:;]$/.test(t) ? `${t}.` : t;
 }
 
-/** the lines of each step of a part, in order (empty when the part has no player or its source is not drawn) */
+/** a scene part's lines: a start with no words of its author says nothing */
+const startLines = (a: SceneSteps): string[] => { const f = sceneStart(a); return withStart(a).steps.map((s, k) => (k === 0 && f.own && !f.said ? "" : spoken(s.title))); };
+/** the lines of each frame of a part, in order: the start first when it is a frame of its own (core/start.ts), then each step (empty when the part has no player or its source is not drawn) */
 function stepLines(b: Block): string[] {
   if (b.type === "animation") {
     const t = tryEngine(b);
     if (t.c) {
-      // the band shows "Title. caption" when a step has both (render/svg.tsx leadOf)
-      return t.c.model.steps.map((s) => {
-        const title = s.title && s.title !== s.caption ? spoken(s.title) : "";
-        return [title, spoken(s.caption || "")].filter(Boolean).join(" ");
-      });
+      // a step's short name before the colon ("Queue: ...") is shown, never spoken; the voice says the sentence (a step that has only a name says that)
+      // (the player's story: the start is its first step; one with no words of its author says nothing)
+      return t.c.model.steps.map((s, k) => (k === 0 && t.c!.start.own && !t.c!.start.said ? "" : spoken(s.caption || s.title || "")));
     }
-    return b.anim.steps.map((s) => spoken(s.title));
+    return (b.stage ? b.anim.steps.map((s) => spoken(s.title)) : startLines(b.anim)); // the frozen composed stage has no start frame
   }
-  if (b.type === "state" || b.type === "class" || b.type === "er") return b.refused?.length ? [] : b.anim.steps.map((s) => spoken(s.title));
-  if (b.type === "sequence") return ((b as { data?: { steps?: { title: string }[] } }).data?.steps ?? []).map((s) => spoken(s.title));
+  if (b.type === "state" || b.type === "class" || b.type === "er") return b.refused?.length ? [] : startLines(b.anim);
+  if (b.type === "sequence") { const d = (b as { data?: { steps?: { title: string }[]; first?: StartFrame } }).data; return [...(d?.first?.own ? [d.first.said ? spoken(d.first.words) : ""] : []), ...(d?.steps ?? []).map((s) => spoken(s.title))]; }
   return [];
 }
 
 /**
  * Every step to read aloud on a page, in page order. A part is narrated when its fence says `narrate` (or the page's front
  * matter says `narrate: true` and the fence does not say `narrate=off`). A part with fewer than two steps has no player, a
- * static part has none either, and neither is read.
+ * static part has none either, and neither is read. `all: true` (a build's default) reads every stepped part that does not say narrate=off.
  */
-export function collectNarration(doc: Pick<Document, "blocks" | "frontMatter">): NarrationItem[] {
+export function collectNarration(doc: Pick<Document, "blocks" | "frontMatter">, o: { all?: boolean } = {}): NarrationItem[] {
   const out: NarrationItem[] = [];
   const fm = doc.frontMatter ?? null;
   const walk = (blocks: Block[]) => {
@@ -88,7 +89,7 @@ export function collectNarration(doc: Pick<Document, "blocks" | "frontMatter">):
       if (b.type === "reference") { if (b.blocks) walk(b.blocks); continue; }
       if (!(NARRATE_PARTS as readonly string[]).includes(b.type)) continue;
       const attrs = (b as { attrs?: Record<string, string> }).attrs;
-      if (!narrateAsked(attrs, fm) || attrs?.static !== undefined) continue;
+      if (!narrateAsked(attrs, fm, o.all) || attrs?.static !== undefined) continue;
       const lines = stepLines(b), voice = voiceOf(attrs, fm), part = partKey(b as { id: string | null; type: string; line: number });
       if (lines.length < 2) continue;
       lines.forEach((text, step) => { if (text) out.push({ part, step, text, voice }); });

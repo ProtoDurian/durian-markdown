@@ -24,7 +24,7 @@ describe("collectNarration: which steps are read aloud", () => {
   test("a part with no narrate word is not read; the fence word reads every step's caption", () => {
     expect(items(page(ANIM("")))).toEqual([]);
     const got = items(page(ANIM(" narrate")));
-    expect(got.map((i) => i.step)).toEqual([0, 1, 2]);
+    expect(got.map((i) => i.step)).toEqual([1, 2, 3]); // 0 is the start: nobody wrote words for it, so it is silent
     expect(got.map((i) => i.text)).toEqual(["The client sends a request.", "The server answers.", "Done."]);
     expect(new Set(got.map((i) => i.voice))).toEqual(new Set([DEFAULT_VOICE]));
   });
@@ -45,10 +45,16 @@ describe("collectNarration: which steps are read aloud", () => {
     expect(new Set(got.map((i) => i.voice))).toEqual(new Set(["bm_george", "af_nova"]));
   });
   test("state, class, ER and sequence are read; a static part, and a part with one state, are not", () => {
-    expect(items(page(STATE(" narrate"))).length).toBe(2);
+    expect(items(page(STATE(" narrate"))).map((i) => [i.step, i.text])).toEqual([[1, "Idle."], [2, "Busy now."]]);
     expect(items(page(SEQ(" narrate"))).map((i) => i.text)).toEqual(["The user asks.", "The server replies."]);
     expect(items(page(ANIM(" narrate static")))).toEqual([]);
     expect(items(page("```animation narrate\nbox a \"A\"\n```\n"))).toEqual([]);
+  });
+  test("a step's title before the colon is shown, not spoken; the author's words of the start are spoken", () => {
+    const md = page("```animation narrate\nrole s c1: s\ns q: queue\ns w: worker\nq -> w\n@start A job is in the queue.\n@step Queue: The job waits.\nlight q\n@step **Answer**: The worker is done\nlight w\n```\n");
+    expect(items(md).map((i) => [i.step, i.text])).toEqual([[0, "A job is in the queue."], [1, "The job waits."], [2, "The worker is done."]]);
+    const out = renderToString(React.createElement(DhDocument, { doc: parse(md, { path: "p.dh.md" }) as any }));
+    expect(out).toMatch(/eng-step-title">Queue/); // the reader still sees it
   });
   test("a part inside a tab is found", () => {
     const md = page(":::tabs\n#### One\n" + SEQ(" narrate") + "#### Two\nPlain words.\n:::\n");
@@ -104,13 +110,15 @@ describe("narrate: cache and manifest", () => {
       const doc = parse(page(ANIM(" narrate") + "\n" + SEQ(" narrate")), { path: "p.dh.md" });
       const f = fake();
       const r1 = await narrate(doc, { outDir: out, urlBase: "/a/", backend: f.backend });
-      expect(r1.made).toBe(5); expect(r1.cached).toBe(0); expect(r1.missing).toEqual([]);
+      expect(r1.made).toBe(5); // 3 steps and 2; a start with no words has no line
+      expect(r1.cached).toBe(0); expect(r1.missing).toEqual([]);
       expect(f.made.length).toBe(5);
       const parts = Object.keys(r1.manifest);
       expect(parts.length).toBe(2);
-      const e = r1.manifest[parts[0]][0]!;
+      expect(r1.manifest[parts[0]][0]).toBeNull(); // the start's slot stays, so slot k is frame k
+      const e = r1.manifest[parts[0]][1]!;
       expect(e.src).toMatch(/^\/a\/[0-9a-f]{24}\.ogg$/); expect(e.alt).toMatch(/\.mp3$/); expect(e.ms).toBeGreaterThan(0);
-      expect(r1.manifest[parts[0]].length).toBe(3);
+      expect(r1.manifest[parts[0]].length).toBe(4);
       expect(readdirSync(out).filter((n) => n.endsWith(".ogg")).length).toBe(5);
       const f2 = fake();
       const r2 = await narrate(doc, { outDir: out, urlBase: "/a/", backend: f2.backend });
@@ -237,7 +245,7 @@ describe("the page: no manifest, no button", () => {
       const md = page(body), doc = parse(md, { path: "p.dh.md" }), got = collectNarration(doc), part = got[0].part;
       const manifest = { [part]: got.map((g) => ({ src: `/n/${g.step}.ogg`, alt: `/n/${g.step}.mp3`, ms: 2000 })) };
       const h = renderToString(<DhDocument doc={doc} narration={manifest} />);
-      expect(h).toContain("btn-voice"); expect(h).toContain('aria-label="Read aloud"'); expect(h).toMatch(/btn-voice"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*btn-voice/);
+      expect(h).toContain("btn-voice"); expect(h).toMatch(/btn-voice"[^]*?<span>Voice<\/span>/); expect(h).toMatch(/btn-voice"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*btn-voice/);
       expect(h).not.toContain("/n/0.ogg"); // no audio address is drawn: nothing is fetched before the button is pressed
       const stat = renderToString(<DhDocument doc={doc} narration={manifest} static="" />);
       expect(stat).not.toContain("btn-voice");

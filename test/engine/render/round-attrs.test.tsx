@@ -21,7 +21,7 @@ beforeEach(() => { beginDocument(); });
 for (const file of ["fixtures/gt/03-oauth-login.dh.md", "fixtures/stage/01-animation-a-composed-stage.dh.md", "fixtures/stage/18-animation-two-arrows-one-label-each.dh.md", "fixtures/format/56-animation-streams-meters-and-colours.dh.md"]) {
   test(`${file}: no drawn circle or rect carries a number with more than two decimals`, () => {
     const doc = parse(readFileSync(join(ROOT, file), "utf8"), { path: "x.dh.md" });
-    const c = tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).c!;
+    const c = tryEngine((doc as any).blocks.find((b: any) => b.type === "animation")).raw!;
     const plan = c.plan(1000);
     let bad = 0, seen = 0;
     for (let k = 1; k < c.states.length; k++) {

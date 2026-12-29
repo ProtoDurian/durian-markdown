@@ -1,6 +1,7 @@
 # Tests and the benchmark on every push to main and every pull request. A standard GitHub-hosted runner only (free for
-# a public repository), read-only contents, no secrets; actions pinned by commit. The suite runs as four shards side by
-# side and the benchmark as its own job, so no single job comes near the time limit; `test` passes when all of them do.
+# a public repository), read-only contents, no secrets; actions pinned by commit. The suite runs as twelve shards side
+# by side, balanced by measured times (scripts/test-shard.ts), and the benchmark as its own job. The longest single test
+# file takes about 6 minutes, so more shards would not make a round faster; `test` passes when all of them do.
 name: CI
 on:
   push:
@@ -13,13 +14,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   suite:
-    name: suite (${{ matrix.shard }}/4)
+    name: suite (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # shard 1 reached 19-20 min in Dec 2026 (all tests passing); room until the shards are rebalanced
+    timeout-minutes: 20 # a shard takes 6 to 8 min (Dec 2026)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +31,7 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Test (one shard)
-        run: bun scripts/test-shard.ts ${{ matrix.shard }} 4
+        run: bun scripts/test-shard.ts ${{ matrix.shard }} ${{ strategy.job-total }}
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 20

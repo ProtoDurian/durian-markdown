@@ -35,20 +35,22 @@ export function pageStatic(frontMatter: Record<string, unknown> | null | undefin
   return v === true || v === 1 || (typeof v === "string" && ["true", "1", "yes"].includes(v.trim().toLowerCase()));
 }
 
-/** Which step a static part draws: the last one, a step number (from 1) or a step title; out of range = the last. */
-export function staticIndex(prop: StaticProp, n: number, titles: readonly string[] = []): number {
+/** Which step a static part draws: the last one, a step number (from 1) or a step title; out of range = the last. n and titles count the
+ *  frames of a player; lead: how many of them come before the first @step (1 when the start is a frame of its own), so `static=2` is the
+ *  second @step as written. `static=start` is the first frame. */
+export function staticIndex(prop: StaticProp, n: number, titles: readonly string[] = [], lead = 0): number {
   const last = Math.max(0, n - 1);
   if (!prop) return last;
   const v = prop.trim();
-  if (/^\d+$/.test(v)) return Math.min(last, Math.max(0, +v - 1));
+  if (/^\d+$/.test(v)) return Math.min(last, Math.max(0, +v - 1 + lead));
   const k = titles.findIndex((t) => t.trim().toLowerCase() === v.toLowerCase());
-  return k >= 0 ? k : last;
+  return k >= 0 ? k : v.toLowerCase() === "start" ? 0 : last;
 }
 /** The hook: is this part static now, and which step does it draw. n = the number of steps (0 or 1: no steps). */
-export function useStatic(prop: StaticProp, n: number, titles: readonly string[] = []): { on: boolean; i: number; print: boolean } {
+export function useStatic(prop: StaticProp, n: number, titles: readonly string[] = [], lead = 0): { on: boolean; i: number; print: boolean } {
   const mode = useSyncExternalStore(subscribe, readerMode, () => 0);
   const on = prop === false ? mode === 2 : prop !== undefined || mode > 0;
-  return { on, i: staticIndex(prop === false ? undefined : prop, n, titles), print: mode === 2 };
+  return { on, i: staticIndex(prop === false ? undefined : prop, n, titles, lead), print: mode === 2 };
 }
 
 // a caption with its inline marks (code, bold, italic) as elements, never as HTML
@@ -60,11 +62,12 @@ const rich = (t: string): React.ReactNode[] => spans(t).map((p, k) => {
 });
 
 /** Under a static part with steps: the chosen step's caption, and every caption in a closed list (open in print). */
-export function StaticSteps({ titles, i, label, print, plain }: { titles: readonly string[]; i: number; label?: string; print?: boolean; plain?: boolean }) {
+export function StaticSteps({ titles, i, label, print, plain, start }: { titles: readonly string[]; i: number; label?: string; print?: boolean; plain?: boolean; /** the first title is the start (its word): the list and the numbers count the movements after it */ start?: string }) {
+  const lead = start === undefined ? 0 : 1, no = (k: number) => (lead && k === 0 ? start! : String(k + 1 - lead));
   if (titles.length < 2) return null;
   return React.createElement("div", { className: "dh-static-steps", "data-dh-slot": "static-steps" },
-    React.createElement("p", { className: "dh-static-cap" }, plain ? `Step ${i + 1} of ${titles.length}: ` : [React.createElement("span", { className: "cw-num", key: "n" }, String(i + 1)), " "], ...rich(titles[i])), // plain: a narrow chart draws numbered pins, so the step number is words there (a circled number would look like a lost pin)
+    React.createElement("p", { className: "dh-static-cap" }, plain ? `Step ${i + 1} of ${titles.length}: ` : [React.createElement("span", { className: lead && i === 0 ? "cw-num is-word" : "cw-num", key: "n" }, no(i)), " "], ...rich(titles[i])), // plain: a narrow chart draws numbered pins, so the step number is words there (a circled number would look like a lost pin)
     React.createElement("details", { open: print || undefined },
-      React.createElement("summary", null, `${label ?? "All steps"} (${titles.length})`),
-      React.createElement("ol", null, titles.map((t, k) => React.createElement("li", { key: k, "aria-current": k === i ? "step" : undefined }, ...rich(t))))));
+      React.createElement("summary", null, `${label ?? "All steps"} (${titles.length - lead})`),
+      React.createElement("ol", lead ? { start: 0 } : null, titles.map((t, k) => React.createElement("li", { key: k, className: lead && k === 0 ? "is-start" : undefined, "data-start": lead && k === 0 ? start : undefined, "aria-current": k === i ? "step" : undefined }, ...rich(t))))));
 }

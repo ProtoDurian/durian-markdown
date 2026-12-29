@@ -146,10 +146,13 @@ describe("the editor on a phone", () => {
 });
 
 describe("Play starts at once", () => {
-  test("the animation's Play steps at once (to the next step, or back to the first from the last); on the first step it plays that step first (owner feedback 17)", () => {
+  test("the animation's Play moves to the next frame at once, from every frame, the start too (format version 14; in a browser: band/player-browser.test.ts)", () => {
     const s = read("src/ui/anim.tsx");
-    // 21g 11b: Play also stops or starts the step's narration; the stepping is unchanged
-    expect(s).toContain("onPlay={() => { if (playing) voice?.stop(); else if (i > 0) go(i === n - 1 ? 0 : i + 1); else voice?.speak(); setPlaying(!playing); }}");
+    const play = s.slice(s.indexOf("const onPlay = "), s.indexOf("const onVoice = "));
+    expect(play).toMatch(/if \(playing\) \{[^}]*voice\?\.stop\(\)/);   // a press while it plays stops the line too
+    expect(play).toContain("go(i + 1)");
+    expect(play).toContain("setPlaying(true)");
+    expect(play).not.toContain("setTimeout");
     expect(s).not.toContain("if (!playing && i === n - 1) go(0)");
   });
   test("the terminal's Play types the first key now and moves on at once from a finished step", () => {

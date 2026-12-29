@@ -5,6 +5,7 @@
 import type { Event, Fact, Id, LayoutPlugin, Model, Motion, StepState, ThingState } from "../types";
 import { LAYOUT } from "../layouts";
 import { diff } from "./diff";
+import { startLine } from "../../core/start";
 import { insideHidden, isClosed } from "./states";
 import { hasScenes, sceneLabel, sceneModel, scenePath } from "./scenes"; // eng-scenes
 
@@ -234,6 +235,7 @@ export function llm(model: Model, states: StepState[], plugins: Partial<Record<s
   const lay = layoutLines(model, states, plugins); // llm3
   lines.push(...lay.setup);
   lines.push("");
+  if (model.start?.words) lines.push(startLine(model.start));
   model.steps.forEach((step, i) => {
     const k = i + 1, a = states[k - 1], b = states[k];
     if (!a || !b) return;

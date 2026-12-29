@@ -20,7 +20,7 @@ import type { InlineDef } from "./markdown";
 export function defineInline<D = unknown, C = unknown>(def: InlineDef<D, C>): InlineDef<D, C> { return def; }
 export type * from "./types";
 /** This package's version (package.json); a consumer can check the one it pinned. */
-export const VERSION = "0.12.0";
+export const VERSION = "0.13.0";
 // the parts in their own folders (src/parts/<name>/, format version 11): their definitions, for tools and hosts
 export { FOLDER_PART_NAMES, FOLDER_PARTS } from "./parts/generated/registry";
 export { definePart, type PartDef, type PartInput, type PartContext, type PartIssue, type PartViewProps, type PartStage, type StaticProp } from "./parts/types";

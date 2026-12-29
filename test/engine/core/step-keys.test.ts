@@ -11,7 +11,7 @@ const block = page.blocks.find((b: any) => b.type === "animation")!;
 
 describe("step keys", () => {
   test("set d1 down=yes lasts from its step to the end", () => {
-    const c = tryEngine(block as any).c!;
+    const c = tryEngine(block as any).raw!;
     expect(c.problems).toEqual([]);
     const k = c.states.findIndex((s) => s.things.d1?.keys?.down === "yes");
     expect(k).toBeGreaterThan(0);
@@ -23,7 +23,7 @@ describe("step keys", () => {
 describe("a graph page's send leaves no line", () => {
   test("format/66: a relation first drawn by a send shows in that step only", () => {
     const p = parse(readFileSync(join(import.meta.dir, "../../../fixtures/format/66-animation-a-packet-through-kube-proxy.dh.md"), "utf8"), { path: "66.dh.md" });
-    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).c!;
+    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).raw!;
     expect(c.problems).toEqual([]);
     let checked = 0;
     for (let k = 1; k < c.states.length - 1; k++) {
@@ -43,7 +43,7 @@ describe("a graph page's send leaves no line", () => {
 describe("a segment sent into a queue is its item, and pop takes it on", () => {
   test("format/95: s1 is in buf after the send, sits at net after pop", () => {
     const p = parse(readFileSync(join(import.meta.dir, "../../../fixtures/format/95-animation-sent-items.dh.md"), "utf8"), { path: "95.dh.md" });
-    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).c!;
+    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).raw!;
     expect(c.problems).toEqual([]);
     expect(c.states[1]!.things.s1).toMatchObject({ visible: true, in: "buf", at: null });
     expect(c.states[2]!.things.s1).toMatchObject({ visible: true, in: null, at: "net" });
@@ -53,7 +53,7 @@ describe("a segment sent into a queue is its item, and pop takes it on", () => {
 describe("a graph page's highlight tone lasts its step only", () => {
   test("format/61: the edge is warn in the Miss step and plain after", () => {
     const p = parse(readFileSync(join(import.meta.dir, "../../../fixtures/format/61-animation-by-a-new-author-a-cdn-miss-then-a-hit.dh.md"), "utf8"), { path: "61.dh.md" });
-    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).c!;
+    const c = tryEngine(p.blocks.find((b: any) => b.type === "animation") as any).raw!;
     expect(c.problems).toEqual([]);
     const k = c.states.findIndex((s) => s.things.edge?.tone === "warn");
     expect(k).toBe(2);

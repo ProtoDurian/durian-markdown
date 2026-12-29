@@ -38,7 +38,7 @@ export function engineView(key: object, block: () => Pick<AnimationBlock, "anim"
     // the engine draws it whatever it finds: its refusals are the page's problems (a refused block draws an error box),
     // and its view of the block (states, LLM view) is read even then
     try { v = { c: compile(engineSrcOf(b)), err: null }; } catch (e) { v = { c: null, err: e instanceof Error ? e.message : String(e) }; }
-  } else if (mode === "auto") { const t = tryEngine(b); v = t.c ? { c: t.c, err: null } : null; }
+  } else if (mode === "auto") { const t = tryEngine(b); v = t.c ? { c: t.raw ?? t.c, err: null } : null; }
   else v = null;
   per.set(mode, v);
   return v;
@@ -72,5 +72,6 @@ export function engineCheck(v: EngineView, line: number): { errors: { line: numb
   if (!errors.length) for (const p of layoutProblems(v.c, line)) (p.warn ? warnings : errors).push(p);
   // 21g 11a: a caption over ~90 characters is more than 2 lines on a phone, in the band under the picture
   for (const w of longCaptionWarnings(v.c.model.steps.map((s) => plainOf(s.caption)), line)) warnings.push({ line: w.line ?? line, msg: w.message });
+  if (v.c.model.start) for (const w of longCaptionWarnings([plainOf(v.c.model.start.words)], v.c.model.start.line, "start")) warnings.push({ line: w.line ?? line, msg: w.message.replace("start 1", "@start") });
   return { errors, warnings };
 }

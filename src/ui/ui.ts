@@ -23,7 +23,9 @@ export type Ui = {
   // format version 9: the phone's line under the stage is one short line; the ? button beside it shows the whole of it
   // format version 10: candlestick key and table words
   marksKey?: string; candleUp?: string; candleDown?: string; candlePeriod?: string; candleWords?: Record<string, string>;
-  readAloud?: string; // the speaker button (SPEC 4.2); English when absent
+  readAloud?: string; // (0.12) the speaker button's old name; a host that set it keeps it
+  // format version 14: the start frame, the button at the end, the Voice button; English when absent
+  start?: string; startPoint?: string; again?: string; voice?: string;
   hintShort?: string; hintShortOn?: string; hintShort3d?: string; hintShortOn3d?: string; howTo?: string;
   // format version 10: the chip on a caption inside a scene of its own
   inScene?: string;
@@ -39,6 +41,7 @@ export const LANGS: { code: string; name: string; font?: string; dir?: "rtl"; ht
 ];
 
 const en: Ui = {
+  start: "Start", startPoint: "The starting point", again: "↻ Replay", voice: "Voice",
   tapNote: "Tap or hover an item with a dot to read its note.", asLines: "its tiers, one line each",
   foldLines: "… {n} lines",
   candleUp: "Up: the close is at or above the open", candleDown: "Down: the close is below the open", candlePeriod: "period", candleWords: { open: "Open", high: "High", low: "Low", close: "Close" },
@@ -62,6 +65,7 @@ export const UI: Record<string, Ui> = {
   en,
   "zh-Hans": {
     ...en,
+  start: "起点", startPoint: "起点", again: "↻ 重播", voice: "语音",
   "hintOff": "拖动可移动 · 点击舞台后可用滚轮和方向键",
   "hintOn": "拖动、滚动或方向键：移动 · Ctrl + 滚动、捏合或 + −：缩放 · Esc：回到剧情",
   "hintOff3d": "拖动可旋转，右键拖动或 Shift + 拖动可移动 · 点击舞台后可用滚轮和按键",
@@ -80,7 +84,7 @@ export const UI: Record<string, Ui> = {
     files: "文件", close: "关闭", original: "文件原样", before: "改前", after2: "改后", beforeAfter: "改动前或改动后", explorer: "资源管理器", more: "更多文件，未显示", terminal: "终端", replay: "重放", reset: "重置", chart: "图表", pick: "请选择：",
   },
   es: {
-    ...en, foldLines: "… {n} líneas", back: "← Atrás", next: "Siguiente →", play: "▶ Reproducir", pause: "❚❚ Pausa", speed: "Velocidad", step: "Paso", changed: "cambió", line: "línea", lines: "líneas", pinned: "fijado en",
+    ...en, start: "Inicio", startPoint: "El punto de partida", again: "↻ Repetir", voice: "Voz", foldLines: "… {n} líneas", back: "← Atrás", next: "Siguiente →", play: "▶ Reproducir", pause: "❚❚ Pausa", speed: "Velocidad", step: "Paso", changed: "cambió", line: "línea", lines: "líneas", pinned: "fijado en",
     theFile: "El archivo", swipe: "↔ Desliza el escenario para verlo entero", theChange: "el cambio", after: "el archivo después", table: "Ver los números en una tabla",
     no3d: "Este escenario 3D necesita WebGL, que este navegador no ofrece. Los textos de abajo cuentan la historia igual.", loading3d: "Cargando el escenario 3D…",
     forPeople: "Para personas", llmSkips: "Los LLM se saltan esta parte: el autor la marcó como innecesaria para ellos.", llmShort: "Los LLM leen un texto breve en su lugar.",
@@ -92,7 +96,7 @@ export const UI: Record<string, Ui> = {
     files: "Archivos", close: "Cerrar", original: "Los archivos tal como están", before: "Antes", after2: "Después", beforeAfter: "Antes o después del cambio", explorer: "Explorador", more: "más archivos, no se muestran", terminal: "Terminal", replay: "Repetir", reset: "Restablecer", chart: "Gráfico", pick: "Elige una:",
   },
   hi: {
-    ...en, foldLines: "… {n} पंक्तियाँ", back: "← पीछे", next: "आगे →", play: "▶ चलाएँ", pause: "❚❚ रोकें", speed: "गति", step: "चरण", changed: "बदला", line: "पंक्ति", lines: "पंक्तियाँ", pinned: "स्थिर कमिट",
+    ...en, start: "शुरुआत", startPoint: "शुरुआती स्थिति", again: "↻ फिर चलाएँ", voice: "आवाज़", foldLines: "… {n} पंक्तियाँ", back: "← पीछे", next: "आगे →", play: "▶ चलाएँ", pause: "❚❚ रोकें", speed: "गति", step: "चरण", changed: "बदला", line: "पंक्ति", lines: "पंक्तियाँ", pinned: "स्थिर कमिट",
     theFile: "फ़ाइल", swipe: "↔ पूरा मंच देखने के लिए स्वाइप करें", theChange: "बदलाव", after: "बदलाव के बाद फ़ाइल", table: "संख्याएँ तालिका में देखें",
     no3d: "इस 3D मंच के लिए WebGL चाहिए, जो यह ब्राउज़र नहीं देता। नीचे के कैप्शन फिर भी पूरी बात बताते हैं।", loading3d: "3D मंच लोड हो रहा है…",
     forPeople: "लोगों के लिए", llmSkips: "LLM यह हिस्सा छोड़ देते हैं: लेखक ने इसे उनके लिए अनावश्यक बताया है।", llmShort: "LLM इसकी जगह एक छोटा पाठ पढ़ते हैं।",
@@ -104,7 +108,7 @@ export const UI: Record<string, Ui> = {
     files: "फ़ाइलें", close: "बंद करें", original: "फ़ाइलें जैसी हैं", before: "पहले", after2: "बाद में", beforeAfter: "बदलाव से पहले या बाद", explorer: "एक्सप्लोरर", more: "और फ़ाइलें, दिखाई नहीं गईं", terminal: "टर्मिनल", replay: "फिर चलाएँ", reset: "रीसेट", chart: "चार्ट", pick: "एक चुनें:",
   },
   pt: {
-    ...en, foldLines: "… {n} linhas", back: "← Voltar", next: "Avançar →", play: "▶ Reproduzir", pause: "❚❚ Pausar", speed: "Velocidade", step: "Passo", changed: "mudou", line: "linha", lines: "linhas", pinned: "fixado em",
+    ...en, start: "Início", startPoint: "O ponto de partida", again: "↻ Repetir", voice: "Voz", foldLines: "… {n} linhas", back: "← Voltar", next: "Avançar →", play: "▶ Reproduzir", pause: "❚❚ Pausar", speed: "Velocidade", step: "Passo", changed: "mudou", line: "linha", lines: "linhas", pinned: "fixado em",
     theFile: "O arquivo", swipe: "↔ Deslize o palco para ver tudo", theChange: "a mudança", after: "o arquivo depois", table: "Ver os números numa tabela",
     no3d: "Este palco 3D precisa de WebGL, que este navegador não oferece. As legendas abaixo contam a história mesmo assim.", loading3d: "Carregando o palco 3D…",
     forPeople: "Para pessoas", llmSkips: "Os LLMs pulam esta parte: o autor a marcou como desnecessária para eles.", llmShort: "Os LLMs leem um texto curto no lugar.",
@@ -116,7 +120,7 @@ export const UI: Record<string, Ui> = {
     files: "Arquivos", close: "Fechar", original: "Os arquivos como estão", before: "Antes", after2: "Depois", beforeAfter: "Antes ou depois da mudança", explorer: "Explorador", more: "mais arquivos, não mostrados", terminal: "Terminal", replay: "Repetir", reset: "Redefinir", chart: "Gráfico", pick: "Escolha uma:",
   },
   bn: {
-    ...en, foldLines: "… {n} লাইন", back: "← পিছনে", next: "পরের ধাপ →", play: "▶ চালান", pause: "❚❚ থামান", speed: "গতি", step: "ধাপ", changed: "বদলেছে", line: "লাইন", lines: "লাইন", pinned: "স্থির কমিট",
+    ...en, start: "শুরু", startPoint: "শুরুর অবস্থা", again: "↻ আবার চালান", voice: "কণ্ঠ", foldLines: "… {n} লাইন", back: "← পিছনে", next: "পরের ধাপ →", play: "▶ চালান", pause: "❚❚ থামান", speed: "গতি", step: "ধাপ", changed: "বদলেছে", line: "লাইন", lines: "লাইন", pinned: "স্থির কমিট",
     theFile: "ফাইল", swipe: "↔ পুরো মঞ্চ দেখতে সোয়াইপ করুন", theChange: "পরিবর্তন", after: "পরিবর্তনের পরে ফাইল", table: "সংখ্যাগুলো টেবিলে দেখুন",
     no3d: "এই 3D মঞ্চের জন্য WebGL দরকার, যা এই ব্রাউজারে নেই। নিচের ক্যাপশনগুলো তবুও পুরো ঘটনা বলে।", loading3d: "3D মঞ্চ লোড হচ্ছে…",
     forPeople: "মানুষের জন্য", llmSkips: "LLM এই অংশ বাদ দেয়: লেখক এটিকে তাদের জন্য অপ্রয়োজনীয় বলে চিহ্নিত করেছেন।", llmShort: "LLM এর বদলে একটি ছোট লেখা পড়ে।",

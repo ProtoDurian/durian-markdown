@@ -35,6 +35,8 @@ export interface PartInput {
   /** with `steps: true`: the text before the first @step, and the steps; otherwise "" and [] */
   head: string;
   steps: PartStep[];
+  /** the `@start <words>` line of a part whose steps are movements (core/start.ts); it is blank in `body` and `head` */
+  start?: { words: string; line: number };
 }
 
 /** What a part's parse gets besides its input. */

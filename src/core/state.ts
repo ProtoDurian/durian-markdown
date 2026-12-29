@@ -1,6 +1,7 @@
 // ```state: a state machine, drawn by the animation engine, that its steps can walk.
 import { build, cell, NAME_RE, q, tailOf, toneOf, type Diagram, type DiagramIn } from "./diagram";
 import { around } from "./scan";
+import { startLine } from "./start";
 
 const RIGHT = /^(\S+)(?:\s+"([^"]*)")?$/;
 
@@ -220,7 +221,7 @@ export function stateDiagram(p: DiagramIn): Diagram {
       ...[...states.values()].filter((s) => s.note || (s.label && s.label !== s.id)).map((s) => `- ${s.id}${s.label && s.label !== s.id ? ` (${s.label})` : ""}${s.note ? `: ${s.note}` : ""}`),
       ...[...groups.values()].map((g) => `- ${g.id}${g.label !== g.id ? ` (${g.label})` : ""}, a group of ${g.kids.join(", ")}; a transition to it enters ${g.kids[0] ?? "it"}${g.note ? `: ${g.note}` : ""}`),
     ].join("\n");
-    const steps = p.steps.map((s, k) => `${k + 1}. ${s.title}${trail[k].map((t) => `\n   ${t}`).join("")}`).join("\n");
+    const steps = (p.start?.words && p.steps.length ? `${startLine(p.start)}\n` : "") + p.steps.map((s, k) => `${k + 1}. ${s.title}${trail[k].map((t) => `\n   ${t}`).join("")}`).join("\n");
     return {
       llm: [say, table, about, steps].filter(Boolean).join("\n\n"),
       shape: JSON.stringify([[...states.values()].map((s) => [s.id, s.choice, s.step, s.colour, !!s.note]), [...groups.values()].map((g) => [g.id, g.kids, g.step]), moves.map((m) => [m.from, m.to, m.events.length, m.step]), walk.map((w) => [w.kind, w.step, w.kind === "at" ? w.word : ""])]),

@@ -28,14 +28,65 @@
 @keyframes dh-ctl-tick { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .ctl-tick { display: none; } }
 .btn-speed { min-width: 3.4em; padding-left: 10px; padding-right: 10px; font-variant-numeric: tabular-nums; }
-/* narration (SPEC 4.2): under a narrated step's words, a speaker button (muted until a reader presses it) and a thin line that shows how far the voice is */
-.dh-voice { display: flex; align-items: center; gap: 10px; padding: 0 14px 8px; }
-.btn-voice { flex: none; display: inline-grid; place-items: center; min-width: 36px; height: 30px; padding: 0 8px; }
+/* ---- the player of a part whose steps are movements (format version 14, core/start.ts): picture, WORDS, control row ----
+   The words stand directly above the row, at the same place whether short or long: centred, bold, larger than the page's small text, with air
+   above and below, at most about 65 characters a line. Every frame's words lie in one grid cell, so the height is the longest one's and no
+   step moves the row. The three players (.stg, .scn, .dh-dg) share this one look, whatever a host sets on their text. */
+.dh-words { display: grid; justify-items: center; box-sizing: border-box; padding: 22px 20px 20px; border-top: 1px solid var(--line); background: var(--surface); --words-fs: 18px; }
+.dh-words > *, .stg .dh-words > .stg-cap, .scn .dh-words > .scn-cap, .dh-words > .dh-step-title > span {
+  box-sizing: border-box; display: block; width: 100%; max-width: 62ch; margin: 0; padding: 0; min-height: 0;
+  font-size: var(--words-fs); line-height: 1.5; font-weight: 650; color: var(--ink); text-align: center; text-wrap: balance; overflow-wrap: break-word;
+}
+.dh-words > .stg-cap, .dh-words > .scn-cap { grid-area: 1 / 1; align-self: center; }
+.dh-words > .dh-step-title { display: grid; justify-items: center; } .dh-words > .dh-step-title > span { align-self: center; }
+.scn .dh-words .scn-cap > span { font-weight: inherit; }
+.dh-words strong, .scn .dh-words .scn-cap strong { font-weight: 800; }
+.dh-words .eng-step-title { color: var(--acc-ink); }
+@media (max-width: 560px) { .dh-words { padding: 18px 16px 16px; --words-fs: 17px; } }
+@media print { .dh-words { break-before: avoid; padding-block: 8px; --words-fs: 15px; } }
+
+/* its control row: every label keeps the room of its longest word (Play, Pause, Replay; Start, 7 / 7), so no button moves. A narrow row puts
+   the slider on a line of its own above the buttons, by its width alone (the server and the browser agree: nothing moves when it wakes) */
+.dh-selector-line:has(> .ctl.is-player) { container: dhctl / inline-size; }
+.ctl-play-words { display: inline-grid; justify-items: center; } .ctl-play-words > * { grid-area: 1 / 1; } .ctl-room { visibility: hidden; }
+.dh-selector-line > .ctl.is-player[data-dh-selector] { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; padding: 10px 12px; }
+.dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding: 4px 12px; font-size: 12.5px; }
+.dh-selector-line > .ctl.is-player[data-dh-selector] > .btn-speed { padding-inline: 8px; }
+.dh-selector-line > .ctl.is-player[data-dh-selector] > .ctl-mid { flex: 1 1 0; min-width: 0; order: 0; margin: 0; }
+.dh-selector-line > .ctl.is-player[data-dh-selector] .ctl-count { font-size: 12px; min-width: 3.6em; }
+.btn-voice { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; }
+.btn-voice > svg { flex: none; display: block; }
 .btn-voice[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc); }
-.dh-voice-line { flex: 1; display: block; height: 3px; border-radius: 2px; overflow: hidden; background: var(--line-2); opacity: .7; }
-.dh-voice-line[data-playing] { opacity: 1; }
-.dh-voice-bar { display: block; width: 100%; height: 100%; background: var(--acc); transform-origin: left; transform: scaleX(0); }
-@media print { .dh-voice { display: none !important; } }
+.dh-voice-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--acc); transform-origin: left; transform: scaleX(0); }
+@container dhctl (max-width: 600px) {
+  .dh-selector-line > .ctl.is-player[data-dh-selector] { flex-wrap: wrap; justify-content: space-between; gap: 6px 4px; padding: 8px 10px 10px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .ctl-mid { order: -1; flex: 1 0 100%; padding: 0 4px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 9px; }
+}
+@container dhctl (max-width: 360px) {
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 5px; font-size: 12px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn-speed { min-width: 28px; }
+  .btn-voice { gap: 3px; }
+}
+/* a phone of 345 to 360 px inside a page's own margins: still one row; narrower, Next goes under it, at its right edge */
+@container dhctl (max-width: 306px) {
+  .dh-selector-line > .ctl.is-player[data-dh-selector] { gap: 6px 2px; padding-inline: 6px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn { padding-inline: 4px; }
+  .dh-selector-line > .ctl.is-player[data-dh-selector] > .btn:last-child { margin-left: auto; }
+}
+/* under the row: "All steps", and on the same line the quiet hint how to move the picture; it goes at the first step, Play or move, and its
+   place stays, so nothing jumps */
+.dh-under { display: flex; flex-wrap: wrap; align-items: flex-start; border-top: 1px solid var(--line); }
+.dh-under > .scn-steps { flex: 1 1 auto; border-top: 0; font-size: 13.5px; } .dh-under > .scn-steps[open] { flex-basis: 100%; }
+.dh-hint, .eng .dh-hint, .dh-under > .scn-hint { flex: 0 1 auto; min-width: 0; margin: 0; padding: 9px 14px 9px 4px; border: 0; background: none; font-size: 11px; line-height: 1.5; color: var(--faint); text-align: right; transition: opacity .2s; }
+.dh-hint[data-gone], .scn-hint[data-gone] { opacity: 0; visibility: hidden; }
+.dh-under > .scn-hint .scn-how { width: 20px; height: 20px; font-size: 11px; }
+@media (max-width: 560px) { .dh-under > .scn-steps { flex-basis: auto; } .dh-hint { padding-block: 10px; } }
+@media print { .dh-hint, .dh-under > .scn-hint { display: none; } }
+/* the start is not a movement: it has its word in place of a number */
+.scn-steps li.is-start, .dh-static-steps li.is-start { list-style: none; position: relative; }
+.scn-steps li[data-start]::before, .dh-static-steps li[data-start]::before { content: attr(data-start) ": "; float: left; margin-right: 5px; color: var(--muted); font-weight: 600; }
+.cw-num.is-word { font-family: var(--font-sans); }
 .btn-s { padding: 5px 12px; }
 .btn-choice { background: var(--acc-soft); color: var(--acc-ink); border-color: var(--acc-soft); }
 .cw-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--acc); color: var(--on-acc); font: 600 12px var(--font-mono); margin-right: 8px; flex: none; }
@@ -424,8 +475,7 @@ li:has(.dh-mouse) { padding-block: .45em; }
 .scn-more span::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; }
 .scn-more-r::after { rotate: 45deg; margin-right: 3px; } .scn-more-l::after { rotate: -135deg; margin-left: 3px; }
 .scn-more-t::after { rotate: -45deg; margin-top: 3px; } .scn-more-b::after { rotate: 135deg; margin-bottom: 3px; }
-.scn-caps { display: grid; border-top: 1px solid var(--line); }
-.scn-cap { grid-area: 1 / 1; display: flex; align-items: flex-start; padding: 12px 16px 6px; font-size: var(--fs-s); color: var(--ink); line-height: 1.5; opacity: 0; transition: opacity .25s; }
+.scn-cap { opacity: 0; transition: opacity .25s; }
 .scn-cap.is-active { opacity: 1; }
 .scn-cap[aria-hidden="true"] { visibility: hidden; }
 .scn-steps { border-top: 1px solid var(--line); font-size: var(--fs-s); }
@@ -703,23 +753,12 @@ li:has(.dh-mouse) { padding-block: .45em; }
 /* Keep a part's drawing and its caption together whenever the figure fits on a sheet. */
 @media print { figure.part { break-inside: avoid; } figure.part .dh-static-steps { break-before: avoid; } }
 
-/* pass 21g, 11a: the caption band. The step's words sit right under the picture, inside the frame (.scn), above the hint line and the
-   control row. Its room is the tallest caption (the hidden copies share the grid cell), up to 3 lines (band.ts); past that the caption keeps
-   its old place under the hint line (data-band="below"). */
-.scn-band { background: var(--surface); }
-/* the same look in all three players (animation, state, sequence): no step badge (the control row says "2 / 4"), 15 px words (14 on a phone), weight 500, 10 px above and 8 below, 14 px each side */
-.scn-band .scn-cap { padding: 10px 14px 8px; font-size: 15px; line-height: 1.45; font-weight: 500; }
 @media (max-width: 560px) {
-  .scn > .scn-band { order: -1; } .scn-band .scn-cap { font-size: 14px; }
-  /* the title goes above the picture, so the order reads title, picture, caption, tools, controls (the colour key stays in its bar) */
+  /* the title goes above the picture, so the order reads title, picture, tools, words, controls (the colour key stays in its bar) */
   .scn-bar:has(> .scn-ttl) { display: contents; }
   .scn-bar > .scn-ttl { order: -2; flex: 0 0 auto; padding: 8px 14px 6px; font-weight: 600; background: var(--surface); }
   .scn-bar:has(> .scn-ttl) > .scn-tools { align-self: stretch; padding: 6px 8px 6px 14px; border-top: 1px solid var(--line); background: var(--surface); }
 }
-@media print { .scn-band { break-before: avoid; } }
-/* the same weight in all three bands, whatever a host page sets on the state player's text (measured with getComputedStyle: band-measure test) */
-.scn .scn-band .scn-cap, .scn .scn-band .scn-cap > span { font-weight: 500 !important; }
-.scn .scn-band .scn-cap strong { font-weight: 600 !important; }
 
 /* pass 21k, "hold, then show" (Kirin: "it always jumps when we first see it"). A part's box has its final size from the first paint (hold.css),
    but what the server drew inside it is planned for a width it can not know (a chart at 640 px, a phone's calendar as a week) and the live part
