@@ -9,7 +9,10 @@ import { sourceTokens } from "../core/source";
 
 /** Chrome a host style may swap. Each gets the default's props; return any React node. */
 export interface Slots {
-  /** the box around every part (default: <figure class="part part-<type>">) */
+  /** The box around every part (default: <figure class="part part-<type>">).
+   * Put children first so the pending marker precedes content subject to hold; anything inserted before children
+   * stays visible while the part is held. Put a caption after children to hold it with the drawing.
+   * Wrap a chart legend key in the part's content, after that marker. */
   Frame: React.ComponentType<{ block: Block; children: React.ReactNode }>;
   /** a "> **Note:**" callout */
   Callout: React.ComponentType<{ kind: string; label: string; children: React.ReactNode }>;
