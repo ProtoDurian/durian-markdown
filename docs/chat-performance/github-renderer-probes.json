@@ -1,0 +1,642 @@
+[
+  {
+    "tag": "v0.7.0",
+    "width": 1280,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      }
+    }
+  },
+  {
+    "tag": "v0.7.0",
+    "width": 1280,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.29999999998835847,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.29999999998835847,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.29999999998835847,
+        "intervals": 0,
+        "intervals2000": 0
+      }
+    }
+  },
+  {
+    "tag": "v0.7.0",
+    "width": 390,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0,
+        "intervals": 0,
+        "intervals2000": 0
+      }
+    }
+  },
+  {
+    "tag": "v0.7.0",
+    "width": 390,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 0,
+        "intervals2000": 0
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 1,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 0,
+        "intervals2000": 0
+      }
+    }
+  },
+  {
+    "tag": "v0.8.0",
+    "width": 1280,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.5999999999185093,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 120,
+        "intervals2000": 120
+      }
+    }
+  },
+  {
+    "tag": "v0.8.0",
+    "width": 1280,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 120,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.40000000002328306,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "after": {
+        "getAnimations": 259,
+        "getAnimationsMs": 1.2000000000116415,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.0000000000582077,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 120,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.40000000002328306,
+        "intervals": 120,
+        "intervals2000": 120
+      }
+    }
+  },
+  {
+    "tag": "v0.8.0",
+    "width": 390,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.29999999998835847,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 120,
+        "intervals2000": 120
+      }
+    }
+  },
+  {
+    "tag": "v0.8.0",
+    "width": 390,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 120,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.5999999999767169,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "after": {
+        "getAnimations": 259,
+        "getAnimationsMs": 0.7999999999301508,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.7000000001280569,
+        "intervals": 120,
+        "intervals2000": 120
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 120,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.5999999999767169,
+        "intervals": 120,
+        "intervals2000": 120
+      }
+    }
+  },
+  {
+    "tag": "v0.12.0",
+    "width": 1280,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.09999999997671694,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.12.0",
+    "width": 1280,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 55,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 66,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.5999999999767169,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 55,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.12.0",
+    "width": 390,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.12.0",
+    "width": 390,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 53,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.8000000000465661,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 64,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.3000000001047738,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 53,
+        "getAnimationsMs": 0.30000000004656613,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.8000000000465661,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.13.0",
+    "width": 1280,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.13.0",
+    "width": 1280,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 54,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.40000000002328306,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 65,
+        "getAnimationsMs": 0.6000000000349246,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.9000000000814907,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 54,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.40000000002328306,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.13.0",
+    "width": 390,
+    "fixture": "actual",
+    "observed": {
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.29999999998835847,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 0,
+      "nodes": 620
+    },
+    "mount": {
+      "nodes": 620,
+      "figures": 0,
+      "counters": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.20000000001164153,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  },
+  {
+    "tag": "v0.13.0",
+    "width": 390,
+    "fixture": "tabs-positive",
+    "observed": {
+      "before": {
+        "getAnimations": 52,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.5999999998603016,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 63,
+        "getAnimationsMs": 0.5000000000582077,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.2999999998137355,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "figures": 180,
+      "nodes": 12810
+    },
+    "mount": {
+      "nodes": 12810,
+      "figures": 180,
+      "counters": {
+        "getAnimations": 52,
+        "getAnimationsMs": 0.40000000002328306,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.5999999998603016,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  }
+]

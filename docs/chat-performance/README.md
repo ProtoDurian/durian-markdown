@@ -46,6 +46,30 @@ spans therefore cannot automatically explain the real chat benchmark. Follow-up
 renderer-history measurements use the actual made-up ordinary text, a fixed
 synthetic host code slot, and a fixed stylesheet to isolate renderer changes.
 
+That renderer history has now completed ten rounds on one free runner:
+[p50/p90 table](github-renderer-table.md), [raw totals](github-renderer-raw.json),
+[summaries](github-renderer-summary.json), [metadata](github-renderer-metadata.json),
+[paired control noise](github-renderer-noise.json), and
+[independent watcher probes](github-renderer-probes.json). All eight releases
+draw exactly 620 elements. Desktop p50 old/new/identical new control is
+68.1/69.0/68.9 ms; old/new p90 both round to 70.6 ms. There is no material desktop
+drawing step in this fixture with its integration point held constant.
+
+The CPU-throttled phone p50 rises from 380.9 ms in 0.6.2 to 418.0 in 0.7.0,
+434.6 in 0.8.0, 443.7 in 0.12.0 and 444.1 in 0.13.0 (control 446.6). That is a
+remaining slowdown in this synthetic lane, beginning before the animation
+watcher. It is not a reproduction of a real host's transcript window or code
+renderer, and cannot establish their scroll cost.
+
+The actual no-figure fixture makes zero `document.getAnimations()` calls in
+every instrumented release. The figure-positive control gives 259 calls in
+0.8.0 and 63–66 in 0.12/0.13. Timer registrations change from 120 in 0.8.0 to
+one in 0.12/0.13, matching the source chronology; figure queries in the ordinary
+fixture are cheap in these probes. This drops the animation query as the cause
+of this no-figure workload. Per-reply timing arrays from the instrumented probes
+are omitted from the committed counter summary; the complete artifact retains
+them. They are never mixed into the uninstrumented timing totals.
+
 ## Local repeat
 
 Five rounds per release/control, alternating forward/reverse order, one browser
