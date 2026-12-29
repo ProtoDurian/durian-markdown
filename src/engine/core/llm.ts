@@ -6,6 +6,7 @@ import type { Event, Fact, Id, LayoutPlugin, Model, Motion, StepState, ThingStat
 import { LAYOUT } from "../layouts";
 import { diff } from "./diff";
 import { startLine } from "../../core/start";
+import { lineOf } from "./lines";
 import { insideHidden, isClosed } from "./states";
 import { hasScenes, sceneLabel, sceneModel, scenePath } from "./scenes"; // eng-scenes
 
@@ -118,14 +119,16 @@ function grouped(pairs: [Id, string][], say: (ids: string, w: string) => string)
 }
 
 /** llm3: a cell of a data structure by its address and what it holds (`ids.2` -> `ids.2 (34)`, `cart.ana` -> `cart.ana (3)`) */
-function cellWords(model: Model, st: StepState, x: Id): string {
+function cellWords(model: Model, st: StepState, x: Id, after?: StepState): string {
   const dot = x.lastIndexOf("."); if (dot < 0 || model.things[x]) return x;
+  const ln = lineOf(model, (after ?? st).things[x.slice(0, dot)], x); // a lit line of a box says its words, as this step has them
+  if (ln) { const b = model.things[ln.id]; return `${x} (${ln.line ? ((after ?? st).things[ln.id]?.text ?? b.lines)[ln.line - 1] : b.title})`; }
   const id = x.slice(0, dot), at = x.slice(dot + 1), t = model.things[id];
   const vals = st.things[id]?.values ?? t?.values; if (!t || !vals || t.chart) return x;
   const v = /^\d+$/.test(at) && t.layout !== "map" ? vals[Number(at)] : vals.find((c) => c.split(":")[0].trim() === at)?.split(":").slice(1).join(":").trim();
   return v ? `${x} (${v})` : x;
 }
-function eventLines(model: Model, events: Event[], before: StepState): string[] {
+function eventLines(model: Model, events: Event[], before: StepState, after = before): string[] {
   const out: string[] = [];
   const title = (id: Id) => model.things[id]?.title || id;
   for (const e of events) {
@@ -144,7 +147,7 @@ function eventLines(model: Model, events: Event[], before: StepState): string[] 
         }
         break;
       case "say": out.push(`${e.id} says: ${e.words.replace(/\s*\|\s*/g, "; ")}`); break;
-      case "light": { const ids = e.ids.filter((x) => !isPart(model, x)); if (ids.length) out.push(`Lit: ${list(ids.map((x) => cellWords(model, before, x)))}${e.note ? ` (${e.note})` : ""}`); break; } // eng-blocks2; llm3: a lit cell says what it holds
+      case "light": { const ids = e.ids.filter((x) => !isPart(model, x)); if (ids.length) out.push(`Lit: ${list(ids.map((x) => cellWords(model, before, x, after)))}${e.note ? ` (${e.note})` : ""}`); break; } // eng-blocks2; llm3: a lit cell says what it holds
       case "note": out.push(`Note: ${e.words}`); break;
       case "foot": out.push(`Foot: ${e.words}`); break;
     }
@@ -300,7 +303,7 @@ function stepLines(model: Model, facts: Fact[], a: StepState, b: StepState): str
       ...eventLines(model, m.events.filter((e) => e.k === "split" || e.k === "merge" || e.k === "drop"), a),
       ...depthLines(model, facts, a, b),
       ...changeLines(model, m, a, b, facts),
-      ...eventLines(model, m.events.filter((e) => e.k === "say" || e.k === "light"), a),
+      ...eventLines(model, m.events.filter((e) => e.k === "say" || e.k === "light"), a, b),
       ...eventLines(model, notes, a),
     ];
 }

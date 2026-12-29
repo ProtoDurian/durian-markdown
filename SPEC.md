@@ -1381,7 +1381,7 @@ Positions come from layouts, not numbers. `row` and `column` line children up; `
 | `zoom out` | (format version 9) the inside closes again, and the camera goes back to what it was before the zoom |
 | `split <id> into <id> ["label"] <id> ["label"] ...` | one shape becomes several, which grow out of it and keep its connectors (format version 9: a token too) |
 | `merge <id> <id> ... into <id> ["label"]` | several shapes become one (format version 9: tokens too) |
-| `camera <id> [<id> ...] [close \| far] [turn=...] [tilt=...]`, `camera all [far] [turn=...] [tilt=...]` | the story's camera frames those things (default: everything), from the angle and at the distance named (format version 9); it stays until the next `camera` line. `close` flies in until they fill the stage (up to 2 times natural size; the plain camera stops at 1.5): `camera grape close`; `far` pulls back: `camera all far`; `turn=front\|left\|right\|back` (3D) is where the camera stands around the scene: `camera db3 turn=right`; `tilt=low\|mid\|high\|top` (3D) how high it looks from: `camera a5 b5 tilt=low`. A `camera` line sets the whole camera: a word it leaves out goes back to its default. 2D ignores `turn=` and `tilt=` |
+| `camera <id> [<id> ...] [close \| far] [turn=...] [tilt=...]`, `camera all [far] [turn=...] [tilt=...]` | the story's camera frames those things (default: everything), from the angle and at the distance named (format version 9); it stays until the next `camera` line. `close` flies in until they fill the stage (up to 2 times natural size; the plain camera stops at 1.5): `camera grape close`; `far` pulls back: `camera all far`; `turn=front\|left\|right\|back` (3D) is where the camera stands around the scene: `camera db3 turn=right`; `tilt=low\|mid\|high\|top` (3D) how high it looks from: `camera a5 b5 tilt=low`. A `camera` line sets the whole camera: a word it leaves out goes back to its default. 2D ignores `turn=` and `tilt=`. In a flat picture only a `format: 12` page reads the word (section 6.16, "One picture, many looks") |
 | `split layers`, `stack layers` | the layers move apart (an exploded view), or back together (section 6.9); also in the setup |
 | `focus <layer>`, `focus all` | the camera flies to one layer and the others fade; `focus all` ends it; also in the setup |
 | `then` | (format version 9; a line alone in a step) the next **beat**: the changes after it start when the ones before it end, so a thing added in one beat can move in the next. At most 6 beats; more is several steps |
@@ -1973,7 +1973,7 @@ The words above are unchanged. What changes is who draws them: the engine reads 
 - **Words are cut whole or not at all:** an arrow's label belongs to the scene's bounds, and a view that cuts an arrow's label, a send's label or speech counts it as cut, as it counts a thing's words.
 - **A container's heading rides with the view:** where the story camera shows part of a container but cuts its heading at the stage's edge (a close view inside a big container), the heading is drawn just inside the view's edge, inside its container, at the near corner of that edge, else the far one, else a line lower, over a halo of the container's own colour; never over a word, a thing or another riding heading, and only where the part of the container on the stage has room for it. The "more beyond the edge" line keeps off it.
 
-**Static** (SPEC 4.1) on the graph engine: `static`, `static=<n or title>` on the fence, or the page's or host's static, draws one step whole and flat, with no player, camera, hint or motion, a closed thing's inside in full, the step's caption and every caption in a closed list (open in print). Print and reduced motion switch it on. Its root carries `data-dh-static`.
+**Static** (SPEC 4.1) on the graph engine: `static`, `static=<n or title>` on the fence, or the page's or host's static, draws one step whole and flat, with no player, camera, hint or motion, a closed thing's inside in full, the step's caption and every caption in a closed list (open in print). Print and reduced motion switch it on (a flat story with a `camera` line keeps its player under reduced motion and steps without the glide, section 6.16). Its root carries `data-dh-static`.
 
 **Nothing moves on load.** A still or static scene's stage height is in the server's page: its heights, one for each layout it takes, are custom properties in the part's `style` attribute (`--wh`, `--wh-a` ...; no `<style>` element and no HTML string, so strict Trusted Types holds), and the stylesheet picks the one for the stage's width with a container query for each layout width (240 to 1200 px, in 16 px steps), the width the browser lays the scene out at. On a phone (560 px or less) the part is edge to edge before any script runs: the page's width, its left edge at a centred column's, moved by `--col-skew` in a container that adds space on its left only (a human-only segment); the script then measures the real column.
 
@@ -2052,12 +2052,53 @@ web -> db: read /a
 - **A relation** is `a -> b: label`, `a --> b` (dashed), `a -- b` (a line), `a <-> b`; `a, b -> c` makes one per pair; `(role)` after the target colours it.
 - **Roles of one block** (format version 12): `role name cN: words`, before the first thing, names a role for this block only. It wins over a page role of the same name, so samples from several pages can share one page. A role with words is in the colour key above the stage; without words it only colours.
 - **A step's title:** `@step Title: caption` ends the title at the first `: ` within 48 characters; `\:` is a colon of the words. The caption leads with the title in bold ("**Title.** caption", with no extra full stop after a title that ends in . ! ? : ; or …); the step control names each step by its title (the slider's value text and tooltip; Back and Next name the step they go to). The LLM view keeps `Title: caption`. An author's step title is never dropped.
-- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line`, `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
+- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line`, `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, `camera ids [close|far]`, `camera all`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
 - **Never ids:** `title layout show hide at in is text tone dim clear light say note foot split merge drop focus zoom lift put enter leave layers then pace all plain off from into`.
 - **A gone word is refused with its new spelling** in format 12 (`add remove move swap push pop send join highlight spotlight tag state hush keep off fill dashed cross mark inside peak limit bars units counts calc chips grid rows map list cells`). So is a word of a layout the scene does not use (`unwrap` in a graph); the message names the layout. In format 10 and 11 blocks an unowned word is a warning, because the lanes layout reads it from the block's own text. `set` has two forms: `set id k=v` (the core's) and `set box: a => b` (the wrap layout's; the id ends in a colon).
 - **Binary tree:** a child with no side takes the side its siblings leave free, left first; write `[right]` only on a right child.
 - **A chart in an animation:** a chart thing placed by the graph layout is as wide as the stage and as tall as its drawing (a dot plot, units, spans), or a chart's usual height (bar, line, pie ...), never a card's size. An axis number and a unit that is a word have a space between them ("1500 dollars"); a short unit (3 letters or fewer: "k", "%") joins the number.
 - **doccheck's layout warnings** (section 9): the page's plan at 1000 and 390 px is read and four findings are warned with the step's line: words under 11 px on the screen, two lines crossing away from the thing they share, a thing the step does not move that sits elsewhere than in the step before, and words over words (or a token over a shape it does not sit at). A finding that repeats in the next step is said once. Nothing is refused for them.
+
+#### One picture, many looks (0.13.1)
+
+One drawing can carry a whole story: `camera` goes close to the boxes a step talks about, and the rest stays in view, pale. It works in every flat layout of a `format: 12` page.
+
+````
+```animation
+title: Booking a room
+role p c2: people
+role s c1: services
+role d c4: data
+## People
+p ana [person]: Ana
+## Services
+s web: Website | takes the booking
+s pay: Payment | charges the card
+## Data
+d rooms [cylinder]: Rooms | 40 rooms | 12 free
+ana -> web
+web -> rooms
+web -> pay
+@step Ask: Ana asks the website for a room.
+camera ana web close
+ana -> web: a room, 2 nights
+@step Look: Twelve rooms are free.
+camera web rooms close
+light rooms.2
+@step Whole: And the card is charged.
+camera all
+web -> pay: 180
+```
+````
+
+- **`camera <ids>`** frames these boxes at up to 1.5 times the natural size, `close` at up to 2 times. The frame also holds what the step touches and says. It stays until the next `camera` line; `camera all` is the whole again. All the steps of a drawing that come closer share one size, the widest that one of them needs: a box keeps its size from step to step, and the view only slides. A view that would gain less than a quarter in size stays where it is.
+- **`camera <ids> far`** does not move: the whole stays in view and only the rest is pale. A small drawing needs no more.
+- **What is strong and what is pale.** The named boxes, what they hold, what holds them (with the name of their column or layer) and what the step touches are drawn at full strength; the rest at 40 percent. At least one other box looks in at the edge, with the shaded edge and its arrow, so the reader sees where the part lies.
+- **No word is cut.** A pale box at the edge shows as many words of its name as its part in view holds ("Front…"); with no room for one word it is only a faint shape. Words are never smaller than without the camera.
+- **The first frame is the whole picture**, also when the first `camera` line is above the first `@step`.
+- **One glide.** The view moves in one go, and before a dot leaves. With reduced motion the player stays and each step stands at its part at once. Print, a page with no script and `static` show the whole picture at full strength.
+
+**A line of a box** (`light list.1`). `light` can name one line of a box: `list.1` is the first line after the name, `list.0` the name itself, and a line written `port: 80` also answers to its word, `list.port`. The line gets a soft mark and bold words for this step; the box keeps its border, its size and its place. A line that `text` changes in the same step is marked with its new words. A line that is not there is refused, with the number of lines the box has.
 
 #### What `dh migrate` writes
 

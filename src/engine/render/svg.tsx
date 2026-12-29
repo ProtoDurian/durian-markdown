@@ -37,6 +37,7 @@ import { ThreeHost, threeOf, canThree, THREE_H, type ThreeApi } from "./three-ho
 import { bandsOf, holdProps, type Band } from "../../ui/hold"; // pass 21k: the stage has its final height from the first paint
 import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a container's heading rides with the view (v0.7.0 149ccb8)
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
+import { aimFrame, aimMoves, aimOf, aims, strengthOf } from "./aim"; // the writer's camera
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
 
 // ------------------------------------------------------------------ paint: roles and tones to page tokens
@@ -75,13 +76,14 @@ function lerpPath(a: string, b: string, t: number): string | null {
   let i = 0;
   return ca.replace(/#/g, () => { const v = lerp(na[i], nb[i], t); i++; return String(Math.round(v * 10) / 10); });
 }
+const LIT_WORDS = /(^|\s)eng-lit-words(\s|$)/; // a box's words with a lit line fade over into the plain ones
 /** one primitive between its place in frame A and frame B */
 function blend(a: Prim, b: Prim, t: number): Prim | null {
   if (a.k !== b.k) return null;
   switch (b.k) {
     case "box": case "rect": { const ra = (a as typeof b).rect; return { ...b, rect: lerpRect(ra, b.rect, t) }; }
     // (an annotation's label says its value too: it glides like a chip, its words change half way; a funnel word that moves fades instead, so it never crosses a moving bar)
-    case "text": { const A = a as typeof b; if (A.lines.join("\n") !== b.lines.join("\n") && !b.key.startsWith("ann:")) return null; if (FUN_WORD.test(b.cls ?? "") && (Math.abs(A.x - b.x) > 0.5 || Math.abs(A.y - b.y) > 0.5 || A.anchor !== b.anchor)) return null; return { ...b, lines: t < 0.5 ? A.lines : b.lines, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
+    case "text": { const A = a as typeof b; if (LIT_WORDS.test(A.cls ?? "") !== LIT_WORDS.test(b.cls ?? "")) return null; if (A.lines.join("\n") !== b.lines.join("\n") && !b.key.startsWith("ann:")) return null; if (FUN_WORD.test(b.cls ?? "") && (Math.abs(A.x - b.x) > 0.5 || Math.abs(A.y - b.y) > 0.5 || A.anchor !== b.anchor)) return null; return { ...b, lines: t < 0.5 ? A.lines : b.lines, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
     // (pass 20 ANNOT: an annotation's tag says its value, so its words change with the data: it glides, its words change half way, it never fades)
     case "chip": { const A = a as typeof b; if (A.words !== b.words && !b.key.startsWith("ann:")) return null; return { ...b, words: t < 0.5 ? A.words : b.words, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t) }; }
     case "dot": { const A = a as typeof b; return { ...b, x: lerp(A.x, b.x, t), y: lerp(A.y, b.y, t), r: lerp(A.r, b.r, t) }; }
@@ -318,8 +320,15 @@ export const viewOf = (plan: Plan): { w: number; h: number } => { const W = whol
  * whole in the camera before keeps it (the stage moves only when the step needs it), so going to any step gives the
  * same frame however the reader got there. `px` (phonecam) is the stage's width on the screen (0: unknown, the plan's
  * width): a plan wider than the stage shrinks to fit down to where a step's smallest words are 11 px on the screen. */
-const camCache = new WeakMap<Plan, Map<number, Rect[]>>();
+const camCache = new WeakMap<Plan, Map<number, Rect[]>>(), aimCache = new WeakMap<Plan, Map<number, Rect[]>>();
 export function cameraOf(c: Compiled, plan: Plan, step: number, px = 0): Rect {
+  const base = baseCameraOf(c, plan, step, px); if (!aimOf(c, step)) return base;
+  let byPx = aimCache.get(plan); if (!byPx) { byPx = new Map(); aimCache.set(plan, byPx); }
+  let cams = byPx.get(px); if (!cams) { cams = []; byPx.set(px, cams); }
+  return (cams[step] ??= aimFrame(c, plan, step, (k) => baseCameraOf(c, plan, k, px), wholeOf(planAt(c, plan, step)), stageView(c, plan, viewOf(plan)), (k) => frameOf(plan, k)));
+}
+/** the story's camera without the writer's camera word: what a still picture shows (print, reduced motion, no script) */
+export function baseCameraOf(c: Compiled, plan: Plan, step: number, px = 0): Rect {
   const sx = px > 0 ? Math.round(px) : 0; // phonecam: one set of frames per stage width
   let byPx = camCache.get(plan); if (!byPx) { byPx = new Map(); camCache.set(plan, byPx); }
   let cams = byPx.get(sx);
@@ -592,7 +601,7 @@ const leadOf = (s: { title: string; caption: string } | null | undefined): React
 export const stepName = (s: { title: string; caption: string } | undefined): string => plainOf(titleOf(s) ?? s?.caption ?? "");
 /** a piece of rich words: code in the mono font, bold, italic (lines[i] stays the plain text the layout measured) */
 function Run({ r }: { r: TextRun }) {
-  return <tspan {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? 650 : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
+  return <tspan {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? (r.lit ? 600 : 650) : undefined, fill: r.lit ? INK : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
 }
 // Paints go out as custom properties (--ef fill, --es stroke, --ed dash, --efo/--eso opacities) that engine.css reads
 // with zero specificity (:where(.eng-p)), so any class a layout or a chart puts on a primitive (the timeline's pf-/ps-/
@@ -766,6 +775,18 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // pass 21c: a step whose dots travel while its frame changes: the frame first (what appears is in), then the dots
   const sc = forward ? stepTiming(c, plan, from, to).scene : 1, tScene = sc < 1 ? clamp01(t / sc) : t, tMove = sc < 1 ? clamp01((t - sc) / (1 - sc)) : t;
   const mFrom = modelAt(c, from), drawn = tweenFrames(A, B, still ? 1 : t, sc, (p) => p.k !== "path" && "id" in p && !!p.id && !!mFrom.things[p.id as string]);
+  // the writer's camera: what the step does not talk about is pale, and comes back as the camera leaves
+  const boxOf = (p: Prim): Rect | null => (p.k === "text" ? textBox(p, plan.phone) : p.k === "chip" ? { x: p.x, y: p.y, w: atSizes(plan.phone, () => chipW(p.words)), h: CHIP_H } : null);
+  const aimA = still || t >= 1 || from === to ? null : strengthOf(c, plan, from, camA ?? cam, wholeOf(planAt(c, plan, from)), A, boxOf), aimB = still ? null : strengthOf(c, plan, to, camB ?? cam, wholeOf(P), B, boxOf);
+  const mix = (a: number, b: number) => lerp(a, b, t >= 1 ? 1 : ease(clamp01(t / sc)));
+  if (aimA || aimB) for (let i = drawn.length - 1; i >= 0; i--) {
+    const d = drawn[i], a = aimA?.name(d.p) ?? null, b = aimB?.name(d.p) ?? null, o = d.o;
+    if (!a && !b) { d.o = o * mix(aimA?.of(d.p) ?? 1, aimB?.of(d.p) ?? 1); continue; }
+    // a pale box's name at the edge: its place in the view before fades out, its place in the view to come fades in
+    const was = t < 1 && from !== to ? [{ p: a ?? d.p, o: o * mix(aimA?.of(d.p) ?? 1, 0), key: d.key + "~aim" }] : [];
+    drawn.splice(i, 1, ...was, { p: b ?? d.p, o: o * mix(0, aimB?.of(d.p) ?? 1), key: d.key });
+  }
+  const relO = (id: string) => (aimA || aimB ? mix(aimA?.rel(id) ?? 1, aimB?.rel(id) ?? 1) : 1);
   const drawnO = new Map(drawn.map((d) => [d.key, d.o]));
   const events: Event[] = mo?.events ?? [];
   const lit = new Set<string>(); for (const e of events) if (e.k === "light") for (const id of e.ids) lit.add(id);
@@ -802,7 +823,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
     // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
-    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1);
+    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id));
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
@@ -928,6 +949,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       }
     }
   }
+  const ms = aimB && cam.w < view.w ? cam.w / view.w : 1; // the arrow keeps its size on the screen in a close view
   const leftX = cam.x + sw * .55, rightX = cam.x + cam.w - sw * .55;
   const leftY = !fitted && more.l ? edgeHintY(cam, leftX - 6, leftX, hintWords) : null;
   const rightY = !fitted && more.r ? edgeHintY(cam, rightX, rightX + 6, hintWords) : null;
@@ -938,8 +960,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
       {more.r && <rect x={cam.x + cam.w - sw} y={cam.y} width={sw} height={cam.h} fill={`url(#${gid}-r)`} />}
       {more.t && <rect x={cam.x} y={cam.y} width={cam.w} height={sw} fill={`url(#${gid}-t)`} />}
       {more.b && <rect x={cam.x} y={cam.y + cam.h - sw} width={cam.w} height={sw} fill={`url(#${gid}-b)`} />}
-      {leftY !== null && <path d={`M${leftX} ${leftY - 6}l-6 6 6 6`} {...atomsOf(MORE)} />}
-      {rightY !== null && <path d={`M${rightX} ${rightY - 6}l6 6-6 6`} {...atomsOf(MORE)} />}
+      {leftY !== null && <path d={`M${leftX} ${leftY - 6 * ms}l${-6 * ms} ${6 * ms} ${6 * ms} ${6 * ms}`} {...atomsOf(MORE)} />}
+      {rightY !== null && <path d={`M${rightX} ${rightY - 6 * ms}l${6 * ms} ${6 * ms}${-6 * ms} ${6 * ms}`} {...atomsOf(MORE)} />}
     </g>
   );
   // eng-polish (v0.7.0 149ccb8): a container whose heading the view cuts keeps it just inside the view's edge, in its container, off every word and thing
@@ -965,7 +987,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   };
   const rides = camA && camB && !still && t < 1
     ? (() => {
-      const a = ridesAt(camA, camA.w > 0 && camA.h > 0), b = ridesAt(camB, camB.w > 0 && camB.h > 0), te = ease(t), out = new Map<string, { dx: number; dy: number }>();
+      const a = ridesAt(camA, camA.w > 0 && camA.h > 0), b = ridesAt(camB, camB.w > 0 && camB.h > 0), te = glide(c, plan, from, to, t), out = new Map<string, { dx: number; dy: number }>();
       for (const k of new Set([...a.keys(), ...b.keys()])) { const p = a.get(k) ?? { dx: 0, dy: 0 }, q = b.get(k) ?? { dx: 0, dy: 0 }; out.set(k, { dx: lerp(p.dx, q.dx, te), dy: lerp(p.dy, q.dy, te) }); }
       return out;
     })()
@@ -1035,13 +1057,15 @@ export function stepTiming(c: Compiled, plan: Plan | null, from: number, to: num
   if (!plan || !mo || to !== from + 1 || !mo.events.some((e) => e.k === "send")) return { ms: base, scene: 1 };
   const A = sceneOf(c, from) === sceneOf(c, to) ? frameOf(plan, from) : [], B = frameOf(plan, to);
   const was = new Map(A.map((p) => [p.key, p]));
-  const changes = A.length !== B.length || B.some((p) => { const a = was.get(p.key); return !a || a.k !== p.k || geomOf(a) !== geomOf(p); });
+  const changes = A.length !== B.length || B.some((p) => { const a = was.get(p.key); return !a || a.k !== p.k || geomOf(a) !== geomOf(p); }) || aimMoves(c, from, to); // the writer's camera arrives before a dot leaves
   if (!changes) return { ms: base, scene: 1 };
   if (mo.ms != null) { const first = Math.min(SCENE_FIRST_MS, base * 0.35); return { ms: base, scene: first / base }; }
   const fence = c.model.fence.pace && c.model.fence.pace !== "normal" ? c.model.fence.pace : null;
   const first = SCENE_FIRST_MS * (PACE[mo.pace !== "normal" ? mo.pace : fence ?? "normal"] ?? 1);
   return { ms: base + first, scene: first / (base + first) };
 }
+/** how far the camera is on its way at time t: the whole step, or the part before the dots when the writer moved it */
+const glide = (c: Compiled, plan: Plan, from: number, to: number, t: number) => ease(aimMoves(c, from, to) ? clamp01(t / stepTiming(c, plan, from, to).scene) : t);
 // the reader moving the page (wheel, touch, scroll keys, a scroll the page did not make): a step's scroll waits for it
 const USER_SCROLL_MS = 800;
 let userScrollAt = -1e9, ownScrollUntil = 0, userScrollHooked = false;
@@ -1112,7 +1136,7 @@ export function heldStyle(c: Compiled, opts: { animation3d?: "available"; static
 export function flatInThreeBox(s: { auto: boolean; only: boolean; probed: boolean; ok: boolean; still: boolean; mode3: boolean; plan: boolean }): string {
   return s.auto && s.probed && !s.ok && !s.still && !s.mode3 && s.plan ? `stg-plan stg-plan-h3 dh-hold dh-var${s.only ? "" : " dh-rm"}` : "";
 }
-const ssrPlans = (c: Compiled, k: number, held: false | "" | " dh-rm" = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held !== false && i < ENG_SSR_W.length ? `stg-plan stg-plan-ssr eng-plan-ssr dh-var${held}` : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={cameraOf(c, p, k)} still={true} />{i === ENG_SSR_W.length && <ChipKey plan={p} k={k} n={c.model.steps.length} />}</div>; });
+const ssrPlans = (c: Compiled, k: number, held: false | "" | " dh-rm" = false) => [...ENG_SSR_W, PRINT_W].map((x, i) => { const p = c.plan(x); return <div key={i} className={held !== false && i < ENG_SSR_W.length ? `stg-plan stg-plan-ssr eng-plan-ssr dh-var${held}` : "stg-plan stg-plan-ssr eng-plan-ssr"} data-ew={ENG_SSR_W[i] ?? PRINT_W} data-print={i === ENG_SSR_W.length || undefined}><Draw c={c} plan={p} from={k} to={k} t={1} cam={baseCameraOf(c, p, k)} still={true} />{i === ENG_SSR_W.length && <ChipKey plan={p} k={k} n={c.model.steps.length} />}</div>; });
 /** B1 finish (router pass): the numbered key under the picture. A line's words that had no free spot by their line are drawn there
  *  as a small number (in the picture, which is aria-hidden); here they are real text, in number order, for the current step. The
  *  keys of every step are laid in one cell, hidden, so the tallest keeps its room and stepping never moves the page. */
@@ -1140,7 +1164,8 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const startSays = lead && !first.said ? startWords(m.title ?? m.fence.title, ui.startPoint) : null; // the neutral words, in the reader's language
   const capAt = (k: number): { title: string; caption: string } | null => (!n ? null : k === 1 && startSays ? { title: startSays, caption: startSays } : m.steps[k - 1] ?? null);
   const caps = Array.from({ length: frames }, (_, f) => capAt(lo + f)!), titles = caps.map((s) => s.title);
-  const st = useStatic(stp, frames, titles, lead);
+  // a story that moves its camera is told step by step: with reduced motion it keeps its player, and each step is there at once (no glide)
+  const st = useStatic(stp === undefined && aims(c) ? false : stp, frames, titles, lead);
   const [kLive, setK] = useState(lo);
   const [from, setFrom] = useState(lo);
   const [t, setT] = useState(1);
@@ -1282,7 +1307,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   const whole: Rect = plan ? wholeOf(planAt(c, plan, k)) : STAND_IN, view = plan ? stageView(c, plan, viewOf(plan)) : { w: 1, h: 1 }; // render2: stageView
   const all = toAspect(whole, view.w / view.h);
   const camA = plan ? cameraOf(c, plan, from, spx) : whole, camB = plan ? cameraOf(c, plan, k, spx) : whole;
-  const story = st.on ? (plan ? cameraOf(c, plan, k, spx) : whole) : t >= 1 ? camB : lerpRect(camFrom.current ?? camA, camB, ease(t)); // eng-sweep
+  const story = st.on ? (plan ? baseCameraOf(c, plan, k, spx) : whole) : t >= 1 ? camB : lerpRect(camFrom.current ?? camA, camB, plan ? glide(c, plan, from, k, t) : ease(t)); // eng-sweep
   const cam = user ?? story;
   useEffect(() => { if (user) setHintGone(true); }, [user]);
   const camRef = useRef(cam); camRef.current = cam;
@@ -1451,7 +1476,8 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
           </div>
         </>
       )}
-      {st.on && frames > 1 && <StaticSteps titles={caps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - lo} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
+      {/* (a drawing of one step has said its sentence above: no list of one) */}
+      {st.on && frames > (lead && !first.said ? 2 : 1) && <StaticSteps titles={caps.map((s) => plainOf(s.caption === s.title ? s.title : `${s.title}: ${s.caption}`))} i={k - lo} label={ui.allSteps} print={st.print} start={ui.start ?? "Start"} />}
     </div>
   );
 }

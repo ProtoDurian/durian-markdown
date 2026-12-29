@@ -4,6 +4,19 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.13.1
+
+Format version 14, as 0.13.0. Every page draws as it did, except a `format: 12` page that already had a `camera` line in a flat picture: the line had no effect there and now has one.
+
+### New: one picture for a whole story
+
+- **`camera a b [close]` works in flat pictures** (graph, columns, layers and the rest), not only in 3D. The view glides to these boxes, the rest goes pale and looks in at the edge, and `camera all` goes back to the whole. `camera a b far` keeps the whole in view and only makes the rest pale. The first frame is always the whole picture; no word is cut or gets smaller; print, a page with no script and `static` show the whole at full strength. With reduced motion the player stays and each step stands at its part at once. SPEC section 6.16.
+- **`light list.1` marks one line inside a box:** by its number (`list.0` is the name) or by its word before a colon (`list.port` for `port: 80`). Before, this was refused. The mark is a soft field behind bold words; the box does not move.
+
+### Fixed
+
+- A static drawing with one `@step` says its sentence once: under it stood the same words again as a list of one step.
+
 ## 0.13.0
 
 Format version 14. Every version 13 page is a valid version 14 page and draws with no change to its source; what looks different is listed below.

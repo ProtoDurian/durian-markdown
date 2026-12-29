@@ -10,6 +10,7 @@
 // A step word the lanes layout cannot place is refused with its line (`in`: a card keeps its place in its lane).
 import type { Fact, Model, Problem, Thing } from "../../types";
 import { badgesOf, recordKeysOf, tokensOf } from "./words"; // eng-migrate2
+import { lineOwner } from "../../core/lines";
 import { blockFor } from "../../../core/stage-core"; // eng-migrate2
 
 export type StageSrc = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; problems?: Problem[] };
@@ -115,7 +116,7 @@ function factLines(f: Fact, model: Model, problems: Problem[]): string[] {
       // lights are its own step words (barSteps)
       const part = (id: string) => { const d = id.indexOf("."); const t = d > 0 ? model.things[id.slice(0, d)] : undefined; return isStageChart(t) ? t! : null; };
       const labs = f.ids.filter((id) => part(id) && part(id)!.chart!.kind !== "bar").map((id) => id.slice(id.indexOf(".") + 1));
-      const c = cards(f.ids.filter((id) => !part(id)));
+      const c = cards(f.ids.filter((id) => !part(id) && !lineOwner(model, id))); // a box's line is marked by the renderer (render/line-light.ts)
       return [...(c.length ? [`light ${ids(c)}${f.note ? `: ${f.note}` : ""}`] : []), ...(labs.length ? [`light ${labs.join(", ")}`] : [])];
     }
     case "values": { // eng-migrate2: a stage chart's numbers, in its block's own step word

@@ -72,7 +72,7 @@ ids is words                       (any state fact may be written in the setup: 
 | `say id [above\|below\|left\|right] [(role)]: words` | `say` |
 | `note: words`, `foot [(tone)]: words` | `note` / `foot` |
 | `split id into a b ...`, `merge ids into id`, `drop ids [at id]` | events on tokens |
-| `focus <region>\|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]` | camera and depth |
+| `focus <region>\|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `camera ids [close\|far]`, `camera all` | camera and depth (flat: `render/aim.ts`) |
 | `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow\|fast\|<time>` | as named |
 | any word a layout registers in `words.step` | `layout` fact, handed to that layout |
 

@@ -8,6 +8,7 @@
 // it holds, `focus` on an unknown region, a step that points at a hidden thing, long token labels).
 import type { Fact, Id, Model, Problem, StepState } from "../types";
 import { expand, nearest, partOf, within } from "./ids";
+import { lineOf, lineOwner } from "./lines";
 import { holdsValues, replayProblems, states as stepStates } from "./states";
 import { hasScenes, sceneModel, scenePath } from "./scenes"; // eng-scenes
 import { LIMITS } from "../../safety";
@@ -32,13 +33,17 @@ export function check(model: Model, states: StepState[]): Problem[] {
     out.push({ line, msg: `no ${what} "${id}" on the stage${near.length ? ` (did you mean ${near.join(", ")}?)` : ""}` });
   };
   /** every id must name a thing (or, where allowed, a relation or a chart's part) */
-  const need = (ids: Id[], line: number, o: { rel?: boolean; part?: boolean } = {}) => {
+  const need = (ids: Id[], line: number, o: { rel?: boolean; part?: boolean; lines?: StepState } = {}) => {
     for (const id of expand(model, ids)) {
       if (model.things[id] || sceneIds.includes(id)) continue;
       if (o.rel && model.relations[id]) continue;
       const base = partOf(model, id);
       if (base) {
-        if (!model.things[base].chart && !model.things[base].container && !holdsValues(model, base)) out.push({ line, msg: `${id}: ${base} has no parts (only a chart's categories or a data structure's cells can be named with a dot)` });
+        const box = o.lines ? lineOwner(model, id) : null; // a line of a box (`light list.1`)
+        if (box) {
+          const st = o.lines!.things[box], n = (st?.text ?? model.things[box].lines).length;
+          if (!lineOf(model, st, id)) out.push({ line, msg: `${id}: ${box} has ${n === 1 ? "1 line" : `${n} lines`} in this step; name one by its number (${box}.0 is its name${n ? `, ${box}.1 the first line` : ""}) or by its word before a colon` });
+        } else if (!model.things[base].chart && !model.things[base].container && !holdsValues(model, base)) out.push({ line, msg: `${id}: ${base} has no parts (only a chart's categories or a data structure's cells can be named with a dot)` });
         continue;
       }
       unknown(id, line);
@@ -76,7 +81,7 @@ export function check(model: Model, states: StepState[]): Problem[] {
         case "in": need(f.ids, line); need([f.place], line); if (f.after) need([f.after], line); break;
         case "is": case "tone": case "dim": case "lift": case "putback": need(f.ids, line); break;
         case "text": need([f.id], line); break;
-        case "light": need(f.ids, line, { part: true }); break;
+        case "light": need(f.ids, line, { part: true, lines: states[k] }); break;
         case "say": need([f.id], line); break;
         case "values": {
           need(f.from, line);
