@@ -6,7 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.14.0
 
-Format version 14, as 0.13.5. Every page draws as it did, with two exceptions on `format: 12` pages: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
+Format version 14, as 0.13.5. The animations of all pages in this repository draw as they did. On a `format: 12` page two things can change: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
 
 ### New: two directions, and what changed
 
@@ -22,6 +22,7 @@ SPEC.md section 6.16.
 ### Fixed
 
 - A box's line in a tone (`(warn) words`) can be lit. Before, `light` showed nothing on it.
+- The line "Swipe the table to see all of it" stands directly under its table, wherever the table is. Before, it could lie on the text below it.
 
 ## 0.13.5
 

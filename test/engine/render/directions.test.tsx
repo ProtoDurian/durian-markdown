@@ -194,7 +194,7 @@ describe("words: stay", () => {
     expect(plan.problems.some((p) => /phone: columns/.test(p.msg))).toBe(true); expect(said).toEqual(["w0", "w1 many more words", "w3", "w4"]);
   });
   test("one line for two arrows has its words once, beside the first of them, and they go with it", () => { const c = ok("words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\ns d: D\n@step 1: x\na -> b, d: w1\n@step 2: x\nlight a\n@step 3: x\nhide d\n@step 4: x\nhide b"), plan = c.plan(1000); expect([2, 3, 4, 5].map((k) => plan.frame(k).some((p) => p.k === "text" && p.lines[0] === "w1"))).toEqual([true, true, true, false]); });
-  test("written back, and only one value", () => { expect(print12(compile(src(body("words: stay\n"))).model)).toContain("words: stay"); for (const b of [body("words: go\n"), graph("words: go\n")]) expect(compile(src(b)).problems.some((p) => !p.warn && /words: stay/.test(p.msg))).toBe(true); });
+  test("written back, and only one value", () => { expect(print12(compile(src(body("words: stay\n"))).model)).toContain("words: stay"); for (const b of [body("words: go\n"), graph("words: go\n")]) expect(compile(src(b)).problems.some((p) => !p.warn && /words: stay/.test(p.msg))).toBe(true); for (const v of [" column", " rows", ""]) expect(compile(src(`phone:${v}\n## X\np a: A\n## Y\ns b: B\n@step 1: x\na -> b`)).problems.some((p) => !p.warn && /"phone: columns" keeps/.test(p.msg))).toBe(true); });
 });
 
 describe("a strong mark comes and goes", () => {
@@ -236,8 +236,17 @@ describe("an arrow and the word of a strong mark", () => {
   test("without a word that sticks out nothing is moved", () => { const plain = body.replace(/^light .*\n/gm, ""), weak = body.replace(/: (changed|conflict)$/gm, ""); for (const w of [356, 1000]) for (const k of [2, 3, 4]) { const at = (b: string) => (ok(b).plan(w).frame(k).find((p) => p.key === "rel:b->d") as Extract<Prim, { k: "path" }>).d; expect(at(weak)).toBe(at(plain)); } });
 });
 
+describe("an arrow that avoids a word stays at its own boxes", () => {
+  test("from a box in a group, on a phone and on a wide page", () => {
+    const body = "phone: columns\n## _\nn site: Site | the pages\np desk: Desk | Mia: waiting | paid: no\ns list: List | Monday: 1 | open: 0\nd find: Finder | looking\n## _\ns crew [group]: Crew\n  s c1: opens | keeps list\n  s c2: looks | starts early\n  s c3: holds | two seats\n  s c4: pays | no answer\n  s c5: asks | later\n@step One: x\nc4 -> desk: doubt\nthen\ntext desk: Mia: checking it | paid: no\nlight desk.1: new";
+    for (const w of [330, 356, 390, 1000]) { const plan = ok(body).plan(w), at = plan.rects(2), d = (plan.frame(2).find((q) => q.key === "rel:c4->desk") as Extract<Prim, { k: "path" }>).d.match(/-?[\d.]+/g)!.map(Number), start = d.slice(0, 2), end = d.slice(-2);
+      expect(start[1]).toBeGreaterThanOrEqual(at.c4.y); expect(start[1]).toBeLessThanOrEqual(at.c4.y + at.c4.h); expect(end[1]).toBeGreaterThanOrEqual(at.desk.y); expect(end[1]).toBeLessThanOrEqual(at.desk.y + at.desk.h); }
+  });
+});
+
 describe("frame: Name", () => {
   const body = (more = "") => `phone: columns\nframe: The kitchen\n## _\nn a: Table | bread\np b: Oven | hot\n## _\ns c: Shelf | cups\nd d: Sink | water\n## Outside under First..Last\np o: Shop | flour\n@step One: x\nb -> o: flour?${more}`;
+  const old: EngineSrc = { body: "## One\np a: A | x\nnest: On the way\n  p out: Outer | 64 bytes | to b; from a\n  s in: Inner | _ | kind 1; length 6\n@step The packet: x\nshow out, in\n@step Its core: x\nlight in", line0: 1, fence: {}, roles: { p: 2, s: 1 }, format12: false }; // (a story of an older page)
   const frameOf = (f: Prim[]) => (f.find((p) => p.k === "rect" && /(^|\s)eng-frame(\s|$)/.test(p.cls ?? "")) as Extract<Prim, { k: "rect" }>).rect;
   const holds = (a: Rect, b: Rect) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
   for (const [name, text] of [["columns", body()], ["rows on a phone", body().replace("phone: columns\n", "")]] as const) for (const w of [356, 1000]) test(`${name}, ${w} px: it holds every column, the band stays outside, and its name stands in it`, () => {
@@ -247,6 +256,7 @@ describe("frame: Name", () => {
   });
   test("it takes no width from the columns", () => { const a = ok(body()).plan(356).rects(1), b = ok(body().replace("frame: The kitchen\n", "")).plan(356).rects(1); expect([a.a.w, a.c.x]).toEqual([b.a.w, b.c.x]); });
   test("the first heading of a row form stands inside it, a band above outside", () => { const p = ok("frame: K\n## Up above First..Last\np o: Shop | flour\n## Left\nn a: Table | bread\nn a2: Chair | x\n## Right\ns c: Shelf | cups\ns c2: Lamp | x").plan(356), f = frameOf(p.frame(1)), at = (s: string) => textBox(p.frame(1).find((q) => q.k === "text" && q.lines[0] === s) as Extract<Prim, { k: "text" }>, true); expect(holds(f, at("Left"))).toBe(true); expect(holds(f, at("Right"))).toBe(true); expect(p.rects(1).o.y + p.rects(1).o.h).toBeLessThan(f.y); });
+  test("the boxes of a nest block are no such frame: they keep their colours and stay inside their own look", () => { const c = compilePlayer(compile(old), old); let boxes = 0; for (const w of [356, 1000]) for (let k = 0; k < c.states.length; k++) for (const p of c.plan(w).frame(k)) { expect(/(^|\s)eng-frame(\s|$)/.test(("cls" in p && p.cls) || "")).toBe(false); if ((p.k === "rect" || p.k === "box") && "role" in p && p.role === "s") boxes++; } expect(boxes).toBeGreaterThan(0); });
   test("written back, in the LLM view, and never without a name", () => { expect(print12(compile(src(body())).model)).toContain("frame: The kitchen"); const c = compile(src(body())); expect(llm(c.model, c.states)).toContain('A frame named "The kitchen" goes round all the columns'); for (const [b, why] of [[body().replace("frame: The kitchen", "frame:"), /needs its name/], ["frame: X\nn a: A\np b: B", /goes round columns/], ["frame: X\nlayout: lanes\nn a: A\np b: B", /goes round columns/], ["frame: X\n## Out under First..Last\nn a: A", /goes round columns/], ["frame: X\nlayout: graph\nn a: A\np b: B\na -> b", /goes round columns/]] as const) expect(compile(src(b)).problems.some((p) => !p.warn && why.test(p.msg))).toBe(true); });
   test("a band's heading keeps off the arrows into the band, in one place for the whole story", () => { for (const w of [356, 1000]) { const c = ok(body("\n@step Two: x\nclear\nd -> o: water")), p = c.plan(w), at = [1, 2, 3].map((k) => textBox(p.frame(k).find((q) => q.k === "text" && q.lines[0] === "Outside") as Extract<Prim, { k: "text" }>, p.phone)); expect(at[1]).toEqual(at[0]); expect(at[2]).toEqual(at[0]);
     for (const k of [2, 3]) for (const q of p.frame(k)) if (q.k === "path" && q.key.startsWith("rel:")) expect(pathPts(q.d).some(([x, y]) => x > at[0].x && x < at[0].x + at[0].w && y > at[0].y && y < at[0].y + at[0].h)).toBe(false); } });

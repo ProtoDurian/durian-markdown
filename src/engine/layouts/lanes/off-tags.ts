@@ -44,7 +44,8 @@ export function wiresOffTags(items: Item[], model: Model, states: StepState[], p
     const chipAt = out.findIndex((c) => isChip(c) && c.bar?.["edge-label"] !== undefined && c.wire === it.id && now(c)), chip = chipAt >= 0 ? (out[chipAt] as Box) : null;
     if (!inWay.some((t) => near(drawn(it), t, CLEAR) || (chip && meets(chip, t)))) return;
     const pts = it.pts, A = pts[0], B = pts.at(-1)!, level = (from: [number, number][]) => { let e = 1; while (e < from.length && Math.abs(from[e][1] - from[0][1]) < 0.5) e++; return e; };
-    const boxAt = (p: [number, number]) => boxes.find((b) => now(b) && (Math.abs(p[0] - b.x) < 9 || Math.abs(p[0] - b.x - b.w) < 9) && p[1] >= b.y - 1 && p[1] <= b.y + b.h + 1), a = boxAt(A), b = boxAt(B); if (!a || !b) return;
+    // the box an end stands at: the one whose side is nearest (a group's side is a few px from the sides of the boxes in it), the smaller one of two
+    const off = (p: [number, number], b: Box) => Math.min(Math.abs(p[0] - b.x), Math.abs(p[0] - b.x - b.w)), boxAt = (p: [number, number]) => boxes.filter((b) => now(b) && off(p, b) < 9 && p[1] >= b.y - 1 && p[1] <= b.y + b.h + 1).sort((q, s) => Math.round(off(p, q) - off(p, s)) || q.h - s.h)[0], a = boxAt(A), b = boxAt(B); if (!a || !b) return;
     const ea = level(pts), eb = level(pts.slice().reverse()), straight = ea === pts.length;
     const others = out.filter((o, j): o is Path => j !== n && o.k === "path" && isWire(o) && now(o)).map(drawn);
     const chips = out.filter((c, j): c is Box => j !== chipAt && isChip(c) && now(c));
@@ -54,7 +55,7 @@ export function wiresOffTags(items: Item[], model: Model, states: StepState[], p
     const words = out.flatMap((t): Rect[] => { if (t.k !== "text" || !t.s || !now(t)) return []; const tw = measure(t.s, t.f), q = { x: t.anchor === "middle" ? t.x - tw / 2 : t.anchor === "end" ? t.x - tw : t.x, y: t.y - 11, w: tw, h: 14 }; return boxes.some((o) => now(o) && inside(q, o)) || (chip && inside(q, chip)) ? [] : [q]; });
     const was = drawn(it), fresh = (line: { x: number; y: number }[]) => [...third, ...words].some((q) => near(line, q, 2) && !near(was, q, 2));
     // the heights to try: as it is (only its words are in the way), then the nearest first, below before above; one end, then both
-    const heights = (y0: number, top: number, foot: number) => { const v: number[] = []; for (let y = y0 + 1; y <= foot; y++) v.push(y); for (let y = y0 - 1; y >= top; y--) v.push(y); return v; };
+    const heights = (y0: number, top: number, foot: number) => { const v: number[] = []; for (let y = Math.max(y0 + 1, top); y <= foot; y++) v.push(y); for (let y = Math.min(y0 - 1, foot); y >= top; y--) v.push(y); return v; };
     const both = heights(A[1], Math.max(a.y, b.y) + INSET, Math.min(a.y + a.h, b.y + b.h) - INSET).map((y): [number, number] => [y, y]);
     const tries: [number, number][] = straight ? [[A[1], B[1]], ...both]
       : [[A[1], B[1]], ...heights(A[1], a.y + INSET, a.y + a.h - INSET).map((y): [number, number] => [y, B[1]]), ...heights(B[1], b.y + INSET, b.y + b.h - INSET).map((y): [number, number] => [A[1], y]), ...both];
