@@ -4,6 +4,16 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.13.4
+
+Format version 14, as 0.13.3. Every page draws as it did, except where a `camera` line in a flat picture (`format: 12`) cuts a box.
+
+### Fixed
+
+- **A box the camera cuts keeps its words.** A box that is wholly in view shows all of them; before, a line near the edge vanished. In a box that is cut, the name and the lines under it stay where they are, and are broken or shortened only at the edge; before, the lines vanished and the name moved to the side.
+- **On a phone, an animation whose start has no words shows its whole picture.** The empty caption covered the lower part while the page scrolled; now only the buttons do.
+- A word that begins a line before and after a step stays, also when the lines are broken in another way (`money` / `reserved` to `money taken`).
+
 ## 0.13.3
 
 Format version 14, as 0.13.2. Every page draws as it did, with one exception on `format: 12` pages: the name of a box whose lines change is now set the same way in every step.
