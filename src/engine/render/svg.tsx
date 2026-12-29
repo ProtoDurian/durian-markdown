@@ -123,7 +123,8 @@ function shared(a: string[], b: string[]): [number, number][] {
   for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) out.push([i++, j++]); else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
   return out;
 }
-/** of the shared words, those that begin a line in both sayings, one after the other */
+/** of the shared words, those that begin a line in both sayings, one after the other (lines that change places with each other share only
+ *  what keeps its order: the rest fades, it does not fly past the others) */
 function firstWords(all: [number, number][], ofA: (i: number) => [unknown, number], ofB: (j: number) => [unknown, number]): [number, number][] {
   const out: [number, number][] = [];
   for (const [i, j] of all) { const [la, ka] = ofA(i), [lb, kb] = ofB(j), last = out.at(-1); if (ka === kb && (ka === 0 || (last && last[0] === i - 1 && last[1] === j - 1 && ofA(last[0])[0] === la && ofB(last[1])[0] === lb))) out.push([i, j]); }

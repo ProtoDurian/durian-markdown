@@ -49,6 +49,10 @@ describe("words that do not change stay still", () => {
     const out = tweenFrames([words(["Buying", "money", "reserved"])], [words(["Completed", "money taken"])], 0.4);
     expect(out.filter((d) => d.o === 1).map(seen)).toEqual(["money"]); expect(out.filter((d) => d.o < 1).map(seen).sort()).toEqual(["Buying", "Completed", "reserved", "taken"]);
   });
+  test("lines that change places and words with each other: what keeps its order stays, the rest fades", () => {
+    const out = tweenFrames([words(["one two three red", "money reserved"])], [words(["money taken", "one two three blue"])], 0.4);
+    expect(out.filter((d) => d.o === 1).map(seen)).toEqual(["one two three"]); expect(out.filter((d) => d.o < 1).map(seen).sort()).toEqual(["blue", "money reserved", "money taken", "red"]);
+  });
   test("a word that stays glides to its new place, also to another line", () => {
     const xy = (t: number) => { const d = tweenFrames([words(["Mina's booking"])], [words(["Mina's", "booking"])], t).find((d) => seen(d) === "booking")!; expect(d.o).toBe(1); return (d.p as any).y; };
     const ys = [0.1, 0.4, 0.6, 0.9].map(xy); expect([...ys].sort((a, b) => a - b)).toEqual(ys); expect(ys[0]).toBeLessThan(23); expect(ys[3]).toBeGreaterThan(30);
