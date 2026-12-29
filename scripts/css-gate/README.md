@@ -6,13 +6,20 @@ all Markdown fixtures at desktop and phone widths, in light and dark themes.
 Fixtures are parsed on Bun and sent to the browser as document data, so YAML
 parts use the same parser as the package's existing browser tests.
 Narrow diff headings (h1–h4, split and unified) are also compared in screen and
-print media. Every fixture has an identical-CSS swap control to check capture stability.
+print media. Every fixture has two identical-CSS swap controls. Each image must
+match the next consecutive image within five seconds; otherwise the run stops.
+The workflow also proves that a planted one-pixel change is rejected.
+
+Identical `@font-face` declarations stay mounted during swaps so the browser keeps
+the same FontFace objects. A change to those declarations stops this rule-only
+gate. This checks post-swap appearance, not candidate CSS cold-mount equivalence;
+the normal browser suite separately tests hydration and delayed fonts.
 
 ```sh
 bun scripts/css-gate/prepare.ts
 bun build scripts/css-gate/entry.tsx --outdir css-gate-out --target browser --minify
 bun install --cwd scripts/css-gate --frozen-lockfile
-CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css CHROME=google-chrome bun scripts/css-gate/visual.mjs
+CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css CHROME="$(command -v google-chrome)" bun scripts/css-gate/visual.mjs
 ```
 
 Use the preinstalled Chrome executable via `CHROME`. Set `CSS_WIDTH` and
@@ -38,9 +45,11 @@ CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css bun script
 ```
 
 It compares visibility, display, opacity, animation names/delays/durations, geometry,
-node counts and chart legend pseudo-elements in eight states: held, live, late,
-page static, a nested static document, print, reduced motion and the eight-second
+node counts and chart legend pseudo-elements in nine states: held, live, late,
+page static, a nested static document, an outer static/inner live document, print, reduced motion and the eight-second
 CSS fallback. CSS clocks are paused at explicit times; no client hydration runs.
 Every fixture gets exact full-page pictures while held and shown; the all-part
-samples get pictures in all eight states. Requests outside the local server are
+samples get pictures in all nine states. Requests outside the local server are
 blocked. Existing browser tests separately exercise real hydration, wake and timers.
+
+Positive controls require a hidden held target, an active eight-second fallback, a pending legend, and visible live/fallback drawings. Captures await animation pause readiness and foreground the page before seeking and painting. The normal browser suite also checks a custom Frame prefix and browser scripting disabled.

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   fixture-pictures:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +38,18 @@ jobs:
           bun build scripts/css-gate/entry.tsx --outdir css-gate-out --target browser --minify
           bun install --cwd scripts/css-gate --frozen-lockfile
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Prove a planted one-pixel change is rejected
+        env:
+          CSS_BASE: css-gate-out/before.css
+          CSS_CANDIDATE: css-gate-out/after.css
+          CSS_WIDTH: ${{ matrix.width }}
+          CSS_THEME: ${{ matrix.theme }}
+        run: |
+          if CSS_PLANT_PIXEL=1 CSS_VISUAL_OUT=css-visual-results/pixel-sentinel bun scripts/css-gate/visual.mjs --only '^$'; then
+            echo 'The one-pixel negative control was incorrectly accepted'
+            exit 1
+          fi
+          jq -e '.[-1].diffs | map(.pixels) | add == 1' css-visual-results/pixel-sentinel/results.json
       - name: Compare every fixture and narrow diff headings, including print
         env:
           CSS_BASE: css-gate-out/before.css
