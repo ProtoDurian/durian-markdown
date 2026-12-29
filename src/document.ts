@@ -3,7 +3,7 @@
 // the URL policy, the safe Markdown tree, host blocks, and turns every part into plain typed data.
 import { FOLDER_PART_NAMES } from "./parts/generated/registry";
 import {
-  PARTS, ParseError, parseDoc, jsonOf, llmOfPart, llmKindOf, llmView as dhLlmView, animOf, engineOf, chartYamlError,
+  PARTS, ParseError, parseDoc, jsonOf, llmOfPart, llmKindOf, llmView as dhLlmView, animOf, engineOf, toldBefore, chartYamlError,
   type Doc as DhDoc, type Node as DhNode, type PartNode, type MdNode as DhMd,
 } from "./core/dh-lib";
 import { checkDoc } from "./core/doccheck";
@@ -287,7 +287,8 @@ function parseWith(text: string, opts: ParseOptions): Document {
       // caps that must hold before the part is compiled or evaluated
       let animTexts: string[] = [];
       if (p.name === "animation") {
-        if (p.body.length > lim.maxAnimChars) return refuse(p, `${p.body.length.toLocaleString("en-US")} characters; the limit is ${lim.maxAnimChars.toLocaleString("en-US")}`);
+        const chars = toldBefore(p).reduce((n, q) => n + q.body.length, p.body.length); // with the parts it goes on from (`continue=`)
+        if (chars > lim.maxAnimChars) return refuse(p, `${chars.toLocaleString("en-US")} characters; the limit is ${lim.maxAnimChars.toLocaleString("en-US")}`);
         if (p.steps.length > lim.maxAnimSteps) return refuse(p, `${p.steps.length} steps; the limit is ${lim.maxAnimSteps}`);
         // a composed stage (0.7.0) is compiled once (core/stage-part.ts stageOf); over the stage budget of the page it
         // is refused here (core/stage-budget.ts), and its own caps (cards, rows, steps) are doccheck errors

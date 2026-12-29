@@ -2069,42 +2069,6 @@ title: Booking a room
 role p c2: people
 role s c1: services
 role d c4: data
-#### One picture in several places of a page (0.13.2)
-
-A story with text between its parts needs its boxes written only once. Give the first animation an id; a later one goes on from it with `continue=<id>` and holds only its own steps.
-
-````
-```animation #booking
-title: Booking a room
-role s c1: services
-s web: Website | takes the booking
-s pay: Payment | charges the card
-s rooms: Rooms | 40 rooms | 12 free
-web -> rooms
-web -> pay
-@step Look: Twelve rooms are free.
-camera web rooms close
-```
-
-Words between the two pictures.
-
-```animation continue=booking
-@start One room is taken now.
-text rooms.2: 11 free
-camera pay close
-@step Pay: The card is charged.
-camera all
-web -> pay: 180
-```
-````
-
-- **It begins with the last picture of the part before:** every box stands where it stood, with the words and tones it had then. What the last step lit or said is gone. A change in the first drawing reaches every later part.
-- **Its beginning:** the lines before its first `@step` are step lines, not setup lines, and the reader sees them already done. Here the part begins at Payment, with 11 rooms free. With no `camera` line it begins at the whole picture. `title:` and `@start` are its own too; with no `title:` it keeps the first one's.
-- **It has its own player, count, voice and LLM text.** The count starts again at 1.
-- **A part with an id can be continued as well,** so a page can tell one story in three or more places.
-- **Refused:** an id that no animation above it has, a page that is not `format: 12`, a part before that cannot be drawn, and a part before that ends inside a scene (end it with a step that says `leave`).
-- Before the page's script has run, a part that begins close is drawn whole.
-
 ## People
 p ana [person]: Ana
 ## Services
@@ -2135,6 +2099,43 @@ web -> pay: 180
 - **One glide.** The view moves in one go, and before a dot leaves. A step asked for in the middle of a glide goes on from what is on screen, and words fade before the edge reaches them. With reduced motion the player stays and each step stands at its part at once. Print, a page with no script and `static` show the whole picture at full strength.
 
 **A line of a box** (`light list.1`). `light` can name one line of a box: `list.1` is the first line after the name, `list.0` the name itself, and a line written `port: 80` also answers to its word, `list.port`. The line gets a soft mark and bold words for this step; the box keeps its border, its size and its place. A line that `text` changes in the same step is marked with its new words. A line that is not there is refused, with the number of lines the box has.
+
+#### One picture in several places of a page (0.13.2)
+
+A story with text between its parts needs its boxes written only once. Give the first animation an id; a later one goes on from it with `continue=<id>` and holds only its own steps.
+
+````
+```animation #booking
+title: Booking a room
+role s c1: services
+s web: Website | takes the booking
+s pay: Payment | charges the card
+s rooms: Rooms | 40 rooms | 12 free
+web -> rooms
+web -> pay
+@step Look: Twelve rooms are free.
+camera web rooms close
+```
+
+Words between the two pictures.
+
+```animation continue=booking
+@start One room is taken now.
+text rooms.2: 11 free
+camera pay close
+@step Pay: The card is charged.
+camera all
+web -> pay: 180
+```
+````
+
+- **It begins with the last picture of the part before:** the same boxes in the same order, with the words and tones they had then. (The rows can stand a little further apart than in the first drawing, when a later step needs the room.) What the last step lit or said is gone. A change in the first drawing reaches every later part.
+- **Its beginning:** the lines before its first `@step` are step lines, not setup lines, and the reader sees them already done. Here the part begins at Payment, with 11 rooms free. With no `camera` line it begins at the whole picture. `title:` and `@start` are its own too; with no `title:` it keeps the first one's.
+- **It has its own player, count, voice and LLM text.** The count starts again at 1.
+- **A part with an id can be continued as well,** so a page can tell one story in three or more places.
+- **Refused:** an id that no animation above it has, a page that is not `format: 12`, a part before that cannot be drawn, and a part before that ends inside a scene (end it with a step that says `leave`).
+- **Limits:** a page can go on with a picture 24 times, and the limits of one animation (steps, characters) count the parts before it too.
+- Before the page's script has run, a part that begins close is drawn whole.
 
 #### What `dh migrate` writes
 

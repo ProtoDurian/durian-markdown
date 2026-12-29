@@ -40,6 +40,17 @@ describe("continue=<id>", () => {
     const said = collectNarration(parse(F + ONE + TWO, { path: "t.dh.md" }), { all: true }).map((x) => x.text).join(" | ");
     expect(said.match(/The website asks\./g)?.length).toBe(1); expect(said).toContain("Eleven rooms are free.");
   });
+  test("nothing said, noted or lit is carried over, a tone or a dimmed box is; and it works across tabs", () => {
+    const said = fence("#said", `${HEAD}\n@step A: One.\nweb -> pay: 180\nsay web: hello\nnote: a note\nlight pay\ndim rooms`), next = fence("continue=said", "@step B: Two.\nlight web"), c = drawn(F + said + next)[1];
+    for (const w of [356, 730]) expect(JSON.stringify(frameOf(c.plan(w), 1))).not.toMatch(/hello|a note|"180"/);
+    expect(c.states[1].things.rooms.dim).toBe(true);
+    const tabs: any = parse(F + ":::tabs\n\n## One\n\n" + said + "## Two\n\n" + next + ":::\n", { path: "t.dh.md" }), inner = tabs.blocks.find((b: any) => b.type === "tabs").items[1].body.find((b: any) => b.type === "animation");
+    expect(tryEngine(inner).err).toBeNull();
+  });
+  test("a page goes on with a picture at most 24 times", () => {
+    const md = F + ONE + Array.from({ length: 25 }, (_, i) => fence("continue=booking", `@step S${i}: Again.\nlight web`)).join(""), all = anims(md);
+    expect(all[24].anim.noBefore).toBeUndefined(); expect(all[25].anim.noBefore).toContain("24 times");
+  });
   test("one clear message when there is nothing to go on from", () => {
     expect(why(F + TWO, 0)).toBe("line 6: continue=booking: there is no animation #booking above this one");
     expect(why(F + TWO + ONE, 0)).toContain("above this one");

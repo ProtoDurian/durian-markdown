@@ -435,17 +435,21 @@ export function parseDoc(path: string, text?: string, opts: { frontMatter?: bool
   return { path, fmRaw, fm, body, bodyText, bodyStart, defErrors: defs.errors };
 }
 /** `continue=<id>` on an animation (SPEC 6.16): the animation above it with that id, whose boxes and last picture it goes on from */
+const MAX_CONTINUES = 24; // each one draws the whole story so far again
 function continueAnims(every: PartNode[], format12: boolean) {
+  const seen = new Set<number>(); // (a part in a tab is read twice, at one line)
   for (const p of every) {
     if (p.name !== "animation" || p.attrs.continue === undefined) continue;
+    seen.add(p.line);
     const id = p.attrs.continue.replace(/^#/, ""), from = every.find((q) => q.name === "animation" && q.attrs.id === id && q.line < p.line);
     if (!format12) p.noBefore = "continue=<id> works on a page that says format: 12";
+    else if (seen.size > MAX_CONTINUES) p.noBefore = `continue: a page can go on with a picture ${MAX_CONTINUES} times`;
     else if (!from) p.noBefore = `continue=${id}: there is no animation #${id} above this one`;
     else p.continues = from;
   }
 }
 /** the fences an animation goes on from, the first one first */
-const toldBefore = (p: PartNode): PartNode[] => { const out: PartNode[] = []; for (let q = p.continues; q; q = q.continues) out.unshift(q); return out; };
+export const toldBefore = (p: PartNode): PartNode[] => { const out: PartNode[] = []; for (let q = p.continues; q; q = q.continues) out.unshift(q); return out; };
 // the Markdown text nodes of a page, as written, in page order (containers' and tabs' too)
 function mdTexts(nodes: Node[], out: string[] = []): string[] {
   for (const n of nodes) {
