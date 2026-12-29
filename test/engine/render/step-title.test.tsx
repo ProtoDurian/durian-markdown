@@ -22,7 +22,7 @@ describe("a step's title shows", () => {
     expect(rooms.map((x) => x.replace(/<[^>]+>/g, ""))).toEqual(["The starting point.", "Start. The client asks.", "Why? Because it can.", "A sentence with no title."]);
   });
   test("the step control names the step by its title", () => {
-    expect(html).toMatch(/aria-valuetext="Start: The starting point\."/);
+    expect(html).toMatch(/aria-valuetext="Start"/); // nobody wrote words for the start: the control says only that
     expect(html).toMatch(/class="btn btn-go"[^>]*title="Start"/); // Next leads to the first step, by its title
   });
   test("the LLM view keeps Title: caption", () => {

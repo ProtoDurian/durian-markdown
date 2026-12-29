@@ -1510,7 +1510,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
         <>
           <div className="stg-foot">
             {words}
-            {!link.linked && frames > 1 && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map(stepName)} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
+            {!link.linked && frames > 1 && <Controls ui={ui} i={k - lo} n={frames} start stepNames={caps.map((s, i) => (i === 0 && startSays ? "" : stepName(s)))} onGo={(f) => go(lo + f)} playing={playing} onPlay={onPlay} speed={speed} onSpeed={cycleSpeed} dwell={dwell} voice={voice} onVoice={onVoice} />}
           </div>
           <div className="dh-under">
             {frames > 1 && <details className="scn-steps">

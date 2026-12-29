@@ -16,6 +16,8 @@ Format version 14, as 0.13.0. Every page draws as it did, except a `format: 12` 
 ### Fixed
 
 - A static drawing with one `@step` says its sentence once: under it stood the same words again as a list of one step.
+- The words of an arrow never stand nearer to another arrow than to their own where there is room (a `format: 12` page in columns): on a phone, the number of a short arrow between two boxes stood beside the arrow under the row.
+- The step slider of an animation whose start has no words tells a screen reader "Start", not "Start: <title>: the starting point."
 
 ## 0.13.0
 
