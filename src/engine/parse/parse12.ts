@@ -426,7 +426,8 @@ class P12 {
   finish() {
     const m = this.m;
     if (!this.layoutSet) m.layout = m.regions.length ? "lanes" : "graph";
-    if (this.frameAt && m.layout !== "lanes") this.bad(this.frameAt, `"frame: ${m.fence.frame}" goes round columns, and this picture has none: start them with "## Heading" lines (in a graph, a frame round some things is a [group])`);
+    const columns = m.layout === "lanes" && m.regions.some((r) => !/ (under|above|across) .*\.\./.test(r.title)); // a band is not a column
+    if (this.frameAt && !columns) this.bad(this.frameAt, `"frame: ${m.fence.frame}" goes round columns, and this picture has none: start them with "## Heading" lines (in a graph, a frame round some things is a [group])`);
     for (const r of m.regions) r.layout = m.layout;
     void this.src;
   }

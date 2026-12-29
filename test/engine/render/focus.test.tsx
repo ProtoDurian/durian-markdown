@@ -26,6 +26,8 @@ describe("focus a, b", () => {
   });
   test("an arrow is in focus with both of its ends, and so are its words", () => { const f = focusOf(c, 2)!; expect([f.rel("a->b"), f.rel("a->c"), f.words("a->b"), f.words("a->c")]).toEqual([1, QUIET, 1, QUIET_MUTED]);
     const words = (w: string) => c.plan(1000).frame(2).filter((p) => p.k === "text" && p.lines[0] === w).map((p) => f.of(p)); expect(words("two")).toEqual([1]); expect(words("one")[0]).toBeLessThan(1); expect(words("one")[0]).toBeGreaterThanOrEqual(QUIET_INK); });
+  test("a focus of the start alone holds through the steps: a quiet arrow's words are quiet with it", () => { const s = ok(HEAD + "@start x\nfocus a\n@step One: x\nlight a\n@step Two: x\nlight b");
+    for (const w of [356, 1000]) for (const k of [1, 2, 3]) { const f = focusOf(s, k)!; expect(f.rel("a->c")).toBe(QUIET); const words = s.plan(w).frame(k).filter((p) => p.k === "text" && p.lines[0] === "one"); expect(words.length).toBe(1); expect(f.of(words[0]!)).toBeLessThan(1); expect(f.of(words[0]!)).toBeGreaterThanOrEqual(QUIET_INK); } });
   test("nothing is hidden and nothing moves", () => {
     const plain = ok(STORY.replace(/^focus .*\n?/gm, "")); const bare = (f: readonly Prim[]) => JSON.stringify(f.map((p) => ({ ...p, wire: undefined })));
     for (const w of [356, 1000]) for (const k of [1, 2, 3, 4, 5]) expect(bare(c.plan(w).frame(k))).toBe(bare(plain.plan(w).frame(k)));

@@ -198,7 +198,7 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
 
   // the decor at a step: the lanes' own drawing. A chip of the lanes' own words (a line's words, a say, an `inside` chip)
   // and its words are `eng-top`: drawn over the cards and the lines, as the stage drew them (a line's words sit on it)
-  const focused = model.steps.some((s) => s.facts.some((f) => f.k === "focus" && f.ids)); // the renderer needs to know whose words a chip holds
+  const focused = input.states.some((s) => !!s?.focusOn?.length); // the renderer needs to know whose words a chip holds
   const decorCache = new Map<number, Prim[]>();
   const decor = (step: number): Prim[] => {
     const k = stepOf(step), key = step === 0 ? 0 : k;
