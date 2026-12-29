@@ -3,3 +3,4 @@ dist/
 example/dist/
 *.log
 example/narration/
+style-history-results/

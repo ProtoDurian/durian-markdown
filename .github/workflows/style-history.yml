@@ -1,0 +1,52 @@
+name: Stylesheet history diagnostic
+on:
+  push:
+    branches: ['measure/chat-style-bisect']
+    paths: ['scripts/style-history/**', '.github/workflows/style-history.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: style-history-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.13
+      - name: Prepare fixed current DOM and release stylesheets
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile --ignore-scripts
+          bun scripts/style-history/render.tsx
+          mkdir -p style-history-results/css
+          for tag in v0.6.2 v0.7.0 v0.8.0 v0.8.1 v0.9.0 v0.10.0 v0.12.0; do
+            target="../style-$tag"
+            git worktree add --detach "$target" "$tag"
+            (cd "$target" && bun install --frozen-lockfile --ignore-scripts && bun scripts/build-css.ts)
+            cp "$target/dist/styles.css" "style-history-results/css/$tag.css"
+          done
+          bun install --cwd scripts/style-history --frozen-lockfile
+          (cd scripts/style-history && bunx playwright install chromium)
+      - name: Ten interleaved rounds on this one runner
+        env:
+          REPS: '10'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun scripts/style-history/run.mjs | tee style-history-results/run.log
+      - name: Preserve raw samples, counts and separate traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stylesheet-history-${{ github.sha }}
+          path: style-history-results/
+          if-no-files-found: warn
