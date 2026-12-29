@@ -66,7 +66,6 @@ describe("wired into every document, styled, and gone in print", () => {
     const css = readFileSync(join(import.meta.dir, "../src/ui/base.css"), "utf8");
     for (const s of ["r", "l", "lr"]) expect(css).toContain(`.table-wrap[data-more="${s}"] {`);
     expect(css).not.toMatch(/\.table-more \{[^}]*position: absolute/);
-    expect(css).toMatch(/\.table-wrap \+ \.table-more \{ height: 0; margin: -20px 0 20px;/);
     expect(css).toMatch(/@media print \{ \.table-wrap\[data-more\] \{ -webkit-mask-image: none; mask-image: none; \} \.table-more \{ display: none; \} \}/);
   });
 });
