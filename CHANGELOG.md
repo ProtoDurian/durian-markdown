@@ -6,7 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.13.1
 
-Format version 14, as 0.13.0. Every page draws as it did, except a `format: 12` page that already had a `camera` line in a flat picture: the line had no effect there and now has one.
+Format version 14, as 0.13.0. Every page draws as it did, with two exceptions, both on `format: 12` pages: a `camera` line in a flat picture had no effect and now has one, and in columns the words of an arrow that stood by another arrow move to their own.
 
 ### New: one picture for a whole story
 
