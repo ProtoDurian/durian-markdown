@@ -64,6 +64,16 @@ describe.skipIf(!enabled)("the writer's camera, in a real browser", () => {
     }
     expect(jumps).toEqual([]); expect([...cuts]).toEqual([]);
   });
+  test("a phone: the empty caption of a start without words hides nothing of the picture under it; with words it does, and no height changes", async () => {
+    await P!.open("booking", 360, 400);
+    const look = () => P!.page.eval<{ sticks: boolean; under: string; quiet: boolean; tall: number; ctl: string }>(`(async () => { const stage = document.querySelector(".stg.eng"), svg = document.querySelector("svg.eng-svg"), foot = document.querySelector(".stg-foot"), words = foot.querySelector(".dh-words"), ctl = foot.querySelector(".ctl");
+      scrollTo(0, 0); scrollBy(0, svg.getBoundingClientRect().bottom - innerHeight - 40); await new Promise((r) => setTimeout(r, 150));
+      const f = foot.getBoundingClientRect(), w = words.getBoundingClientRect(), s = svg.getBoundingClientRect(), y = Math.min(s.bottom - 4, w.top + 12), at = document.elementFromPoint(s.left + s.width / 2, y), c = ctl.getBoundingClientRect(), b = document.elementFromPoint(c.left + 30, c.top + c.height / 2);
+      return { sticks: Math.abs(f.bottom - innerHeight) < 2 && w.top < s.bottom - 8, under: at && svg.parentElement.contains(at) ? "picture" : at?.closest(".dh-words") ? "caption" : String(at?.className), quiet: foot.hasAttribute("data-quiet"), tall: stage.getBoundingClientRect().height, ctl: b && ctl.contains(b) ? "buttons" : "other" }; })()`);
+    const start = await look(); expect(start).toMatchObject({ sticks: true, under: "picture", quiet: true, ctl: "buttons" });
+    await P!.page.eval(NEXT); await P!.page.sleep(3000);
+    const step = await look(); expect(step).toMatchObject({ sticks: true, under: "caption", quiet: false, ctl: "buttons" }); expect(step.tall).toBe(start.tall);
+  });
   test("a phone 640 to 844 px high: the start fits over the controls after one scroll, and after Next the named boxes stand above the controls that stick to the foot of the screen", async () => {
     for (const h of [640, 740, 844]) {
       await P!.open("sample", 360, h);

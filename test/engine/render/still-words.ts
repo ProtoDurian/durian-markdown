@@ -45,22 +45,25 @@ export function fading(c: Compiled, plan: Plan, from: number, to: number, times 
   });
 }
 
-/** the words two sayings of one thing share, in order (the longest such list). Words at the beginning always count; the others only when
- *  at least half of the longer saying stays: else it is another sentence that happens to use the same small words */
-export function shared(a: string[], b: string[]): [number, number][] {
+/** the words two sayings of one thing share, in order (the longest such list). Words at the beginning of a line always count (`at`:
+ *  the line and place of each word); the others only when at least half of the longer saying stays: else it is another sentence that happens to use the same small words */
+export function shared(a: string[], b: string[], atA: number[][] = a.map((_, i) => [0, i]), atB: number[][] = b.map((_, i) => [0, i])): [number, number][] {
   const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   const out: [number, number][] = []; for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) out.push([i++, j++]); else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
-  return out.length * 2 >= Math.max(a.length, b.length) ? out : out.filter(([i, j], n) => i === n && j === n);
+  if (out.length * 2 >= Math.max(a.length, b.length)) return out;
+  const first: [number, number][] = [];
+  for (const [i, j] of out) if (atA[i][1] === atB[j][1] && (atA[i][1] === 0 || first.some(([x, y]) => x === i - 1 && y === j - 1))) first.push([i, j]);
+  return first;
 }
 /** the words that stay while the rest of their saying changes, with the weakest they get on the way (a piece of the drawing is known by its key) */
 export function fadingWords(c: Compiled, plan: Plan, from: number, to: number, times = [0.1, 0.25, 0.4, 0.5, 0.65, 0.85]): { s: string; key: string; rest: number; least: number; t: number }[] {
   if (sceneOf(c, from) !== sceneOf(c, to)) return [];
-  const byKey = (rows: Row[]) => { const m = new Map<string, { s: string; o: number }[]>(); for (const r of rows) if (r.key) m.set(r.key, [...(m.get(r.key) ?? []), ...r.words.filter((w) => w.o > 0.02)]); return m; };
+  const byKey = (rows: Row[]) => { const m = new Map<string, { s: string; o: number; at: number[] }[]>(); rows.forEach((r, line) => { if (r.key) m.set(r.key, [...(m.get(r.key) ?? []), ...r.words.map((w, i) => ({ ...w, at: [line, i] })).filter((w) => w.o > 0.02)]); }); return m; };
   const A = byKey(draw(c, plan, from, from, 1)), B = byKey(draw(c, plan, to, to, 1)), pairs: { key: string; s: string; rest: number; most: number }[] = [];
   for (const [key, b] of B) {
     const a = A.get(key); if (!a || a.map((w) => w.s).join(" ") === b.map((w) => w.s).join(" ")) continue;
-    for (const [i, j] of shared(a.map((w) => w.s), b.map((w) => w.s))) pairs.push({ key, s: a[i].s, rest: Math.min(a[i].o, b[j].o), most: Math.max(a.filter((w) => w.s === a[i].s).length, b.filter((w) => w.s === a[i].s).length) });
+    for (const [i, j] of shared(a.map((w) => w.s), b.map((w) => w.s), a.map((w) => w.at), b.map((w) => w.at))) pairs.push({ key, s: a[i].s, rest: Math.min(a[i].o, b[j].o), most: Math.max(a.filter((w) => w.s === a[i].s).length, b.filter((w) => w.s === a[i].s).length) });
   }
   if (!pairs.length) return [];
   const at = times.map((t) => ({ t, m: byKey(draw(c, plan, from, to, t)) }));

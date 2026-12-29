@@ -45,6 +45,10 @@ describe("words that do not change stay still", () => {
     // another sentence: the small words it happens to share do not wander about
     expect(at("a seat is free for all of the riders", "nobody is here on the train today")).toEqual([[], ["a seat is free for all of the riders", "nobody is here on the train today"]]);
   });
+  test("a word that begins a line in both stays, also when the lines are broken in another way", () => {
+    const out = tweenFrames([words(["Buying", "money", "reserved"])], [words(["Completed", "money taken"])], 0.4);
+    expect(out.filter((d) => d.o === 1).map(seen)).toEqual(["money"]); expect(out.filter((d) => d.o < 1).map(seen).sort()).toEqual(["Buying", "Completed", "reserved", "taken"]);
+  });
   test("a word that stays glides to its new place, also to another line", () => {
     const xy = (t: number) => { const d = tweenFrames([words(["Mina's booking"])], [words(["Mina's", "booking"])], t).find((d) => seen(d) === "booking")!; expect(d.o).toBe(1); return (d.p as any).y; };
     const ys = [0.1, 0.4, 0.6, 0.9].map(xy); expect([...ys].sort((a, b) => a - b)).toEqual(ys); expect(ys[0]).toBeLessThan(23); expect(ys[3]).toBeGreaterThan(30);
