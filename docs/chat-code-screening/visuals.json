@@ -1,0 +1,458 @@
+[
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "base",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.5,
+      "mount": [
+        24.199999809265137
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "base-control",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 12.100000381469727,
+      "mount": [
+        27.899999618530273
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "coalesce",
+    "pixels": 638,
+    "channels": 1558,
+    "maxChannel": 62,
+    "measured": {
+      "parseMs": 10.300000190734863,
+      "mount": [
+        27.800000190734863
+      ],
+      "longs": [],
+      "nodes": 47,
+      "spans": 22,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "near",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 10.09999942779541,
+      "mount": [
+        27.799999237060547
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "native",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 7.899999618530273,
+      "mount": [
+        22.800000190734863
+      ],
+      "longs": [],
+      "nodes": 25,
+      "spans": 0,
+      "highlightRanges": 28
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "light",
+    "mode": "native-fallback",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.399999618530273,
+      "mount": [
+        25.399999618530273
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "base",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.09999942779541,
+      "mount": [
+        24.800000190734863
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "base-control",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.800000190734863,
+      "mount": [
+        20.699999809265137
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "coalesce",
+    "pixels": 638,
+    "channels": 1558,
+    "maxChannel": 66,
+    "measured": {
+      "parseMs": 9.699999809265137,
+      "mount": [
+        21.899999618530273
+      ],
+      "longs": [],
+      "nodes": 47,
+      "spans": 22,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "near",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 7.800000190734863,
+      "mount": [
+        27.200000762939453
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "native",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8,
+      "mount": [
+        21.899999618530273
+      ],
+      "longs": [],
+      "nodes": 25,
+      "spans": 0,
+      "highlightRanges": 28
+    },
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "theme": "dark",
+    "mode": "native-fallback",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.59999942779541,
+      "mount": [
+        23
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "base",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 11.199999809265137,
+      "mount": [
+        28.100000381469727
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "base-control",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 7.699999809265137,
+      "mount": [
+        21.700000762939453
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "coalesce",
+    "pixels": 638,
+    "channels": 1558,
+    "maxChannel": 62,
+    "measured": {
+      "parseMs": 8.800000190734863,
+      "mount": [
+        21
+      ],
+      "longs": [],
+      "nodes": 47,
+      "spans": 22,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "near",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 7.800000190734863,
+      "mount": [
+        24.300000190734863
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "native",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.199999809265137,
+      "mount": [
+        21.5
+      ],
+      "longs": [],
+      "nodes": 25,
+      "spans": 0,
+      "highlightRanges": 28
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "mode": "native-fallback",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 10.699999809265137,
+      "mount": [
+        27.199999809265137
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "base",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 11.09999942779541,
+      "mount": [
+        27
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "base-control",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.399999618530273,
+      "mount": [
+        24.5
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "coalesce",
+    "pixels": 638,
+    "channels": 1558,
+    "maxChannel": 66,
+    "measured": {
+      "parseMs": 12,
+      "mount": [
+        28.399999618530273
+      ],
+      "longs": [],
+      "nodes": 47,
+      "spans": 22,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "near",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.899999618530273,
+      "mount": [
+        26.699999809265137
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "native",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.100000381469727,
+      "mount": [
+        25.5
+      ],
+      "longs": [],
+      "nodes": 25,
+      "spans": 0,
+      "highlightRanges": 28
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "mode": "native-fallback",
+    "pixels": 0,
+    "channels": 0,
+    "maxChannel": 0,
+    "measured": {
+      "parseMs": 8.09999942779541,
+      "mount": [
+        22
+      ],
+      "longs": [],
+      "nodes": 53,
+      "spans": 28,
+      "highlightRanges": 0
+    },
+    "errors": []
+  }
+]

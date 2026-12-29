@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { decodePng } from '../png.ts';
 
 const root=resolve(import.meta.dir,'../..');
+const widths=process.env.CODE_WIDTH?[Number(process.env.CODE_WIDTH)]:[1280,390];
+const themes=process.env.CODE_THEME?[process.env.CODE_THEME]:['light','dark'];
 const out=resolve(process.env.CODE_VISUAL_OUT??'code-visual-results');mkdirSync(out,{recursive:true});
 const fixtures=[];
 function collect(dir){for(const file of readdirSync(join(root,'fixtures',dir),{withFileTypes:true})){const path=join(dir,file.name);if(file.isDirectory())collect(path);else if(file.name.endsWith('.md'))fixtures.push(path);}}
@@ -43,11 +45,11 @@ async function render(mode,text,width,theme,print=false){
   }finally{await context.close();}
 }
 try{
-  const metadata={browser:browser.version(),fixtures:fixtures.length,jsSha256:hash(js),cssSha256:hash(Buffer.from(css)),widths:[1280,390],themes:['light','dark'],mode:'native',motion:'off/static',externalRequests:'blocked'};
+  const metadata={browser:browser.version(),fixtures:fixtures.length,jsSha256:hash(js),cssSha256:hash(Buffer.from(css)),widths,themes,modes:['native','native-fallback'],motion:'off/static',externalRequests:'blocked'};
   writeFileSync(join(out,'metadata.json'),JSON.stringify(metadata,null,2)+'\n');
   // Lifecycle and forced-fallback controls precede the full fixture matrix.
   const source='```ts\nexport async function work() { return null; }\n```';
-  for(const width of [1280,390])for(const theme of ['light','dark'])for(const mode of ['base-control','native','native-fallback'])for(const print of [false,true]){
+  for(const width of widths)for(const theme of themes)for(const mode of ['base-control','native','native-fallback'])for(const print of [false,true]){
     const a=await render('base',source,width,theme,print),b=await render(mode,source,width,theme,print);
     const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
     const row={control:true,width,theme,mode,print,height:a.height,candidateHeight:b.height,diffs,colour:b.colour};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');
@@ -60,13 +62,16 @@ try{
   {
     const context=await browser.newContext();try{const page=await context.newPage();await page.goto(`${origin}/?mode=native`);await page.waitForFunction(()=>typeof window.__lifecycle==='function');const counts=await page.evaluate(()=>window.__lifecycle());writeFileSync(join(out,'lifecycle.json'),JSON.stringify(counts)+'\n');if(!(counts[0]>0&&counts[1]>0&&counts[2]===0))throw Error('native highlight lifecycle leaked or lost ranges');}finally{await context.close();}
   }
-  for(const fixture of fixtures)for(const width of [1280,390])for(const theme of ['light','dark']){
-    const text=readFileSync(join(root,'fixtures',fixture),'utf8');const a=await render('base',text,width,theme),b=await render('native',text,width,theme);
+  for(const fixture of fixtures)for(const width of widths)for(const theme of themes){
+    const text=readFileSync(join(root,'fixtures',fixture),'utf8');const a=await render('base',text,width,theme);
+    for(const mode of ['native','native-fallback']){
+    const b=await render(mode,text,width,theme);
     const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
-    const row={fixture,width,theme,height:a.height,candidateHeight:b.height,baseHashes:a.shots.map(hash),candidateHashes:b.shots.map(hash),diffs,base:a.colour,candidate:b.colour};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
+    const row={fixture,width,theme,mode,height:a.height,candidateHeight:b.height,baseHashes:a.shots.map(hash),candidateHashes:b.shots.map(hash),diffs,base:a.colour,candidate:b.colour};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
     if(a.height!==b.height||a.shots.length!==b.shots.length||diffs.some(diff=>!diff.geometry||diff.pixels!==0)){
-      const name=fixture.replace(/[^a-z0-9.-]/gi,'_');a.shots.forEach((shot,i)=>writeFileSync(join(out,`${name}-${width}-${theme}-base-${i}.png`),shot));b.shots.forEach((shot,i)=>writeFileSync(join(out,`${name}-${width}-${theme}-native-${i}.png`),shot));throw Error('fixture pixels differ; stop this candidate');
+      const name=fixture.replace(/[^a-z0-9.-]/gi,'_');a.shots.forEach((shot,i)=>writeFileSync(join(out,`${name}-${width}-${theme}-base-${i}.png`),shot));b.shots.forEach((shot,i)=>writeFileSync(join(out,`${name}-${width}-${theme}-${mode}-${i}.png`),shot));throw Error('fixture pixels differ; stop this candidate');
+    }
     }
   }
-  console.log(JSON.stringify({pass:true,fixtureComparisons:fixtures.length*4,controls:24}));
+  console.log(JSON.stringify({pass:true,fixtureComparisons:fixtures.length*widths.length*themes.length*2,controls:widths.length*themes.length*6}));
 }finally{await browser.close();await server.stop(true);}

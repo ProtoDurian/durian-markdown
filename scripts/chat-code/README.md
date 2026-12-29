@@ -27,8 +27,9 @@ tokens as text nodes, so removing default-colour spans offers no further saving.
   span path stays intact, including server-highlighted input. `off` removes
   colours only as an attribution control and cannot be shipped.
 
-The native prototype uses `useSyncExternalStore` with a false server snapshot,
-retaining the original server markup during hydration. Its layout effect creates
+The native prototype uses `useSyncExternalStore` with a false server snapshot so
+an extracted implementation could retain span markup during hydration. This
+browser entry has no SSR acceptance coverage. Its layout effect creates
 ranges before a client paint and removes ranges on updates/unmount. The fixture
 gate also checks updates/unmount and forces the fallback path. This is not yet a
 complete hydration, cross-browser, or accessibility acceptance suite.
@@ -55,13 +56,15 @@ The dedicated workflow runs only on explicit dispatch or a deliberate push of
 this harness to `measure/chat-code-colours`. It does not add a normal CI job.
 
 It discovers every Markdown fixture recursively (currently 194), compares the
-base and native slots at 1280/390 in light/dark, and stops at the first nonzero
+base, native and forced-fallback slots at 1280/390 in light/dark, and stops at the first nonzero
 pixel or geometry difference. Static parts and reduced motion provide stable
 pictures; every page is visited by scrolling before capture so both sides wake
 the same lazy parts. The browser visits no external services, fonts, media or
 maps. The output records each compared image's hash and exact pixel counts;
 failed pictures are saved. Controls compare unchanged rendering, forced fallback,
 normal/print pictures, and native range cleanup before the full matrix starts.
+The four width/theme combinations run independently on free GitHub runners;
+each runner uses one browser and processes its fixtures serially.
 
 This tests the current fallback-token path. Authored pre-highlighted input keeps
 the existing renderer. A full-fixture failure is a stop, never a tolerance or a

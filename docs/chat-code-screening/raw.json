@@ -1,0 +1,812 @@
+[
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "old",
+    "drawMs": 454.29999351501465,
+    "replyP50": 3.5,
+    "restyleMs": 33.829366666666665,
+    "nodes": 14070,
+    "errors": [],
+    "load": "27.77 34.20 37.79 13/14501 2764768"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "base",
+    "drawMs": 529.0000047683716,
+    "replyP50": 4.199999809265137,
+    "restyleMs": 60.748133333333335,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "27.77 34.20 37.79 21/14622 2766612"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "coalesce",
+    "drawMs": 659.6000051498413,
+    "replyP50": 5.09999942779541,
+    "restyleMs": 50.08023333333334,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "26.99 33.94 37.68 8/14612 2767921"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "off",
+    "drawMs": 497.4000015258789,
+    "replyP50": 4,
+    "restyleMs": 43.750800000000005,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "26.43 33.70 37.59 8/14541 2769595"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "near",
+    "drawMs": 499.3999996185303,
+    "replyP50": 4,
+    "restyleMs": 43.901066666666665,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 131.984375,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        }
+      ]
+    },
+    "errors": [],
+    "load": "26.43 33.70 37.59 20/14504 2770582"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "native",
+    "drawMs": 620.2000045776367,
+    "replyP50": 4.799999237060547,
+    "restyleMs": 43.7093,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "25.35 33.36 37.45 8/14547 2772221"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "native-fallback",
+    "drawMs": 549.4999990463257,
+    "replyP50": 4.399999618530273,
+    "restyleMs": 50.4795,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "24.76 33.11 37.35 12/14507 2774053"
+  },
+  {
+    "round": 1,
+    "width": 1280,
+    "mode": "base-control",
+    "drawMs": 676.399998664856,
+    "replyP50": 5,
+    "restyleMs": 52.6655,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "23.50 32.70 37.20 13/14550 2775687"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "old",
+    "drawMs": 3361.300003051758,
+    "replyP50": 26.300000190734863,
+    "restyleMs": 34.35453333333333,
+    "nodes": 14070,
+    "errors": [],
+    "load": "22.26 32.14 36.96 16/14724 2781145"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "base",
+    "drawMs": 4778.000002861023,
+    "replyP50": 36.60000038146973,
+    "restyleMs": 71.9212,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "22.19 31.79 36.80 79/14794 2787872"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "coalesce",
+    "drawMs": 6079.800003051758,
+    "replyP50": 45.39999961853027,
+    "restyleMs": 72.5745,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "28.71 32.76 37.02 29/14932 2798432"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "off",
+    "drawMs": 5192.399996757507,
+    "replyP50": 40.19999980926514,
+    "restyleMs": 62.83793333333333,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "30.56 33.00 37.03 57/14726 2812075"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "near",
+    "drawMs": 4364.800005912781,
+    "replyP50": 33.90000057220459,
+    "restyleMs": 48.478100000000005,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 132,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        }
+      ]
+    },
+    "errors": [],
+    "load": "27.17 32.13 36.68 11/14644 2829093"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "native",
+    "drawMs": 6403.800005912781,
+    "replyP50": 49.09999942779541,
+    "restyleMs": 61.67063333333335,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "38.06 34.30 37.29 14/14606 2843622"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "native-fallback",
+    "drawMs": 5210.899998664856,
+    "replyP50": 40.5,
+    "restyleMs": 74.85683333333333,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "34.54 33.69 37.05 17/14579 2855359"
+  },
+  {
+    "round": 1,
+    "width": 390,
+    "mode": "base-control",
+    "drawMs": 5396.800001144409,
+    "replyP50": 40.09999942779541,
+    "restyleMs": 52.72456666666667,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "33.93 33.56 36.95 12/14428 2866634"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "base-control",
+    "drawMs": 679.9999990463257,
+    "replyP50": 5.09999942779541,
+    "restyleMs": 56.41466666666667,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "33.61 33.50 36.91 27/14487 2868350"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "native-fallback",
+    "drawMs": 683.2999992370605,
+    "replyP50": 5.100000381469727,
+    "restyleMs": 64.68653333333334,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "31.96 33.16 36.78 17/14492 2871502"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "native",
+    "drawMs": 575.8000001907349,
+    "replyP50": 4.5,
+    "restyleMs": 44.430899999999994,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "30.04 32.74 36.63 8/14419 2872857"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "near",
+    "drawMs": 451.10000801086426,
+    "replyP50": 3.59999942779541,
+    "restyleMs": 43.78516666666667,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 131.984375,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        }
+      ]
+    },
+    "errors": [],
+    "load": "30.04 32.74 36.63 17/14366 2873758"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "off",
+    "drawMs": 574.0999984741211,
+    "replyP50": 4.299999237060547,
+    "restyleMs": 42.80493333333334,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "28.84 32.44 36.51 10/14353 2874459"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "coalesce",
+    "drawMs": 503.8999996185303,
+    "replyP50": 4,
+    "restyleMs": 51.15756666666666,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "27.25 32.05 36.36 11/14369 2876204"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "base",
+    "drawMs": 505.39999294281006,
+    "replyP50": 3.90000057220459,
+    "restyleMs": 51.69463333333333,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "27.25 32.05 36.36 18/14408 2879309"
+  },
+  {
+    "round": 2,
+    "width": 1280,
+    "mode": "old",
+    "drawMs": 526.3999891281128,
+    "replyP50": 4.09999942779541,
+    "restyleMs": 30.986933333333333,
+    "nodes": 14070,
+    "errors": [],
+    "load": "26.35 31.79 36.25 7/14379 2882017"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "base-control",
+    "drawMs": 4013.7999935150146,
+    "replyP50": 31.399999618530273,
+    "restyleMs": 54.99793333333333,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "25.16 31.36 36.07 13/14446 2886828"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "native-fallback",
+    "drawMs": 4181.599997520447,
+    "replyP50": 32.30000019073486,
+    "restyleMs": 57.22296666666667,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "22.78 30.54 35.72 19/14503 2898108"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "native",
+    "drawMs": 5075.999998092651,
+    "replyP50": 36.80000019073486,
+    "restyleMs": 51.44660000000001,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "21.19 29.67 35.32 14/14469 2909425"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "near",
+    "drawMs": 4936.699999809265,
+    "replyP50": 35.5,
+    "restyleMs": 44.93410000000001,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 132,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        }
+      ]
+    },
+    "errors": [],
+    "load": "22.30 29.64 35.25 6/14409 2916551"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "off",
+    "drawMs": 4153.9000062942505,
+    "replyP50": 32.60000038146973,
+    "restyleMs": 50.37779999999999,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "21.63 29.13 35.00 12/14486 2920974"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "coalesce",
+    "drawMs": 4046.599998474121,
+    "replyP50": 31.799999237060547,
+    "restyleMs": 50.779333333333334,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "21.59 28.88 34.85 15/14421 2926652"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "base",
+    "drawMs": 4537.399996757507,
+    "replyP50": 35.30000019073486,
+    "restyleMs": 56.159866666666666,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "19.98 28.17 34.52 18/14475 2936373"
+  },
+  {
+    "round": 2,
+    "width": 390,
+    "mode": "old",
+    "drawMs": 3762.000009536743,
+    "replyP50": 29.100000381469727,
+    "restyleMs": 35.728699999999996,
+    "nodes": 14070,
+    "errors": [],
+    "load": "19.97 27.90 34.37 26/14413 2942477"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "old",
+    "drawMs": 516.2000093460083,
+    "replyP50": 3.90000057220459,
+    "restyleMs": 34.573699999999995,
+    "nodes": 14070,
+    "errors": [],
+    "load": "19.50 27.67 34.26 21/14426 2945734"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "base",
+    "drawMs": 642.7999954223633,
+    "replyP50": 5.199999809265137,
+    "restyleMs": 56.27396666666667,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "19.50 27.67 34.26 18/14478 2947201"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "coalesce",
+    "drawMs": 540.7999954223633,
+    "replyP50": 4.299999237060547,
+    "restyleMs": 59.43216666666667,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "19.06 27.44 34.15 16/14557 2950705"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "off",
+    "drawMs": 542.1999959945679,
+    "replyP50": 4.199999809265137,
+    "restyleMs": 62.51276666666666,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "18.73 27.23 34.05 38/14765 2953454"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "near",
+    "drawMs": 762.8000011444092,
+    "replyP50": 5.899999618530273,
+    "restyleMs": 72.47683333333335,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 131.984375,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": 0.265625
+        }
+      ]
+    },
+    "errors": [],
+    "load": "21.96 27.76 34.18 67/14830 2956202"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "native",
+    "drawMs": 925.8999996185303,
+    "replyP50": 6.699999809265137,
+    "restyleMs": 81.97083333333333,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "25.72 28.45 34.37 126/15393 2959938"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "native-fallback",
+    "drawMs": 1090.8000001907349,
+    "replyP50": 7.699999809265137,
+    "restyleMs": 91.24446666666668,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "34.23 30.17 34.89 78/15083 2962912"
+  },
+  {
+    "round": 3,
+    "width": 1280,
+    "mode": "base-control",
+    "drawMs": 739.3999977111816,
+    "replyP50": 5.59999942779541,
+    "restyleMs": 63.366400000000006,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "35.98 30.60 35.01 22/14601 2968574"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "old",
+    "drawMs": 3919.099992752075,
+    "replyP50": 29.5,
+    "restyleMs": 32.816066666666664,
+    "nodes": 14070,
+    "errors": [],
+    "load": "36.19 30.83 35.04 27/14660 2977907"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "base",
+    "drawMs": 4901.099999427795,
+    "replyP50": 36.89999961853027,
+    "restyleMs": 58.943,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "31.39 30.04 34.71 20/14630 2990441"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "coalesce",
+    "drawMs": 4591.699999809265,
+    "replyP50": 32.09999942779541,
+    "restyleMs": 59.86053333333333,
+    "nodes": 16380,
+    "spans": 2310,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "29.60 29.72 34.53 17/14663 2998622"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "off",
+    "drawMs": 4537.999998092651,
+    "replyP50": 34.09999942779541,
+    "restyleMs": 54.15473333333333,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "33.34 30.48 34.73 12/14742 3014982"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "near",
+    "drawMs": 4282.299998283386,
+    "replyP50": 32.80000019073486,
+    "restyleMs": 50.23423333333333,
+    "nodes": 14084,
+    "spans": 14,
+    "highlightRanges": 0,
+    "near": {
+      "before": {
+        "height": 132,
+        "ready": "false"
+      },
+      "frames": [
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "false",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        },
+        {
+          "height": 131.984375,
+          "ready": "true",
+          "top": -0.25
+        }
+      ]
+    },
+    "errors": [],
+    "load": "29.73 29.82 34.44 10/14635 3020782"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "native",
+    "drawMs": 5207.999995231628,
+    "replyP50": 36.5,
+    "restyleMs": 53.85026666666666,
+    "nodes": 14070,
+    "spans": 0,
+    "highlightRanges": 2940,
+    "errors": [],
+    "load": "30.22 29.98 34.40 17/14600 3036816"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "native-fallback",
+    "drawMs": 4517.89999961853,
+    "replyP50": 34.80000019073486,
+    "restyleMs": 60.664300000000004,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "26.93 29.28 34.10 15/14529 3048888"
+  },
+  {
+    "round": 3,
+    "width": 390,
+    "mode": "base-control",
+    "drawMs": 6654.900002479553,
+    "replyP50": 48.60000038146973,
+    "restyleMs": 65.07530000000001,
+    "nodes": 17010,
+    "spans": 2940,
+    "highlightRanges": 0,
+    "errors": [],
+    "load": "34.43 30.92 34.56 13/14654 3068184"
+  }
+]
