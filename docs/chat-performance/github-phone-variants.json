@@ -1,0 +1,40 @@
+[
+  {
+    "name": "old062",
+    "tag": "v0.6.2"
+  },
+  {
+    "name": "base070",
+    "tag": "v0.7.0"
+  },
+  {
+    "name": "no-table070",
+    "tag": "v0.7.0",
+    "table": true
+  },
+  {
+    "name": "base013",
+    "tag": "v0.13.0"
+  },
+  {
+    "name": "no-table013",
+    "tag": "v0.13.0",
+    "table": true
+  },
+  {
+    "name": "no-pause013",
+    "tag": "v0.13.0",
+    "pause": true
+  },
+  {
+    "name": "no-speed013",
+    "tag": "v0.13.0",
+    "speed": true
+  },
+  {
+    "name": "no-table-pause013",
+    "tag": "v0.13.0",
+    "table": true,
+    "pause": true
+  }
+]

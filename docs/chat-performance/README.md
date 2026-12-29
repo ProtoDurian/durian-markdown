@@ -70,6 +70,29 @@ of this no-figure workload. Per-reply timing arrays from the instrumented probes
 are omitted from the committed counter summary; the complete artifact retains
 them. They are never mixed into the uninstrumented timing totals.
 
+A further ten-round phone experiment attributes two setup costs without editing
+the library: [table and interpretation](github-phone-table.md),
+[all 90 raw samples](github-phone-raw.json), [summaries](github-phone-summary.json),
+[build hashes and browser metadata](github-phone-metadata.json), and
+[paired control noise](github-phone-noise.json). Every lane keeps 620 elements
+and zero figures, the same synthetic code slot and the same 0.13.0 stylesheet.
+In-memory diagnostic builds omit one hook or provider while bundling; these
+omissions are not production fixes.
+
+Phone draw p50 is 423.9 ms in unchanged 0.7.0 and 386.1 ms without table-hint
+setup; unchanged 0.13.0 is 445.3 ms (identical control 441.8), versus 420.9 ms
+without table setup or 426.7 ms without the speed scope. That attributes roughly
+24–38 ms to table setup and 19 ms to the speed scope in this workload. Omitting
+the pause hook changes 445.3 to 441.8 ms, the same as the unchanged control;
+there is no decisive pause-hook gain here. Combined omissions are not additive.
+
+Possible future repairs are to batch table size reads before writes or defer
+setup until a table approaches the view, and open the speed scope only where a
+player exists. Both require separate behaviour-preserving work, including
+dynamic content and accessibility checks; neither is implemented here. Chrome's
+script/style/layout durations cover a different interval from the drawing
+totals and must not be added to them as a decomposition.
+
 ## Local repeat
 
 Five rounds per release/control, alternating forward/reverse order, one browser

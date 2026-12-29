@@ -1,0 +1,59 @@
+{
+  "browser": "159.0.8154.58",
+  "rounds": 10,
+  "width": 390,
+  "cpu": 6,
+  "fixture": "120 ordinary text(n), no figures, fixed host div/pre/code, fixed0.13CSS",
+  "variants": [
+    {
+      "name": "old062",
+      "tag": "v0.6.2"
+    },
+    {
+      "name": "base070",
+      "tag": "v0.7.0"
+    },
+    {
+      "name": "no-table070",
+      "tag": "v0.7.0",
+      "table": true
+    },
+    {
+      "name": "base013",
+      "tag": "v0.13.0"
+    },
+    {
+      "name": "no-table013",
+      "tag": "v0.13.0",
+      "table": true
+    },
+    {
+      "name": "no-pause013",
+      "tag": "v0.13.0",
+      "pause": true
+    },
+    {
+      "name": "no-speed013",
+      "tag": "v0.13.0",
+      "speed": true
+    },
+    {
+      "name": "no-table-pause013",
+      "tag": "v0.13.0",
+      "table": true,
+      "pause": true
+    }
+  ],
+  "cssSha256": "41a500a72ad7ed6461e053db7f375c001d24cb9fc7b281c11e14e9f507bf2103",
+  "scripts": {
+    "old062": "ea8c3f42895ccfd169e24cf6775c63eec00ebafddaa537f5c3461c2a17bbafc9",
+    "base070": "799c0756058eda2e35201ad7d31bb37a1111ce081567adec2d2de6dcbd0913b2",
+    "no-table070": "2e123c0dd458cb5115e94c00427276289b4d1aa94bc6bb38e5775561783b74e9",
+    "base013": "f62faa0724092327e64a6c41f829619504292d2001fc9d62808a10cd58a23e18",
+    "no-table013": "25f06b1e28e9c6ff487f34252f4667f6f1f906b11bc754d90dee4074d8ef2766",
+    "no-pause013": "2526e20527f16938ba2ae7aa9e1b8e1e5addc6ecff09ea0712be1f6e462bfbf0",
+    "no-speed013": "f8306709e5b8ab86206280573585c489eba28d05f9e6b3100e310cb5d1aa9b30",
+    "no-table-pause013": "cbac4166924406d78179d476ce7f7c16aa95fc97f163b6989cc48eb29420eaed"
+  },
+  "warning": "Ablations are diagnostic builds only, never a proposed behaviour-preserving production fix"
+}
