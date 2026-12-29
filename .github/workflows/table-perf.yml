@@ -25,19 +25,21 @@ jobs:
         run: |
           set -euo pipefail
           git worktree add --detach ../tables-before a65b61b1d736bd46832b2f2531afef9fd92e14ab
-          mkdir -p ../tables-before/scripts/table-perf table-perf-out table-perf-results
+          mkdir -p ../tables-before/scripts/table-perf dist/table-perf table-perf-results
           cp scripts/table-perf/entry.tsx scripts/table-perf/text.ts ../tables-before/scripts/table-perf/
-          (cd ../tables-before && bun install --frozen-lockfile --ignore-scripts && bun build scripts/table-perf/entry.tsx --outdir table-perf-out --target browser --define 'process.env.NODE_ENV="production"')
+          (cd ../tables-before && bun install --frozen-lockfile --ignore-scripts && bun build scripts/table-perf/entry.tsx --outdir dist/table-perf --target browser --define 'process.env.NODE_ENV="production"')
           bun install --frozen-lockfile --ignore-scripts
-          bun build scripts/table-perf/entry.tsx --outdir table-perf-out --target browser --define 'process.env.NODE_ENV="production"'
-          cp ../tables-before/table-perf-out/entry.js table-perf-out/before.js
-          cp table-perf-out/entry.js table-perf-out/after.js
+          bun build scripts/table-perf/entry.tsx --outdir dist/table-perf --target browser --define 'process.env.NODE_ENV="production"'
+          cp ../tables-before/dist/table-perf/entry.js dist/table-perf/before.js
+          cp dist/table-perf/entry.js dist/table-perf/after.js
           bun scripts/build-css.ts
-          cp dist/styles.css table-perf-out/styles.css
+          cp dist/styles.css dist/table-perf/styles.css
           bun install --cwd scripts/table-perf --frozen-lockfile
           git rev-parse HEAD > table-perf-results/candidate-ref.txt
           git -C ../tables-before rev-parse HEAD > table-perf-results/baseline-ref.txt
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Table behavior and bounded-layout regression tests
+        run: bun test test/table-more.test.ts test/table-near-browser.test.tsx
       - name: Ten interleaved rounds and independent setup-count probes
         run: bun scripts/table-perf/run.mjs
       - name: Preserve all samples and build hashes

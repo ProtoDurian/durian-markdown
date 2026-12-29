@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { which } from "bun";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { buildCss } from "../scripts/build-css";
+import type { Page } from "../scripts/cdp";
+
+const withBrowser = !!which("google-chrome") && process.env.DH_CDP_TEST !== "0";
+let dir = "", page: Page | null = null, server: ReturnType<typeof Bun.serve> | null = null;
+beforeAll(async () => {
+  if (!withBrowser) return;
+  dir = mkdtempSync(join(tmpdir(), "dh-table-near-"));
+  const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "helpers/table-near-fixture.tsx")], outdir: dir, target: "browser", define: { "process.env.NODE_ENV": '"production"' } });
+  if (!bundle.success) throw Error(bundle.logs.join("\n"));
+  const css = buildCss();
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (path === "/entry.js") return new Response(Bun.file(join(dir, "table-near-fixture.js")), { headers: { "content-type": "text/javascript" } });
+    if (path === "/style.css") return new Response(css, { headers: { "content-type": "text/css" } });
+    return new Response('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="app"></div><script type="module" src="/entry.js"></script></body></html>', { headers: { "content-type": "text/html" } });
+  } });
+  page = await (await import("../scripts/cdp")).launch();
+}, 90000);
+afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
+async function mount(fallback = false) {
+  const p = page!; await p.viewport(390, 844, true);
+  await p.send("Emulation.setEmulatedMedia", { media: "screen", features: [] });
+  await p.goto(`http://127.0.0.1:${server!.port}/`);
+  for (let i = 0; i < 100 && !await p.eval("typeof window.__mount === 'function'"); i++) await p.sleep(20);
+  if (fallback) await p.eval("delete window.IntersectionObserver");
+  await p.send("Performance.enable");
+  const before = await p.send("Performance.getMetrics");
+  await p.eval("window.__mount()"); await p.sleep(160);
+  const after = await p.send("Performance.getMetrics");
+  const count = (m: any) => m.metrics.find((x: any) => x.name === "LayoutCount").value;
+  return count(after) - count(before);
+}
+const frames = "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))";
+const find = (id: string) => `document.querySelector('[data-table-id="${id}"]')`;
+
+describe.skipIf(!withBrowser)("table setup near the view", () => {
+  test("distant tables do no size reads; initial layout count stays bounded for eighty tables", async () => {
+    const layouts = await mount();
+    const state = await page!.eval<any>(`({first:${find("first")}.dataset.more,far:window.__reads['far-79']??0,sleeping:window.__reads.sleeping??0,closed:window.__reads.closed??0})`);
+    expect(state).toEqual({ first: "r", far: 0, sleeping: 0, closed: 0 });
+    expect(layouts).toBeLessThanOrEqual(6); // Includes every natural layout, so this also bounds synchronous forced layouts.
+  }, 60000);
+  test("an abrupt jump has its fade and swipe line by the first animation frame", async () => {
+    await mount();
+    const state = await page!.eval<any>(`(async()=>{const w=${find("far-79")};w.scrollIntoView({block:'start'});return await new Promise(r=>requestAnimationFrame(()=>r({more:w.dataset.more,hint:w.nextElementSibling?.textContent,top:w.getBoundingClientRect().top})));})()`);
+    expect(state.more).toBe("r"); expect(state.hint).toBe("↔ Swipe the table to see all of it");
+    expect(state.top).toBeGreaterThanOrEqual(0); expect(state.top).toBeLessThan(844);
+  }, 60000);
+  test("horizontal scroll, resize, streamed tables and opened details keep their cues", async () => {
+    await mount();
+    const p = page!;
+    const mid = await p.eval<string>(`(async()=>{const w=${find("first")};w.scrollLeft=20;${frames};return w.dataset.more})()`); expect(mid).toBe("lr");
+    const end = await p.eval<string>(`(async()=>{const w=${find("first")};w.scrollLeft=w.scrollWidth;${frames};return w.dataset.more})()`); expect(end).toBe("l");
+    const fit = await p.eval<any>(`(async()=>{const w=${find("first")};w.style.width='1200px';${frames};${frames};return {more:w.dataset.more??'',line:w.nextElementSibling?.classList.contains('table-more')??false}})()`); expect(fit).toEqual({ more: "", line: false });
+    await p.eval(`window.__append();document.querySelector('details').open=true`); await p.sleep(100);
+    const extra = await p.eval<any>(`({streamed:${find("streamed")}.dataset.more,opened:${find("closed")}.dataset.more})`); expect(extra).toEqual({ streamed: "r", opened: "r" });
+  }, 60000);
+  test("a sleeping part is untouched until its marker wakes, and print removes its cues", async () => {
+    await mount();
+    const p = page!;
+    expect(await p.eval<number>(`window.__reads.sleeping??0`)).toBe(0);
+    await p.eval("const f=document.querySelector('figure');f.dataset.dhShown='live';f.querySelector('.dh-turn').removeAttribute('data-wait')"); await p.sleep(100);
+    expect(await p.eval<string>(`${find("sleeping")}.dataset.more`)).toBe("r");
+    await p.send("Emulation.setEmulatedMedia", { media: "print", features: [] });
+    const state = await p.eval<any>(`({hint:getComputedStyle(${find("sleeping")}.nextElementSibling).display,mask:getComputedStyle(${find("sleeping")}).maskImage})`); expect(state).toEqual({ hint: "none", mask: "none" });
+  }, 60000);
+  test("without IntersectionObserver all tables still initialize, and unmount cancels pending work", async () => {
+    await mount(true);
+    expect(await page!.eval<string>(`${find("far-79")}.dataset.more`)).toBe("r");
+    await mount();
+    const state = await page!.eval<any>(`(async()=>{window.__unmount();const before=JSON.stringify(window.__reads);window.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('resize'));${frames};return {before,after:JSON.stringify(window.__reads),hints:document.querySelectorAll('.table-more').length}})()`);
+    expect(state.before).toBe(state.after); expect(state.hints).toBe(0);
+  }, 60000);
+});
