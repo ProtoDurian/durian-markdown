@@ -39,7 +39,7 @@ async function capture(sheet,fixture,width,theme,print){
       if(structure.diffMode!==fixture.diffMode)throw Error('narrow diff did not retain its requested layout');
       for(const tag of ['H1','H2','H3','H4'])if(!structure.headings.some(h=>h.tag===tag&&h.containerWidth<=340))throw Error(`narrow diff positive control missing${tag}`);
     }
-    const shots=[];for(let y=0;y<structure.height;y+=8000)shots.push(await page.screenshot({clip:{x:0,y,width,height:Math.min(8000,structure.height-y)},animations:'disabled',caret:'hide'}));
+    const shots=[];for(let y=0;y<structure.height;y+=8000)shots.push(await page.screenshot({fullPage:true,clip:{x:0,y,width,height:Math.min(8000,structure.height-y)},animations:'disabled',caret:'hide'}));
     if(errors.length)throw Error(errors.join('\n'));return{...structure,shots};
   }finally{await context.close();}
 }
@@ -60,6 +60,9 @@ try{
     await pair('same-css-control',documentFixture('# Control heading\n\nPlain **text** and `code`.\n'),width,theme,false,true);
     for(const fixture of diffs)for(const print of [false,true])await pair(fixture.name,fixture.fixture,width,theme,print);
   }
-  for(const fixture of cases)for(const width of widths)for(const theme of themes)await pair(fixture.name,fixture.fixture,width,theme,false);
+  for(const fixture of cases)for(const width of widths)for(const theme of themes){
+    await pair(`${fixture.name}-same-css-control`,fixture.fixture,width,theme,false,true);
+    await pair(fixture.name,fixture.fixture,width,theme,false);
+  }
   console.log(JSON.stringify({pass:true,fixtureComparisons:cases.length*widths.length*themes.length,diffComparisons:diffs.length*2*widths.length*themes.length}));
 }finally{await browser.close();await server.stop(true);}
