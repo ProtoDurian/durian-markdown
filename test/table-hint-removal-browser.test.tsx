@@ -32,7 +32,7 @@ const frames = "await new Promise(r => requestAnimationFrame(() => requestAnimat
 describe.skipIf(!withBrowser)("generated table hints follow their wrappers", () => {
   test("removing only the wrapper removes its hint and size observers", async () => {
     await mount();
-    const result = await page!.eval<any>(`(async()=>{const w=document.querySelector('.table-wrap'),hint=w.nextElementSibling;w.remove();window.dispatchEvent(new Event('resize'));${frames};${frames};return {connected:hint.isConnected,hints:document.querySelectorAll('.table-more').length,observed:window.__observed.size}})()`);
+    const result = await page!.eval<any>(`(async()=>{const w=document.querySelector('.table-wrap'),hint=w.nextElementSibling;w.remove();${frames};${frames};return {connected:hint.isConnected,hints:document.querySelectorAll('.table-more').length,observed:window.__observed.size}})()`);
     expect(result).toEqual({ connected: false, hints: 0, observed: 0 });
   }, 60000);
   test("removing an ancestor also disconnects table size observers", async () => {
@@ -49,5 +49,10 @@ describe.skipIf(!withBrowser)("generated table hints follow their wrappers", () 
     await mount();
     const result = await page!.eval<any>(`(async()=>{document.querySelector('.table-wrap').remove();window.__unmount();window.dispatchEvent(new Event('resize'));${frames};${frames};return {hints:document.querySelectorAll('.table-more').length,observed:window.__observed.size}})()`);
     expect(result).toEqual({ hints: 0, observed: 0 });
+  }, 60000);
+  for (const sleeping of ["details", "data-wait"]) test(`moving into ${sleeping} clears the displaced line without sizing the sleeping table`, async () => {
+    await mount();
+    const result = await page!.eval<any>(`(async()=>{const w=document.querySelector('.table-wrap'),hint=w.nextElementSibling,root=document.querySelector('.dh-doc'),container=document.createElement(${JSON.stringify(sleeping === "details" ? "details" : "figure")});let marker;if(${JSON.stringify(sleeping)}==='data-wait'){container.className='part';container.dataset.dhPart='terminal';marker=document.createElement('span');marker.className='dh-turn';marker.setAttribute('data-wait','');container.append(marker);}const body=document.createElement('section');container.append(body);root.append(container);const before=window.__sizeReads();body.append(w);${frames};${frames};const hidden={connected:hint.isConnected,hints:document.querySelectorAll('.table-more').length,reads:window.__sizeReads()-before};if(marker){container.dataset.dhShown='live';marker.removeAttribute('data-wait');}else container.open=true;${frames};${frames};return {hidden,awake:w.nextElementSibling?.classList.contains('table-more')??false}})()`);
+    expect(result).toEqual({ hidden: { connected: false, hints: 0, reads: 0 }, awake: true });
   }, 60000);
 });

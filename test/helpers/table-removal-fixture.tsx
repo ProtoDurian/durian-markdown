@@ -4,6 +4,14 @@ import { flushSync } from "react-dom";
 import { useTableMore } from "../../src/react/table-more";
 
 const observed = new Set<Element>(), observe = ResizeObserver.prototype.observe, unobserve = ResizeObserver.prototype.unobserve;
+let sizeReads = 0;
+for (const name of ["clientWidth", "scrollWidth"] as const) {
+  const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
+  Object.defineProperty(Element.prototype, name, { ...descriptor, get() {
+    if (this.classList?.contains("table-wrap")) sizeReads++;
+    return descriptor.get!.call(this);
+  } });
+}
 ResizeObserver.prototype.observe = function (target, options) { observed.add(target); return observe.call(this, target, options); };
 ResizeObserver.prototype.unobserve = function (target) { observed.delete(target); return unobserve.call(this, target); };
 function Fixture() {
@@ -15,3 +23,4 @@ const root = createRoot(document.getElementById("app")!);
 flushSync(() => root.render(<Fixture />));
 (window as any).__unmount = () => root.unmount();
 (window as any).__observed = observed;
+(window as any).__sizeReads = () => sizeReads;

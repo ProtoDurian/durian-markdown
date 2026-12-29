@@ -93,6 +93,12 @@ export function useTableMore(root: RefObject<HTMLElement | null>, hint: string):
     const run: Job = () => {
       if (disposed) return;
       const fits: Job[] = [];
+      const prune = (w: HTMLElement, table: Table) => {
+        const line = table.line;
+        if (line && line.previousElementSibling !== w) fits.push(() => () => {
+          if (table.line === line && line.previousElementSibling !== w) { line.remove(); table.line = null; }
+        });
+      };
       el.querySelectorAll<HTMLElement>(".table-wrap").forEach((w) => {
         let table = seen.get(w);
         if (!table) {
@@ -102,9 +108,11 @@ export function useTableMore(root: RefObject<HTMLElement | null>, hint: string):
           const on = () => runJobs([owned.mark]); w.addEventListener("scroll", on, { passive: true }); owned.offs.push(() => w.removeEventListener("scroll", on));
           owned.offs.push(onSize(w, owned.mark)); const t = w.querySelector("table"); if (t) owned.offs.push(onSize(t, owned.mark));
         }
+        // A move into a sleeping part or closed details still leaves a displaced line to clear. No size read is needed.
+        prune(w, table);
         if (!waiting(w) && !closed(w)) fits.push(roomJob(w, table.mark));
       });
-      for (const [w, table] of seen) if (!el.contains(w)) { forget(table); seen.delete(w); }
+      for (const [w, table] of seen) if (!el.contains(w)) { table.offs.forEach(f => f()); prune(w, table); seen.delete(w); }
       return all(fits);
     };
     const mo = typeof win.MutationObserver === "function" ? new win.MutationObserver((rs) => { if (rs.some(aboutTables)) nextFrame(run); }) : null;
