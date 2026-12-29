@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { splitSharedFonts } from './fonts.ts';
+import { applySelectorEdits } from './selectors.mjs';
 import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { resolve,join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,8 @@ if(!process.env.CSS_BASE||!process.env.CSS_CANDIDATE)throw Error('CSS_BASE and C
 const rawBefore=readFileSync(process.env.CSS_BASE,'utf8'),rawAfter=readFileSync(process.env.CSS_CANDIDATE,'utf8');
 // Replacing a sheet recreates its FontFace objects even when their declarations are identical. Keep those
 // exact shared faces alive so a rule-only CSS swap does not introduce font/raster initialization noise.
-const {before,after,faces}=splitSharedFonts(rawBefore,rawAfter);
+const shared=splitSharedFonts(rawBefore,rawAfter),faces=shared.faces,planted=process.env.CSS_PLANT_PIXEL==='1';
+const before=shared.before+(planted?'\n#css-gate-pixel-off{background:#ff00ff!important}':''),after=shared.after+(planted?'\n#css-gate-pixel{background:#ff00ff!important}':'');
 const js=readFileSync(resolve(process.env.CSS_VISUAL_JS??'css-gate-out/entry.js'));
 const widths=process.env.CSS_WIDTH?[Number(process.env.CSS_WIDTH)]:[1280,390],themes=process.env.CSS_THEME?[process.env.CSS_THEME]:['light','dark'];
 // YAML parsing belongs on Bun, as in the package's other browser tests. The browser receives only document data.
@@ -64,23 +66,23 @@ async function pair(name,fixture,width,theme,print,control=false){
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(`${origin}/?sheet=before&theme=${theme}`);await page.waitForFunction(()=>typeof window.__fixture==='function');await page.evaluate(fixture=>window.__fixture(fixture),fixture);
     if(print){await page.emulateMedia({media:'print'});await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));await tick(page);}
+    if(planted)await page.evaluate(()=>{const dot=document.createElement('i');dot.id='css-gate-pixel';dot.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;z-index:2147483647;pointer-events:none';document.body.append(dot);});
+    // The first CSSOM mutation can change raster caches even for unchanged selectors. Both pictures use the same settled phase.
+    const warm=await page.evaluate(applySelectorEdits,{css:after,control:true});
     const a=await capture(page,fixture,width);
-    // Keep the exact renderer state, DOM, font raster and scroll plan. Only the sheet changes.
-    // Loading an identical sheet is a separate control for the swap and capture procedure.
-    await page.evaluate(async sheet=>{const old=document.getElementById('sheet'),link=document.createElement('link');link.rel='stylesheet';link.href='/s.css?sheet='+sheet+'&swap=1';await new Promise((r,j)=>{link.onload=r;link.onerror=()=>j(Error('CSS swap failed'));old.after(link);});old.remove();link.id='sheet';},control?'before':'after');
-    if(process.env.CSS_PLANT_PIXEL==='1')await page.evaluate(()=>{const dot=document.createElement('i');dot.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;z-index:2147483647;background:#ff00ff;pointer-events:none';document.body.append(dot);});
+    const cssom=await page.evaluate(applySelectorEdits,{css:after,control:control&&!planted});
     const b=await capture(page,fixture,width);
     if(errors.length)throw Error(errors.join('\n'));
   const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
   const {shots:_a,...left}=a,{shots:_b,...right}=b;
-  const row={name,width,theme,print,control,before:left,after:right,beforeHashes:a.shots.map(hash),afterHashes:b.shots.map(hash),diffs};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
+  const row={name,width,theme,print,control,warm,cssom,before:left,after:right,beforeHashes:a.shots.map(hash),afterHashes:b.shots.map(hash),diffs};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
   if(a.height!==b.height||a.nodes!==b.nodes||JSON.stringify(a.positions)!==JSON.stringify(b.positions)||a.shots.length!==b.shots.length||diffs.some(diff=>!diff.geometry||diff.pixels!==0)){
     const label=`${name}-${width}-${theme}-${print}`.replace(/[^a-z0-9.-]/gi,'_');a.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-before-${i}.png`),shot));b.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-after-${i}.png`),shot));throw Error('visual difference: stop the CSS candidate');
   }
   }finally{await context.close();}
 }
 try{
-  writeFileSync(join(out,'metadata.json'),JSON.stringify({browser:browser.version(),fixtures:cases.length,discoveredFixtures:discovered,widths,themes,beforeCssSha256:hash(rawBefore),afterCssSha256:hash(rawAfter),swappedBeforeSha256:hash(before),swappedAfterSha256:hash(after),persistentFontFaces:faces.length,jsSha256:hash(js),motion:'static/off',comparison:'same rendered DOM with stylesheet swap; same-CSS swap control twice per fixture; two identical consecutive screenshots required',externalRequests:'blocked'},null,2)+'\n');
+  writeFileSync(join(out,'metadata.json'),JSON.stringify({browser:browser.version(),fixtures:cases.length,discoveredFixtures:discovered,widths,themes,beforeCssSha256:hash(rawBefore),afterCssSha256:hash(rawAfter),swappedBeforeSha256:hash(before),swappedAfterSha256:hash(after),persistentFontFaces:faces.length,jsSha256:hash(js),motion:'static/off',comparison:'selector-only native CSSOM edits, complete candidate CSSOM equality; identical no-op selector warm-up before first picture; two controls and consecutive-image stability',negativeControl:planted,externalRequests:'blocked'},null,2)+'\n');
   for(const width of widths)for(const theme of themes){
     // The checker must also reproduce itself without a stylesheet change.
     await pair('same-css-control',documentFixture('# Control heading\n\nPlain **text** and `code`.\n'),width,theme,false,true);
