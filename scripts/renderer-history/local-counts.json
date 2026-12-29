@@ -1,0 +1,103 @@
+{
+  "browser": "160.0.8195.19",
+  "replies": 120,
+  "probe": "mount,12scrolls,2300mswait;onebrowsernice19",
+  "rows": [
+    {
+      "width": 1280,
+      "fixture": "actual",
+      "nodes": 620,
+      "figures": 0,
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.40000057220458984,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.5,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    },
+    {
+      "width": 1280,
+      "fixture": "tabs-positive",
+      "nodes": 12810,
+      "figures": 180,
+      "before": {
+        "getAnimations": 69,
+        "getAnimationsMs": 1.1000003814697266,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.9999990463256836,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 80,
+        "getAnimationsMs": 1.1000003814697266,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.5,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    },
+    {
+      "width": 390,
+      "fixture": "actual",
+      "nodes": 620,
+      "figures": 0,
+      "before": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 0.3000011444091797,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 0,
+        "getAnimationsMs": 0,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 0.40000152587890625,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    },
+    {
+      "width": 390,
+      "fixture": "tabs-positive",
+      "nodes": 12810,
+      "figures": 180,
+      "before": {
+        "getAnimations": 65,
+        "getAnimationsMs": 0.8000001907348633,
+        "returnedAnimations": 0,
+        "figureQueries": 121,
+        "figureQueryMs": 1.1999988555908203,
+        "intervals": 1,
+        "intervals2000": 1
+      },
+      "after": {
+        "getAnimations": 76,
+        "getAnimationsMs": 0.8999996185302734,
+        "returnedAnimations": 0,
+        "figureQueries": 241,
+        "figureQueryMs": 1.6999998092651367,
+        "intervals": 1,
+        "intervals2000": 1
+      }
+    }
+  ]
+}
