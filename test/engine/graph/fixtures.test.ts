@@ -5,6 +5,7 @@ import { readdirSync } from "node:fs";
 import { fixtureInput } from "./fixture-input";
 import { Graph, Free } from "../../../src/engine/layouts/graph";
 import { compileScene } from "../../../src/core/scene";
+import { takeStart } from "../../../src/core/start";
 import { compile } from "../../../src/engine/pipeline";
 import { narrowWins, phoneScene } from "../../../src/core/readable";
 import { wholeLayout } from "../../../src/core/whole";
@@ -26,7 +27,7 @@ for (const fixture of ids) {
     expect(blocks.length).toBeGreaterThan(0);
     for (const block of blocks) {
       const info = Object.fromEntries([...block[1].matchAll(/([\w-]+)(?:=("[^"]*"|[^\s]+))?/g)].map((m) => [m[1], m[2]?.replace(/^"|"$/g, "") ?? ""]));
-      const chunks = block[2].split(/^@step\s*/m), head = chunks.shift()!;
+      const chunks = block[2].split(/^@step\s*/m), { head } = takeStart(chunks.shift()!, 1); // the player reads @start, not the scene compiler
       const steps = chunks.map((s) => { const n = s.indexOf("\n"); return { title: s.slice(0, n), raw: s.slice(n + 1), line: 1 }; });
       const input = fixtureInput(head, steps, info), old = compileScene(head, steps, 1, info);
       expect(old.errors).toEqual([]);

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parse, check, FORMAT_VERSION } from "../src/index";
 import { compileScene, phoneInfo, connGeom, sampleGeom, storyView, cutBy, pad, MARGIN, MIN_LINE } from "../src/core/scene";
 import { stillCheck } from "../src/core/still9";
+import { takeStart } from "../src/core/start";
 
 const FIX = join(import.meta.dir, "../fixtures/format");
 const scene = (src: string) => {
@@ -22,7 +23,7 @@ const fences = (): { name: string; c: ReturnType<typeof compileScene>; info: Rec
     for (const m of t.matchAll(/^```animation([^\n]*)\n([\s\S]*?)^```$/gm)) {
       const info: Record<string, string> = {};
       for (const w of m[1].trim().split(/\s+/).filter(Boolean)) { const [k, v] = w.split("="); if (v) info[k] = v; else if (k === "3d" || k === "2d") info.view = k; else if (k === "only") info.only = info.view ?? "3d"; }
-      const [head, ...rest] = m[2].split(/^@step /m);
+      const [top, ...rest] = m[2].split(/^@step /m), { head } = takeStart(top, 1); // the player reads @start, not the scene compiler
       const steps = rest.map((r, k) => { const [title, ...body] = r.split("\n"); return { title: title.trim(), raw: body.join("\n"), line: 10 + k }; });
       out.push({ name: f, c: compileScene(head, steps, 1, info), info, head, steps });
     }
