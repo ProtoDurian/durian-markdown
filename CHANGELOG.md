@@ -6,7 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.14.0
 
-Format version 14, as 0.13.5. Every page draws as it did, only the small words of a drawing are stronger (below), with two exceptions on `format: 12` pages: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
+Format version 14, as 0.13.5. The animations of all pages in this repository draw as they did, only their small words are stronger (below). On a `format: 12` page two things can change: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
 
 ### New: two directions, and what changed
 
@@ -21,11 +21,12 @@ SPEC.md section 6.16.
 
 ### Changed: words that read on every colour
 
-- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. Only the words change: boxes, borders and their colours stay, and nothing moves.
+- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. Only the words change; boxes, borders and their colours stay. Regular letters are a little wider than light ones, so a line that would touch the border of its box breaks one word earlier. Of the 231 animations in this repository five drawings do so, at some widths; in all others no box and no line changes its place.
 
 ### Fixed
 
 - A box's line in a tone (`(warn) words`) can be lit. Before, `light` showed nothing on it.
+- The line "Swipe the table to see all of it" stands directly under its table, wherever the table is. Before, it could lie on the text below it.
 
 ## 0.13.5
 

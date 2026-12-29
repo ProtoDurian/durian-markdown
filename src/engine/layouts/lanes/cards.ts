@@ -6,7 +6,7 @@
 // words and record keys (Thing.keys) and the card words core hands on as layout facts (lanes/words.ts).
 // The card itself is drawn by thingPrims (render/prims.ts); this file adds the stage's parts a plain thing does not have.
 import type { Item } from "../../../core/stage-core";
-import { LINE_H, measure, wrap, type Font } from "../../../core/stage-core";
+import { LINE_H, measure, wrap, wrapRoom, type Font } from "../../../core/stage-core";
 import { PHONE } from "../../../core/stage-phone";
 import { CHIP_H, chipW, thingPrims } from "../../render/prims";
 import { TITLE_GAP } from "../../render/prims/fit";
@@ -159,7 +159,7 @@ function styledLines(p: Extract<Prim, { k: "text" }>, raw: string[], t: Thing, r
   const looks = raw.map((l) => lineLook(l, t.role, roles, phone));
   if (!looks.some(Boolean)) return null;
   const plain: LineLook = { f: "sub", ink: p.ink === "muted" ? "muted" : "ink", indent: 0, mid: false };
-  const rows = raw.flatMap((l, i) => { const lk = looks[i] ?? plain; return wrap(plainLine(l), r.w - 2 * CARD_PX(phone) - lk.indent * 14, lk.f).map((words) => ({ words, lk })); });
+  const rows = raw.flatMap((l, i) => { const lk = looks[i] ?? plain; return wrapRoom(plainLine(l), r.w - 2 * CARD_PX(phone) - lk.indent * 14, lk.f, 4, 5).map((words) => ({ words, lk })); });
   if (rows.length !== p.lines.length) return null;
   let yy = p.y - LINE_H.sub + (LIFT.sub ?? 3);
   return rows.map(({ words, lk }, i): Prim => {

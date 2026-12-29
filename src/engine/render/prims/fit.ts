@@ -7,7 +7,7 @@
 //      and are dropped when not even one fits,
 //   4. the title itself ends in an ellipsis (its full text stays in the model, and the LLM view).
 // The title never shrinks only to make room for the optional lines.
-import { LINE_H, measure, wrap, type Font } from "../../../core/stage-core";
+import { insideBorder, LINE_H, measure, wrap, type Font } from "../../../core/stage-core";
 
 /** a gap between the title block and the lines under it, so they never touch */
 export const TITLE_GAP = 3;
@@ -64,6 +64,8 @@ export function wrapWords(s: string, w: number, f: Font, max = 4): string[] {
   const all = out.flatMap((l) => (measure(l, f) > w ? wrap(l, w, f, 99) : [l]));
   return all.length <= max ? all : [...all.slice(0, max - 1), ellipsis(all[max - 1] + "…", w, f)];
 }
+/** a box's lines, broken again where one would cross the border as drawn (stage-core insideBorder); its name keeps its size and its lines */
+export function wrapLine(s: string, w: number, max = 4): string[] { return insideBorder(wrapWords(s, w, "sub", max), s, w, "sub", max); }
 /** render2: a word broken where it reads badly: a piece of 2 characters or fewer ("web-" / "3"), or a file's extension
  * alone ("checkout-overview." / "json") */
 export function badBreak(text: string, lines: string[]): boolean {
@@ -77,7 +79,7 @@ export function badBreak(text: string, lines: string[]): boolean {
   }
   return false;
 }
-const wrapAll = (ls: string[], w: number, f: Font) => ls.filter((l) => l !== "").flatMap((l) => wrapWords(l, w, f, 99));
+const wrapAll = (ls: string[], w: number, f: Font, drawn = false) => ls.filter((l) => l !== "").flatMap((l) => (drawn && f === "sub" ? wrapLine(l, w, 99) : wrapWords(l, w, f, 99)));
 
 /** Fit a title and its optional lines in `w` x `h` (the room inside the shape, before padding). `slack` keeps a margin
  * for the browser drawing wider than the measure (about 3%). */
@@ -99,7 +101,7 @@ export function fitWords(title: string, lines: string[], w: number, h: number, p
   // 1. everything fits: the first candidate that holds the title and all lines (render2: and breaks no word badly,
   // when a smaller one does: "web-" / "3", "checkout-overview." / "json"; else the first that fits, as before)
   for (const clean of [true, false]) for (const c of cs) {
-    const t = title ? wrapWords(title, tw(c) * wf(c.tf), c.tf, 99) : [], s = wrapAll(lines, tw(c), c.sf);
+    const t = title ? wrapWords(title, tw(c) * wf(c.tf), c.tf, 99) : [], fits = (ls: string[]) => blockH(t.length, c.tf, ls.length, c.sf) <= room(c), d = wrapAll(lines, tw(c), c.sf, true), s = fits(d) ? d : wrapAll(lines, tw(c), c.sf); // (no room for one line more: the words stay whole on their line)
     if (clean && badBreak(title, t)) continue;
     if (blockH(t.length, c.tf, s.length, c.sf) <= room(c)) { took(c); return { title: t, sub: s, tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: false, dropped: false, h: blockH(t.length, c.tf, s.length, c.sf) }; }
   }

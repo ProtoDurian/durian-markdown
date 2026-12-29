@@ -53,6 +53,13 @@ export function drawnW(s: string, f: Font): number {
 /** inside a phone layout: a line that is one unbroken token (an id, a name with digits) breaks again only when its drawn
  * width would cross the box's border (`slack`: the room right of the text, less 2 px); a line of words, or a token that
  * stays inside the border, keeps its place, so nothing grows where it already fits */
+/** Lines of several words, one of which would cross its box's border as a browser draws it (regular letters are a little wider than the measure
+ *  says; right of its text a box has 7 px or more): the text breaks again, by its drawn width, between words only. Else the lines as they are. */
+export function insideBorder(ls: string[], s: string, w: number, f: Font, max = 4): string[] {
+  const room = w + 5; if (FONT[f].weight >= 500 || FONT[f].mono || !ls.some((l) => l.includes(" ") && poppinsW(l, f) > room)) return ls;
+  const whole = (x: string[]) => { const have = new Set(x.flatMap((l) => l.split(" "))); return s.split(" ").filter((t) => t && have.has(t)).length; }, d = wrap(s, room, f, max, true);
+  return whole(d) >= whole(ls) ? d : whole(wrap(s, room, f, Infinity, true)) >= whole(ls) ? wrap(s, room, f, Infinity, true) : ls;
+}
 export function wrapRoom(s: string, w: number, f: Font, max = 4, slack = 0): string[] {
   const ls = wrap(s, w, f, max);
   // p11 (rc.3 review MUST 4: the layers story's routing table T3 at 1280): off a phone, where a line's drawn width (digits
@@ -61,6 +68,7 @@ export function wrapRoom(s: string, w: number, f: Font, max = 4, slack = 0): str
   // story's 'The server unwraps' at 1280: a 2-line card lost ':443')
   const cut = (x: string[]) => !!x.at(-1)?.endsWith("…");
   if (!phoneFont) { const d = ls.some((l) => Math.max(drawnW(l, f), poppinsW(l, f)) > w + slack) ? wrap(s, w, f, max, true) : ls; return cut(d) && !cut(ls) ? wrap(s, w, f, Infinity, true) : d; }
+  const safe = insideBorder(ls, s, w, f, max); if (safe !== ls) return safe;
   return ls.flatMap((l) => {
     if (l.includes(" ") || drawnW(l, f) <= w + slack) return [l];
     const out: string[] = []; let cur = "";

@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { contrast, mixOklab, parseHex, type RGB } from "../../stage/helpers/colour-maths";
 import { LOOKS, LOOKS_DARK, LOOK_NAMES } from "../../../src/engine/look/tokens";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
+import { poppinsAt } from "../../../src/engine/render/font";
+import { poppinsW, wrapRoom } from "../../../src/core/stage-core";
 import { useAtomTable } from "../../../src/engine/render/atoms";
 import { cameraOf, Draw } from "../../../src/engine/render/svg";
 import type { Look } from "../../../src/engine/types";
@@ -58,5 +60,11 @@ describe("the words of a drawing are strong enough on every fill", () => {
     for (const look of LOOK_NAMES) for (const theme of ["light", "dark"]) { const own = vars(look, theme), least = (fill: string, paint: string, keep: string) => { const k = contrast(colour(`color-mix(in oklab, var(${paint}) var(${keep}), var(--ink))`, own), colour(`var(${fill})`, own)); if (k < 7) weak.push(`${look} ${theme}: ${paint} on ${fill} ${k.toFixed(2)}`); };
       for (let i = 1; i <= 8; i++) { for (const p of ["--muted", "--good-ink", "--warn-ink", "--bad-ink", "--acc-ink"]) least(`--c${i}-soft`, p, `--lk-keep-c${i}`); least(`--c${i}-soft`, `--c${i}-ink`, `--lk-keep-own-c${i}`); least("--surface", `--c${i}-ink`, `--lk-keep-own-c${i}`); } for (const t of ["good", "warn", "bad", "acc"]) { least(`--${t}-soft`, "--muted", "--lk-keep-tone"); least(`--${t}-soft`, `--${t}-ink`, "--lk-keep-tone"); } }
     expect(weak).toEqual([]); });
+  test("a line that no longer fits takes one line more, and no word leaves its box", () => {
+    const line = "Queue the messages before sending them"; expect(wrapRoom(line, 128, "sub").length).toBe(3); // (two lines with the light letters)
+    for (let w = 90; w <= 240; w += 2) for (const l of wrapRoom(line, w, "sub")) expect(poppinsW(l, "sub")).toBeLessThanOrEqual(w);
+    const src = { body: `## A\nr1 a: Sender | ${line} | short\n## B\nr2 b: Receiver | ${line}, one after the other\n@step One: x\na -> b: sent`, line0: 1, fence: {}, roles: ROLES, format12: true } as Parameters<typeof compile>[0], c = compilePlayer(compile(src), src);
+    for (let w = 300; w <= 760; w += 10) { const plan = c.plan(w), f = plan.frame(2), box = plan.rects(2); let n = 0; for (const p of f) { const id = /^t:([ab]):/.exec(p.key)?.[1]; if (p.k !== "text" || !id) continue; n++; const b = box[id], pitch = 16; for (const l of p.lines) expect(p.x + poppinsAt(l, p.font, plan.phone)).toBeLessThanOrEqual(b.x + b.w); expect(p.y + (p.lines.length - 1) * pitch).toBeLessThan(b.y + b.h); } expect(n).toBeGreaterThanOrEqual(4); }
+  });
   test("the small words are regular, not light", () => { for (const look of LOOK_NAMES) expect([LOOKS[look]["--lk-fw-body"], LOOKS[look]["--lk-fw-sub"]]).toEqual(["400", "400"]); });
 });

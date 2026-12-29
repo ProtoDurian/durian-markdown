@@ -1,11 +1,15 @@
 // "focus a, b" (SPEC.md 6.16): the whole picture stays, the named things are drawn as usual and the rest is quiet until the next `focus`. Worked out
 // from the state alone, so every layout has it, nothing moves, and a thing whose state does not change is drawn the same in every frame between two
-// steps. Quiet is pale, never unreadable: boxes, lines and marks go to QUIET, words only as far as each ink keeps 4.5 to 1 on a quiet box, in light
-// and dark (test/engine/render/focus.test.tsx measures it).
+// steps. Quiet is pale, never unreadable: boxes, lines and marks go to QUIET, words only as far as small ones keep 7 to 1 and
+// heavier ones 4.5 to 1, in light and dark, on a quiet box and on a box that stays strong round them (test/engine/render/focus.test.tsx measures it).
 import type { Compiled, Id, Prim } from "../types";
 import type { Strength } from "./aim";
 
-export const QUIET = 0.45, QUIET_INK = 0.62, QUIET_MUTED = 0.8, QUIET_ROLE = 0.95;
+/** lines and boxes; a title or a tag in ink */
+export const QUIET = 0.45, QUIET_INK = 0.67;
+/** small words, and all in a colour: [on a quiet box, on a strong one] */
+export const QUIET_SMALL = [0.73, 0.92] as const, QUIET_MUTED = [0.94, 1] as const, QUIET_ROLE = [0.98, 1] as const;
+const HEAVY = new Set(["title", "lane", "chip", "big", "small-b"]);
 const MARK = /(^|\s)(eng-line-lit|eng-line-tag|eng-tag-word|eng-lit-words)(\s|$)/;
 
 /** `words`: a line's own words, which stay readable where the line is only pale */
@@ -21,7 +25,8 @@ export function focusOf(c: Compiled, k: number): Focus | null {
   const top = (id: Id): Id => { const c = [id]; for (let p = m.things[id]?.parent, i = 0; p && i < 8; p = m.things[p]?.parent, i++) c.push(p); return c.at(-1)!; };
   const clear = (id: Id) => { const q = m.relations[id]; return !!q && inside.has(own(q.from)) && inside.has(own(q.to)); };
   const wires = new Set(Object.keys(m.relations).filter(clear).map((id) => `${top(m.relations[id].from)}>${top(m.relations[id].to)}`));
-  const pale = (p: Prim): number => (p.k === "text" ? (p.ink === "ink" ? QUIET_INK : p.ink === "muted" ? QUIET_MUTED : QUIET_ROLE) : p.k === "chip" ? QUIET_ROLE : QUIET);
+  const on = (id?: Id): 0 | 1 => (id && chain(own(id)).some((q) => strong.has(q)) ? 1 : 0); // it stands in a box that stays strong
+  const pale = (p: Prim, id?: Id): number => (p.k === "text" ? (p.ink === "ink" ? (HEAVY.has(p.font) ? QUIET_INK : QUIET_SMALL[on(id)]) : (p.ink === "muted" ? QUIET_MUTED : QUIET_ROLE)[on(id)]) : p.k === "chip" ? QUIET_ROLE[on(id)] : QUIET);
   const rel = (id: Id) => (clear(id) ? 1 : QUIET);
   const of = (p: Prim): number => {
     const key = p.key.replace(/~(out|was)$/, ""); if (MARK.test(p.cls ?? "")) return 1; // a line lit in this step is what the step says
@@ -29,9 +34,9 @@ export function focusOf(c: Compiled, k: number): Focus | null {
     if ("wire" in p && p.wire) return wires.has(p.wire) ? 1 : pale(p);
     const id = "id" in p && p.id ? p.id : /^t:([^:]+)/.exec(key)?.[1]; if (!id) return 1; // a heading, a frame, a key
     if (m.relations[id]) return clear(id) ? 1 : pale(p);
-    return !m.things[own(id)] || strong.has(own(id)) ? 1 : pale(p);
+    return !m.things[own(id)] || strong.has(own(id)) ? 1 : pale(p, id);
   };
-  return { of, rel, words: (id) => (clear(id) ? 1 : QUIET_MUTED) };
+  return { of, rel, words: (id) => (clear(id) ? 1 : QUIET_MUTED[0]) };
 }
 /** the writer's camera and the focus together: the paler of the two */
 export function paler(aim: Strength | null, focus: Focus | null): Strength | null {

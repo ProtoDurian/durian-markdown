@@ -8,7 +8,9 @@ import { llm } from "../../../src/engine/core/llm";
 import { print12 } from "../../../src/engine/parse/print12";
 import type { Compiled, Prim } from "../../../src/engine/types";
 import { cameraOf, Draw } from "../../../src/engine/render/svg";
-import { focusOf, QUIET, QUIET_INK, QUIET_MUTED, QUIET_ROLE } from "../../../src/engine/render/focus";
+import { mixOklab, type RGB } from "../../stage/helpers/colour-maths";
+import { LOOKS, LOOKS_DARK } from "../../../src/engine/look/tokens";
+import { focusOf, QUIET, QUIET_INK, QUIET_MUTED, QUIET_ROLE, QUIET_SMALL } from "../../../src/engine/render/focus";
 
 const src = (body: string) => ({ body, line0: 1, fence: {}, roles: { p: 2, s: 1, n: 0 }, format12: true }) as Parameters<typeof compile>[0];
 const ok = (body: string): Compiled => { const r = compile(src(body)); expect(r.problems.filter((p) => !p.warn).map((p) => p.msg)).toEqual([]); return compilePlayer(r, src(body)); };
@@ -24,7 +26,7 @@ describe("focus a, b", () => {
     const seen = (k: number) => ["a", "b", "c", "d"].filter((id) => strong(c, k, `t:${id}`) === 1).join("");
     expect([1, 2, 3, 4, 5].map(seen)).toEqual(["abcd", "ab", "ab", "c", "abcd"]);
   });
-  test("an arrow is in focus with both of its ends, and so are its words", () => { const f = focusOf(c, 2)!; expect([f.rel("a->b"), f.rel("a->c"), f.words("a->b"), f.words("a->c")]).toEqual([1, QUIET, 1, QUIET_MUTED]);
+  test("an arrow is in focus with both of its ends, and so are its words", () => { const f = focusOf(c, 2)!; expect([f.rel("a->b"), f.rel("a->c"), f.words("a->b"), f.words("a->c")]).toEqual([1, QUIET, 1, QUIET_MUTED[0]]);
     const words = (w: string) => c.plan(1000).frame(2).filter((p) => p.k === "text" && p.lines[0] === w).map((p) => f.of(p)); expect(words("two")).toEqual([1]); expect(words("one")[0]).toBeLessThan(1); expect(words("one")[0]).toBeGreaterThanOrEqual(QUIET_INK); });
   test("a focus of the start alone holds through the steps: a quiet arrow's words are quiet with it", () => { const s = ok(HEAD + "@start x\nfocus a\n@step One: x\nlight a\n@step Two: x\nlight b");
     for (const w of [356, 1000]) for (const k of [1, 2, 3]) { const f = focusOf(s, k)!; expect(f.rel("a->c")).toBe(QUIET); const words = s.plan(w).frame(k).filter((p) => p.k === "text" && p.lines[0] === "one"); expect(words.length).toBe(1); expect(f.of(words[0]!)).toBeLessThan(1); expect(f.of(words[0]!)).toBeGreaterThanOrEqual(QUIET_INK); } });
@@ -55,10 +57,11 @@ describe("quiet words stay readable", () => {
   const light = vars(css.slice(0, dark)), night = { ...light, ...vars(css.slice(dark)) };
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), over = (a: number[], b: number[], o: number) => a.map((v, i) => v * o + b[i] * (1 - o));
   const lum = (c: number[]) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  for (const [name, t] of [["light", light], ["dark", night]] as const) test(`${name}: every ink on every quiet box has at least 4.5 to 1`, () => {
-    for (let r = 0; r <= 8; r++) {
-      const ground = over(rgb(r ? t[`c${r}-soft`] : t["c0-fill"] ?? t.surface), rgb(t.surface), QUIET);
-      for (const [ink, o] of [["ink", QUIET_INK], ["muted", QUIET_MUTED], [r ? `c${r}-ink` : "muted", QUIET_ROLE], ["good-ink", QUIET_ROLE], ["warn-ink", QUIET_ROLE], ["bad-ink", QUIET_ROLE]] as const) expect([name, r, ink, ratio(over(rgb(t[ink]), ground, o), ground) >= 4.5]).toEqual([name, r, ink, true]);
-    }
+  const share = (v: string) => Number(v.replace("%", "")) / 100;
+  for (const [name, t] of [["light", light], ["dark", night]] as const) test(`${name}: small words keep 7 to 1 and titles 4.5 to 1, on a quiet box and in one that stays strong`, () => {
+    const keep = { ...LOOKS.stage, ...(name === "dark" ? LOOKS_DARK.stage : {}) } as Record<string, string>, near = (ink: string, k: string) => mixOklab(rgb(t[ink]) as RGB, rgb(t.ink) as RGB, share(keep[k] ?? "100%")); const weak: string[] = [];
+    for (let r = 0; r <= 8; r++) for (const on of [0, 1] as const) { const fill = rgb(r ? t[`c${r}-soft`] : t["c0-fill"] ?? t.surface), ground = on ? fill : over(fill, rgb(t.surface), QUIET), all = r ? `--lk-keep-c${r}` : "";
+      for (const [ink, c, o, need] of [["title", rgb(t.ink), QUIET_INK, 4.5], ["small ink", rgb(t.ink), QUIET_SMALL[on], 7], ["muted", near("muted", all), QUIET_MUTED[on], 7], ...(r ? [["role", near(`c${r}-ink`, `--lk-keep-own-c${r}`), QUIET_ROLE[on], 7]] : []), ...["good", "warn", "bad", "acc"].map((n) => [n, near(`${n}-ink`, all), QUIET_ROLE[on], 7])] as [string, number[], number, number][]) { const k = ratio(over(c, ground, o), ground); if (k < need) weak.push(`${on ? "strong" : "quiet"} c${r} ${ink} ${k.toFixed(2)}`); } }
+    expect(weak).toEqual([]);
   });
 });

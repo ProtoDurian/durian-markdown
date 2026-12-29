@@ -149,6 +149,7 @@ class P12 {
         const c = this.lastChart; if (!c) { this.bad(l.n, `"x:" names a chart's categories and goes under a chart line: out spent [chart bar]: title, then "x: a, b, c"`); return; }
         c.chart!.x = arg.split(",").map((x) => x.trim()).filter(Boolean); return;
       }
+      if (w === "phone" && arg !== "columns") return this.bad(l.n, `"phone: columns" keeps the columns beside each other on a phone; "columns" is the one value (by default each column becomes a row there)`), void 0;
       if (w === "words" && arg !== "stay") return this.bad(l.n, `"words: stay" keeps an arrow's words beside it until "clear"; "stay" is the one value (by default they show in their own step only)`), void 0;
       if (w === "frame") {
         if (!arg.trim()) return this.bad(l.n, `"frame: Name" draws a border round the columns and needs its name: "frame: Our system"`), void 0;
