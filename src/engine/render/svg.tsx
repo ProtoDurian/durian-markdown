@@ -292,7 +292,10 @@ export function chipsOffWires(frame: Prim[], rects: Record<string, Rect>, phone:
     for (const y of [p.y, r.y + r.h - CHIP_H / 2]) for (let d = 0; d <= r.w + w; d += 4) for (const x of [p.x - d, p.x + d]) if (x >= lo && x <= hi) cands.push({ x, y, w, h: CHIP_H });
     for (const x of [r.x + r.w + 4, r.x - w - 4]) cands.push({ x, y: r.y + r.h / 2 - CHIP_H / 2, w, h: CHIP_H });
     cands.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
-    const ok = cands.find((c) => (!canvas || (c.x >= canvas.x + 1 && c.x + c.w <= canvas.x + canvas.w - 1)) && !hitsWire(c) && !words.some((b) => meets(c, b)) && !others.some((b) => meets(c, b)) && !things.some((b) => meets(c, b)));
+    const free = (c: B) => (!canvas || (c.x >= canvas.x + 1 && c.x + c.w <= canvas.x + canvas.w - 1)) && !hitsWire(c) && !words.some((b) => meets(c, b)) && !others.some((b) => meets(c, b)) && !things.some((b) => meets(c, b));
+    // then over it or under it, clear of the box: a small box at the picture's edge has no place on its own edges or beside it
+    const off: B[] = []; for (const y of [r.y - CHIP_H - 4, r.y + r.h + 4]) for (let d = 0; d <= r.w + w; d += 4) for (const x of [r.x + r.w / 2 - w / 2 - d, r.x + r.w / 2 - w / 2 + d]) if ((!canvas || (y >= canvas.y + 1 && y + CHIP_H <= canvas.y + canvas.h - 1)) && x + w >= r.x && x <= r.x + r.w) off.push({ x, y, w, h: CHIP_H });
+    const ok = cands.find(free) ?? off.find(free);
     if (!ok) return;
     out ??= frame.slice(); out[i] = { ...p, x: ok.x, y: ok.y };
     const k = placed.findIndex((b) => b.x === me.x && b.y === me.y); if (k >= 0) placed[k] = ok;
