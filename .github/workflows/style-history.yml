@@ -35,7 +35,7 @@ jobs:
             cp "$target/dist/styles.css" "style-history-results/css/$tag.css"
           done
           bun install --cwd scripts/style-history --frozen-lockfile
-          (cd scripts/style-history && bunx playwright install chromium)
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Ten interleaved rounds on this one runner
         env:
           REPS: '10'
