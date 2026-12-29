@@ -14,6 +14,7 @@ import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
 import { TITLE_RANK, withTitleFloor } from "./render/prims/fit"; // render2
+import { litLines } from "./render/line-light";
 import { route, routeTaken, finishHeads, wordsOf } from "./render/route";
 import { focusRect } from "./render/camera";
 import { CHART } from "./charts";
@@ -144,7 +145,8 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     return out;
   };
 
-  const frame = (step: number): Prim[] => {
+  const frame = (step: number): Prim[] => litLines(framePrims(step), model, states[step], motions[step]?.events ?? []);
+  const framePrims = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
     // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
     // Follow the current parent chain, so opening a child cannot reveal it through a closed ancestor.
