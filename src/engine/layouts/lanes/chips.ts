@@ -263,7 +263,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     // a phone's row had its "6" 5 px from the arrow "7" under the row, and 52 px from itself)
     const stray = (r: R) => { const g = rectGap(wirePts(ownLine), r); return mine.some((p) => p.id !== ownLine.id && rectGap(wirePts(p), r) < g); };
     const strays = model.origin === "format12" && !twin && byWords.length > 0 && stray(box);
-    if (!strays && !onSay && !onRim && reads && !mine.some((p) => through(wirePts(p), box, -2))) continue; // (a chip within 2 px of a line counts: its lit border is 3 px wide)
+    const clear = !onSay && !onRim && reads && !mine.some((p) => through(wirePts(p), box, -2));
+    if (!strays && clear) continue; // (a chip within 2 px of a line counts: its lit border is 3 px wide)
     const own = new Set<number>(); for (let j = i + 1; j < out.length && out[j].k === "text" && (out[j] as { f?: string }).f === "chip"; j++) own.add(j);
     const others = (k: number) => chipIdx.filter((j) => j !== i).map((j) => out[j]).filter((o) => o.k === "box" && shownAt(o, k)) as R[];
     const words = (k: number): R[] => out.flatMap((t, j) => {
@@ -318,9 +319,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
       spot = first(RIM, true) ?? first(RIM, false);
       if (!spot) { const near = (byWords.length ? byWords : mine).slice().sort((x, y) => d0(x) - d0(y))[0];
         if (near && near.id !== ownLine.id) { spot = candFor(near).find((c) => free(c.r))?.r; if (spot) it.bar = { ...it.bar, "edge-line": near.id }; } }
-    } else if (strays) {
-      spot = cand.find((c) => !stray(c.r) && free(c.r))?.r; // none: it stays where it was
-    } else {
+    } else if (strays && (spot = cand.find((c) => !stray(c.r) && free(c.r))?.r)) { /* by its own arrow */
+    } else if (!clear) { // (words that only stood nearer to another arrow, with no clear place by their own, stay where they were)
       const reads = (r?: R) => !!r && readsAs(r, ownLine, mine), s5 = first(RIM, false);
       if (s5 && reads(s5)) spot = s5; else { const s4 = first(4, false); spot = s5 && !reads(s4) ? s5 : s4; }
     }

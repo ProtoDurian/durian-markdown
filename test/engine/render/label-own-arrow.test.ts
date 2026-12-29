@@ -1,7 +1,9 @@
 // The words of an arrow stand nearer to it than to any other arrow (format 12, the columns layout): a number on a short arrow between two
 // boxes of a phone's row once stood beside the arrow under the row, and read as a second name of that one.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { compile } from "../../../src/engine/pipeline";
+import { chipsOffLines } from "../../../src/engine/layouts/lanes/chips";
+import type { Item } from "../../../src/core/stage-core";
 import { curvePoints } from "../../../src/engine/render/route";
 
 const BODY = `title: An order
@@ -37,4 +39,22 @@ for (const w of [320, 328, 338, 344, 356, 390, 730]) test(`${w} px: each number 
     for (const n of near) if (n.id !== rel.id && n.d < own - 1) far.push(`${rel.label}: ${Math.round(own)} px from its arrow, ${Math.round(n.d)} px from ${n.id}`);
   }
   expect(far).toEqual([]);
+});
+
+// a probe on made-up items: arrow 6 runs under a card that fills the room over it, arrow 7 is 25 px below it, and the number 6 lies on 7
+describe("with no clear place by its own arrow", () => {
+  const model = compile({ body: "p a: A\np b: B\np c: C\np d: D\np card: Card\na -> b: 6\nc -> d: 7\n", line0: 1, fence: {}, roles: { p: 1 }, format12: true }).model;
+  const wire = (id: string, y: number) => ({ k: "path", id, pts: [[60, y], [220, y]], curve: "line", ink: "ink", arrow: true }) as unknown as Item;
+  const place = (y: number, card: boolean) => {
+    const chip = { k: "box", x: 120, y, w: 28, h: 20, cls: "stg-chip", bar: { "edge-label": "6" } } as unknown as Item;
+    const over = { k: "box", id: "card", x: 0, y: 0, w: 280, h: 96, cls: "stg-card" } as unknown as Item;
+    const out = chipsOffLines([wire("a>b", 80), wire("c>d", 105), chip, ...(card ? [over] : [])], model, 1, 280, 160)[2] as { x: number; y: number };
+    return { x: out.x, y: out.y };
+  };
+  test("a label that lies on the other arrow still gets off it", () => {
+    const p = place(96, true), on = (y: number) => p.y < y + 2 && p.y + 20 > y - 2 && p.x < 222 && p.x + 28 > 58;
+    expect(p).not.toEqual({ x: 120, y: 96 }); expect([80, 105].filter(on)).toEqual([]); expect(p.y).toBeGreaterThan(96); // off both arrows and off the card
+  });
+  test("with room it goes to its own arrow", () => { const p = place(96, false); expect(p.y + 20).toBeLessThan(80); });
+  test("a label that only stands nearer to the other one stays where it was", () => expect(place(112, true)).toEqual({ x: 120, y: 112 }));
 });
