@@ -33,21 +33,21 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "dh-table-hint-"));
   const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "helpers/table-hint-fixture.tsx")], outdir: dir, target: "browser", define: { "process.env.NODE_ENV": '"development"' } });
   if (!bundle.success) throw Error(bundle.logs.join("\n"));
-  const css = buildCss() + "\nbody{margin:0}.col{width:min(390px,100%);margin:0 auto}.chat-flow .dh-doc{display:flex;flex-direction:column;justify-content:flex-end}.frame{border:1px solid;padding:16px}";
+  const css = buildCss() + "\nbody{margin:0}.col{width:min(390px,100%);margin:0 auto}.column .dh-doc,.chat-flow .dh-doc{display:flex;flex-direction:column}.chat-flow .dh-doc{justify-content:flex-end}.frame{border:1px solid;padding:16px}";
   const body = renderToString(createElement(DhDocument, { doc: parse(MD()) }));
   server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) {
-    const path = new URL(req.url).pathname;
+    const url = new URL(req.url), path = url.pathname;
     if (path === "/entry.js") return new Response(Bun.file(join(dir, "table-hint-fixture.js")), { headers: { "content-type": "text/javascript" } });
     if (path === "/style.css") return new Response(css, { headers: { "content-type": "text/css" } });
-    return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main class="col"><div id="app">${body}</div></main><script id="markdown" type="application/json">${JSON.stringify(MD()).replace(/</g, "\\u003c")}</script><script type="module" src="/entry.js"></script></body></html>`, { headers: { "content-type": "text/html", "content-security-policy": CSP } });
+    return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body class="${url.searchParams.has("column") ? "column" : ""}"><main class="col"><div id="app">${body}</div></main><script id="markdown" type="application/json">${JSON.stringify(MD()).replace(/</g, "\\u003c")}</script><script type="module" src="/entry.js"></script></body></html>`, { headers: { "content-type": "text/html", "content-security-policy": CSP } });
   } });
   page = await (await import("../scripts/cdp")).launch();
 }, 90000);
 afterAll(async () => { await page?.close(); server?.stop(true); if (dir) rmSync(dir, { recursive: true, force: true }); });
 
 const frames = "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));await new Promise(r => setTimeout(r, 150));";
-async function open(width = 390) {
-  const p = page!; await p.viewport(width, 844, true); await p.goto(`http://127.0.0.1:${server!.port}/`);
+async function open(width = 390, query = "") {
+  const p = page!; await p.viewport(width, 844, true); await p.goto(`http://127.0.0.1:${server!.port}/${query}`);
   for (let i = 0; i < 100; i++) { if (await p.eval<boolean>("!!document.querySelector('.table-more')")) break; await p.sleep(20); }
   await p.eval(`(async()=>{${frames}})()`);
 }
@@ -123,6 +123,14 @@ describe.skipIf(!withBrowser)("the swipe line stays under its table and covers n
     await open();
     await page!.eval(`(async()=>{document.body.classList.add('chat-flow');const p=document.createElement('p');p.textContent='Another message above the same table.';document.querySelector('.table-wrap').before(p);${frames}})()`);
     const s = await look(); await evidence("chat-layout", s); sits(s);
+  }, 60000);
+  test("a block above an already placed hint grows without a scroll or table size change", async () => {
+    await open(390, "?column");
+    const bounds = () => page!.eval<number[]>("(()=>{const r=document.querySelector('.table-wrap').getBoundingClientRect();return [r.width,r.height,r.top]})()");
+    const before = await bounds();
+    await page!.eval(`(async()=>{document.querySelector('.dh-doc > p').textContent='A long message above the table. '.repeat(12);${frames}})()`);
+    const after = await bounds(), s = await look(); await evidence("grown-above", s);
+    expect(after.slice(0, 2)).toEqual(before.slice(0, 2)); expect(after[2]).toBeGreaterThan(before[2]); sits(s);
   }, 60000);
   test("a table in a frame keeps its hint below it, also in dark mode, and print hides it and the fades", async () => {
     await open();
