@@ -15,6 +15,7 @@ Format version 14, as 0.13.3. Every page draws as it did, except where a `camera
 - A word that begins a line before and after a step stays, also when the lines are broken in another way (`money` / `reserved` to `money taken`). Words that change places with each other fade.
 - **After a reload the players show the speed the tab remembers.** They could stay at 1× until the button was pressed.
 - A document without a player reads no storage and runs no effect for the players' speed (a chat draws one document for every reply).
+- Wide-table hints are prepared only near the view, while streaming, scrolling, resizing and print keep working as before.
 
 ## 0.13.3
 
