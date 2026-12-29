@@ -137,8 +137,7 @@ function wordsWithArrows(items: Item[], model: Model, states: LayoutInput["state
       const words = String(it.bar["edge-label"]), mine = new Set(keyed(it.wire).map((r) => r.id)), on: number[] = [];
       for (let k = 1; k < Math.max(2, states.length); k++) {
         if (!shownAt(it, k)) continue;
-        const now = [...(held[k] ?? [])].some(([id, v]) => v === words && mine.has(id)), said = (model.steps[k - 1]?.facts ?? []).some((f) => f.k === "rel" && f.words === words && mine.has(f.rel) && states[k]?.relations[f.rel]?.visible);
-        if (now || said) on.push(k);
+        if ([...(held[k]?.rest ?? [])].some(([id, v]) => v === words && mine.has(id))) on.push(k);
       }
       chip = on; return { ...it, on };
     }

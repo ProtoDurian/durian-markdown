@@ -170,7 +170,7 @@ describe("words: stay", () => {
   }
   test("the words of an earlier step are not lit", () => { const chips = ok(body("words: stay\n")).plan(356).frame(3).filter((p) => p.k === "rect" && /stg-chip/.test(p.cls ?? "")); expect(chips.map((p) => /stg-hot/.test(p.cls ?? ""))).toEqual([false, true]); });
   // what a reader sees of the arrow at each step: its words, its line
-  const both = (steps: string, graph: boolean) => { const c = ok((graph ? "layout: graph\nwords: stay\np a: A\ns b: B\n" : "words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\n") + steps), plan = c.plan(1000); return c.states.slice(2).map((_, i) => { const k = i + 2; return (/>w1</.test(renderToStaticMarkup(<Draw c={c} plan={plan} from={k} to={k} t={1} still={false} cam={cameraOf(c, plan, k)} />)) ? "words" : "") + (plan.frame(k).some((p) => p.key === "rel:a->b") ? "+line" : ""); }); };
+  const both = (steps: string, graph: boolean, setup = "") => { const c = ok((graph ? "layout: graph\nwords: stay\np a: A\ns b: B\n" : "words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\n") + setup + steps), plan = c.plan(1000); return c.states.slice(2).map((_, i) => { const k = i + 2; return (/>w1</.test(renderToStaticMarkup(<Draw c={c} plan={plan} from={k} to={k} t={1} still={false} cam={cameraOf(c, plan, k)} />)) ? "words" : "") + (plan.frame(k).some((p) => p.key === "rel:a->b") ? "+line" : ""); }); };
   for (const [name, steps, want] of [
     ["the arrow is hidden in the step that says it", "@step 1: x\na -> b: w1\nhide a->b\n@step 2: x\nshow a->b\n@step 3: x\nlight b", ["", "+line", "+line"]],
     ["the arrow is hidden later", "@step 1: x\na -> b: w1\n@step 2: x\nhide a->b\n@step 3: x\nshow a->b", ["words+line", "", "+line"]],
@@ -180,9 +180,17 @@ describe("words: stay", () => {
     ["clear, and drawn again without words", "@step 1: x\na -> b: w1\n@step 2: x\nclear\na -> b\n@step 3: x\nlight b", ["words+line", "+line", "+line"]],
     ["written again without words", "@step 1: x\na -> b: w1\n@step 2: x\na -> b\n@step 3: x\nlight b", ["words+line", "words+line", "words+line"]],
   ] as const) for (const graph of [false, true]) test(`${graph ? "a graph" : "columns"}: ${name}`, () => { expect(both(steps, graph)).toEqual([...want]); });
+  for (const [name, setup, steps, want] of [
+    ["said, hidden and shown again in one step", "", "@step 1: x\na -> b: w1\nhide a->b\nshow a->b\n@step 2: x\nlight b", ["+line", "+line"]],
+    ["hidden, and then said, in one step", "", "@step 1: x\na -> b: w0\n@step 2: x\nhide a->b\na -> b: w1\n@step 3: x\nlight b", ["+line", "words+line", "words+line"]],
+    ["the setup's words, hidden and shown in two steps", "a -> b: w1\n", "@step 1: x\nlight b\n@step 2: x\nhide a->b\n@step 3: x\nshow a->b\n@step 4: x\nlight b", ["words+line", "", "+line", "+line"]],
+    ["the setup's words, hidden and shown in one step", "a -> b: w1\n", "@step 1: x\nhide a->b\nshow a->b\n@step 2: x\nlight b", ["+line", "+line"]],
+    ["a lost message's words are its own step's", "a -> b\n", "@step 1: x\na -x b: w1\n@step 2: x\nlight b", ["words+line", "+line"]],
+  ] as const) for (const graph of [false, true]) test(`${graph ? "a graph" : "columns"}: ${name}`, () => { expect(both(steps, graph, setup)).toEqual([...want]); });
+  test("a graph: said, and its box hidden and shown again in one step", () => { expect(both("@step 1: x\na -> b: w1\nhide b\nshow b\nshow a->b\n@step 2: x\nlight a", true)).toEqual(["+line", "+line"]); });
   test("the same where a phone takes its usual form: only the last words of an arrow written twice stay", () => {
-    const c = ok("words: stay\nphone: columns\nalign: top\n## X\nn a1: A | maths\ns a2: Cup | cold | empty and clean\nn a3: A | x | maths | one\n## Y\ns b1: Base | one\nd b2: Cup | port = 3000 | port = 3000 | port = 3000\np b3: Cup | port = 3000 | maths | x\n@step 1: x\nb3 -> a2: w0\nb2 -> a2: w1\n@step 2: x\nb2 -> b1: w2\nb2 -> b1: w3\n@step 3: x\nb1 -> a2: w4"), plan = c.plan(356), f = plan.frame(4), said = [...f.flatMap((p) => (p.k === "text" && /^w\d$/.test(p.lines[0]) ? [p.lines[0]] : [])), ...(plan.key?.(4) ?? []).map((q) => q.s)].sort();
-    expect(plan.problems.some((p) => /phone: columns/.test(p.msg))).toBe(true); expect(said).toEqual(["w0", "w1", "w3", "w4"]);
+    const c = ok("words: stay\nphone: columns\nalign: top\n## X\nn a1: A | maths\ns a2: Cup | cold | empty and clean\nn a3: A | x | maths | one\n## Y\ns b1: Base | one\nd b2: Cup | port = 3000 | port = 3000 | port = 3000\np b3: Cup | port = 3000 | maths | x\n@step 1: x\nb3 -> a2: w0\nb2 -> a2: w1 many more words\n@step 2: x\nb2 -> b1: w2\nb2 -> b1: w3\n@step 3: x\nb1 -> a2: w4"), plan = c.plan(356), f = plan.frame(4), said = [...f.flatMap((p) => (p.k === "text" && /^w\d/.test(p.lines[0]) ? [p.lines[0]] : [])), ...(plan.key?.(4) ?? []).map((q) => q.s)].sort();
+    expect(plan.problems.some((p) => /phone: columns/.test(p.msg))).toBe(true); expect(said).toEqual(["w0", "w1 many more words", "w3", "w4"]);
   });
   test("one line for two arrows has its words once, beside the first of them, and they go with it", () => { const c = ok("words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\ns d: D\n@step 1: x\na -> b, d: w1\n@step 2: x\nlight a\n@step 3: x\nhide d\n@step 4: x\nhide b"), plan = c.plan(1000); expect([2, 3, 4, 5].map((k) => plan.frame(k).some((p) => p.k === "text" && p.lines[0] === "w1"))).toEqual([true, true, true, false]); });
   test("written back, and only one value", () => { expect(print12(compile(src(body("words: stay\n"))).model)).toContain("words: stay"); for (const b of [body("words: go\n"), graph("words: go\n")]) expect(compile(src(b)).problems.some((p) => !p.warn && /words: stay/.test(p.msg))).toBe(true); });
