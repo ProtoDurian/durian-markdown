@@ -1,11 +1,12 @@
 # Exact CSS fixture comparison
 
-The renderer and markup are identical for both stylesheets. The driver compares
+The renderer runs once per comparison; the driver swaps stylesheets on that same
+DOM, retaining its state, fonts and raster initialization. The driver compares
 all Markdown fixtures at desktop and phone widths, in light and dark themes.
 Fixtures are parsed on Bun and sent to the browser as document data, so YAML
 parts use the same parser as the package's existing browser tests.
 Narrow diff headings (h1–h4, split and unified) are also compared in screen and
-print media. Every fixture has a before/before control to check capture stability.
+print media. Every fixture has an identical-CSS swap control to check capture stability.
 
 ```sh
 bun scripts/css-gate/prepare.ts

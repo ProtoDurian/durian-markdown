@@ -22,18 +22,13 @@ const headingText=side=>Array.from({length:4},(_,i)=>`${'#'.repeat(i+1)} Heading
 const headingModel=diffDocuments(headingText('previous'),headingText('revised'));
 const diffs=[{name:'narrow-diff-split',fixture:{diffMode:'split',model:headingModel}},{name:'narrow-diff-unified',fixture:{diffMode:'unified',model:headingModel}}];
 const rows=[];const hash=buf=>createHash('sha256').update(buf).digest('hex');
-const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){const url=new URL(req.url),sheet=url.searchParams.get('sheet')??'before';if(url.pathname==='/e.js')return new Response(js,{headers:{'content-type':'text/javascript'}});if(url.pathname==='/s.css')return new Response(sheet==='after'?after:before,{headers:{'content-type':'text/css'}});return new Response(`<!doctype html><html data-theme="${url.searchParams.get('theme')??'light'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/s.css?sheet=${sheet}"></head><body><div class="dh-doc-host" id="root" style="max-width:760px;margin:0 auto"></div><script type="module" src="/e.js"></script></body></html>`,{headers:{'content-type':'text/html'}});}});
+const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){const url=new URL(req.url),sheet=url.searchParams.get('sheet')??'before';if(url.pathname==='/e.js')return new Response(js,{headers:{'content-type':'text/javascript'}});if(url.pathname==='/s.css')return new Response(sheet==='after'?after:before,{headers:{'content-type':'text/css'}});return new Response(`<!doctype html><html data-theme="${url.searchParams.get('theme')??'light'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link id="sheet" rel="stylesheet" href="/s.css?sheet=${sheet}"></head><body><div class="dh-doc-host" id="root" style="max-width:760px;margin:0 auto"></div><script type="module" src="/e.js"></script></body></html>`,{headers:{'content-type':'text/html'}});}});
 const origin=`http://127.0.0.1:${server.port}`,browser=await chromium.launch({headless:true,executablePath:process.env.CHROME,args:['--no-sandbox']});
 const tick=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 function compare(a,b){const x=decodePng(a),y=decodePng(b);if(x.w!==y.w||x.h!==y.h||x.ch!==y.ch)return{geometry:false,pixels:null,maxChannel:null};let pixels=0,maxChannel=0;for(let i=0;i<x.px.length;i+=x.ch){let changed=false;for(let c=0;c<x.ch;c++){const delta=Math.abs(x.px[i+c]-y.px[i+c]);if(delta){changed=true;maxChannel=Math.max(maxChannel,delta);}}if(changed)pixels++;}return{geometry:true,pixels,maxChannel};}
-async function capture(sheet,fixture,width,theme,print){
-  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,isMobile:width<500,colorScheme:theme,reducedMotion:'reduce'});
-  try{
-    await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
-    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`${origin}/?sheet=${sheet}&theme=${theme}`);await page.waitForFunction(()=>typeof window.__fixture==='function');await page.evaluate(fixture=>window.__fixture(fixture),fixture);
+async function capture(page,fixture,width){
     let y=0;while(y<await page.evaluate(()=>document.documentElement.scrollHeight)){await page.evaluate(y=>scrollTo(0,y),y);await tick(page);y+=700;if(y>200000)throw Error('fixture page exceeds the visual runner limit');}
     await page.evaluate(()=>scrollTo(0,0));await tick(page);await page.waitForTimeout(300);
-    if(print){await page.emulateMedia({media:'print'});await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));await tick(page);}
     const structure=await page.evaluate(()=>({height:document.documentElement.scrollHeight,nodes:document.querySelectorAll('#root *').length,diffMode:document.querySelector('.dh-diff')?.getAttribute('data-mode'),headings:[...document.querySelectorAll('.dh-diff .dh-cell :is(h1,h2,h3,h4)')].map(el=>({tag:el.tagName,fontSize:getComputedStyle(el).fontSize,width:el.getBoundingClientRect().width,containerWidth:el.closest('.dh-cell').getBoundingClientRect().width}))}));
     if('diffMode' in fixture){
       if(structure.diffMode!==fixture.diffMode)throw Error('narrow diff did not retain its requested layout');
@@ -49,21 +44,32 @@ async function capture(sheet,fixture,width,theme,print){
       shots.push(await page.screenshot({animations:'disabled',caret:'hide'}));
     }
     structure.positions=positions;
-    if(errors.length)throw Error(errors.join('\n'));return{...structure,shots};
-  }finally{await context.close();}
+    return{...structure,shots};
 }
 async function pair(name,fixture,width,theme,print,control=false){
   console.log(JSON.stringify({capture:name,width,theme,print,control}));
-  const a=await capture('before',fixture,width,theme,print),b=await capture(control?'before':'after',fixture,width,theme,print);
+  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,isMobile:width<500,colorScheme:theme,reducedMotion:'reduce'});
+  try{
+    await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    await page.goto(`${origin}/?sheet=before&theme=${theme}`);await page.waitForFunction(()=>typeof window.__fixture==='function');await page.evaluate(fixture=>window.__fixture(fixture),fixture);
+    if(print){await page.emulateMedia({media:'print'});await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));await tick(page);}
+    const a=await capture(page,fixture,width);
+    // Keep the exact renderer state, DOM, font raster and scroll plan. Only the sheet changes.
+    // Loading an identical sheet is a separate control for the swap and capture procedure.
+    await page.evaluate(async sheet=>{const old=document.getElementById('sheet'),link=document.createElement('link');link.rel='stylesheet';link.href='/s.css?sheet='+sheet+'&swap=1';await new Promise((r,j)=>{link.onload=r;link.onerror=()=>j(Error('CSS swap failed'));old.after(link);});old.remove();link.id='sheet';},control?'before':'after');
+    const b=await capture(page,fixture,width);
+    if(errors.length)throw Error(errors.join('\n'));
   const diffs=a.shots.map((shot,i)=>b.shots[i]?compare(shot,b.shots[i]):{geometry:false,pixels:null});
   const {shots:_a,...left}=a,{shots:_b,...right}=b;
   const row={name,width,theme,print,control,before:left,after:right,beforeHashes:a.shots.map(hash),afterHashes:b.shots.map(hash),diffs};rows.push(row);writeFileSync(join(out,'results.json'),JSON.stringify(rows,null,2)+'\n');console.log(JSON.stringify(row));
   if(a.height!==b.height||a.nodes!==b.nodes||JSON.stringify(a.positions)!==JSON.stringify(b.positions)||a.shots.length!==b.shots.length||diffs.some(diff=>!diff.geometry||diff.pixels!==0)){
     const label=`${name}-${width}-${theme}-${print}`.replace(/[^a-z0-9.-]/gi,'_');a.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-before-${i}.png`),shot));b.shots.forEach((shot,i)=>writeFileSync(join(out,`${label}-after-${i}.png`),shot));throw Error('visual difference: stop the CSS candidate');
   }
+  }finally{await context.close();}
 }
 try{
-  writeFileSync(join(out,'metadata.json'),JSON.stringify({browser:browser.version(),fixtures:cases.length,discoveredFixtures:discovered,widths,themes,beforeCssSha256:hash(before),afterCssSha256:hash(after),jsSha256:hash(js),motion:'static/off',externalRequests:'blocked'},null,2)+'\n');
+  writeFileSync(join(out,'metadata.json'),JSON.stringify({browser:browser.version(),fixtures:cases.length,discoveredFixtures:discovered,widths,themes,beforeCssSha256:hash(before),afterCssSha256:hash(after),jsSha256:hash(js),motion:'static/off',comparison:'same rendered DOM with stylesheet swap; same-CSS swap control for every fixture',externalRequests:'blocked'},null,2)+'\n');
   for(const width of widths)for(const theme of themes){
     // The checker must also reproduce itself without a stylesheet change.
     await pair('same-css-control',documentFixture('# Control heading\n\nPlain **text** and `code`.\n'),width,theme,false,true);
