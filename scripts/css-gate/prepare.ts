@@ -15,9 +15,12 @@ const files = run(["ls-tree", "-r", "--name-only", base, "scripts/build-css.ts",
   .filter((f) => /(^scripts\/build-css.ts$|\.css$|\/generated\/css\.ts$|\/atoms(?:\.data)?\.ts$)/.test(f));
 const temp = mkdtempSync(join(tmpdir(), "dh-css-base-"));
 try {
-  const archive = Bun.spawn(["git", "-C", root, "archive", base, ...files], { stdout: "pipe", stderr: "inherit" });
-  const extract = Bun.spawn(["tar", "-x", "-C", temp], { stdin: archive.stdout, stderr: "inherit" });
-  if (await extract.exited || await archive.exited) throw new Error("base CSS inputs could not be extracted");
+  // A tar reader can exit before consuming archive padding. Passing a live Bun stream can then raise EPIPE after
+  // a successful extraction; use a complete file so producer/consumer scheduling cannot fail the CI setup.
+  const archive = join(temp, "base.tar");
+  run(["archive", "--format=tar", `--output=${archive}`, base, ...files]);
+  const extract = Bun.spawnSync(["tar", "-xf", archive, "-C", temp], { stdout: "inherit", stderr: "inherit" });
+  if (extract.exitCode) throw new Error("base CSS inputs could not be extracted");
   const previous = await import(join(temp, "scripts/build-css.ts"));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "before.css"), previous.buildCss());
