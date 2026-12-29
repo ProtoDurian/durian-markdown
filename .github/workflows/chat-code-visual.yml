@@ -31,7 +31,7 @@ jobs:
           bun scripts/build-css.ts
           bun build scripts/chat-code/entry.tsx --outdir code-diagnostic-out --target browser --minify
           bun install --cwd scripts/chat-code --frozen-lockfile
-          (cd scripts/chat-code && bunx playwright install chromium)
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Compare every fixture, stopping at the first difference
         env:
           CODE_WIDTH: ${{ matrix.width }}
