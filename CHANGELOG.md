@@ -12,7 +12,6 @@ Format version 14, as 0.13.2. Every page draws as it did, with one exception on 
 
 - **In a line that changes, only the words that change do so.** From `flow 35` to `flow 60` the whole line faded out and in; now `flow` stands still and the number changes. A word that stays but stands elsewhere after the step glides there.
 - **A box's name keeps its size, its lines and its place through all steps** (`format: 12`), however many lines stand under it. On a phone, a name in one line broke into two when the box had fewer lines to show.
-- Adding or removing ordinary text on a page that loads the part styles could make the browser look at the whole page again (in a chat: every reply). The rules that hold a part until it is live now follow the marker the part already has. A `Frame` of your own that draws something before its children keeps that visible while the part is held.
 
 ## 0.13.2
 
