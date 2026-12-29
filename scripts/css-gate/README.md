@@ -1,0 +1,43 @@
+# Exact CSS fixture comparison
+
+The renderer and markup are identical for both stylesheets. The driver compares
+all Markdown fixtures at desktop and phone widths, in light and dark themes.
+Fixtures are parsed on Bun and sent to the browser as document data, so YAML
+parts use the same parser as the package's existing browser tests.
+Narrow diff headings (h1–h4, split and unified) are also compared in screen and
+print media. A before/before control checks that the capture is stable.
+
+```sh
+bun scripts/css-gate/prepare.ts
+bun build scripts/css-gate/entry.tsx --outdir css-gate-out --target browser --minify
+bun install --cwd scripts/css-gate --frozen-lockfile
+CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css CHROME=google-chrome bun scripts/css-gate/visual.mjs
+```
+
+Use the preinstalled Chrome executable via `CHROME`. Set `CSS_WIDTH` and
+`CSS_THEME` for one matrix lane. `CSS_BASE_REF` selects the base git revision;
+the default is `origin/main`. No host application CSS is used.
+
+Any pixel, geometry, or node-count difference stops the run and saves both
+pictures. There is no tolerance or snapshot update. External requests are
+blocked. Both pages use static content and disabled motion, and visit the whole
+page before capture. Results include stylesheet and renderer hashes.
+
+Full runs belong on GitHub's free runners. For a small local check, `--only '^$'`
+runs just the capture control and the four narrow diff/print comparisons.
+Filtered runs report both selected and discovered fixture counts and do not
+constitute an all-fixture pass.
+
+The hold-state driver uses the same server-rendered HTML with both stylesheets:
+
+```sh
+CSS_BASE=css-gate-out/before.css CSS_CANDIDATE=css-gate-out/after.css bun scripts/css-gate/hold.mjs
+```
+
+It compares visibility, display, opacity, animation names/delays/durations, geometry,
+node counts and chart legend pseudo-elements in eight states: held, live, late,
+page static, a nested static document, print, reduced motion and the eight-second
+CSS fallback. CSS clocks are paused at explicit times; no client hydration runs.
+Every fixture gets exact full-page pictures while held and shown; the all-part
+samples get pictures in all eight states. Requests outside the local server are
+blocked. Existing browser tests separately exercise real hydration, wake and timers.

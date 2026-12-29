@@ -6,3 +6,7 @@ example/narration/
 style-history-results/
 renderer-history-results/
 phone-effects-results/
+
+# CSS-only before/after picture checks
+css-gate-out/
+css-visual-results/
