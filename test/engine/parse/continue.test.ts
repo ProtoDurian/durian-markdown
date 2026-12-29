@@ -1,7 +1,7 @@
 // One drawing told in parts (SPEC 6.16): `continue=<id>` goes on from the last picture of an animation above without writing its boxes again,
 // and `text list.1: words` changes one line of a box.
 import { describe, expect, test } from "bun:test";
-import { parse, llmView } from "../../../src/index";
+import { check, parse, llmView } from "../../../src/index";
 import { collectNarration } from "../../../src/core/narration";
 import { tryEngine } from "../../../src/engine/bridge";
 import { viewAt } from "../../../src/engine/render/three";
@@ -64,6 +64,13 @@ describe("continue=<id>", () => {
     const chars = ONE.length + 20, all = drawnWith({}); expect(all).toEqual([true, true]);
     expect(drawnWith({ maxAnimSteps: 4 })).toEqual([true, true]); expect(drawnWith({ maxAnimSteps: 3 })).toEqual([true, false]); // two steps each
     expect(drawnWith({ maxAnimChars: chars })).toEqual([true, false]);
+  });
+  test("a part in a tab counts once, and a page over the limit says only that", () => {
+    const one = /#booking\n([\s\S]*?)\n```/.exec(ONE)![1].length, next = fence("continue=booking", "@step S: Again.\nlight web"), limits = { maxPageEvalChars: Math.round(one * 1.4) };
+    const tabs: any = parse(F + ":::tabs\n\n## One\n\n" + ONE + "## Two\n\n" + next + ":::\n", { path: "t.dh.md", limits });
+    expect(tabs.blocks.find((b: any) => b.type === "tabs").items[1].body.find((b: any) => b.type === "animation").anim.noBefore).toBeUndefined();
+    const msgs = check(F + ONE + next, { path: "t.dh.md", limits: { maxPageEvalChars: one - 20 } }).filter((e) => e.level === "error").map((e) => e.message);
+    expect(msgs.length).toBe(1); expect(msgs[0]).toContain("repeat too much text");
   });
   test("a page goes on with a picture at most 24 times", () => {
     const md = F + ONE + Array.from({ length: 25 }, (_, i) => fence("continue=booking", `@step S${i}: Again.\nlight web`)).join(""), all = anims(md);
