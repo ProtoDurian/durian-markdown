@@ -73,7 +73,7 @@ export function itemPrims(it: Item, i: number, k: number): Prim[] {
       const tone = fill.tone ?? stroke.tone;
       const key = it.id ? `box:${it.id}:${i}` : `i${i}`;
       if ((it.cls && TIME_SHAPE.test(it.cls)) || (it.id ?? "").startsWith("time-")) { const p = itemToPrim(it, i, k, { hot, dim }); return p ? (Array.isArray(p) ? p : [p]) : []; } // eng-polish: drawn as the timeline layout draws them (layouts/time/prims.ts)
-      const cls = tokens(it.cls, state, it.thick && "stg-thick", tone && `tone-${tone}`);
+      const cls = tokens(it.cls, it.cls === "stg-region" && it.bar?.kind === "frame" && "eng-frame" /* (a box of a "nest" block is a frame of its own kind and keeps its colours) */, state, it.thick && "stg-thick", tone && `tone-${tone}`);
       if (it.cls === "stg-cross" || it.cls === "stg-cross-corner") {
         const x0 = it.cls === "stg-cross" ? it.x : it.x + 4, y0 = it.cls === "stg-cross" ? it.y : it.y + 4, x1 = it.cls === "stg-cross" ? it.x + it.w : it.x + it.w - 4, y1 = it.cls === "stg-cross" ? it.y + it.h : it.y + it.h - 4;
         return [{ k: "path", key, d: `M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}`, role: stroke.role, width: "line", cls }];

@@ -14,7 +14,7 @@ import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
 import { TITLE_RANK, withHeldNames, withTitleFloor } from "./render/prims/fit"; // render2
-import { litLines } from "./render/line-light";
+import { litLines, markFoot } from "./render/line-light";
 import { route, routeTaken, finishHeads, wordsOf } from "./render/route";
 import { focusRect } from "./render/camera";
 import { CHART } from "./charts";
@@ -185,7 +185,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     if (most.size) names = most;
     return names;
   };
-  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? []);
+  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? [], seen);
   const framePrims = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
     // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
@@ -257,11 +257,12 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
       const d = own ?? route(rel, a, b, obstacles, true, words);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
-      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
+      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", s.relations[rel.id]?.quiet ? "eng-quiet" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
       // a line without its own (role) takes its source thing's colour (the stage's rule)
       // eng-polish: a line the step sends along (or lights) draws hot: the stage's 2.2 px at full strength (types.ts Prim width "hot")
-      const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));
-      prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: rel.style === "dashed", arrow: rel.style === "line" ? null : rel.style === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
+      const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id && !e.quiet) || (e.k === "light" && e.ids.includes(rel.id)));
+      const form = s.relations[rel.id]?.style ?? rel.style; // as it was last drawn anew
+      prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: form === "dashed", arrow: form === "line" ? null : form === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
     }
     finishHeads(prims, shown.flatMap(({ rel, a, b, own }) => own ? [] : [{ key: `rel:${rel.id}`, a, b }]), phone);
     // eng-lanes2: prims a layout marks `eng-top` (types.ts Prim) are drawn after the lines, in their own order
@@ -277,7 +278,15 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     const lit = (motions[step]?.events ?? []).flatMap((e) => (e.k === "light" ? e.ids : [])).filter((i) => i.startsWith(t.id + ".")).map((i) => i.slice(t.id.length + 1));
     return CHART[spec.kind].draw(spec, at(step), rect, { phone, look: model.look, measure: (x, f) => stageMeasure(x, f), step, prev: step > 0 ? at(step - 1) : null, max, lit });
   };
-  const whole: Rect = { x: 0, y: 0, w: root.w, h: root.h };
+  // the words of strong marks that stand at the foot of the lowest box: the picture is as high as the step that needs most, in every step
+  let high = root.h;
+  const seen = { x: -Math.max(0, width - root.w) / 2, w: Math.max(root.w, width) };
+  motions.forEach((m, k) => {
+    if (!states[k] || states[k].scene || !m.events.some((e) => e.k === "light" && e.note)) return;
+    const cut = (id: string, line: number, word: string) => problems.push({ line: model.steps.find((s) => s.facts.some((f) => f.k === "light" && f.note === word))?.src.line ?? 0, warn: true, msg: `light ${id}.${line}: the words "${word}" do not fit beside the line or under the box at ${width} px, so they are cut or left out there; use one or two short words` });
+    high = Math.max(high, Math.ceil(markFoot(litLines(framePrims(k), model, states[k], m.events, seen, cut))));
+  });
+  const whole: Rect = { x: 0, y: 0, w: root.w, h: high };
   const caption = (step: number) => [...placed.values()].flatMap((p) => p.caption?.(step) ?? []);
   const key = (step: number) => [...placed.values()].flatMap((p) => p.key?.(step) ?? []);
   const focus = (step: number) => { const r = rects(step); return focusRect((motions[step]?.touched ?? []).map((id) => r[id]).filter(Boolean), whole, phone); };
@@ -297,7 +306,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
   // a step past either end (a caller counting steps differently, a story with no steps) is the nearest real step
   const near = (step: number) => Math.max(0, Math.min(states.length - 1, Math.floor(Number.isFinite(step) ? step : 0)));
   return {
-    width, w: root.w, h: root.h, phone, problems, steps: states.length, inside: (k) => states[near(k)]?.scene ?? null,
+    width, w: root.w, h: high, phone, problems, steps: states.length, inside: (k) => states[near(k)]?.scene ?? null,
     frame: (k) => { const step = near(k); return at(step)?.frame(step) ?? frame(step); },
     rects: (k) => { const step = near(k); return at(step)?.rects(step) ?? rects(step); },
     caption: (k) => { const step = near(k); return at(step)?.caption(step) ?? caption(step); },

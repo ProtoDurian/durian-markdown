@@ -19,7 +19,7 @@
 //   unused: series 0 is `values`).
 // While replaying, the refusals that need the running state (zoom, lift, a token moved twice, a lifted thing moved,
 // pointing into a closed inside) are collected; `check` reads them through `replayProblems`.
-import type { Fact, Id, Model, Problem, StepState, ThingState } from "../types";
+import type { Fact, Id, Model, Problem, Relation, StepState, ThingState } from "../types";
 import { LAYOUT, layoutForWord } from "../layouts";
 import { expand, within } from "./ids";
 import { goneMessage } from "./gone";
@@ -89,6 +89,8 @@ interface Run {
   st: StepState;
   own: Record<Id, boolean>;      // shown/hidden as written (a thing also hides with its container)
   drawn: Record<Id, boolean>;    // relations drawn (they show while both ends show)
+  quiet: Set<Id>;                // relations last written as `(quiet)`
+  form: Map<Id, Relation["style"]>; // the form an arrow was last drawn anew in (a send along an arrow that is there keeps it as it is)
   problems: Problem[];
   moved: Map<Id, number>;        // tokens moved in this step -> line
 }
@@ -209,7 +211,8 @@ function applyFact(r: Run, f: Fact) {
     case "rel": {
       const rel = model.relations[f.rel];
       if (!rel) return;
-      if (f.style !== "lost") r.drawn[rel.id] = true;
+      if (!r.drawn[rel.id] && f.style !== "lost" && f.style !== "stream") r.form.set(rel.id, f.style);
+      if (f.style !== "lost") { r.drawn[rel.id] = true; if (f.quiet) r.quiet.add(rel.id); else r.quiet.delete(rel.id); }
       if (f.style !== "stream" && f.words !== null) pointInto(r, `a send to`, rel.to, line);
       return;
     }
@@ -244,7 +247,7 @@ function applyFact(r: Run, f: Fact) {
       }
       return;
     }
-    case "focus": r.st.focus = f.target; return;
+    case "focus": r.st.focus = f.target; if (f.ids) r.st.focusOn = f.ids.filter((id) => model.things[id]); else delete r.st.focusOn; return;
     case "zoom": zoomFact(r, f); return;
     case "lift": liftFact(r, f); return;
     case "putback": putBackFact(r, f); return;
@@ -333,7 +336,7 @@ function settle(r: Run) {
   };
   for (const id of model.order) { const v = vis(id); if (st.things[id].visible !== v) st.things[id] = { ...st.things[id], visible: v }; }
   const rels: StepState["relations"] = {};
-  for (const rel of Object.values(model.relations)) rels[rel.id] = { visible: !!r.drawn[rel.id] && !!st.things[rel.from]?.visible && !!st.things[rel.to]?.visible };
+  for (const rel of Object.values(model.relations)) rels[rel.id] = { visible: !!r.drawn[rel.id] && !!st.things[rel.from]?.visible && !!st.things[rel.to]?.visible, ...((r.form.get(rel.id) ?? rel.style) !== rel.style ? { style: r.form.get(rel.id) } : {}), ...(r.quiet.has(rel.id) ? { quiet: true as const } : {}) };
   st.relations = rels;
 }
 
@@ -385,7 +388,7 @@ export function states(model: Model): StepState[] {
   const drawn: Record<Id, boolean> = {};
   for (const rel of Object.values(model.relations)) drawn[rel.id] = rel.setup;
   const st: StepState = { step: 0, things, relations: {}, focus: "all", zoom: [], layersApart: false, scene: null, camera: null, layout: {} };
-  const r: Run = { model, st, own, drawn, problems: [], moved: new Map() };
+  const r: Run = { model, st, own, drawn, quiet: new Set(), form: new Map(), problems: [], moved: new Map() };
   const out: StepState[] = [];
   const snapshot = (): StepState => ({ ...r.st, things: { ...r.st.things }, relations: { ...r.st.relations }, zoom: r.st.zoom.map((z) => [...z]), layout: { ...r.st.layout } });
   const run = (facts: Fact[], prev: StepState | null) => {

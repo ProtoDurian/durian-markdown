@@ -5,6 +5,7 @@
 // phone's stage is phonecam's (it shrinks to fit, never zooms in).
 import type { Compiled, Plan, Rect } from "../types";
 import { toAspect, union } from "./camera";
+import { marksAt } from "./line-light";
 
 const MIN_H = 260, WIDEST = 2.4, MOST = 1.5, PAD = 16;
 const fills = (c: Compiled, plan: Plan): boolean => c.model.layout === "graph" && !plan.phone && c.model.view === "2d";
@@ -21,7 +22,7 @@ export function stageView(c: Compiled, plan: Plan, view: { w: number; h: number 
 export function filledFrames(c: Compiled, plan: Plan, cams: Rect[], view: { w: number; h: number }): Rect[] {
   if (!fills(c, plan) || !cams.length) return cams;
   const rs: Rect[] = [];
-  for (let k = 0; k < c.states.length; k++) rs.push(...Object.values(plan.rects(k)));
+  for (let k = 0; k < c.states.length; k++) rs.push(...Object.values(plan.rects(k)), ...marksAt(c, plan, k));
   const u = rs.length ? union(rs) : null; if (!u) return cams;
   const ar = view.w / view.h;
   let f = toAspect({ x: u.x - PAD, y: u.y - PAD, w: u.w + 2 * PAD, h: u.h + 2 * PAD }, ar);

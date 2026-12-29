@@ -407,7 +407,7 @@ export function keyAt(items: Item[], k: number): KeyEntry[] {
   return items.flatMap((it) => (it.k === "box" && typeof it.bar?.mark === "number" && shownAt(it, k) ? [{ n: it.bar.mark as number, s: String(it.bar["edge-label"]) }] : [])).sort((a, b) => a.n - b.n);
 }
 
-export function chipsToKey(items: Item[], model: Model, last: number, width: number, height = Infinity, phone = false): Item[] {
+export function chipsToKey(items: Item[], model: Model, last: number, width: number, height = Infinity, phone = false, /** "phone: columns" keeps its columns: words on a card or out of the picture move too, whole beside their line where that has a free place, else as a number */ all = false): Item[] {
   const out = items.slice();
   const known = new Set(Object.keys(model.things)), holders = new Set(Object.values(model.things).flatMap((t) => (t.parent ? [t.parent] : [])));
   const lines = out.filter((p): p is Extract<Item, { k: "path" }> => p.k === "path" && isWire(p));
@@ -426,16 +426,20 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
   const chipIdx = out.flatMap((it, i) => (it.k === "box" && /(^|\s)stg-chip(\s|$)/.test(it.cls ?? "") ? [i] : []));
   const stepsOf = (it: Item) => { const S: number[] = []; for (let k = 1; k <= last; k++) if (shownAt(it, k)) S.push(k); return S; };
   const ownText = (i: number) => { const own: number[] = []; for (let j = i + 1; j < out.length && out[j].k === "text" && (out[j] as { f?: string }).f === "chip"; j++) own.push(j); return own; };
+  const nearOther = new Set<number>(); // (all) words that lie on nothing, but nearer to another arrow than to their own: they move if they can, and are never a number for that
   // the chips still on a line or on another chip, in the order they first show
   const stuck = chipIdx.filter((i) => {
     const it = out[i]; if (it.k !== "box" || it.bar?.["edge-label"] === undefined) return false;
     const S = stepsOf(it); if (!S.length) return false;
     const box = it as R;
+    if (all && (box.x < 0 || box.x + box.w > width || box.y + box.h > height - 1 || S.some((k) => cards(k).some((c) => meets(box, c))))) return true;
     // pass 21b r4: on a phone, or not by its own line (chipsOffLines found no place where it reads as that line's label); a wide
     // stage keeps its words inline (the key is a phone's fallback)
-    const mine = lines.filter((p) => S.some((k) => shownAt(p, k))), line = lines.find((p) => p.id === it.bar?.["edge-line"]);
+    const mine = lines.filter((p) => S.some((k) => shownAt(p, k))), line = lines.find((p) => p.id === it.bar?.["edge-line"]), home = all && !line ? lines.find((p) => p.id === it.wire) : undefined;
     if (phone && line && !readsAs(box, line, mine)) return true;
-    return lines.some((p) => S.some((k) => shownAt(p, k)) && through(wirePts(p), box, -2)) || chipIdx.some((j) => j !== i && S.some((k) => shownAt(out[j], k)) && meets(box, out[j] as R));
+    if (lines.some((p) => S.some((k) => shownAt(p, k)) && through(wirePts(p), box, -2)) || chipIdx.some((j) => j !== i && S.some((k) => shownAt(out[j], k)) && meets(box, out[j] as R))) return true;
+    if (home && !readsAs(box, home, mine)) { nearOther.add(i); return true; }
+    return false;
   }).map((i) => ({ i, S: stepsOf(out[i]), y: (out[i] as R).y, x: (out[i] as R).x })).sort((a, b) => a.S[0] - b.S[0] || a.y - b.y || a.x - b.x);
   let n = 0;
   for (const { i, S } of stuck) {
@@ -446,7 +450,7 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
     const said = (model.steps[(it.from ?? 0) - 1]?.facts ?? []).flatMap((x) => (x.k === "rel" && x.words === label && model.relations[x.rel] ? [model.relations[x.rel]] : []));
     const byWords = mine.filter((p) => said.some((r) => p.id === `${r.from}>${r.to}` || p.id === `${r.to}>${r.from}`));
     const box: R = { x: it.x, y: it.y, w: it.w, h: it.h }, cx0 = box.x + box.w / 2, cy0 = box.y + box.h / 2;
-    const twin = lines.find((p) => p.id === it.bar?.["edge-line"]); // pass 21b r4: a chip with a twin's words (chipsOffLines)
+    const twin = lines.find((p) => p.id === (it.bar?.["edge-line"] ?? (all && mine.length > 1 ? it.wire : undefined))); // pass 21b r4: a chip with a twin's words (chipsOffLines)
     const ownLine = twin ?? (byWords.length ? byWords : mine).slice().sort((a, b) => segDist(wirePts(a), cx0, cy0) - segDist(wirePts(b), cx0, cy0))[0];
     if (!ownLine) continue;
     // (pass 21k: made once per step for this chip: nothing in `out` changes while its places are tried, and `free` asked for them again for every place)
@@ -481,12 +485,14 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
       return cand.find((c) => free(c.r))?.r ?? null;
     };
     // a wide stage: further from its line, still its words
-    if (!phone) {
+    if (!phone || all) {
       // pass 21b r4: a twin by its own line where it can, else as before (never a key on a wide stage for that)
-      let spot = search(box.w, box.h, 60, 160);
-      if (!spot && twin) { strict = false; spot = search(box.w, box.h, 60, 160); strict = true; }
+      const look = () => (phone ? search(box.w, box.h, 12, 60) : search(box.w, box.h, 60, 160));
+      let spot = look();
+      if (!spot && twin && !nearOther.has(i)) { strict = false; spot = look(); strict = true; }
       if (spot) { const dx = spot.x - box.x, dy = spot.y - box.y; out[i] = { ...it, x: it.x + dx, y: it.y + dy }; for (const j of own) { const t = out[j]; if (t.k === "text") out[j] = { ...t, x: t.x + dx, y: t.y + dy }; } continue; }
     }
+    if (nearOther.has(i)) continue;
     // a number beside its line
     let spot: R | null = null;
     // pass 21b r4: a twin's number 4 px only (2 px past a card's edge leaves it 0.4 px clear of the border)

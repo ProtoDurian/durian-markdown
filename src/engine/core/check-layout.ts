@@ -104,15 +104,17 @@ function moved(c: Compiled, plan: Plan, step: number): Finding[] {
 function overlaps(c: Compiled, step: number, frame: Prim[], phone: boolean): Finding[] {
   const st = c.states[step];
   // words over words (the harness's `overlap`: more than 2 x 3 px)
-  const words: { r: Rect; w: string; key: string }[] = [];
+  const words: { r: Rect; w: string; key: string; rows?: Rect[] }[] = [];
   for (const p of frame) {
-    if (p.k === "text" && p.lines.some((l) => l.trim())) words.push({ r: textBox(p, phone), w: p.lines.find((l) => l.trim())!.trim(), key: p.key });
+    if (p.k === "text" && p.lines.some((l) => l.trim())) words.push({ r: textBox(p, phone), w: p.lines.find((l) => l.trim())!.trim(), key: p.key, ...(p.lines.length > 1 ? { rows: p.lines.map((l, n) => textBox({ ...p, lines: [l], runs: undefined, y: p.y + n * (LINE_H[p.font] ?? 16) }, phone)) } : {}) });
     else if (p.k === "chip") words.push({ r: { x: p.x, y: p.y, w: atSizes(phone, () => chipW(p.words)), h: CHIP_H }, w: p.words, key: p.key });
   }
   const pairs: string[] = [];
   for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
-    const o = overlapBy(words[i].r, words[j].r);
-    if (o.x > OVERLAP_X && o.y > OVERLAP_Y) pairs.push(`"${words[i].w.slice(0, 20)}" over "${words[j].w.slice(0, 20)}"`);
+    const over = (a: Rect, b: Rect) => { const o = overlapBy(a, b); return o.x > OVERLAP_X && o.y > OVERLAP_Y; };
+    // the word of a strong mark (render/line-light.ts) stands beside one line of a box: against each line, not the block of all of them
+    const A = words[i], B = words[j], tag = /:tag\d+:w$/.test(A.key) || /:tag\d+:w$/.test(B.key);
+    if (over(A.r, B.r) && (!tag || (A.rows ?? [A.r]).some((a) => (B.rows ?? [B.r]).some((b) => over(a, b))))) pairs.push(`"${words[i].w.slice(0, 20)}" over "${words[j].w.slice(0, 20)}"`);
   }
   // a token or a pointer over a shape it does not sit at (src/core/scene.ts `overlaps`: smalls against shapes)
   const smalls = frame.filter((p): p is Prim & { k: "box" } => p.k === "box" && (p.shape === "token" || p.shape === "ref") && !!p.id);

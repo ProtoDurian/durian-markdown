@@ -2049,10 +2049,10 @@ web -> db: read /a
 ````
 
 - **A thing line** is `role id [flags]: title | line | line`. The role is one the front matter or the block names; `plain` is the neutral one. Flags sit in one bracket: a shape (`box pill circle cylinder cloud person diamond text dot token ref`), a layout name (the thing holds its children laid out that way: `array`, `tree`, `grid` ...), `chart <kind>`, a look (`dashed solid soft plain bare lit`), a hint (`left right below beside`), `closed`, `hidden-inside`, `values`, `compact`. An unknown flag is refused with the list. A line indented under a thing is held by it. `role a..d: t1; t2; t3; t4` and `role a,b,c: ...` make several things. For a data structure (`array list stack queue map`) the text is its values: `array a: 5 2 8 1`; a map's entries are `key: value, key: value`. `key=value` words after the flags (`pos=2,1`, `buckets=4`) are the thing's keys.
-- **A relation** is `a -> b: label`, `a --> b` (dashed), `a -- b` (a line), `a <-> b`; `a, b -> c` makes one per pair; `(role)` after the target colours it.
+- **A relation** is `a -> b: label`, `a --> b` (dashed), `a -- b` (a line), `a <-> b`; `a, b -> c` makes one per pair; `(role)` after the target colours it, and in a step `(quiet)` there makes it thin and pale (0.14.0).
 - **Roles of one block** (format version 12): `role name cN: words`, before the first thing, names a role for this block only. It wins over a page role of the same name, so samples from several pages can share one page. A role with words is in the colour key above the stage; without words it only colours.
 - **A step's title:** `@step Title: caption` ends the title at the first `: ` within 48 characters; `\:` is a colon of the words. The caption leads with the title in bold ("**Title.** caption", with no extra full stop after a title that ends in . ! ? : ; or …); the step control names each step by its title (the slider's value text and tooltip; Back and Next name the step they go to). The LLM view keeps `Title: caption`. An author's step title is never dropped.
-- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line` (or one line of it, `text id.1: line`, 0.13.2), `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, `camera ids [close|far]`, `camera all`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
+- **Step words:** `show ids`, `hide ids`, `ids at place`, `ids in container [left|right] [after id]`, `ids is words` (`ids is -` clears), `text id: line | line` (or one line of it, `text id.1: line`, 0.13.2), `tone ids good|bad|warn|accent|off`, `dim ids [off]`, `id = v v v` (values; `id.2 = ...` is a chart's second series), `clear`, `a -> b: words`, `a -x b: words` (lost), `a ~> b: words` (a stream), `light ids[: note]`, `say id [above|below|left|right] [(role)]: words`, `note: words`, `foot [(tone)]: words`, `split id into a b`, `merge ids into id`, `drop ids [at id]`, `focus <region>|all`, `focus ids` (0.14.0: the rest is quiet), `zoom into ids`, `zoom out [all]`, `lift ids`, `put back [ids]`, `enter scene from id`, `leave [scene]`, `layers apart`, `layers together`, `then`, `pace slow|fast|<time>`, `camera ids [close|far]`, `camera all`, and any word a layout owns. Ids may be ranges (`p1..p6`), lists (`a,b`), globs (`p*`) and a chart's categories (`returns.Jul..Dec`). In one step the last line about a thing wins; a fact that is already true changes nothing. A hop with words is one per beat: a relay is `c -> r: SYN`, `then`, `r -> s: SYN`; two hops in one beat are refused. A token or a pointer may sit at a cell of a data structure (`i at a.2`).
 - **Never ids:** `title layout show hide at in is text tone dim clear light say note foot split merge drop focus zoom lift put enter leave layers then pace all plain off from into`.
 - **A gone word is refused with its new spelling** in format 12 (`add remove move swap push pop send join highlight spotlight tag state hush keep off fill dashed cross mark inside peak limit bars units counts calc chips grid rows map list cells`). So is a word of a layout the scene does not use (`unwrap` in a graph); the message names the layout. In format 10 and 11 blocks an unowned word is a warning, because the lanes layout reads it from the block's own text. `set` has two forms: `set id k=v` (the core's) and `set box: a => b` (the wrap layout's; the id ends in a colon).
 - **Binary tree:** a child with no side takes the side its siblings leave free, left first; write `[right]` only on a right child.
@@ -2099,6 +2099,60 @@ web -> pay: 180
 - **One glide.** The view moves in one go, and before a dot leaves. A step asked for in the middle of a glide goes on from what is on screen, and words fade before the edge reaches them. With reduced motion the player stays and each step stands at its part at once. Print, a page with no script and `static` show the whole picture at full strength.
 
 **A line of a box** (`light list.1`). `light` can name one line of a box: `list.1` is the first line after the name, `list.0` the name itself, and a line written `port: 80` also answers to its word, `list.port`. The line gets a soft mark and bold words for this step; the box keeps its border, its size and its place. A line that `text` changes in the same step is marked with its new words. A line that is not there is refused, with the number of lines the box has.
+
+#### Two directions, and what changed (0.14.0)
+
+Two things that do not depend on each other read best in two directions. This picture has time to the right and one's own work downwards, on a phone too, and each step says where to look and what changed there.
+
+````
+```animation
+title: A plan for two years
+align: top
+phone: columns
+role old c0
+role mine c1
+role next c2
+role week c3
+## This year
+old plan: The plan | Mon: maths | Tue: art
+mine copy: My copy | Mon: maths | Tue: chess
+## Next year
+next new: New plan | Mon: music | Tue: art
+week both: Together | ? | ?
+@start To the right: a new year. Down: my own changes.
+plan -> new: new year
+plan -> copy: my changes
+@step Monday: Only the new plan differs.
+clear
+light plan.1,copy.1,new.1
+light new.1: changed
+plan -> new: changed
+plan -> copy (quiet): same
+then
+new -> both: music
+text both: Mon: music | ?
+@step Tuesday: Only my copy differs.
+clear
+light plan.2,copy.2,new.2
+light copy.2: changed
+plan -> copy: changed
+plan -> new (quiet): same
+then
+copy -> both: chess
+text both: Mon: music | Tue: chess
+```
+````
+
+- **`phone: columns`** (a setup line, for a picture with two or more `##` columns) keeps the columns beside each other on a phone, so right stays right and down stays down. Without it each column becomes a row there, and the two directions change places. The gap between two of them is as wide as the longest words on an arrow across it. Lines in the boxes wrap; the columns stay as long as every single word of a box fits. Words of an arrow that find no place beside it, also with a wider gap, become a number there with a key under the picture, and doccheck warns: all pictures of a page keep the same columns. With `align: top` each row of boxes starts at one height in every column: the gap over a row is the widest that any column needs, and no box is stretched.
+- **When it cannot hold.** Every word of the boxes must be whole in its column: two columns fit a phone, three only with very short words. When a single word of a box is wider than its column can be, the phone takes its usual form (each column a row), and doccheck warns. Words of an arrow never cause that: they become a number, as said above. On a wide page the word changes nothing.
+- **Two strengths of light.** `light a.1,b.1` marks a line softly: here is where to look. `light b.1: changed`, with a word, is the strong mark: the line on a dark ground, and the word in a tag right of it, also over the border of the box; when that would cover other words or leave the picture, the tag stands at the foot of the box (several tags in rows, and the picture is made higher for them). Words that fit nowhere are cut, or left out when no place is free, and doccheck warns: one or two short words are best. With `phone: columns` a box that gets such marks is made wider where the others can spare it. The word is what makes it strong, so the mark never rests on colour alone. In one step a line can have both; the strong one wins, in either order. `light a.1,b.1: changed` marks two lines. Nothing moves for it. The LLM view reads the line, its words and the word.
+- **`words: stay`** (a setup line, for a picture with columns or a graph) keeps an arrow's words as long as the arrow: from the next step on they are pale. They go when the arrow goes (with `clear`, or when it or one of its things is hidden; an arrow that comes back without words has none, not even those of the setup, also where one step hides it and shows it again), or when it is written again with other words. Written again with the same words (also to turn it quiet), they stay where they are. In a picture with columns one line for several arrows (`a -> b, d: words`) has its words once, beside the first of them, and they go with it. Without `words: stay` an arrow's words show in their own step only (a neutral arrow's words in a picture with columns stay by themselves, as before).
+- **Arrows and tags.** Where the tag of a strong mark stands over a box's border, an arrow that would run under it takes the nearest free height of its boxes, and its words move with it; never onto another box, line or words. When there is no free height, the arrow stays where it is.
+- **`frame: Name`** (a setup line, for a picture with columns) draws a thin border round all the columns, with the name at its top left. A band (`## Outside under First..Last`, or `above`) stands outside it, and arrows may cross it. The border takes no width from the columns. On a phone it is the same, also where the columns are rows. `First` and `Last` in a band's line are the outer columns when no column has that heading (so columns without a heading, `## _`, can have a band too). With a frame or `phone: columns` the band's heading moves along its line when an arrow would run through it.
+- **`focus a, b`** (in a step or under `@start`) keeps the whole picture and draws the named things as usual, with what they hold and what holds them; all other things, their arrows and words are quiet: pale, and still readable (words keep 4.5 to 1). An arrow is in focus when both its ends are. Nothing is hidden and nothing moves. It holds until the next `focus`; `focus all` ends it. A `light` mark works on a thing in focus as ever. The name of one layer or column (`focus front`) means what it always did.
+- **The form of an arrow.** An arrow that is drawn anew, after `clear` or `hide`, has the form it is written in then (`->`, `-->`, `--`, `<->`). A send along an arrow that is there leaves its form as it is.
+- **A quiet arrow.** `a -> b (quiet): same`, in a step, draws the line thin and pale; its words are not lit, and no dot travels along it. It stays quiet until it is written again without the word. It is refused in the setup (a dashed line, `a --> b`, is the calm one there). A role of the page with the name `quiet` wins.
+- **A line in a tone.** A box's line that begins with `(warn)`, `(good)` or `(bad)` is written in that tone (`text both: Mon: music | (warn) art or chess?`), and it can be lit with a word in the same step.
 
 #### One picture in several places of a page (0.13.2)
 

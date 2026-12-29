@@ -19,6 +19,11 @@ import { straightHeads } from "./lanes/heads"; // pass 20
 import { stageRoles, stageSrcOf } from "./lanes/stage-src";
 import { PANEL_WORDS } from "./grid/legacy"; // eng-migrate2
 import { lanesLlm } from "./lanes/llm"; // llm3
+import { lineOf } from "../core/lines";
+import { markRoom } from "../render/line-light";
+import { headsOffWires, wiresOffTags } from "./lanes/off-tags";
+import { heldWords } from "../core/held-words";
+import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
 import { atSizes } from "../render/font"; // router pass: the tags' key is found at the sizes the cards are drawn at
 
@@ -66,10 +71,21 @@ function keepColumns(steps: { panels: { block: { word: string }; node: unknown }
   }
 }
 
-type Laid = { items: Item[]; w: number; h: number; phone: boolean };
+type Laid = { items: Item[]; w: number; h: number; phone: boolean; columns?: boolean };
+
+/** "phone: columns" does not hold at this width */
+const columnsGone = (model: Model, width: number, what: string) => ({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${width} px ${what} do not fit beside each other, so the columns stand one below another there and right and down change places; use shorter words in the boxes or on the arrows, or fewer columns` });
+
+/** the first words of an arrow that have no place of their own beside it: numbered (chipsToKey), out of the picture, or on a card or other words */
+function lostWords(items: Item[], w: number, last: number, h = Infinity): string | null {
+  const chips = items.filter((it): it is Extract<Item, { k: "box" }> => it.k === "box" && it.bar?.["edge-label"] !== undefined), cards = items.filter((it): it is Extract<Item, { k: "box" }> => it.k === "box" && !!it.id && !/(^|\s)stg-(chip|pill)(\s|$)/.test(it.cls ?? "") && it.cls !== SLOT);
+  const over = (a: Rect, b: Rect) => a.x + 1 < b.x + b.w && b.x + 1 < a.x + a.w && a.y + 1 < b.y + b.h && b.y + 1 < a.y + a.h;
+  const lost = chips.find((c, i) => c.bar!.mark !== undefined || c.x < 0 || c.x + c.w > w || c.y + c.h > h - 1 || Array.from({ length: last }, (_, k) => k + 1).some((k) => shownAt(c, k) && (chips.some((o, j) => j !== i && shownAt(o, k) && over(c, o)) || cards.some((o) => shownAt(o, k) && over(c, o)))));
+  return lost ? String(lost.bar!["edge-label"]) : null;
+}
 
 /** compile and lay out the stage for a Model at one width; problems go to the context */
-export function layStage(model: Model, width: number, problem: LayoutCtx["problem"]): Laid {
+export function layStage(model: Model, width: number, problem: LayoutCtx["problem"], markRoom?: Map<Id, number>, more: number | null = 0): Laid {
   const src = stageSrcOf(model);
   for (const p of src.problems ?? []) problem(p);
   return withStageBudget(newBudget(STAGE_WORK, STAGE_MEMORY), () => {
@@ -84,9 +100,13 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
         const at = t.chart ? Number(t.keys.headAt) : -1;
         if (t.chart && at >= 0 && c.model.head[at] && chartReady(t.chart.kind) && chartDraws(model, t.chart, c.model.head[at].block.ops ?? [])) c.model.head[at] = { ...c.model.head[at], block: slotBlock(c.model.head[at].block, t.id) };
       }
+      if (c.model.wordsStay && src.setupLines) for (const e of c.model.steps[0]?.edges ?? []) if (e.line - src.steps[0].line <= src.setupLines) e.setup = true; // an arrow of the setup outlives "clear", and so do its words
       keepColumns(c.model.steps); // render3
+      if (markRoom?.size) c.model.markRoom = markRoom;
+      if (more === null) c.model.phoneCols = false; else if (more) c.model.phoneGap = more;
       const plan = layoutStage(c.model, width);
-      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone };
+      if (plan.stacked) problem(columnsGone(model, width, "the words"));
+      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone, ...(plan.columns ? { columns: true } : {}) };
     } catch (e) {
       if (e instanceof BudgetError) { problem({ line: 0, msg: "this scene is too large to lay out" }); return { items: [], w: width, h: 80, phone: false }; }
       throw e;
@@ -97,11 +117,57 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
 /** the connector items between two things (the engine asks for a line per relation; the stage drew one per step it shows in) */
 const wireKey = (from: Id, to: Id) => `${from}>${to}`;
 
+/** the width each box needs for the lines a step lights with a word (`light a.1: changed`), the word beside the line */
+function marksRoom(model: Model, states: LayoutInput["states"], phone: boolean): Map<Id, number> {
+  const out = new Map<Id, number>(), pad = cardPad(phone).px;
+  model.steps.forEach((s, i) => { for (const f of s.facts) if (f.k === "light" && f.note) for (const id of f.ids) {
+    const at = lineOf(model, states[i + 1]?.things[id.slice(0, id.lastIndexOf("."))], id); if (!at) continue;
+    const words = at.line ? (states[i + 1]?.things[at.id]?.text ?? model.things[at.id].lines)[at.line - 1] : model.things[at.id].title;
+    out.set(at.id, Math.max(out.get(at.id) ?? 0, atSizes(phone, () => markRoom(words, f.note!, pad))));
+  } });
+  return out;
+}
+
+/** "words: stay": an arrow's words are drawn in the step that says them and as long as the arrow holds them (core/held-words.ts) */
+function wordsWithArrows(items: Item[], model: Model, states: LayoutInput["states"]): Item[] {
+  const held = heldWords(model, states), top = (id: Id): Id => { let t = id; for (let i = 0; i < 8 && model.things[t]?.parent; i++) t = model.things[t].parent!; return t; };
+  const rels = Object.values(model.relations), keyed = (wire?: string) => rels.filter((r) => wireKey(top(r.from), top(r.to)) === wire || wireKey(top(r.to), top(r.from)) === wire);
+  let chip: number[] | null = null; // the steps of the chip whose words come next
+  return items.map((it) => {
+    if (it.k === "box" && it.bar?.["edge-label"] !== undefined && it.wire) {
+      const words = String(it.bar["edge-label"]), mine = new Set(keyed(it.wire).map((r) => r.id)), on: number[] = [];
+      for (let k = 1; k < Math.max(2, states.length); k++) {
+        if (!shownAt(it, k)) continue;
+        if ([...(held[k]?.rest ?? [])].some(([id, v]) => v === words && mine.has(id))) on.push(k);
+      }
+      chip = on; return { ...it, on };
+    }
+    if (chip && it.k === "text" && it.f === "chip") return { ...it, on: chip };
+    chip = null; return it;
+  });
+}
+
 export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
-  const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem); // a lanes scene inside another layout lays out at the width its parent gives it
-  const last0 = Math.max(1, input.states.length - 1);
-  const items = chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  const wide = Math.round(input.avail ?? ctx.width), last0 = Math.max(1, input.states.length - 1);
+  const room = model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined;
+  let laid = layStage(model, wide, ctx.problem, room); // a lanes scene inside another layout lays out at the width its parent gives it
+  const own = (list: Item[]) => (model.fence.words === "stay" ? wordsWithArrows(list, model, input.states) : list);
+  const offTags = (list: Item[]) => wiresOffTags(list, model, input.states, ctx.phone, laid.w);
+  const settle = (all = false) => chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(own(laid.items)), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone, all); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  let items = settle();
+  // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and
+  // where that does not help (the boxes need the width), the phone takes its usual form
+  if (laid.columns && lostWords(items, laid.w, last0, laid.h) !== null) items = settle(true); // first: another place beside the same line
+  if (laid.columns && lostWords(items, laid.w, last0, laid.h) !== null) {
+    for (const more of [12, 24, 36, 48]) { laid = layStage(model, wide, () => {}, room, more); if (!laid.columns) break; items = settle(); if (lostWords(items, laid.w, last0, laid.h) === null) break; }
+    // no width helps: the picture keeps its columns (one map in every picture of a page), and those words are a number with a key under it
+    if (!laid.columns || lostWords(items, laid.w, last0, laid.h) !== null) {
+      laid = layStage(model, wide, () => {}, room); items = settle(true);
+      for (const words of new Set(items.flatMap((it) => (it.k === "box" && it.bar?.mark !== undefined ? [String(it.bar["edge-label"])] : [])))) ctx.problem({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${wide} px the words of an arrow ("${words}") have no place beside it, so they are a number there, with a key under the picture; use shorter words on the arrow or in the boxes` });
+    }
+  }
+  if (laid.columns || model.fence.phone || model.fence.frame) items = headsOffWires(items, last0); // (only where the page asks for columns or a frame: older pages draw as they did)
   const known = new Set(Object.keys(model.things));
   // the stage draws a line to or from a card inside a card at the card that holds it, and names it by the holders
   const top = (id: Id): Id => { let t = id; for (let i = 0; i < 8; i++) { const p = model.things[t]?.parent; if (!p) break; t = p; } return t; };
@@ -132,6 +198,7 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
 
   // the decor at a step: the lanes' own drawing. A chip of the lanes' own words (a line's words, a say, an `inside` chip)
   // and its words are `eng-top`: drawn over the cards and the lines, as the stage drew them (a line's words sit on it)
+  const focused = input.states.some((s) => !!s?.focusOn?.length); // the renderer needs to know whose words a chip holds
   const decorCache = new Map<number, Prim[]>();
   const decor = (step: number): Prim[] => {
     const k = stepOf(step), key = step === 0 ? 0 : k;
@@ -139,12 +206,14 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
     const out: Prim[] = [];
     const cards = cardItems(items, model, k); // drawn from the Model by `draw`
     let chip = false; // the words right after a chip box, line after line, are the chip's
+    const hush = new Set(Object.values(model.relations).filter((r) => input.states[step]?.relations[r.id]?.quiet).map(keyOf)); // a quiet line's words are not lit
     items.forEach((it, i) => {
       if (!shownAt(it, k) || routed(it) || cards.has(i) || (it.k === "box" && it.cls === SLOT)) { chip = false; return; }
       const onTop = (it.k === "box" && it.cls === "stg-chip") || (chip && it.k === "text" && it.f === "chip");
+      const wire = focused && it.wire ? { wire: it.wire } : {};
       chip = onTop; // every line of a chip's words (a say wraps to two or three) goes with its chip
       // the setup (step 0) is the first step without its lights and dims
-      for (const p of itemPrims(step === 0 ? { ...it, hot: [], dim: [] } as Item : it, i, k)) out.push(onTop ? { ...p, cls: p.cls ? `${p.cls} eng-top` : "eng-top" } : p);
+      for (const p of itemPrims(step === 0 ? { ...it, hot: [], dim: [] } as Item : it.wire && hush.has(it.wire) ? { ...it, hot: [] } as Item : it, i, k)) out.push(onTop ? { ...p, ...wire, cls: p.cls ? `${p.cls} eng-top` : "eng-top" } as Prim : { ...p, ...wire } as Prim);
     });
     decorCache.set(key, out);
     return out;

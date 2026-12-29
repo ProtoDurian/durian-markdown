@@ -13,7 +13,7 @@ import { badgesOf, recordKeysOf, tokensOf } from "./words"; // eng-migrate2
 import { lineOwner } from "../../core/lines";
 import { blockFor } from "../../../core/stage-core"; // eng-migrate2
 
-export type StageSrc = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; problems?: Problem[] };
+export type StageSrc = { head: string; steps: { title: string; raw: string; line: number }[]; base: number; info: Record<string, string>; problems?: Problem[]; /** how many of the first step's lines are the setup's */ setupLines?: number };
 
 export const STASH = "stage-src";
 
@@ -163,6 +163,9 @@ export function printStage(model: Model): StageSrc {
   // eng-migrate2: the stage's own options (format 12 keeps them as setup words: align, lines, flow, notes, key-at, zoom)
   const fo = model.fence;
   if (fo.align === "top") head.push("align: top");
+  if (fo.phone) head.push(`phone: ${fo.phone}`);
+  if (fo.words) head.push(`words: ${fo.words}`);
+  if (fo.frame) head.push(`frame: ${fo.frame}`);
   if (fo.lines === "straight") head.push("lines: straight");
   if (fo.flow === "off") head.push("flow: off");
   if (fo.notes === "above" || fo.notes === "roomy") head.push(`notes: ${fo.notes}`);
@@ -254,5 +257,5 @@ export function printStage(model: Model): StageSrc {
   // a still scene has no step to carry them: it gets one, so the lanes keep room for its lines and its tags (without it the lines of a
   // still picture were left to the engine's own router, which on a phone ran them round the cards and out of the frame)
   if (!steps.length && pre.length) steps.push({ title: "Start", raw: pre.join("\n"), line: 1 });
-  return { head: head.join("\n"), steps, base: 1, info: {}, problems };
+  return { head: head.join("\n"), steps, base: 1, info: {}, problems, setupLines: pre.length };
 }

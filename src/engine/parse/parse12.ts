@@ -99,6 +99,8 @@ function oneLine(model: Model) {
 
 class P12 {
   layoutSet = false;
+  /** the line of `frame: Name` */
+  frameAt = 0;
   private stack: { ind: number; id: Id }[] = [];
   private region: Id | null = null;
   private lastChart: Thing | null = null;
@@ -146,6 +148,12 @@ class P12 {
       if (w === "x") {
         const c = this.lastChart; if (!c) { this.bad(l.n, `"x:" names a chart's categories and goes under a chart line: out spent [chart bar]: title, then "x: a, b, c"`); return; }
         c.chart!.x = arg.split(",").map((x) => x.trim()).filter(Boolean); return;
+      }
+      if (w === "phone" && arg !== "columns") return this.bad(l.n, `"phone: columns" keeps the columns beside each other on a phone; "columns" is the one value (by default each column becomes a row there)`), void 0;
+      if (w === "words" && arg !== "stay") return this.bad(l.n, `"words: stay" keeps an arrow's words beside it until "clear"; "stay" is the one value (by default they show in their own step only)`), void 0;
+      if (w === "frame") {
+        if (!arg.trim()) return this.bad(l.n, `"frame: Name" draws a border round the columns and needs its name: "frame: Our system"`), void 0;
+        this.frameAt = l.n;
       }
       if (STAGE_OPTS.includes(w)) { m.fence[w] = arg; return; }
       this.layoutWord(w, arg, body, l, "setup"); return;
@@ -293,6 +301,8 @@ class P12 {
     const c = right0.search(/:(?:\s|$)/);
     let head = (c < 0 ? right0 : right0.slice(0, c)).trim(); const label = c < 0 ? null : right0.slice(c + 1).trim() || null;
     let role: string | null = null; const rm = /^(.*?)\s*\((\w[\w-]*)\)$/.exec(head); if (rm) { head = rm[1]; role = rm[2]; }
+    const quiet = role === "quiet" && !(role in this.m.roles); if (quiet) role = null;
+    if (quiet && setup) { this.bad(l.n, `(quiet) is for an arrow in a step, beside a loud one; in the setup, write "a --> b" (dashed)`); return; }
     const from = list(left), to = list(head);
     if (!from.length || !to.length || [...from, ...to].some((x) => !ID.test(x))) { this.bad(l.n, `a relation is "a -> b: words" (also -->, --, <->, -x, ~>); a, b -> c, d joins every pair`); return; }
     for (const a of from) for (const b of to) {
@@ -301,7 +311,7 @@ class P12 {
       const base = `${a}->${b}`; let id = base;
       if (!m.relations[id]) { const style = STYLE[arrow]; m.relations[id] = { id, from: a, to: b, style: style === "lost" || style === "stream" ? "arrow" : style, label: setup ? label : null, role, setup, src: { line: l.n } }; }
       else if (setup) { let n = 2; while (m.relations[`${base}#${n}`]) n++; id = `${base}#${n}`; m.relations[id] = { ...m.relations[base], id, label, role, setup, src: { line: l.n } }; }
-      if (!setup) facts.push({ k: "rel", rel: id, words: label, style: STYLE[arrow], role, src: { line: l.n } });
+      if (!setup) facts.push({ k: "rel", rel: id, words: label, style: STYLE[arrow], role, ...(quiet ? { quiet: true as const } : {}), src: { line: l.n } });
     }
   }
 
@@ -386,7 +396,10 @@ class P12 {
       }
       case "merge": { const mm = /^(.+) into (\S+)$/.exec(rest); if (!mm) return bad(`merge is "merge a b into c"`), void 0; facts.push({ k: "merge", ids: list(mm[1]), into: mm[2], src: S }); return; }
       case "drop": { const dm = /^(.+?)(?:\s+at\s+(\S+))?$/.exec(rest)!; facts.push({ k: "drop", ids: list(dm[1]), ...(dm[2] ? { at: dm[2] } : {}), src: S }); return; }
-      case "focus": if (!rest) return bad(`focus names a region or "all": focus ap`), void 0; facts.push({ k: "focus", target: rest, src: S }); return;
+      case "focus": if (!rest) return bad(`focus names a region or "all": focus ap`), void 0;
+        // things: the rest is quiet. One region (`## App`) means what it always did: the layer that stands out
+        if (rest !== "all" && !this.m.regions.some((g) => g.id === rest || g.title === rest)) { const ids = this.expand(list(rest)); if (ids.length > 1 || this.m.things[ids[0]]) { facts.push({ k: "focus", target: "all", ids, src: S }); return; } }
+        facts.push({ k: "focus", target: rest, src: S }); return;
       case "zoom": {
         if (/^out(\s+all)?$/.test(rest)) { facts.push({ k: "zoom", into: null, ...(/all$/.test(rest) ? { all: true } : {}), src: S }); return; }
         const zm = /^into\s+(.+)$/.exec(rest); if (!zm) return bad(`zoom is "zoom into ids" or "zoom out [all]"`), void 0;
@@ -414,6 +427,8 @@ class P12 {
   finish() {
     const m = this.m;
     if (!this.layoutSet) m.layout = m.regions.length ? "lanes" : "graph";
+    const columns = m.layout === "lanes" && m.regions.some((r) => !/ (under|above|across) .*\.\./.test(r.title)); // a band is not a column
+    if (this.frameAt && !columns) this.bad(this.frameAt, `"frame: ${m.fence.frame}" goes round columns, and this picture has none: start them with "## Heading" lines (in a graph, a frame round some things is a [group])`);
     for (const r of m.regions) r.layout = m.layout;
     void this.src;
   }
