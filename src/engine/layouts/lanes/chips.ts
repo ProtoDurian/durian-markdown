@@ -243,6 +243,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     const box: R = { x: it0.x, y: it0.y, w: it0.w, h: it0.h };
     // its own line: the one the step's words are written on, else the nearest of the line's steps
     const said = (model.steps[(it0.from ?? 0) - 1]?.facts ?? []).flatMap((x) => (x.k === "rel" && x.words === label && model.relations[x.rel] ? [model.relations[x.rel]] : []));
+    // (format 12: the words of a line drawn from the start are on the line itself, no step says them)
+    if (model.origin === "format12" && !said.length) said.push(...Object.values(model.relations).filter((r) => r.setup && r.label === label));
     const byWords = mine.filter((p) => said.some((r) => p.id === `${r.from}>${r.to}` || p.id === `${r.to}>${r.from}`));
     const cx0 = box.x + box.w / 2, cy0 = box.y + box.h / 2, d0 = (p: Extract<Item, { k: "path" }>) => segDist(wirePts(p), cx0, cy0);
     const ownLine = sameWords.get(i) ?? (byWords.length ? byWords : mine).slice().sort((a, b) => d0(a) - d0(b))[0];
@@ -257,7 +259,12 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     // under the cache card, went 40 px off its line on a phone, where it is a number)
     rim = 4; const onRim4 = S.some((k) => across(box, k)); rim = RIM;
     const reads = !twin || readsAs(box, ownLine, mine);
-    if (!onSay && !onRim && reads && !mine.some((p) => through(wirePts(p), box, -2))) continue; // (a chip within 2 px of a line counts: its lit border is 3 px wide)
+    // format 12: words nearer to another arrow than to their own read as a second name of that arrow (an 18 px arrow between two cards of
+    // a phone's row had its "6" 5 px from the arrow "7" under the row, and 52 px from itself)
+    const stray = (r: R) => { const g = rectGap(wirePts(ownLine), r); return mine.some((p) => p.id !== ownLine.id && rectGap(wirePts(p), r) < g); };
+    const strays = model.origin === "format12" && !twin && byWords.length > 0 && stray(box);
+    const clear = !onSay && !onRim && reads && !mine.some((p) => through(wirePts(p), box, -2));
+    if (!strays && clear) continue; // (a chip within 2 px of a line counts: its lit border is 3 px wide)
     const own = new Set<number>(); for (let j = i + 1; j < out.length && out[j].k === "text" && (out[j] as { f?: string }).f === "chip"; j++) own.add(j);
     const others = (k: number) => chipIdx.filter((j) => j !== i).map((j) => out[j]).filter((o) => o.k === "box" && shownAt(o, k)) as R[];
     const words = (k: number): R[] => out.flatMap((t, j) => {
@@ -281,17 +288,19 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
     // without measuring, 7 x 49 x 49 places a chip
     const lp = wirePts(line); let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     for (const [px, py] of lp) { if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; }
+    // (format 12: an arrow in a gap with another one right under it has its clear place over the cards, up to 64 px from it)
+    const far = strays ? 64 : 42, tall = strays ? 88 : 64;
     for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
       const [x, y] = along(f);
-      for (let dy = -64; dy <= 64; dy += 4) for (let dx = -96; dx <= 96; dx += 4) {
+      for (let dy = -tall; dy <= tall; dy += 4) for (let dx = -96; dx <= 96; dx += 4) {
         const r = { x: Math.max(PAD, Math.min(width - PAD - box.w, x - box.w / 2 + dx)), y: y - CH / 2 + dy, w: box.w, h: box.h };
         // router pass (B1 finish): how far the chip's edge is from its line (a wide chip beside an upright line has its middle far off)
         const gx = Math.max(bx0 - (r.x + r.w), r.x - bx1, 0), gy = Math.max(by0 - (r.y + r.h), r.y - by1, 0);
-        if (gx * gx + gy * gy > 42 * 42 + 1e-6) continue;
+        if (gx * gx + gy * gy > far * far + 1e-6) continue;
         const d = rectGap(lp, r);
         if (d <= 28) cand.push({ r, d: Math.hypot(dx, dy * 1.4) + Math.abs(f - 0.5) * 30 });
         // pass 21b: so may a chip on a card's border (a key's "two wheels" under a 24 px gap: the room is 4 px lower, 30 px off)
-        else if (d <= 42 && (onOwnLine || onRim4)) cand.push({ r, d: 1000 + d });
+        else if (d <= far && (onOwnLine || onRim4 || strays)) cand.push({ r, d: 1000 + d });
       }
     }
     cand.sort((a, b) => a.d - b.d);
@@ -310,7 +319,8 @@ export function chipsOffLines(items: Item[], model: Model, last: number, width: 
       spot = first(RIM, true) ?? first(RIM, false);
       if (!spot) { const near = (byWords.length ? byWords : mine).slice().sort((x, y) => d0(x) - d0(y))[0];
         if (near && near.id !== ownLine.id) { spot = candFor(near).find((c) => free(c.r))?.r; if (spot) it.bar = { ...it.bar, "edge-line": near.id }; } }
-    } else {
+    } else if (strays && (spot = cand.find((c) => !stray(c.r) && free(c.r))?.r)) { /* by its own arrow */
+    } else if (!clear) { // (words that only stood nearer to another arrow, with no clear place by their own, stay where they were)
       const reads = (r?: R) => !!r && readsAs(r, ownLine, mine), s5 = first(RIM, false);
       if (s5 && reads(s5)) spot = s5; else { const s4 = first(4, false); spot = s5 && !reads(s4) ? s5 : s4; }
     }
