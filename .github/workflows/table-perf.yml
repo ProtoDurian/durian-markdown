@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git worktree add --detach ../tables-before a65b61b1d736bd46832b2f2531afef9fd92e14ab
+          git worktree add --detach ../tables-before 83c288f5fa8425bc36278492ffe01cca505f6056
           mkdir -p ../tables-before/scripts/table-perf dist/table-perf table-perf-results
           cp scripts/table-perf/entry.tsx scripts/table-perf/text.ts ../tables-before/scripts/table-perf/
           (cd ../tables-before && bun install --frozen-lockfile --ignore-scripts && bun build scripts/table-perf/entry.tsx --outdir dist/table-perf --target browser --define 'process.env.NODE_ENV="production"')
@@ -42,6 +42,8 @@ jobs:
         run: bun test test/table-more.test.ts test/table-near-browser.test.tsx
       - name: Ten interleaved rounds and independent setup-count probes
         run: bun scripts/table-perf/run.mjs
+      - name: Check deferred setup and bounded forced-layout counts
+        run: bun scripts/table-perf/check.mjs
       - name: Preserve all samples and build hashes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -57,7 +57,7 @@ describe.skipIf(!withBrowser)("table setup near the view", () => {
     const p = page!;
     const mid = await p.eval<string>(`(async()=>{const w=${find("first")};w.scrollLeft=20;${frames};return w.dataset.more})()`); expect(mid).toBe("lr");
     const end = await p.eval<string>(`(async()=>{const w=${find("first")};w.scrollLeft=w.scrollWidth;${frames};return w.dataset.more})()`); expect(end).toBe("l");
-    const fit = await p.eval<any>(`(async()=>{const w=${find("first")};w.style.width='1200px';${frames};${frames};return {more:w.dataset.more??'',line:w.nextElementSibling?.classList.contains('table-more')??false}})()`); expect(fit).toEqual({ more: "", line: false });
+    const fit = await p.eval<any>(`(async()=>{const w=${find("first")};w.parentElement.style.width='1200px';w.style.width='1200px';${frames};${frames};return {fits:w.scrollWidth<=w.clientWidth+2,more:w.dataset.more??'',line:w.nextElementSibling?.classList.contains('table-more')??false}})()`); expect(fit).toEqual({ fits: true, more: "", line: false });
     await p.eval(`window.__append();document.querySelector('details').open=true`); await p.sleep(100);
     const extra = await p.eval<any>(`({streamed:${find("streamed")}.dataset.more,opened:${find("closed")}.dataset.more})`); expect(extra).toEqual({ streamed: "r", opened: "r" });
   }, 60000);
@@ -76,5 +76,17 @@ describe.skipIf(!withBrowser)("table setup near the view", () => {
     await mount();
     const state = await page!.eval<any>(`(async()=>{window.__unmount();const before=JSON.stringify(window.__reads);window.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('resize'));${frames};return {before,after:JSON.stringify(window.__reads),hints:document.querySelectorAll('.table-more').length}})()`);
     expect(state.before).toBe(state.after); expect(state.hints).toBe(0);
+  }, 60000);
+  test("a streamed scene still receives its document's framed room and follows resize", async () => {
+    await mount();
+    const p = page!;
+    await p.eval("(()=>{const frame=document.getElementById('app');frame.style.border='1px solid #ccd';frame.style.padding='12px';const scene=document.createElement('div');scene.className='scn';scene.textContent='Scene';frame.querySelector('.dh-doc').append(scene)})()");
+    await p.sleep(100);
+    const inspect = "(()=>{const frame=document.getElementById('app').getBoundingClientRect(),scene=document.querySelector('.scn').getBoundingClientRect(),root=document.querySelector('.dh-doc');return {room:root.style.getPropertyValue('--dh-bleed-w'),left:scene.left-frame.left,right:frame.right-scene.right}})()";
+    const first = await p.eval<any>(inspect);
+    expect(first.room).toMatch(/px$/); expect(first.left).toBeGreaterThanOrEqual(4); expect(first.right).toBeGreaterThanOrEqual(4);
+    await p.viewport(500, 844, true); await p.sleep(100);
+    const resized = await p.eval<any>(inspect);
+    expect(resized.room).not.toBe(first.room); expect(resized.left).toBeGreaterThanOrEqual(4); expect(resized.right).toBeGreaterThanOrEqual(4);
   }, 60000);
 });
