@@ -75,6 +75,11 @@ describe("continue=<id>", () => {
   test("a page goes on with a picture at most 24 times", () => {
     const md = F + ONE + Array.from({ length: 25 }, (_, i) => fence("continue=booking", `@step S${i}: Again.\nlight web`)).join(""), all = anims(md);
     expect(all[24].anim.noBefore).toBeUndefined(); expect(all[25].anim.noBefore).toContain("24 times");
+    // the first one in a tab: read twice, decided once, and the drawn block says what check() says
+    const next = (i: number) => fence("continue=booking", `@step S${i}: Again.\nlight web`), page = F + ":::tabs\n\n## One\n\n" + ONE + "## Two\n\n" + next(0) + ":::\n\n" + Array.from({ length: 24 }, (_, i) => next(i + 1)).join("");
+    const doc: any = parse(page, { path: "t.dh.md" }), inTab = doc.blocks.find((b: any) => b.type === "tabs").items[1].body.find((b: any) => b.type === "animation"), rest = doc.blocks.filter((b: any) => b.type === "animation");
+    expect(inTab.anim.noBefore).toBeUndefined(); expect(tryEngine(inTab).err).toBeNull(); expect(rest.map((b: any) => !!b.anim.noBefore)).toEqual([...Array(23).fill(false), true]);
+    expect(check(page, { path: "t.dh.md" }).filter((e) => e.level === "error").map((e) => e.line)).toEqual([rest[23].line]);
   });
   test("one clear message when there is nothing to go on from", () => {
     expect(why(F + TWO, 0)).toBe("line 6: continue=booking: there is no animation #booking above this one");

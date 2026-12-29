@@ -438,21 +438,21 @@ export function parseDoc(path: string, text?: string, opts: { frontMatter?: bool
 /** `continue=<id>` on an animation (SPEC 6.16): the animation above it with that id, whose boxes and last picture it goes on from */
 const MAX_CONTINUES = 24; // each one draws the whole story so far again
 function continueAnims(every: PartNode[], format12: boolean) {
-  // what the copies add to the page, by line (a part in a tab is read twice, at one line). A count of its own, with the limit of the page's
-  // repeated text: the shared budget, once spent, refuses every other part of the page as well
-  const seen = new Map<number, number>(), cap = (currentBudget()?.lim ?? LIMITS).maxPageEvalChars;
+  // decided once for each line, in page order (a part in a tab is read twice, at one line): null goes on, else why not. What the copies add
+  // has a count of its own, with the limit of the page's repeated text: the shared budget, once spent, refuses unrelated parts too
+  const said = new Map<number, string | null>(), cap = (currentBudget()?.lim ?? LIMITS).maxPageEvalChars; let copied = 0;
   for (const p of every) {
     if (p.name !== "animation" || p.attrs.continue === undefined) continue;
-    if (!seen.has(p.line)) seen.set(p.line, 0);
     const id = p.attrs.continue.replace(/^#/, ""), from = every.find((q) => q.name === "animation" && q.attrs.id === id && q.line < p.line);
-    if (!format12) p.noBefore = "continue=<id> works on a page that says format: 12";
-    else if (seen.size > MAX_CONTINUES) p.noBefore = `continue: a page can go on with a picture ${MAX_CONTINUES} times`;
-    else if (!from) p.noBefore = `continue=${id}: there is no animation #${id} above this one`;
-    else {
-      seen.set(p.line, [from, ...toldBefore(from)].reduce((n, q) => n + q.body.length, 0)); // the parts before are copied into this one
-      if ([...seen.values()].reduce((n, x) => n + x, 0) <= cap) p.continues = from;
-      else { seen.set(p.line, 0); p.noBefore = "continue: the pictures that go on repeat too much text on this page; make the first one smaller or go on with it fewer times"; }
+    if (!said.has(p.line)) {
+      const adds = from ? [from, ...toldBefore(from)].reduce((n, q) => n + q.body.length, 0) : 0;
+      const no = !format12 ? "continue=<id> works on a page that says format: 12" : said.size >= MAX_CONTINUES ? `continue: a page can go on with a picture ${MAX_CONTINUES} times`
+        : !from ? `continue=${id}: there is no animation #${id} above this one`
+        : copied + adds > cap ? "continue: the pictures that go on repeat too much text on this page; make the first one smaller or go on with it fewer times" : null;
+      if (!no) copied += adds;
+      said.set(p.line, no);
     }
+    const no = said.get(p.line); if (no || !from) p.noBefore = no ?? ""; else p.continues = from;
   }
 }
 /** the fences an animation goes on from, the first one first */
