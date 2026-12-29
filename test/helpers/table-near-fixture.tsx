@@ -22,7 +22,7 @@ function Fixture() {
     <section><Table id="first" />{extra && <Table id="streamed" />}</section>
     <figure className="part" data-dh-part="terminal"><span className="dh-turn" data-wait="" /><section><Table id="sleeping" /></section></figure>
     <details><summary>More numbers</summary><section><Table id="closed" /></section></details>
-    {Array.from({ length: 80 }, (_, i) => <section key={i} style={{ paddingTop: 400 }}><Table id={`far-${i}`} /></section>)}
+    {Array.from({ length: 80 }, (_, i) => <section key={i} style={{ paddingTop: 400 }}><Table id={`far-${i}`} />{i === 79 && <p data-after-last-table="">Words after the table</p>}</section>)}
   </div>;
 }
 (window as any).__reads = reads;

@@ -11,7 +11,14 @@ let dir = "", page: Page | null = null, server: ReturnType<typeof Bun.serve> | n
 beforeAll(async () => {
   if (!withBrowser) return;
   dir = mkdtempSync(join(tmpdir(), "dh-table-near-"));
-  const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "helpers/table-near-fixture.tsx")], outdir: dir, target: "browser", define: { "process.env.NODE_ENV": '"production"' } });
+  const helperRef = process.env.TABLE_HELPER_REF;
+  const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "helpers/table-near-fixture.tsx")], outdir: dir, target: "browser", define: { "process.env.NODE_ENV": '"production"' }, plugins: helperRef ? [{ name: "replay-table-helper", setup(build) {
+    build.onLoad({ filter: /[/\\]src[/\\]react[/\\]table-more\.ts$/ }, () => {
+      const original = Bun.spawnSync(["git", "show", `${helperRef}:src/react/table-more.ts`], { cwd: join(import.meta.dir, ".."), stdout: "pipe", stderr: "pipe" });
+      if (original.exitCode) throw Error(original.stderr.toString());
+      return { contents: original.stdout.toString(), loader: "ts" };
+    });
+  } }] : [] });
   if (!bundle.success) throw Error(bundle.logs.join("\n"));
   const css = buildCss();
   server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) {
@@ -31,7 +38,7 @@ async function mount(fallback = false) {
   if (fallback) await p.eval("delete window.IntersectionObserver");
   await p.send("Performance.enable");
   const before = await p.send("Performance.getMetrics");
-  await p.eval("window.__mount()"); await p.sleep(160);
+  await p.eval("window.__mount()"); await p.sleep(250);
   const after = await p.send("Performance.getMetrics");
   const count = (m: any) => m.metrics.find((x: any) => x.name === "LayoutCount").value;
   return count(after) - count(before);
@@ -51,6 +58,13 @@ describe.skipIf(!withBrowser)("table setup near the view", () => {
     const state = await page!.eval<any>(`(async()=>{const w=${find("far-79")};w.scrollIntoView({block:'start'});return await new Promise(r=>requestAnimationFrame(()=>r({more:w.dataset.more,hint:w.nextElementSibling?.textContent,top:w.getBoundingClientRect().top})));})()`);
     expect(state.more).toBe("r"); expect(state.hint).toBe("↔ Swipe the table to see all of it");
     expect(state.top).toBeGreaterThanOrEqual(0); expect(state.top).toBeLessThan(844);
+  }, 60000);
+  test("a jump inside an animation-frame callback already has its cue and does not move following text", async () => {
+    await mount();
+    const state = await page!.eval<any>(`(async()=>{const w=${find("far-79")},next=document.querySelector('[data-after-last-table]'),documentY=next.getBoundingClientRect().top+scrollY;return await new Promise(r=>requestAnimationFrame(()=>{w.scrollIntoView({block:'start'});const first={more:w.dataset.more,hint:w.nextElementSibling?.classList.contains('table-more')??false,top:w.getBoundingClientRect().top,documentY,nextY:next.getBoundingClientRect().top+scrollY};requestAnimationFrame(()=>r({...first,laterY:next.getBoundingClientRect().top+scrollY}));}));})()`);
+    expect(state.top).toBeGreaterThanOrEqual(0); expect(state.top).toBeLessThan(844);
+    expect(state.more).toBe("r"); expect(state.hint).toBe(true);
+    expect(state.nextY).toBe(state.documentY); expect(state.laterY).toBe(state.documentY);
   }, 60000);
   test("horizontal scroll, resize, streamed tables and opened details keep their cues", async () => {
     await mount();
@@ -76,6 +90,11 @@ describe.skipIf(!withBrowser)("table setup near the view", () => {
     await mount();
     const state = await page!.eval<any>(`(async()=>{window.__unmount();const before=JSON.stringify(window.__reads);window.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('resize'));${frames};return {before,after:JSON.stringify(window.__reads),hints:document.querySelectorAll('.table-more').length}})()`);
     expect(state.before).toBe(state.after); expect(state.hints).toBe(0);
+  }, 60000);
+  test("removing just a table wrapper removes its owned hint and cancels queued work", async () => {
+    await mount();
+    const state = await page!.eval<any>(`(async()=>{const w=${find("first")},line=w.nextElementSibling;if(!line?.classList.contains('table-more'))throw Error('missing positive hint');w.remove();window.dispatchEvent(new Event('resize'));${frames};${frames};return {lineConnected:line.isConnected}})()`);
+    expect(state.lineConnected).toBe(false);
   }, 60000);
   test("a streamed scene still receives its document's framed room and follows resize", async () => {
     await mount();
