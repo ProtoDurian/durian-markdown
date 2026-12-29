@@ -282,7 +282,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
   const seen = { x: -Math.max(0, width - root.w) / 2, w: Math.max(root.w, width) };
   motions.forEach((m, k) => {
     if (!states[k] || states[k].scene || !m.events.some((e) => e.k === "light" && e.note)) return;
-    const cut = (id: string, line: number, word: string) => problems.push({ line: model.steps.find((s) => s.facts.some((f) => f.k === "light" && f.note === word))?.src.line ?? 0, warn: true, msg: `light ${id}.${line}: the words "${word}" do not fit beside the line or under the box at ${width} px, so they are cut there; use one or two short words` });
+    const cut = (id: string, line: number, word: string) => problems.push({ line: model.steps.find((s) => s.facts.some((f) => f.k === "light" && f.note === word))?.src.line ?? 0, warn: true, msg: `light ${id}.${line}: the words "${word}" do not fit beside the line or under the box at ${width} px, so they are cut or left out there; use one or two short words` });
     high = Math.max(high, Math.ceil(markFoot(litLines(framePrims(k), model, states[k], m.events, seen, cut))));
   });
   const whole: Rect = { x: 0, y: 0, w: root.w, h: high };

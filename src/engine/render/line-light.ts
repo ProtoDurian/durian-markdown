@@ -72,7 +72,8 @@ type Mark = { id: string; line: number; word: string; mark: Rect; box: Rect; dim
 /** the words of one box's strong marks, each in the one place a reader learns: right of its line, over the box's border when the box is
  *  narrow. Where that would cover other words, another box or a line's words, or leave the picture, all of the box's words stand at its foot
  *  (a word several lines share once), in as many rows as they need; the picture is made higher for them (markFoot). Where even that has no
- *  place, they are cut to one row, and doccheck says so. Never over the box's name, and never left of a line */
+ *  place, they are cut, to the picture's width or to the box's, and a word with no free place at all is left out: never drawn over anything.
+ *  Doccheck says so in both cases. Never over the box's name, and never left of a line */
 function tagsOf(marks: Mark[], prims: readonly Prim[], stage: { x?: number; w: number }): { tags: Prim[]; cut: Mark[] } {
   const left = (stage.x ?? 0) + 2, right = (stage.x ?? 0) + stage.w - 1;
   const out: Prim[] = [], cut: Mark[] = [], put = (m: Mark, x: number, y: number, word = m.word) => {
@@ -99,12 +100,13 @@ function tagsOf(marks: Mark[], prims: readonly Prim[], stage: { x?: number; w: n
     };
     const holds = (spots: Spot[]) => spots.every((s) => free(s.x, s.y, tagW(s.word)));
     const whole = words.map((m) => ({ m, word: m.word })), share = (avail - 3 * (words.length - 1)) / words.length;
-    const short = whole.map(({ m, word }) => { let s = word; while (s.length > 1 && tagW(s === word ? s : s + "…") > share) s = s.slice(0, -1).trimEnd(); return { m, word: s === word ? s : s + "…" }; });
+    const cutTo = (most: number) => whole.map(({ m, word }) => { let s = word; while (s.length > 1 && tagW(s === word ? s : s + "…") > most) s = s.slice(0, -1).trimEnd(); return { m, word: s === word ? s : s + "…" }; });
     const long = Math.max(...whole.map((s) => tagW(s.word))), sides = long > b.w - 12 ? [2, 1, 0] : [0, 1, 2]; // words wider than the box begin at its left end
-    const tries = [...(long <= avail ? [b.w - 12, avail].flatMap((most) => sides.map((side) => rowsAt(whole, side, most))) : []), ...sides.map((side) => rowsAt(short, side, avail))];
-    const got = tries.find(holds) ?? tries.at(-3)!;
+    const tries = [...(long <= avail ? [b.w - 12, avail].flatMap((most) => sides.map((side) => rowsAt(whole, side, most))) : []), ...sides.map((side) => rowsAt(cutTo(share), side, avail)), ...sides.map((side) => rowsAt(cutTo(b.w - 12), side, b.w - 12))];
+    const placed = (spots: Spot[]) => spots.filter((s) => free(s.x, s.y, tagW(s.word)));
+    const got = tries.find(holds) ?? tries.map(placed).reduce((a, q) => (q.length > a.length ? q : a));
     for (const s of got) put(s.m, s.x, s.y, s.word);
-    if (!holds(got) || got.some((s) => s.word !== s.m.word)) cut.push(...words);
+    cut.push(...words.filter((m) => got.find((s) => s.m === m)?.word !== m.word));
   }
   return { tags: out, cut };
 }

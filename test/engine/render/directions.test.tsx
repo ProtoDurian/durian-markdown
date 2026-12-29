@@ -7,7 +7,8 @@ import { compile, compilePlayer } from "../../../src/engine/pipeline";
 import { cameraOf, Draw, textBox } from "../../../src/engine/render/svg";
 import { print12 } from "../../../src/engine/parse/print12";
 import { layoutFindings } from "../../../src/engine/core/check-layout";
-import type { Compiled, EngineSrc, Prim, Rect } from "../../../src/engine/types";
+import { litLines } from "../../../src/engine/render/line-light";
+import type { Compiled, EngineSrc, Prim, Rect, StepState } from "../../../src/engine/types";
 
 const src = (body: string): EngineSrc => ({ body, line0: 1, fence: {}, roles: { p: 2, s: 1, d: 4, n: 0 }, format12: true });
 /** the story as its player shows it: step 1 is the start, the writer's steps come after it */
@@ -101,6 +102,20 @@ describe("a line lit with a word", () => {
   test("the view that goes close to a small graph holds the words outside the boxes too", () => {
     const c = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.1: the initial unexpected state");
     for (const w of [356, 800, 1178]) { const plan = c.plan(w), t = rect(plan.frame(2), "t:b:tag1")!, cam = cameraOf(c, plan, 2); expect(t.x).toBeGreaterThanOrEqual(cam.x); expect(t.x + t.w).toBeLessThanOrEqual(cam.x + cam.w); expect(t.y + t.h).toBeLessThanOrEqual(cam.y + cam.h); }
+  });
+  test("long words in two boxes side by side: each stays under its own box, on nothing, with a warning", () => {
+    const body = (x: string, y: string) => `phone: columns\nalign: top\n## One\np a: A | one\n## Two\ns c: C | one\n@step Go: x\nlight a.1: ${x}\nlight c.1: ${y}`;
+    for (const w of [300, 356, 1000]) for (const n of [1, 2, 4, 8]) {
+      const plan = ok(body("long words ".repeat(n).trim(), "other words ".repeat(n).trim())).plan(w), f = plan.frame(2), r = plan.rects(2), a = rect(f, "t:a:tag1"), c = rect(f, "t:c:tag1");
+      if (a && c) expect(meets(a, c)).toBe(false); if (a) expect(meets(a, r.c)).toBe(false); if (c) expect(meets(c, r.a)).toBe(false);
+      const whole = (id: string, words: string) => f.some((p) => p.k === "text" && p.key === `t:${id}:tag1:w` && p.lines[0] === words);
+      for (const [id, words] of [["a", "long words ".repeat(n).trim()], ["c", "other words ".repeat(n).trim()]]) expect(plan.problems.some((p) => p.msg.startsWith(`light ${id}.1:`))).toBe(!whole(id, words));
+    }
+  });
+  test("no free place at all: the word is left out and the check says so, the line keeps its dark ground", () => {
+    const boxes: Prim[] = ["x", "y"].map((id, i) => ({ k: "box", key: `t:${id}`, id, rect: { x: 0, y: i * 44, w: 80, h: 40 }, shape: "box", role: null }) as unknown as Prim), words = { k: "text", key: "t:x:lines", x: 8, y: 30, lines: ["one"], font: "sub", anchor: "start" } as unknown as Prim, said: string[] = [];
+    const m = compile(src("## A\np x: X | one\ns y: Y")).model, out = litLines([...boxes, words], m, { things: { x: {}, y: {} } } as unknown as StepState, [{ k: "light", ids: ["x.1"], note: "a long word for it", beat: 0 }], { w: 80 }, (id, line) => said.push(`${id}.${line}`));
+    expect(out.some((p) => p.key === "t:x:lit1")).toBe(true); expect(out.some((p) => /:tag1/.test(p.key))).toBe(false); expect(said).toEqual(["x.1"]);
   });
   test("a word beside a short line is not over the longer line next to it: the check stays quiet", () => {
     const c = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.2: changed"), said = layoutFindings(c); expect(said.filter((f) => /overlap/.test(f.msg))).toEqual([]);
