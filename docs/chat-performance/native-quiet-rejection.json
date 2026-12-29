@@ -1,0 +1,97 @@
+{
+  "metadata": {
+    "browser": "159.0.8154.58",
+    "fixtures": 194,
+    "jsSha256": "b4415b81a20d9fbe51f3718210539b1e81294d986151e890698bc6eb47e9ab14",
+    "cssSha256": "199e2d7a28f7d8223b900f975e0d82672b8deb2e3954d1a1a8d9007f6f9d7aca",
+    "widths": [
+      1280
+    ],
+    "themes": [
+      "light"
+    ],
+    "modes": [
+      "native",
+      "native-fallback"
+    ],
+    "motion": "off/static",
+    "externalRequests": "blocked"
+  },
+  "controls": [
+    {
+      "control": true,
+      "width": 1280,
+      "theme": "light",
+      "mode": "base-control",
+      "print": false,
+      "height": 844,
+      "candidateHeight": 844,
+      "diffs": [
+        {
+          "geometry": true,
+          "pixels": 0,
+          "maxChannel": 0
+        }
+      ],
+      "colour": {
+        "spans": 6,
+        "ranges": 0
+      }
+    },
+    {
+      "control": true,
+      "width": 1280,
+      "theme": "light",
+      "mode": "base-control",
+      "print": true,
+      "height": 844,
+      "candidateHeight": 844,
+      "diffs": [
+        {
+          "geometry": true,
+          "pixels": 0,
+          "maxChannel": 0
+        }
+      ],
+      "colour": {
+        "spans": 6,
+        "ranges": 0
+      }
+    },
+    {
+      "control": true,
+      "width": 1280,
+      "theme": "light",
+      "mode": "native",
+      "print": false,
+      "height": 844,
+      "candidateHeight": 844,
+      "diffs": [
+        {
+          "geometry": true,
+          "pixels": 1,
+          "maxChannel": 4
+        }
+      ],
+      "colour": {
+        "spans": 0,
+        "ranges": 6
+      }
+    }
+  ],
+  "changedPixel": {
+    "x": 447,
+    "y": 30,
+    "before": [
+      15,
+      20,
+      40
+    ],
+    "after": [
+      15,
+      20,
+      36
+    ]
+  },
+  "decision": "rejected; exact pixel threshold unchanged; full fixture matrix stopped before first fixture"
+}

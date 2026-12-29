@@ -1,0 +1,26 @@
+[
+  {
+    "lane": "0.6.2",
+    "jsSha256": "c195921e97d63e5544f12df273d4853ee444e56446a7e26c4f848a85b7d6bb8d",
+    "cssSha256": "e9da73bc9d8d9104571c9639c2f92cb6f06b2a5f54217113f4b31a17f9b11ce7",
+    "cssBytes": 87444
+  },
+  {
+    "lane": "0.13.0-A",
+    "jsSha256": "8274d64f7a9cb3194133535ba7d21ad05b771af6442efb4b60ee69bcd0f8aa1e",
+    "cssSha256": "41a500a72ad7ed6461e053db7f375c001d24cb9fc7b281c11e14e9f507bf2103",
+    "cssBytes": 541208
+  },
+  {
+    "lane": "0.13.0-B",
+    "jsSha256": "8274d64f7a9cb3194133535ba7d21ad05b771af6442efb4b60ee69bcd0f8aa1e",
+    "cssSha256": "41a500a72ad7ed6461e053db7f375c001d24cb9fc7b281c11e14e9f507bf2103",
+    "cssBytes": 541208
+  },
+  {
+    "browser": "159.0.8154.58",
+    "rounds": 10,
+    "load": "0.35 0.08 0.02 1/352 2397",
+    "method": "original entry, same fixtures, 30 inherited custom-property restyles at unthrottled CPU; sequential contexts; nearest-rank p50/p90"
+  }
+]

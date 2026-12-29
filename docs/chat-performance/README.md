@@ -5,6 +5,47 @@ behaviour at 1280 and 390. This change only supplies measurement tools and
 records an untouched baseline. It changes no renderer, stylesheet, accessibility
 or print behaviour.
 
+## Deciding runs on isolated GitHub machines
+
+The original experiment completed ten interleaved rounds on one free runner,
+Chrome 159.0.8154.58. See [p50/p90 and sample counts](github-baseline-table.md),
+[all 120 raw cases](github-baseline-raw.json), [summaries](github-baseline-summary.json)
+and [byte hashes/browser metadata](github-baseline-metadata.json).
+For 120 replies, draw p50 old/new A/identical new B is 270.4/328.1/323.4 ms at 1280,
+and 1731.5/2219.9/2263.9 ms at 390 with CPU throttling 6. Restyle p50 is
+20.25/27.09/27.17 ms and 20.79/28.68/27.55 ms. The standalone regression remains;
+the performance target is not met by these unchanged releases.
+
+Paired absolute identical-control differences have p50/p90 of 2.06/6.06% for
+desktop draw and 2.02/4.34% for desktop restyle; phone 8.16/12.97% and 2.34/7.18%.
+These controls are much steadier than the local machine, but a small phone draw
+gain would still be inconclusive. Quantiles use nearest rank, not an average of
+the middle samples.
+
+A separate fixed-DOM stylesheet-history run completed ten rounds per lane:
+[table](github-styles-table.md), [raw samples](github-styles-raw.json),
+[metadata](github-styles-metadata.json), [summaries](github-styles-summary.json)
+and [independent traces](github-styles-traces.json). At the same 17,010 elements,
+desktop restyle p50 is 21.73 ms with 0.6.2 CSS, 23.19 with 0.7.0, 23.68 with 0.8.0,
+23.31 with 0.10.0 and 26.33 with 0.12.0 (control 25.96). Phone values are
+21.54/22.96/23.26/23.03/26.57 (control 26.31). The endpoint is 0.12.0, not 0.13.0.
+The stylesheet difference is about 4.6 ms on desktop, not a fourfold cost. Appending
+one static reply costs roughly 0.3–0.4 ms of style time in these lanes.
+
+Every historical-CSS trace reports 41,133 restyled elements over three forced
+restyles. The DOM is constant and the trace counts are constant, so the cost
+difference is not more elements being restyled in that experiment. The original
+old/new DOM trace counts are 32,313/41,133 over three restyles. These are static
+inherited-property diagnostics; they do not identify the real host's scroll
+invalidation or virtualized transcript behaviour.
+
+**Integration boundary:** the actual chat benchmark supplies its own code slot
+and its ordinary-text fixture has no tabs/rich parts. The original harness below
+uses the fallback code renderer and contains 180 fallback figures. Its 2,940 extra
+spans therefore cannot automatically explain the real chat benchmark. Follow-up
+renderer-history measurements use the actual made-up ordinary text, a fixed
+synthetic host code slot, and a fixed stylesheet to isolate renderer changes.
+
 ## Local repeat
 
 Five rounds per release/control, alternating forward/reverse order, one browser
@@ -64,10 +105,20 @@ Active tabs gained a selector-row wrapper, but that does not contribute any of
 the measured 2940 extra elements. Production hosts that supply `slots.Code` or
 pre-highlight documents can also differ from this fallback path.
 
-The next diagnostics retain current colours: coalesced same-colour runs,
-near-viewport colouring with unchanged geometry, and the CSS Custom Highlight
-API with the existing span rendering as fallback. Colour-off runs are attribution
-controls only and cannot be shipped as a performance fix.
+Follow-up diagnostics retained current colours through joined same-colour runs,
+near-viewport colouring and the CSS Custom Highlight API with span fallback.
+Colour-off runs were attribution controls only and cannot be shipped as a fix.
+
+Those candidates have now been screened and stopped. Joining equal-colour runs
+changes 638 pixels in each small-fixture width/theme case. Near-view colouring
+shows uncoloured code for 1–2 frames after a jump. Native Highlights match the local
+fixture but fail the isolated Chrome 159 exact-pixel control: one pixel changes
+at 447,30 by 4 in one channel while unchanged screen/print controls remain zero.
+[Exact control evidence](native-quiet-rejection.json) is preserved. The full
+194-fixture matrix correctly stopped before its first fixture; there is no
+all-fixture native pass. [The experimental PR is closed](https://github.com/ProtoDurian/durian-markdown/pull/30),
+with its branch and run artifacts retained. No tolerance or production renderer
+was changed.
 
 Reproduction instructions and limitations are in
 [the harness README](../../scripts/chat-perf/README.md).
