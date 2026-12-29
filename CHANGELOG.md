@@ -13,6 +13,8 @@ Format version 14, as 0.13.3. Every page draws as it did, except where a `camera
 - **A box the camera cuts keeps its words.** A box that is wholly in view shows all of them; before, a line near the edge vanished. In a box that is cut, the name and the lines under it stay where they are, and are broken or shortened only at the edge; before, the lines vanished and the name moved to the side.
 - **On a phone, an animation whose start has no words shows its whole picture.** The empty caption covered the lower part while the page scrolled; now only the buttons do.
 - A word that begins a line before and after a step stays, also when the lines are broken in another way (`money` / `reserved` to `money taken`).
+- **After a reload the players show the speed the tab remembers.** They could stay at 1× until the button was pressed.
+- A document without a player reads no storage and runs no effect for the players' speed (a chat draws one document for every reply).
 
 ## 0.13.3
 
