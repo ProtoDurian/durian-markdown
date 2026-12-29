@@ -8,6 +8,7 @@ import { text } from "./text";
 function HostCode({ text }: { text: string }) { return <div className="host-code"><pre><code>{text}</code></pre></div>; }
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 (window as any).__bench = async (trace = false) => {
+  if (trace) (window as any).__dmIntervals = [];
   const texts = Array.from({ length: 120 }, (_, i) => text(i + 1));
   const docs = texts.map(value => parse(value, { frontMatter: false }));
   await tick();
@@ -27,5 +28,5 @@ const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
     await tick();
   }
   await new Promise(resolve => setTimeout(resolve, 300));
-  return { drawMs: mount.reduce((a, b) => a + b, 0), mount, phaseTimes, nodes: host.querySelectorAll("*").length, tables: host.querySelectorAll(".table-wrap").length, figures: host.querySelectorAll("figure").length };
+  return { drawMs: mount.reduce((a, b) => a + b, 0), mount, phaseTimes, libraryIntervals: trace ? (window as any).__dmIntervals : [], nodes: host.querySelectorAll("*").length, tables: host.querySelectorAll(".table-wrap").length, figures: host.querySelectorAll("figure").length };
 };

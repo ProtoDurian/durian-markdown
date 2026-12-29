@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/render-profile render-profile-results
-          for pair in old:v0.6.2 current:83c288f5fa8425bc36278492ffe01cca505f6056; do
+          for pair in old:v0.6.2 current:08077117cb0046adf68d6e8663f9e9b657e9ebd9; do
             lane="${pair%%:*}"
             ref="${pair#*:}"
             target="../render-profile-$lane"
@@ -33,13 +33,16 @@ jobs:
             cp scripts/render-profile/entry.tsx scripts/render-profile/text.ts "$target/scripts/render-profile/"
             (cd "$target" && bun install --frozen-lockfile --ignore-scripts)
             bun scripts/render-profile/build.ts "$target"
+            bun scripts/render-profile/build.ts "$target" profile
             cp "$target/dist/render-profile/entry.js" "dist/render-profile/$lane.js"
+            cp "$target/dist/render-profile/entry-profile.js" "dist/render-profile/$lane-profile.js"
+            cp "$target/dist/render-profile/instrumentation.json" "render-profile-results/$lane-instrumentation.json"
           done
           (cd ../render-profile-current && bun scripts/build-css.ts)
           cp ../render-profile-current/dist/styles.css dist/render-profile/styles.css
           bun install --cwd scripts/render-profile --frozen-lockfile
           mkdir -p render-profile-results/dist
-          cp dist/render-profile/old.js dist/render-profile/current.js render-profile-results/dist/
+          cp dist/render-profile/old.js dist/render-profile/current.js dist/render-profile/old-profile.js dist/render-profile/current-profile.js render-profile-results/dist/
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Ten unprofiled rounds, then three separate trace/profile rounds
         run: bun scripts/render-profile/run.mjs
