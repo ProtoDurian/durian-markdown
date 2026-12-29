@@ -89,9 +89,9 @@ export type Model = {
   /** hide: the steps a hidden card shows in (only cards a step hides) */
   shownOn?: Map<string, number[]>;
   title: string; note: string; lanes: Lane[]; steps: Step[]; head: { block: StageBlock; node: any; at: number }[]; lanesAt: number; panelsAt?: number;
-  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; phoneCols?: boolean /* "phone: columns": the lanes stay beside each other on a phone */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
+  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; phoneCols?: boolean /* "phone: columns": the lanes stay beside each other on a phone */; markRoom?: Map<string, number> /* a card's width that holds a line's strong mark and its word side by side */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
 };
-export type Plan = { w: number; h: number; items: Item[]; narrow: boolean; phone?: boolean; fills?: Record<string, [string, string]> }; // fills: the page's role fills (theme fill-cN), light and dark // phone: drawn in the phone type sizes
+export type Plan = { w: number; h: number; items: Item[]; narrow: boolean; phone?: boolean; /** "phone: columns" could not hold here */ stacked?: boolean; fills?: Record<string, [string, string]> }; // fills: the page's role fills (theme fill-cN), light and dark // phone: drawn in the phone type sizes
 export type Compiled = { model: Model; errors: Problem[]; warnings: Problem[] };
 
 // ---------------------------------------------------------------- parsing
@@ -539,19 +539,25 @@ function wideLaneSizes(m: Model) {
   return { need, minW, gaps };
 }
 
-/** "phone: columns" at width w: the lanes' sizes beside each other in the phone's type, all as wide as each other, the gaps as wide as
- * the words on the arrows across them need (on two lines when that is shorter); null when a card's words or a heading do not fit whole. */
-const PHONE_COL_GAP = 44;
+/** "phone: columns" at width w: the lanes' sizes beside each other in the phone's type, the gaps as wide as
+ * the words on the arrows across them need; null when a card's words or a heading do not fit whole. */
+const PHONE_COL_GAP = 44, PHONE_COL_MIN = 84;
 function phoneColumns(m: Model, w: number): ReturnType<typeof wideLaneSizes> | null {
   const main = m.lanes.map((l, i) => ({ l, i })).filter((x) => !x.l.span); if (main.length < 2 || main.some(({ l }) => l.row)) return null;
   const at = (id: string) => main.findIndex(({ l }) => l.cards.some((c) => c.id === topCard(m, id)));
   const gaps = main.slice(1).map((_, gi) => Math.max(PHONE_COL_GAP, ...m.steps.flatMap((s) => s.edges).filter((e) => e.label && Math.min(at(e.from), at(e.to)) === gi && Math.max(at(e.from), at(e.to)) === gi + 1).map((e) => Math.ceil(measure(e.label, "chip") + 18) + 10)));
-  const cw = (w - 2 * PAD - gaps.reduce((a, b) => a + b, 0)) / main.length;
-  const { tags, says, slots } = marksOf(m), whole = (c: Card) => (c.kids.length || c.pills.length || c.tokens.length || c.keys.length || c.state) ? cw >= cardMin(m)(c)
+  const room = w - 2 * PAD - gaps.reduce((a, b) => a + b, 0), last = main.length - 1;
+  const { tags, says, slots } = marksOf(m), whole = (c: Card, cw: number) => (c.kids.length || c.pills.length || c.tokens.length || c.keys.length || c.state) ? cw >= cardMin(m)(c)
     : wholeAt(cDraw(m, c, { x: 0, y: 0, w: cw, h: cardH(m, c, cw) }, tags, says, new Map(), slots), [{ s: c.title, f: "title" }, ...c.subs.map((s) => ({ s, f: "sub" as const })), ...c.badges.map((b) => ({ s: b.s, f: "sub" as const }))], cw - 2 * CARD_PAD());
-  if (cw < PHONE.cardMinW || !main.every(({ l }) => l.cards.every(whole) && longestPiece(l.title, "lane") <= cw)) return null;
-  const each = main.map(() => cw);
-  return { need: each, minW: each, gaps };
+  const least = main.map(({ l }) => { let cw = PHONE_COL_MIN; while (cw <= room && !(l.cards.every((c) => whole(c, cw)) && longestPiece(l.title, "lane") <= cw)) cw += 2; return cw; });
+  if (least.reduce((a, b) => a + b, 0) > room) return null;
+  // all as wide as each other; a lane whose lines get a strong mark takes what the others can spare, the last lane first (its words cannot
+  // stand over its border: the picture ends there)
+  const ws = main.map(() => room / main.length), want = main.map(({ l }, i) => Math.max(least[i], ...l.cards.map((c) => (m.markRoom?.get(c.id) ?? 0) - (i === last ? 12 : 0))));
+  const take = (i: number, to: number, floor: (j: number) => number) => { for (const j of ws.keys()) { const d = Math.min(to - ws[i], ws[j] - floor(j)); if (j !== i && d > 0) { ws[i] += d; ws[j] -= d; } } };
+  for (const i of ws.keys()) take(i, least[i], (j) => least[j]);
+  for (const i of [...ws.keys()].reverse()) take(i, want[i], (j) => (i === last ? least[j] : want[j]));
+  return { need: ws, minW: ws, gaps };
 }
 
 /** Lane groups shown in disjoint panel steps share the same horizontal space. */
@@ -939,7 +945,7 @@ function layoutAt(m: Model, w: number, gapMode: { narrow?: boolean; clips?: bool
     for (const it of items) if (it.k === "text" && it.f === "sub" && moreText.has(it.s) && !lift.includes(it) && crossed(it)) lift.push(it);
     if (lift.length) { const set = new Set(lift); const rest = items.filter((it) => !set.has(it)); items.length = 0; items.push(...rest, ...lift.map((t) => ({ ...t, halo: true }) as Item)); }
   }
-  return { w, h: Math.ceil(y + 6), items, narrow, ...(box.narrow ? { phone: true } : {}) };
+  return { w, h: Math.ceil(y + 6), items, narrow, ...(box.narrow ? { phone: true } : {}), ...(m.phoneCols && narrow && new Set(m.lanes.flatMap((l, i) => (l.span || !nav.order.has(i) ? [] : [nav.order.get(i)]))).size > 1 ? { stacked: true } : {}) };
 }
 const LANE_MIN = 130;
 const REGION_KINDS = new Set(["lane", "band", "panel", "bin", "track", "table"]);

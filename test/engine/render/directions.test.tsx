@@ -1,0 +1,107 @@
+// 0.14.0: columns that stay columns on a phone (`phone: columns`), a line lit with a word (`light a.1: changed`), a quiet arrow
+// (`a -> b (quiet): same`). SPEC.md section 6.16, "Two directions, and what changed".
+import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import React from "react";
+import { compile, compilePlayer } from "../../../src/engine/pipeline";
+import { Draw, textBox } from "../../../src/engine/render/svg";
+import { print12 } from "../../../src/engine/parse/print12";
+import type { Compiled, EngineSrc, Prim, Rect } from "../../../src/engine/types";
+
+const src = (body: string): EngineSrc => ({ body, line0: 1, fence: {}, roles: { p: 2, s: 1, d: 4, n: 0 }, format12: true });
+/** the story as its player shows it: step 1 is the start, the writer's steps come after it */
+const ok = (body: string): Compiled => { const c = compile(src(body)); expect(c.problems.filter((p) => !p.warn)).toEqual([]); return compilePlayer(c, src(body)); };
+const HEAD = (flag = "phone: columns\n") => `title: Two directions\nalign: top\n${flag}## This year\nn base: Plan | Mon: maths | Tue: art\np mine: My copy | Mon: maths | Tue: chess\n## Next year\ns next: New plan | Mon: music | Tue: art\nd both: Together | ? | ?\n`;
+const STORY = "base -> mine: my notes\nbase -> next: new year\n@step Monday: Only the new plan differs.\nclear\nlight base.1,mine.1,next.1\nlight next.1: changed\nbase -> next: changed\nbase -> mine (quiet): same\nthen\nnext -> both: music\n@step Tuesday: Only my copy differs.\nclear\nlight mine.2: changed\nlight base.2,mine.2,next.2\nbase -> mine: changed\nbase -> next (quiet): same";
+const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const mid = (r: Rect) => [r.x + r.w / 2, r.y + r.h / 2];
+const rect = (f: Prim[], key: string) => (f.find((p) => p.key === key) as Extract<Prim, { k: "rect" }> | undefined)?.rect;
+
+describe("phone: columns", () => {
+  for (const w of [300, 328, 356, 414, 730, 1178]) test(`${w} px: right stays right, down stays down, in every step`, () => {
+    const c = ok(HEAD() + STORY), plan = c.plan(w);
+    for (let k = 0; k < c.states.length; k++) {
+      const { base, mine, next, both } = plan.rects(k);
+      expect(next.x).toBeGreaterThan(base.x + base.w); expect(Math.abs(next.y - base.y)).toBeLessThan(1);
+      expect(mine.y).toBeGreaterThan(base.y + base.h); expect(Math.abs(mid(mine)[0] - mid(base)[0])).toBeLessThan(1);
+      expect(mid(both)[0]).toBeGreaterThan(mid(mine)[0]); expect(mid(both)[1]).toBeGreaterThan(mid(next)[1]);
+      for (const r of [base, mine, next, both]) { expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.w).toBeLessThanOrEqual(w); }
+      // the words of an arrow stand whole beside it: on no box, and never as a number under the picture
+      expect(plan.key?.(k) ?? []).toEqual([]);
+      const chips = plan.frame(k).filter((p) => p.k === "rect" && /stg-chip/.test(p.cls ?? "")) as Extract<Prim, { k: "rect" }>[];
+      for (const q of chips) for (const r of [base, mine, next, both]) expect(meets(q.rect, r)).toBe(false);
+    }
+    expect(plan.problems).toEqual([]);
+  });
+  test("without the word a phone keeps its old form: a column becomes a row", () => {
+    const { base, mine, next } = ok(HEAD("") + STORY).plan(356).rects(0);
+    expect(mine.x).toBeGreaterThan(base.x + base.w); expect(next.y).toBeGreaterThan(base.y + base.h);
+  });
+  test("on a wide page it changes nothing", () => { expect(ok(HEAD() + STORY).plan(1000).frame(1)).toEqual(ok(HEAD("") + STORY).plan(1000).frame(1)); });
+  test("words too long for a phone's column: the old form, and a warning that says so", () => {
+    const c = ok(HEAD().replace("Tue: chess", "internationalizationandmuchmoreinoneword") + STORY), plan = c.plan(356), { base, next } = plan.rects(0);
+    expect(next.y).toBeGreaterThan(base.y + base.h);
+    expect(plan.problems.map((p) => [p.warn, /phone: columns: at 356 px/.test(p.msg)])).toEqual([[true, true]]);
+    expect(c.plan(1000).problems).toEqual([]);
+  });
+  test("any other value is refused", () => { const c = compile(src(HEAD("phone: rows\n") + STORY)); c.plan(356); expect(c.problems.some((p) => !p.warn && /"phone: columns" keeps the columns/.test(p.msg))).toBe(true); });
+});
+
+describe("a line lit with a word", () => {
+  for (const w of [300, 356, 1000]) test(`${w} px: one strong row with its word, the others weak, in either order of the lines`, () => {
+    const c = ok(HEAD() + STORY), plan = c.plan(w);
+    for (const [k, strong] of [[2, "next.1"], [3, "mine.2"]] as const) {
+      const f = plan.frame(k), n = strong.split(".")[1], cls = (id: string) => f.find((p) => p.key === `t:${id}:lit${n}`)?.cls ?? "";
+      for (const id of ["base", "mine", "next"]) { expect(cls(id)).toContain("eng-line-lit"); expect(cls(id).includes("eng-line-strong")).toBe(strong === `${id}.${n}`); }
+      const [id] = strong.split("."), tag = rect(f, `t:${id}:tag${n}`)!, word = f.find((p) => p.key === `t:${id}:tag${n}:w`);
+      expect(word?.k === "text" && word.lines).toEqual(["changed"]);
+      expect(f.filter((p) => /:tag\d+$/.test(p.key)).length).toBe(1);
+      expect(tag.x).toBeGreaterThanOrEqual(0); expect(tag.x + tag.w).toBeLessThanOrEqual(w);
+      // the tag covers no words, and no other box
+      for (const p of f) if (p.k === "text" && p !== word) for (const b of p.lines.map((l, i) => textBox({ ...p, lines: [l], runs: undefined, y: p.y + i * 16 }, plan.phone))) expect(meets(tag, b)).toBe(false);
+      for (const [o, r] of Object.entries(plan.rects(k))) if (o !== id) expect(meets(tag, r)).toBe(false);
+    }
+  });
+  test("nothing moves in a step, and a wide page's boxes stand as without the word", () => {
+    const with_ = ok(HEAD() + STORY), none = ok(HEAD() + STORY.replaceAll(/^light \w+\.\d: changed\n/gm, ""));
+    for (const k of [1, 2, 3]) { expect(with_.plan(356).rects(k)).toEqual(with_.plan(356).rects(0)); expect(with_.plan(1000).rects(k)).toEqual(none.plan(1000).rects(k)); }
+  });
+  test("the word stands right of its line in every step, never over a name and never at the left", () => {
+    for (const w of [356, 1000]) for (const [k, id, n] of [[2, "next", 1], [3, "mine", 2]] as const) {
+      const f = ok(HEAD() + STORY).plan(w).frame(k), row = rect(f, `t:${id}:lit${n}`)!, tag = rect(f, `t:${id}:tag${n}`)!;
+      expect(tag.x).toBeCloseTo(row.x + row.w + 1, 1); expect(Math.abs(mid(tag)[1] - mid(row)[1])).toBeLessThan(1);
+    }
+  });
+  test("a box too narrow for the word: it stands at the foot, once for several lines", () => {
+    const f = ok("layout: graph\np a: Kettle | full of water\ns b: Cup of tea | empty and clean | cold\na -> b\n@step Pour: x\nlight b.1,b.2: changed since yesterday").plan(300).frame(2), tags = f.filter((p) => /^t:b:tag\d$/.test(p.key)) as Extract<Prim, { k: "rect" }>[], box = (f.find((p) => p.key === "t:b") as Extract<Prim, { k: "box" }>).rect;
+    if (tags.length === 1) expect(tags[0].rect.y).toBeGreaterThan(box.y + box.h - 10); else expect(tags.length).toBe(2);
+  });
+  test("an LLM reads which line, what it says and the word", () => { expect(ok(HEAD() + STORY).llm()).toMatch(/Lit: next\.1 \(Mon: music\) \(changed\)/); });
+  test("a line in a tone (`(warn) words`) can be lit with a word in the step that writes it, in either order", () => {
+    for (const st of ["light both.2: conflict\ntext both: maths | (warn) art or chess?", "text both: maths | (warn) art or chess?\nlight both.2: conflict", "base -> next: new\nthen\ntext both: maths | (warn) art or chess?\nlight both.2: conflict"]) for (const w of [356, 1000]) {
+      const f = ok(`${HEAD()}@step Both: Two answers.\n${st}`).plan(w).frame(2); expect(rect(f, "t:both:lit2")).toBeDefined(); expect(rect(f, "t:both:tag2")).toBeDefined();
+    }
+  });
+  test("two strong lines under each other keep a word each", () => { const f = ok(`${HEAD()}@step Two: Both lines.\nlight next.1,next.2: changed`).plan(356).frame(2), a = rect(f, "t:next:tag1")!, b = rect(f, "t:next:tag2")!; expect(meets(a, b)).toBe(false); });
+  test("it works in a graph too", () => { const f = ok("layout: graph\np a: Kettle | full | cold\ns b: Cup | empty\na -> b\n@step Pour: Into the cup.\ntext b: full\nlight b.1: changed").plan(356).frame(2); expect(rect(f, "t:b:tag1")).toBeDefined(); expect(meets(rect(f, "t:b:tag1")!, rect(f, "t:b:lit1")!)).toBe(false); });
+});
+
+describe("a quiet arrow", () => {
+  const path = (c: Compiled, k: number, id: string) => c.plan(1000).frame(k).find((p) => p.key === `rel:${id}`) as Extract<Prim, { k: "path" }>;
+  test("thin and pale, its words not lit; the loud one beside it as ever", () => {
+    const c = ok(HEAD() + STORY);
+    expect(path(c, 2, "base->mine").cls).toContain("eng-quiet"); expect(path(c, 2, "base->mine").width).toBeUndefined();
+    expect(path(c, 2, "base->next").cls ?? "").not.toContain("eng-quiet"); expect(path(c, 2, "base->next").width).toBe("hot");
+    const chips = c.plan(1000).frame(2).filter((p) => p.k === "rect" && /stg-chip/.test(p.cls ?? "")); expect(chips.map((p) => /stg-hot/.test(p.cls ?? "")).sort()).toEqual([false, true, true]);
+  });
+  test("written again without the word it is loud again", () => { const c = ok(HEAD() + STORY); expect(path(c, 3, "base->mine").cls ?? "").not.toContain("eng-quiet"); expect(path(c, 3, "base->next").cls).toContain("eng-quiet"); });
+  test("it carries no dot", () => {
+    const at = (body: string) => { const c = ok(body); return renderToStaticMarkup(<Draw c={c} plan={c.plan(1000)} from={1} to={2} t={0.5} still={false} cam={{ x: 0, y: 0, w: 1000, h: 300 }} />); };
+    const b = "## A\nn a: A\n## B\ns b: B\n@step One: x\na -> b: word"; expect(at(b)).toContain("dot:a->b".replace(">", "&gt;")); expect(at(b.replace("b: word", "b (quiet): word"))).not.toContain("dot:a-&gt;b");
+  });
+  test("refused in the setup, and a page's own role of that name wins", () => {
+    expect(compile(src("## A\nn a: A\n## B\ns b: B\na -> b (quiet): x")).problems.some((p) => !p.warn && /\(quiet\) is for an arrow in a step/.test(p.msg))).toBe(true);
+    const c = compile({ ...src("## A\nn a: A\n## B\ns b: B\n@step One: x\na -> b (quiet): x"), roles: { n: 0, s: 1, quiet: 5 } }); expect(c.model.steps[0].facts[0]).toMatchObject({ role: "quiet" });
+  });
+  test("the page is written back with the new words", () => { const out = print12(compile(src(HEAD() + STORY)).model); for (const s of ["phone: columns", "base -> mine (quiet): same", "light next.1: changed"]) expect(out).toContain(s); });
+});

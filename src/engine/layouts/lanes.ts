@@ -19,6 +19,9 @@ import { straightHeads } from "./lanes/heads"; // pass 20
 import { stageRoles, stageSrcOf } from "./lanes/stage-src";
 import { PANEL_WORDS } from "./grid/legacy"; // eng-migrate2
 import { lanesLlm } from "./lanes/llm"; // llm3
+import { lineOf } from "../core/lines";
+import { markRoom } from "../render/line-light";
+import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
 import { atSizes } from "../render/font"; // router pass: the tags' key is found at the sizes the cards are drawn at
 
@@ -69,7 +72,7 @@ function keepColumns(steps: { panels: { block: { word: string }; node: unknown }
 type Laid = { items: Item[]; w: number; h: number; phone: boolean };
 
 /** compile and lay out the stage for a Model at one width; problems go to the context */
-export function layStage(model: Model, width: number, problem: LayoutCtx["problem"]): Laid {
+export function layStage(model: Model, width: number, problem: LayoutCtx["problem"], markRoom?: Map<Id, number>): Laid {
   const src = stageSrcOf(model);
   for (const p of src.problems ?? []) problem(p);
   return withStageBudget(newBudget(STAGE_WORK, STAGE_MEMORY), () => {
@@ -85,7 +88,9 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
         if (t.chart && at >= 0 && c.model.head[at] && chartReady(t.chart.kind) && chartDraws(model, t.chart, c.model.head[at].block.ops ?? [])) c.model.head[at] = { ...c.model.head[at], block: slotBlock(c.model.head[at].block, t.id) };
       }
       keepColumns(c.model.steps); // render3
+      if (markRoom?.size) c.model.markRoom = markRoom;
       const plan = layoutStage(c.model, width);
+      if (plan.stacked) problem({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${width} px the words do not fit beside each other, so the columns stand one below another there and right and down change places; use shorter words in the boxes or on the arrows, or fewer columns` });
       return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone };
     } catch (e) {
       if (e instanceof BudgetError) { problem({ line: 0, msg: "this scene is too large to lay out" }); return { items: [], w: width, h: 80, phone: false }; }
@@ -97,9 +102,20 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
 /** the connector items between two things (the engine asks for a line per relation; the stage drew one per step it shows in) */
 const wireKey = (from: Id, to: Id) => `${from}>${to}`;
 
+/** the width each box needs for the lines a step lights with a word (`light a.1: changed`), the word beside the line */
+function marksRoom(model: Model, states: LayoutInput["states"], phone: boolean): Map<Id, number> {
+  const out = new Map<Id, number>(), pad = cardPad(phone).px;
+  model.steps.forEach((s, i) => { for (const f of s.facts) if (f.k === "light" && f.note) for (const id of f.ids) {
+    const at = lineOf(model, states[i + 1]?.things[id.slice(0, id.lastIndexOf("."))], id); if (!at) continue;
+    const words = at.line ? (states[i + 1]?.things[at.id]?.text ?? model.things[at.id].lines)[at.line - 1] : model.things[at.id].title;
+    out.set(at.id, Math.max(out.get(at.id) ?? 0, atSizes(phone, () => markRoom(words, f.note!, pad))));
+  } });
+  return out;
+}
+
 export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
-  const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem); // a lanes scene inside another layout lays out at the width its parent gives it
+  const laid = layStage(model, Math.round(input.avail ?? ctx.width), ctx.problem, model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined); // a lanes scene inside another layout lays out at the width its parent gives it
   const last0 = Math.max(1, input.states.length - 1);
   const items = chipsToKey(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(laid.items, model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   const known = new Set(Object.keys(model.things));

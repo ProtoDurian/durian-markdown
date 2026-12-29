@@ -4,6 +4,22 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.14.0
+
+Format version 14, as 0.13.5. Every page draws as it did, with one exception on `format: 12` pages: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words.
+
+### New: two directions, and what changed
+
+SPEC.md section 6.16.
+
+- **`phone: columns`** keeps the columns of a picture beside each other on a phone. A picture with one arrow to the right and one down keeps both directions there; before, each column became a row and the two changed places. The gap between the columns is as wide as the words on its arrows, so they no longer overlap or turn into a number. When the words do not fit, the phone takes its usual form and doccheck warns.
+- **`light a.1: changed`** is a second, stronger mark on one line of a box: a dark ground, and the word in a tag right of it. `light a.1,b.1` without words stays the soft mark. Both can stand in one step.
+- **`a -> b (quiet): same`** draws an arrow of a step thin and pale, with no dot, beside a loud one.
+
+### Fixed
+
+- A box's line in a tone (`(warn) words`) can be lit. Before, `light` showed nothing on it.
+
 ## 0.13.5
 
 Format version 14, as 0.13.4.

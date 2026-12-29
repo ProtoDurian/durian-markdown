@@ -185,7 +185,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     if (most.size) names = most;
     return names;
   };
-  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? [], root.w);
+  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? [], whole);
   const framePrims = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
     // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
