@@ -54,7 +54,7 @@ async function close() {
   await page!.key("Escape", "Escape", 27);
   await page!.mouse("mouseMoved", 0, 0);
   await page!.sleep(30);
-  expect(await page!.eval(`document.querySelector('.glossary-card') === null`)).toBe(true);
+  expect(await page!.eval<boolean>(`document.querySelector('.glossary-card') === null`)).toBe(true);
 }
 async function compact(index = 0) {
   const got = await page!.eval<any>(`(() => {
@@ -95,7 +95,7 @@ describe.skipIf(!enabled)("glossary card placement in Chrome", () => {
   test("a closed phone sheet is measured afresh when reopened on desktop", async () => {
     await fixture(390);
     await open();
-    expect(await page!.eval(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
     await close();
     await page!.viewport(1280, 900, false);
     await open();
@@ -105,13 +105,13 @@ describe.skipIf(!enabled)("glossary card placement in Chrome", () => {
   test("an open sheet switches to compact geometry at the desktop breakpoint", async () => {
     await fixture(640);
     await open(1);
-    expect(await page!.eval(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
     await page!.viewport(1280, 900, false);
     await page!.sleep(100);
     const got = await compact(1);
     expect(Math.abs(got.top + got.height + 8 - got.wordTop)).toBeLessThan(2);
     await page!.viewport(390, 900, true);
     await page!.sleep(100);
-    expect(await page!.eval(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
+    expect(await page!.eval<boolean | undefined>(`document.querySelector('.glossary-card')?.classList.contains('dh-pop-sheet')`)).toBe(true);
   }, 20000);
 });
