@@ -31,13 +31,15 @@ jobs:
             git worktree add --detach "$target" "$ref"
             mkdir -p "$target/scripts/render-profile"
             cp scripts/render-profile/entry.tsx scripts/render-profile/text.ts "$target/scripts/render-profile/"
-            (cd "$target" && bun install --frozen-lockfile --ignore-scripts && bun build scripts/render-profile/entry.tsx --outdir dist/render-profile --target browser --define 'process.env.NODE_ENV="production"')
+            (cd "$target" && bun install --frozen-lockfile --ignore-scripts)
+            bun scripts/render-profile/build.ts "$target"
             cp "$target/dist/render-profile/entry.js" "dist/render-profile/$lane.js"
           done
           (cd ../render-profile-current && bun scripts/build-css.ts)
           cp ../render-profile-current/dist/styles.css dist/render-profile/styles.css
           bun install --cwd scripts/render-profile --frozen-lockfile
-          cp dist/render-profile/old.js dist/render-profile/current.js render-profile-results/
+          mkdir -p render-profile-results/dist
+          cp dist/render-profile/old.js dist/render-profile/current.js render-profile-results/dist/
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Ten unprofiled rounds, then three separate trace/profile rounds
         run: bun scripts/render-profile/run.mjs
