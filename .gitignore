@@ -3,6 +3,8 @@ dist/
 example/dist/
 *.log
 example/narration/
+table-perf-out/
+table-perf-results/
 style-history-results/
 renderer-history-results/
 phone-effects-results/
