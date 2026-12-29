@@ -45,7 +45,7 @@ jobs:
             (cd "$target" && bun install --frozen-lockfile --ignore-scripts && bun scripts/build-css.ts && bun build scripts/chat-perf/entry.tsx --outdir out --target browser --minify)
           done
           bun install --cwd scripts/chat-perf --frozen-lockfile
-          (cd scripts/chat-perf && bunx playwright install chromium)
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Measure on this one runner
         env:
           REPS: ${{ inputs.rounds || '10' }}
