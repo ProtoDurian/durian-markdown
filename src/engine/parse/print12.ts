@@ -5,7 +5,7 @@ import { paceText } from "../../core/pace";
 
 const ARROWS: Record<string, string> = { arrow: "->", dashed: "-->", line: "--", both: "<->", lost: "-x", stream: "~>" };
 export const SETUP_HEADS: Record<string, string> = { time: "timeline", sheet: "sheet", labels: "sheet", spacing: "sheet", track: "track", carry: "track", where: "track", form: "track", place: "track", nest: "wrap", matrix: "grid", bins: "grid" };
-export const STAGE_OPTS = ["lines", "flow", "notes", "align", "phone", "words", "key-at", "zoom", "legacy-layout", "lanes-at"]; // eng-migrate2: lanes-at
+export const STAGE_OPTS = ["lines", "flow", "notes", "align", "phone", "words", "frame", "key-at", "zoom", "legacy-layout", "lanes-at"]; // eng-migrate2: lanes-at
 
 const enc = (v: string) => v.replace(/%/g, "%25").replace(/"/g, "%22");
 export const dec = (v: string) => v.replace(/%22/g, '"').replace(/%25/g, "%");
@@ -36,7 +36,7 @@ export function printFact(m: Model, f: Fact): string[] {
     case "split": return [`split ${f.id} into ${f.into.map((x, i) => (f.labels[i] ? `${x}=${quoteIf(f.labels[i])}` : x)).join(" ")}`];
     case "merge": return [`merge ${f.ids.join(" ")} into ${f.into}`];
     case "drop": return [`drop ${f.ids.join(" ")}${f.at ? " at " + f.at : ""}`];
-    case "focus": return [`focus ${f.target}`];
+    case "focus": return [`focus ${f.ids ? f.ids.join(", ") : f.target}`];
     case "zoom": return [f.into ? `zoom into ${f.into.join(" ")}` : `zoom out${f.all ? " all" : ""}`];
     case "lift": return [`lift ${f.ids.join(" ")}`];
     case "putback": return [`put back${f.ids.length ? " " + f.ids.join(" ") : ""}`];

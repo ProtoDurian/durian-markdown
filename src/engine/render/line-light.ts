@@ -14,6 +14,8 @@ export const TAG_H = 16;
 const PAD = 5, TAG_PX = 5, TAG_GAP = 1;
 /** a line's width as the browser draws it, plain or semibold (the lit words are set at 600) */
 const plainW = (s: string, f: Font) => poppinsW(s, f), boldW = (s: string, f: Font) => (poppinsW(s, "small-b") * fontSize(f)) / fontSize("small-b");
+/** a screen of plain density draws each letter at whole pixels, so bold words can come out wider than their measure: the strong mark's spare room for that */
+const spare = (s: string) => 0.3 * s.length;
 /** letters and digits only: what is left of a line when it is wrapped, cut or marked up */
 const bare = (s: string) => s.replace(/[\s*_`…]+/g, "");
 
@@ -35,7 +37,7 @@ export function litLines(prims: Prim[], model: Model, state: StepState, events: 
     const bold = hit.every((h) => { const { p, words } = rows[h], w = boldW(words, p.font), x = left(p, w); return !box || (x >= box.rect.x + 2 && x + w <= box.rect.x + box.rect.w - 4); });
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const { p, i, words } of hit.map((h) => rows[h])) {
-      const w = (bold ? boldW : plainW)(words, p.font), x = left(p, w), y = p.y + i * LINE_H[p.font];
+      const w0 = (bold ? boldW : plainW)(words, p.font), x = left(p, w0), w = w0 + (word ? spare(words) : 0), y = p.y + i * LINE_H[p.font];
       x0 = Math.min(x0, x); x1 = Math.max(x1, x + w); y0 = Math.min(y0, y - LINE_H[p.font] + 4); y1 = Math.max(y1, y + 4);
     }
     if (box) { x0 = Math.max(x0, box.rect.x + PAD + 1); x1 = Math.min(x1, box.rect.x + box.rect.w - PAD - 1); } // the mark never touches the border
@@ -68,7 +70,7 @@ function rectsOf(prims: readonly Prim[], but: string, own?: Rect): Rect[] {
 /** a tag's width (render: a strong mark's word) */
 const tagW = (word: string) => Math.ceil(boldW(word, "chip")) + 2 * TAG_PX;
 /** how wide a box must be for a line's strong mark and its word side by side in it (layouts/lanes.ts keeps this room on a phone) */
-export const markRoom = (line: string, word: string, pad: number) => pad + boldW(plainLine(line), "sub") + PAD + TAG_GAP + tagW(word) + 4;
+export const markRoom = (line: string, word: string, pad: number) => pad + boldW(plainLine(line), "sub") + spare(plainLine(line)) + PAD + TAG_GAP + tagW(word) + 4;
 
 type Mark = { id: string; line: number; word: string; mark: Rect; box: Rect; dim: string };
 /** the words of one box's strong marks, each in the one place a reader learns: right of its line, over the box's border when the box is

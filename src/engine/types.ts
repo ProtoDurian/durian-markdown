@@ -98,7 +98,7 @@ export type Fact =
   | { k: "split"; id: Id; into: Id[]; labels: string[]; src: Src }
   | { k: "merge"; ids: Id[]; into: Id; src: Src }
   | { k: "drop"; ids: Id[]; at?: Id; src: Src }
-  | { k: "focus"; target: Id | "all"; src: Src }
+  | { k: "focus"; target: Id | "all"; /** `focus a, b`: these things, the rest is quiet */ ids?: Id[]; src: Src }
   | { k: "zoom"; into: Id[] | null; all?: boolean; begin?: true; src: Src }    // `zoom into a b`; `zoom out` (into null); `zoom out all`
   | { k: "lift" | "putback"; ids: Id[]; src: Src }
   | { k: "enter"; scene: Id; from: Id; src: Src } | { k: "leave"; scene?: Id; src: Src }
@@ -155,8 +155,9 @@ export interface ThingState {
 export interface StepState {
   step: number;                 // 0 = the setup, 1..n = steps
   things: Record<Id, ThingState>;
-  relations: Record<Id, { visible: boolean; /** last written as `(quiet)` */ quiet?: true }>;
+  relations: Record<Id, { visible: boolean; /** last written as `(quiet)` */ quiet?: true; /** drawn anew in another form than its first (`a -> b`, later `clear`, `a --> b`) */ style?: Relation["style"] }>;
   focus: Id | "all";            // a focused layer/region
+  focusOn?: Id[];               // the things in focus (`focus a, b`): the rest is quiet
   zoom: Id[][];                 // the stack of open levels
   layersApart: boolean;
   scene: Id | null;             // the scene the story is in (null: the overview)
@@ -196,7 +197,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
  *  sits on a line or a card); every other prim keeps the frame's paint order (decor, things, then lines) */
 export type Prim =
   | { k: "box"; key: string; id?: Id; shape: Shape; rect: Rect; role: string | null; tone: Tone | null; dim?: boolean; dashed?: boolean; lit?: boolean; container?: boolean; cls?: string }
-  | { k: "text"; key: string; id?: Id; x: number; y: number; lines: string[]; font: Font; anchor: "start" | "middle" | "end"; ink: "ink" | "muted" | "role" | "tone"; role?: string | null; tone?: Tone | null; cls?: string;
+  | { k: "text"; key: string; id?: Id; /** the arrow whose words these are (only in a story with `focus a, b`) */ wire?: string; x: number; y: number; lines: string[]; font: Font; anchor: "start" | "middle" | "end"; ink: "ink" | "muted" | "role" | "tone"; role?: string | null; tone?: Tone | null; cls?: string;
       /** rich words per line (`code`, **bold**, *italic*), when a line has any; lines[i] stays its plain text (measure, LLM view) */
       runs?: (TextRun[] | null)[] }
   | { k: "chip"; key: string; id?: Id; x: number; y: number; words: string; role: string | null; tone?: Tone | null; cls?: string }

@@ -96,7 +96,7 @@ const REGION_WORDS: Partial<Record<Model["layout"], string>> = { lanes: "Lanes, 
 function regionsLine(model: Model): string | null {
   if (!model.regions.length) return null;
   const parts = model.regions.map((r) => { const ids = model.order.filter((id) => model.things[id].region === r.id && !model.things[id].parent); return `${r.id}${r.title && r.title !== r.id ? ` ${q(r.title)}` : ""}${regionPlace(r)}${ids.length ? ` (${list(ids)})` : ""}${regionMore(r)}`; });
-  return `${REGION_WORDS[model.layout] ?? "Regions"}: ${parts.join("; ")}.`;
+  return `${REGION_WORDS[model.layout] ?? "Regions"}: ${parts.join("; ")}.${model.fence.frame ? ` A frame named ${q(model.fence.frame)} goes round all the columns; what is under or above them stands outside it.` : ""}`;
 }
 
 /** llm3: a band's place over the lanes (`under Servers..Storage`), and a lane's `...` line */
@@ -222,6 +222,7 @@ function changeLines(model: Model, m0: Motion, a: StepState, b: StepState, facts
     const gone = m.relExit.map((id) => model.relations[id]).filter((r) => r && !m.exit.includes(r.from) && !m.exit.includes(r.to));
     if (gone.length) out.push(`No longer connected: ${list(gone.map((r) => `${r.from} ${ARROW[r.style]} ${r.to}`))}.`);
   }
+  if ((a.focusOn ?? []).join() !== (b.focusOn ?? []).join()) out.push(b.focusOn ? `In focus: ${b.focusOn.join(", ")} (the rest is quiet).` : "Everything is in focus again.");
   if (a.focus !== b.focus) out.push(b.focus === "all" ? "Focus on everything." : `Focus on ${b.focus}.`);
   if (a.layersApart !== b.layersApart) out.push(b.layersApart ? "The layers move apart." : "The layers come together.");
   if (a.scene !== b.scene) out.push(b.scene ? `Enter ${b.scene}.` : `Leave ${a.scene}.`);

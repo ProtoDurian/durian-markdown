@@ -20,6 +20,8 @@
 .eng .eng-p.eng-line-strong { fill: var(--acc-ink); stroke: var(--acc-ink); }
 .eng .eng-p.eng-line-tag { fill: var(--surface); stroke: var(--acc-ink); stroke-width: 1.6px; }
 .eng .eng-p.eng-tag-word { fill: var(--acc-ink); font-weight: 600; }
+/* "frame: Name": the border round all the columns */
+.eng .eng-p.eng-frame { fill: none; stroke: var(--faint); stroke-width: 1.4px; opacity: 1; }
 /* a line written `(quiet)`: thin and pale beside the loud one */
 .eng g.eng-quiet, .eng path.eng-quiet { opacity: .5; }
 

@@ -72,7 +72,7 @@ export const STAGE_WORK = 38_000_000, STAGE_MEMORY = 24_000_000;
 // ---------------------------------------------------------------- the model
 /** a lane, or a band under lanes (span); an "across" band runs its cards left to right, one row per card line */
 export type Lane = { title: string; cards: Card[]; more: string[]; span?: [string, string]; line: number; across?: boolean; breaks?: number[]; above?: boolean /* "## X above A..B": the band over its lanes */; row?: boolean /* "layout: row": its cards side by side */; belowTime?: boolean /* "role id below time: title": a band of one card under everything else (24 lane) */ };
-export type Edge = { from: string; to: string; label: string; role?: string; dash: boolean; step: number; line: number; hop?:number; copy?:number; copyLabel?:boolean; back?: boolean; fromPill?: string; toPill?: string; tone?: string; keep?: boolean /* "keep a -> b: words": the words stay while the line does */ };
+export type Edge = { from: string; to: string; label: string; role?: string; dash: boolean; step: number; line: number; hop?:number; copy?:number; copyLabel?:boolean; back?: boolean; fromPill?: string; toPill?: string; tone?: string; keep?: boolean /* "keep a -> b: words": the words stay while the line does */; setup?: boolean /* under "words: stay": an arrow of the setup, which "clear" leaves there */ };
 /** an edge label in a tone ("a -> b (bad): dropped") is plain words in that tone beside the line, not a chip */
 /** a toned connector label is words in the label size: large, as the originals set "dropped" */
 const TONE_F: Font = "title";
@@ -89,7 +89,7 @@ export type Model = {
   /** hide: the steps a hidden card shows in (only cards a step hides) */
   shownOn?: Map<string, number[]>;
   title: string; note: string; lanes: Lane[]; steps: Step[]; head: { block: StageBlock; node: any; at: number }[]; lanesAt: number; panelsAt?: number;
-  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; phoneCols?: boolean /* "phone: columns": the lanes stay beside each other on a phone */; wordsStay?: boolean /* "words: stay": an arrow's words show as long as the arrow */; phoneGap?: number /* and this much more room between them */; markRoom?: Map<string, number> /* a card's width that holds a line's strong mark and its word side by side */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
+  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; phoneCols?: boolean /* "phone: columns": the lanes stay beside each other on a phone */; /** "frame: Name": a border round all the lanes */ frame?: string; wordsStay?: boolean /* "words: stay": an arrow's words show as long as the arrow */; phoneGap?: number /* and this much more room between them */; markRoom?: Map<string, number> /* a card's width that holds a line's strong mark and its word side by side */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
 };
 export type Plan = { w: number; h: number; items: Item[]; narrow: boolean; phone?: boolean; /** "phone: columns" could not hold here */ stacked?: boolean; /** "phone: columns" holds here */ columns?: boolean; fills?: Record<string, [string, string]> }; // fills: the page's role fills (theme fill-cN), light and dark // phone: drawn in the phone type sizes
 export type Compiled = { model: Model; errors: Problem[]; warnings: Problem[] };
@@ -184,6 +184,8 @@ export function compileStage(head: string, steps: { title: string; raw: string; 
       if (c && c[0] === "notes") { if (c[1].trim() !== "above") throw new StageError(l.n, `notes takes one place: "notes: above" (the notes over the panels; by default they come under them), or "notes: roomy" (a tall note zone in a worksheet)`); if (m.notesAbove) throw new StageError(l.n, "notes: above is written once"); m.notesAbove = true; continue; }
       // "phone: columns": the lanes stay beside each other on a phone, so right stays right and down stays down there
       if (c && c[0] === "words" && c[1].trim() === "stay") { m.wordsStay = true; continue; }
+      // "frame: Name": a thin border with a name round all the lanes; the bands ("under", "above") stay outside it
+      if (c && c[0] === "frame") { if (!c[1].trim()) throw new StageError(l.n, `"frame: Name" draws a border round the columns and needs its name: "frame: Our system"`); m.frame = c[1].trim(); continue; }
       if (c && c[0] === "phone") { if (c[1].trim() !== "columns") throw new StageError(l.n, `"phone: columns" keeps the columns beside each other on a phone; "columns" is the one value (by default each column becomes a row there)`); m.phoneCols = true; continue; }
       if (c && c[0] === "align") { if (c[1].trim() !== "top") throw new StageError(l.n, `"align: top" is the one alignment: cards of a row share one top, and each lane's last card reaches the row's foot`); m.cx.align = true; continue; }
       // "key at: top right": the key is a legend at the stage's top right, a small swatch and its words per entry; by default it stays at the bottom left
@@ -248,7 +250,7 @@ export function compileStage(head: string, steps: { title: string; raw: string; 
   for (const h of m.head) try { h.block.check?.(h.node, ctx); } catch (e) { if (e instanceof StageError) problem(e.line, e.message); else throw e; }
   // spans name lanes
   const names = m.lanes.filter((x) => !x.span).map((x) => x.title);
-  for (const lane of m.lanes) if (lane.span) for (const n of lane.span) if (!names.includes(n)) problem(lane.line, `"${n}" is not a lane above (${names.filter(Boolean).join(", ")})`);
+  for (const lane of m.lanes) if (lane.span) for (const n of lane.span) if (laneAt(names, n) < 0) problem(lane.line, `"${n}" is not a lane above (${names.filter(Boolean).join(", ")})`);
   // ---- the steps
   const all = () => m.cards.keys();
   const known = (ids: string[], line: number) => ids.filter((id) => { if (m.cards.has(id)) return true; problem(line, `"${id}" is not a card of this scene${m.cards.size ? ` (${[...m.cards.keys()].slice(0, 12).join(", ")}${m.cards.size > 12 ? ", ..." : ""})` : ""}`); return false; });
@@ -451,7 +453,7 @@ const cardMin = (m: Model) => (c: Card) => cMin(m, c);
 function moreSteps(m: Model, l: Lane): { from: number; to?: number } {
   const names = m.lanes.filter((q) => !q.span && (q.cards.length + q.more.length > 0 || q.title)).map((q) => q.title), li = names.indexOf(l.title), from = l.cards[0]?.from ?? 1;
   if (!l.title || li < 0) return { from };
-  const at = Math.min(Infinity, ...m.lanes.filter((b) => b.span && !b.above).filter((b) => { const a = names.indexOf(b.span![0]), z = names.indexOf(b.span![1]); return a >= 0 && z >= 0 && li >= Math.min(a, z) && li <= Math.max(a, z); }).flatMap((b) => b.cards.map((c) => c.from)));
+  const at = Math.min(Infinity, ...m.lanes.filter((b) => b.span && !b.above).filter((b) => { const a = laneAt(names, b.span![0]), z = laneAt(names, b.span![1]); return a >= 0 && z >= 0 && li >= Math.min(a, z) && li <= Math.max(a, z); }).flatMap((b) => b.cards.map((c) => c.from)));
   return Number.isFinite(at) && at > from ? { from, to: at - 1 } : { from };
 }
 /** a phone plan whose connectors never use the right-hand channel is laid out again
@@ -561,6 +563,19 @@ function phoneColumns(m: Model, w: number): ReturnType<typeof wideLaneSizes> | n
   return { need: ws, minW: ws, gaps };
 }
 
+/** the lane a band's end names: its heading, or `First` and `Last` for the outer ones (headings may be missing, or say the same) */
+const laneAt = (titles: string[], name: string): number => { const i = titles.indexOf(name); return i >= 0 || !titles.length ? i : name === "First" ? 0 : name === "Last" ? titles.length - 1 : -1; };
+
+/** "frame: Name": the border stands in the stage's own side margin, so it takes no width from the columns; it needs room over them for its name
+ *  and a little under them. It goes round what the lanes' regions hold: the bands stay outside. */
+const FRAME_HEAD = 26, FRAME_FOOT = 10;
+function drawFrame(name: string, items: Item[], w: number) {
+  const lanes = items.flatMap((it) => (it.k === "box" && it.cls === "stg-region" && it.bar?.kind === "lane" ? [it] : [])); if (!lanes.length) return;
+  const y = Math.min(...lanes.map((r) => r.y)) - FRAME_HEAD + 2, foot = Math.max(...lanes.map((r) => r.y + r.h)) + FRAME_FOOT;
+  items.unshift({ k: "box", x: 3, y, w: w - 6, h: foot - y, fill: "none", stroke: "muted", r: 10, cls: "stg-region", from: 1, bar: { kind: "frame", label: name } },
+    { k: "text", x: PAD, y: y + 17, s: wrap(name, w - 2 * PAD, "title", 1)[0], f: "title", ink: "ink", from: 1 });
+}
+
 /** Lane groups shown in disjoint panel steps share the same horizontal space. */
 function laneReuse(m: Model) {
   const cardOn = (id: string, k: number) => m.shownOn?.get(id)?.includes(k) ?? k >= m.cards.get(id)!.from;
@@ -579,7 +594,7 @@ function laneReuse(m: Model) {
 function laterLanes(m: Model, from: number): Model {
   const ls = m.lanes.slice(from).map((l) => ({ ...l, cards: l.cards.map((c) => ({ ...c, lane: c.lane - from })) })), cards = new Map(m.cards);
   for (const l of ls) for (const c of l.cards) cards.set(c.id, c);
-  return { ...m, lanes: ls, cards, steps: m.steps.map((st) => ({ ...st, edges: [] })) };
+  return { ...m, frame: undefined, lanes: ls, cards, steps: m.steps.map((st) => ({ ...st, edges: [] })) };
 }
 
 function layoutAt(m: Model, w: number, gapMode: { narrow?: boolean; clips?: boolean }): Plan {
@@ -982,7 +997,8 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
   const items: Item[] = [];
   nav.sayW.clear();
   const main = m.lanes.map((l, i) => ({ l, i })).filter((x) => !x.l.span);
-  const spans = m.lanes.map((l, i) => ({ l, i })).filter((x) => x.l.span);
+  const spans = m.lanes.map((l, i) => ({ l, i })).filter((x) => x.l.span), titles = main.map((x) => x.l.title);
+  const framed = !!m.frame && main.length > 0;
   // reserved room above a card (a tag chip) and below it (a say chip)
   const { tags: tagged, says: said, slots } = marksOf(m);
   const drawCard = (c: Card, r: Rect) => { rects.set(c.id, { ...r, lane: c.lane }); items.push(...hideSteps(m, c.id, cDraw(m, c, r, tagged, said, inner, slots))); };
@@ -1040,14 +1056,16 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
     ws.forEach((lw, i) => { lx.push(x); x += lw + (gaps[i] ?? 0); });
     // a lane's lone card next to a lane of several grows to 75% of their stack (a store beside its writers); one with a big
     // "**" value spans the whole stack, the value centred
-    main.forEach(({ l }, li) => {
+    // "align: top" with "phone: columns": the picture is read across, so each row starts at one height in every lane, and no card is stretched
+    const inRows = !!m.phoneCols && !!m.cx.align && !main.some(({ l }) => l.row);
+    if (!inRows) main.forEach(({ l }, li) => {
       if (l.cards.length !== 1 || li === 0) return;
       const p = main[li - 1].l; if (p.cards.length < 2 || p.row) return;
       const stack = p.cards.reduce((a, c, j) => a + cardH(m, c, ws[li - 1]) + (j ? WVGAP : 0), 0);
       grow.set(l.cards[0].id, Math.round(bigLine(m, l.cards[0]) ? stack : stack * 0.75)); lone.add(l.cards[0].id); // with a big value: as tall as the whole stack
     });
     // a lane of cards with badges beside a lane of the same: its cards stand as tall as their neighbours
-    main.forEach(({ l }, li) => {
+    if (!inRows) main.forEach(({ l }, li) => {
       const p = li ? main[li - 1].l : null;
       if (!p || l.row || p.row || l.cards.length < 2 || p.cards.length < 2 || ![...l.cards, ...p.cards].every((c) => c.badges.length)) return;
       const ph = Math.max(...p.cards.map((c) => cardH(m, c, ws[li - 1])));
@@ -1113,10 +1131,15 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
       }
       return { at, h: cur } as { at: Map<string, number>; h: number; atX?: Map<string, number>; atW?: Map<string, number>; atH?: Map<string, number> };
     });
-    const hs = main.map(({ l }, li) => (shared[li]?.h ?? l.cards.reduce((a, c, j) => a + hOf(c, ws[li]) + gapOf(c, j), 0)) + (l.more.length ? 8 + l.more.length * LINE_H.sub : 0) + (l.cards.length && !l.row ? sayGap(l.cards.at(-1)!) : 0));
+    // where each row starts: under the lowest card of the row before, with the widest gap any lane needs there (a lane that has no card in
+    // the row, as one tall box beside a stack, pushes nothing down)
+    const rowTop: number[] = [];
+    if (inRows && !shared.some(Boolean)) for (let j = 0; main.some(({ l }) => l.cards.length > j); j++) rowTop.push(Math.max(0, ...main.flatMap(({ l }, li) => (l.cards[j] ? [(j ? rowTop[j - 1] + hOf(l.cards[j - 1], ws[li]) : 0) + gapOf(l.cards[j], j)] : []))));
+    const cardsH = (l: Lane, li: number) => (rowTop.length && l.cards.length ? rowTop[l.cards.length - 1] + hOf(l.cards.at(-1)!, ws[li]) : l.cards.reduce((a, c, j) => a + hOf(c, ws[li]) + gapOf(c, j), 0));
+    const hs = main.map(({ l }, li) => (shared[li]?.h ?? cardsH(l, li)) + (l.more.length ? 8 + l.more.length * LINE_H.sub : 0) + (l.cards.length && !l.row ? sayGap(l.cards.at(-1)!) : 0));
     // a band, as wide as the lanes it names: its heading, then its cards (or its rows, "across"), from y; its bottom
     const band = (l: Lane, y: number): number => {
-      const a = main.findIndex(({ l: q }) => q.title === l.span![0]), b = main.findIndex(({ l: q }) => q.title === l.span![1]);
+      const a = laneAt(titles, l.span![0]), b = laneAt(titles, l.span![1]);
       if (a < 0 || b < 0) return y;
       const x0 = lx[Math.min(a, b)], x1 = lx[Math.max(a, b)] + ws[Math.max(a, b)], btop = y, ri = items.length;
       // a heading wider than the band wraps onto lines of its own; one that fits keeps its one line
@@ -1130,6 +1153,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
     // "## X above A..B": the bands above come first, from the stage's top; the lanes start under them,
     // with the room a band under them leaves for its connectors
     for (const { l } of spans) if (l.above) { const y = band(l, top); if (y > top) top = y + (climbs(l) ? 28 : 14); }
+    if (framed) top += FRAME_HEAD;
     bottom = top;
     const H = Math.max(0, ...hs), y0 = top + (main.some(({ l }) => l.title) ? LANE_HEAD : 4) + (!narrow && fanInGroups(m).length ? 28 : 0);
     // a short lane of several cards spreads them over most of the tallest lane (its cards stand level with their neighbours)
@@ -1145,27 +1169,29 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
       let yy = y0 + (m.cx.align ? 0 : (H - hs[li]) / 2);
       const sh = shared[li];
       if (sh) { const y1 = yy; l.cards.forEach((c) => { const y = y1 + sh.at.get(c.id)!, h = sh.atH?.get(c.id) ?? hOf(c, ws[li]); drawCard(c, { x: lx[li] + (sh.atX?.get(c.id) ?? 0), y, w: sh.atW?.get(c.id) ?? ws[li], h }); span[li] = [Math.min(span[li]?.[0] ?? y, y), Math.max(span[li]?.[1] ?? y + h, y + h)]; }); yy = y1 + sh.h; }
+      else if (rowTop.length) l.cards.forEach((c, j) => { const h = hOf(c, ws[li]), at = y0 + rowTop[j]; drawCard(c, { x: lx[li], y: at, w: ws[li], h }); span[li] = [Math.min(span[li]?.[0] ?? at, at), at + h]; yy = at + h; });
       else l.cards.forEach((c, j) => { let h = hOf(c, ws[li]) + (m.cx.align && j === l.cards.length - 1 ? H - hs[li] : 0); yy += gapOf(c, j) + (j ? spread[li] : 0); if (lone.has(c.id) && span[li - 1]) { const [s0, s1] = span[li - 1]; if (bigLine(m, c) && s1 - s0 >= h) { yy = s0; h = s1 - s0; } else yy = (s0 + s1) / 2 - h / 2; } /* a grown store sits centred on its neighbours' real cards; one with a big value spans them, top to bottom */ drawCard(c, { x: lx[li], y: yy, w: ws[li], h }); span[li] = [Math.min(span[li]?.[0] ?? yy, yy), yy + h]; yy += h; });
       if (l.cards.length && !l.row) yy += sayGap(l.cards.at(-1)!);
       // "and more" sits at the lane's left under its last card; connectors that climb to that card keep to its right
       // an "and more" line steps aside when a band under its lane comes in (the band takes that room)
-      const names = main.map((x) => x.l.title), bandAt = Math.min(Infinity, ...spans.filter(({ l: b }) => !b.above).filter(({ l: b }) => { const a = names.indexOf(b.span![0]), z = names.indexOf(b.span![1]); return a >= 0 && z >= 0 && li >= Math.min(a, z) && li <= Math.max(a, z); }).flatMap(({ l: b }) => b.cards.map((c) => c.from)));
+      const names = main.map((x) => x.l.title), bandAt = Math.min(Infinity, ...spans.filter(({ l: b }) => !b.above).filter(({ l: b }) => { const a = laneAt(names, b.span![0]), z = laneAt(names, b.span![1]); return a >= 0 && z >= 0 && li >= Math.min(a, z) && li <= Math.max(a, z); }).flatMap(({ l: b }) => b.cards.map((c) => c.from)));
       const mFrom = l.cards[0]?.from ?? 1, mTo = Number.isFinite(bandAt) && bandAt > mFrom ? bandAt - 1 : undefined;
       l.more.forEach((t, j) => items.push({ k: "text", x: lx[li] + 4, y: yy + 8 + (j + 1) * LINE_H.sub - 3, s: `… ${t}`, f: "sub", ink: "muted", from: mFrom, ...(mTo ? { to: mTo } : {}) }));
       if (l.more.length && l.cards.length) moreW.set(l.cards.at(-1)!.id, Math.max(...l.more.map((t) => measure(`… ${t}`, "sub"))) + 4);
       if (li === 0) lane0End = yy + (l.more.length ? 8 + l.more.length * LINE_H.sub : 0);
     });
-    bottom = y0 + H;
+    bottom = y0 + H + (framed ? FRAME_FOOT : 0);
     // spans: under the lanes they name, as wide as those lanes; room above for the connectors that climb to them
     for (const { l } of spans) {
       if (l.above) continue; // drawn above the lanes
-      const a = main.findIndex(({ l: q }) => q.title === l.span![0]), b = main.findIndex(({ l: q }) => q.title === l.span![1]);
+      const a = laneAt(titles, l.span![0]), b = laneAt(titles, l.span![1]);
       if (a < 0 || b < 0) continue;
       bottom = band(l, bottom + (climbs(l) ? 28 : 14));
     }
     // the first lane's free space at the bottom (no band under it): the key may go there
-    const under0 = spans.some(({ l }) => !l.above && [l.span![0], l.span![1]].includes(main[0]?.l.title ?? "\0") || main.findIndex(({ l: q }) => q.title === l.span![0]) === 0);
+    const under0 = spans.some(({ l }) => !l.above && [l.span![0], l.span![1]].includes(main[0]?.l.title ?? "\0") || laneAt(titles, l.span![0]) === 0);
     const fy = lane0End + 14, fb = under0 ? y0 + H : bottom;
+    if (framed) drawFrame(m.frame!, items, w);
     return { items, bottom, free: main.length > 1 && fb - fy > 30 ? { x: lx[0], y: fy, w: ws[0], h: fb - fy } : undefined };
   }
   // an "across" band: each card line is a row, left to right, centred; the gaps hold the labels of the connectors between
@@ -1240,9 +1266,11 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
   // the widest one label of a gap: a heading stays in its gap when it fits beside that one, and further labels take more
   // label rows (each 22 px, less than a heading's own 26 px row; the hero's three POST labels beside "Packers")
   const gapWidest = (gi: number) => { let most = 0; for (const s of m.steps) for (const e of s.edges) { if (!e.label) continue; const a = nav.order.get(m.cards.get(e.from)!.lane) ?? 0, b = nav.order.get(m.cards.get(e.to)!.lane) ?? 0; if (Math.min(a, b) === gi) most = Math.max(most, measure(e.label, "chip") + 24); } return most; };
-  const headInGap = (ri: number) => ri > 0 && rows[ri].length === 1 && !!rows[ri][0].l.title && headingRect(rows[ri][0].l.title, NPAD, 0).w + Math.min(gapLabels(ri - 1), gapWidest(ri - 1)) <= w - 2 * NPAD;
+  const mainRow = (ri: number) => !!rows[ri] && !rows[ri][0].l.span;
+  const headInGap = (ri: number) => ri > 0 && !(framed && mainRow(ri) && !mainRow(ri - 1)) /* the first lane's heading stands inside the frame */ && rows[ri].length === 1 && !!rows[ri][0].l.title && headingRect(rows[ri][0].l.title, NPAD, 0).w + Math.min(gapLabels(ri - 1), gapWidest(ri - 1)) <= w - 2 * NPAD;
   const gapRowW = (gi: number) => gapLabels(gi) + (gapLabels(gi) && headInGap(gi + 1) ? headingRect(rows[gi + 1][0].l.title, NPAD, 0).w : 0);
   const recs: { at: number; top: number; heads: number; end: number; next: number }[] = [];
+  if (framed && mainRow(0)) y += FRAME_HEAD;
   rows.forEach((row, ri) => {
     const ltop = y, at = items.length;
     recs[ri] = { at, top: y, heads: nav.heads.length, end: 0, next: 0 };
@@ -1346,6 +1374,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
       else if (!moreDone) l.more.forEach((t) => { items.push({ k: "text", x: NPAD + iw / 2, y: y + 9, s: t, f: "sub", ink: "muted", anchor: "middle", ...moreSteps(m, l) }); y += LINE_H.sub - 2; });
       { const before = items.splice(at); region(l.span ? "band" : "lane", l, NPAD, ltop, iw, y - ltop); items.push(...before); }
     }
+    if (framed && mainRow(ri) && !mainRow(ri + 1)) y += FRAME_FOOT;
     // the gap's row (labels, a heading) sits above the runs into the next lane's cards: its words end 9 px over them
     // labels that do not fit one row of the gap take more rows (22 px each), the first row highest
     if (ri < rows.length - 1) { const more = gapLabels(ri) ? Math.max(0, Math.ceil(gapRowW(ri) / (w - 2 * NPAD)) - 1) * 22 : 0; // a heading in the gap that a line from (or to) a card inside a card crosses into the next row keeps 8 px under its words, so the
@@ -1353,6 +1382,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
       const into = !gapLabels(ri) && headInGap(ri + 1) && m.steps.some((st) => st.edges.some((e) => { const a = nav.order.get(m.cards.get(e.from)!.lane) ?? -1, b = nav.order.get(m.cards.get(e.to)!.lane) ?? -1; return (e.fromPill?.startsWith("card:") || e.toPill?.startsWith("card:") || topCard(m, e.from) !== e.from || topCard(m, e.to) !== e.to) && Math.min(a, b) <= ri && Math.max(a, b) === ri + 1; })) ? 4 : 0;
       const g = (gapLabels(ri) ? PHONE.laneGap : headInGap(ri + 1) ? PHONE.laneGapHead : PHONE.laneGapPlain) + more + into; nav.gapY.set(ri, gapLabels(ri) || headInGap(ri + 1) ? y + g - 25 - more - into : y + g / 2 - 6); y += g; }
     if (ri < rows.length - 1) y += bandRoom?.get(ri)?.[1] ?? 0; // and under the gap's heading row
+    if (framed && !mainRow(ri) && mainRow(ri + 1)) y += FRAME_HEAD;
     recs[ri].end = items.length; recs[ri].next = y;
   });
   // stacked rows whose cards are never on screen together share one place, as
@@ -1395,6 +1425,7 @@ function lanesLayout(m: Model, w: number, narrow: boolean, top: number, rects: M
     if (it.f === "lane") nav.laneRects.push(r);
     return [r];
   });
+  if (framed) drawFrame(m.frame!, items, w);
   return { items, bottom: y };
 }
 
@@ -1927,7 +1958,7 @@ function narrowConnectors(m: Model, rects: Map<string, Rect & { lane: number }>,
   // labels: one per label and step in the gap between the two lanes, side by side; a line of one pair keeps its own
   const seen = new Set<string>();
   for (const e of es) {
-    if (!e.label) continue;
+    if (!e.label || saysAgain(m, e)) continue;
     const la = nav.order.get(m.cards.get(e.from)!.lane) ?? 0, lb = nav.order.get(m.cards.get(e.to)!.lane) ?? 0, gi = Math.min(la, lb);
     // one label per line and sender, in the gap of its first connector (the hero's one 'ledger file; checked' to two lanes)
     const key = phoneLabelKey(m, e); if (seen.has(key)) continue; seen.add(key);
@@ -2022,7 +2053,7 @@ function narrowConnectors(m: Model, rects: Map<string, Rect & { lane: number }>,
       if (seg) { const sx = seg[0][0]; if (sx + 6 + lw <= w - NPAD) { tx = sx + 6; anchor = "start"; } else { tx = sx - 6; anchor = "end"; } }
       items.push({ k: "text", x: tx, y: ty, s: e.label, f: TONE_F, ink: `${e.tone}:ink`, anchor, bar: { "edge-label": e.label }, from: e.step, on, hot: lit(m, e.step) } as Item); continue;
     }
-    items.push(...shift(chip(cx, ly, e.label, `role:${e.role ?? m.cards.get(e.from)!.role}`, 0, "chip", { kind: "chip", label: e.label, "edge-label": e.label }).items, 0, 0, { wire: `${e.from}>${e.to}`, from: e.step, on, hot: lit(m, e.step) } /* phone, as the wide stage: a neutral connector's label stays for its steps, a data label speaks in its own step (cecde04) */));
+    items.push(...shift(chip(cx, ly, e.label, `role:${e.role ?? m.cards.get(e.from)!.role}`, 0, "chip", { kind: "chip", label: e.label, "edge-label": e.label }).items, 0, 0, { wire: `${e.from}>${e.to}`, from: e.step, on, hot: labelLit(m, e) } /* phone, as the wide stage: a neutral connector's label stays for its steps, a data label speaks in its own step (cecde04) */));
   }
   return items;
 }
@@ -2295,7 +2326,7 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     items.push({ k: "path", pts: p.pts, curve: p.curve, ink: `role:${role}:wire`, dash: p.e.dash, arrow: true, from: p.e.step, on: edgeSteps(m, p.e.step, p.e), hot: lit(m, p.e.step), flow: !m.flowOff, id: `${p.e.from}>${p.e.to}`, bar: { edge: 1, from: m.cards.get(p.e.from)!.title, to: m.cards.get(p.e.to)!.title } });
   }
   // a relabel's words ride the line it relabels
-  for (const e of es) { const r0 = relabelOf(m, e); if (!r0 || !e.label) continue; const p0 = placed.find((p) => p.e.step === r0.step && p.e.line === r0.line && (p.e.from === r0.from || p.e.from === r0.to) && (p.e.to === r0.to || p.e.to === r0.from) && (!e.copyLabel||(p.e.copy??0)===(r0.copy??0))); if (p0) placed.push({ ...p0, e: { ...e, from: p0.e.from, to: p0.e.to }, labelOnly: true } as Placed); }
+  for (const e of es) { const r0 = relabelOf(m, e); if (!r0 || !e.label || saysAgain(m, e)) continue; const p0 = placed.find((p) => p.e.step === r0.step && p.e.line === r0.line && (p.e.from === r0.from || p.e.from === r0.to) && (p.e.to === r0.to || p.e.to === r0.from) && (!e.copyLabel||(p.e.copy??0)===(r0.copy??0))); if (p0) placed.push({ ...p0, e: { ...e, from: p0.e.from, to: p0.e.to }, labelOnly: true } as Placed); }
   // labels: one per label, step and gap (a line of one pair keeps its own), on the line of the bundle's first connector, in the gap the layout reserved
   // a source that fans one label out to several targets (side to side) gets its own label at its own end (fault 4)
   const fanTo = new Map<string, Set<string>>();
@@ -2343,7 +2374,7 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     }
     // not on a card, not on another label: slide along the line's gap
     let tries = 0, inTarget = false;
-    const lon = edgeSteps(m, p.e.step, p.e), seenIn = (it: Item) => lon.some((k) => (it.on ? it.on.includes(k) : k >= (it.from ?? 1) && (!it.to || k <= it.to)));
+    const lon = m.wordsStay ? labelSteps(m, p.e) : edgeSteps(m, p.e.step, p.e), seenIn = (it: Item) => lon.some((k) => (it.on ? it.on.includes(k) : k >= (it.from ?? 1) && (!it.to || k <= it.to)));
     const onBox = () => labelObs.some((r) => r.k === "box" && cx + cw / 2 > r.x && cx - cw / 2 < r.x + r.w && cy + 20 > r.y && cy < r.y + r.h && seenIn(r));
     live = liveOf(m, rects, p.e);
     const hit = () => cy < 2 || onBox() || nav.deskHeads.some((r) => cx + cw / 2 > r.x && cx - cw / 2 < r.x + r.w && cy + 20 > r.y && cy < r.y + r.h) || [...live.values()].some((r) => cx + cw / 2 > r.x && cx - cw / 2 < r.x + r.w && cy + 20 > r.y && cy < r.y + r.h) || taken.some((r) => (!r.on || r.on.some((k) => lon.includes(k))) && cx + cw / 2 > r.x && cx - cw / 2 < r.x + r.w && cy + 20 > r.y && cy < r.y + r.h);
@@ -2385,7 +2416,7 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     cx = Math.max(PAD + cw / 2, Math.min(w - PAD - cw / 2, cx));
     taken.push({ x: cx - cw / 2, y: cy, w: cw, h: 20, on: lon });
     if (p.e.tone) { items.push({ k: "text", x: cx, y: cy + 14, s: t, f: TONE_F, ink: `${p.e.tone}:ink`, anchor: "middle", bar: { "edge-label": t }, from: p.e.step, ...(p.e.keep ? { on: labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } as Item); continue; }
-    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { wire: `${p.e.from}>${p.e.to}`, from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
+    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { wire: `${p.e.from}>${p.e.to}`, from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly && !m.wordsStay ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: labelLit(m, p.e) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
   }
   return items;
 }
@@ -2441,7 +2472,7 @@ function hideSteps(m: Model, id: string, its: Item[]): Item[] {
 export function edgeSteps(m: Model, k: number, e?: Edge): number[] {
   const out: number[] = [];
   const seen = (id: string, j: number) => { const on = m.shownOn?.get(id); return !on || on.includes(j); };
-  for (let j = k; j <= m.steps.length; j++) { if (j > k && m.steps[j - 1].clear) break; out.push(j); }
+  for (let j = k; j <= m.steps.length; j++) { if (j > k && m.steps[j - 1].clear && !e?.setup) break; out.push(j); }
   m.steps.forEach((s, i) => { if (s.all && !out.includes(i + 1)) out.push(i + 1); });
   return e ? out.filter((j) => seen(e.from, j) && seen(e.to, j)) : out;
 }
@@ -2461,9 +2492,22 @@ function relabelOf(m: Model, e: Edge): Edge | undefined {
 /** a connector's label shows in its steps until the same connector is written again with words: from that step the new
  * words show instead (one label, never two; the hero's step-6 repeat of its ledger line) */
 function labelSteps(m: Model, e: Edge): number[] {
+  if (m.wordsStay) { const all = sayingsOf(m, e); if (all) return edgeSteps(m, e.step, e).filter((j) => { const now = all.filter((x) => x.step <= j).at(-1); return !!now && sameWords(now, e); }); }
   const on = edgeSteps(m, e.step, e), later = m.steps.flatMap((s) => s.edges).filter((x) => { const r = x.label && x.step > e.step ? relabelOf(m, x) : undefined; return !!r && r.step === e.step && r.from === e.from && r.to === e.to && (r.copy??0)===(e.copy??0) && !!r.back === !!e.back; }).map((x) => x.step);
   return later.length ? on.filter((j) => j < Math.min(...later)) : on;
 }
+/** under "words: stay", what an arrow of its own line says from first to last; undefined: a line of several arrows, whose words are shared */
+function sayingsOf(m: Model, e0: Edge): Edge[] | undefined {
+  // (the router places copies of an arrow: the one of the step's own list is meant)
+  const own = m.steps[e0.step - 1]?.edges ?? [], e = own.includes(e0) ? e0 : own.find((x) => x.line === e0.line && x.label === e0.label && x.from === e0.from && x.to === e0.to && (x.copy ?? 0) === (e0.copy ?? 0) && x.hop === e0.hop) ?? e0;
+  const root = relabelOf(m, e) ?? e, all = [root, ...m.steps.flatMap((s) => s.edges).filter((x) => x.label && relabelOf(m, x) === root)].filter((x) => x.label);
+  return all.every((x) => ownLine(m, x) && !x.copyLabel) ? all : undefined;
+}
+const sameWords = (a: Edge, b: Edge) => a.label === b.label && a.role === b.role && a.tone === b.tone;
+/** under "words: stay": an arrow that says again what it said keeps the words it has, where they stand (a step that only turns it quiet moves nothing) */
+const saysAgain = (m: Model, e: Edge) => !!m.wordsStay && !!e.label && !!relabelOf(m, e) && !!sayingsOf(m, e)?.some((x) => x !== e && x.step < e.step && sameWords(x, e));
+/** the steps a label is lit in: where its words are said */
+const labelLit = (m: Model, e: Edge) => (m.wordsStay ? [...new Set([...lit(m, e.step), ...(sayingsOf(m, e) ?? []).filter((x) => sameWords(x, e)).map((x) => x.step)])] : lit(m, e.step));
 /** a phone label's key: one per label, step and line, and one per sender when the line has several (each picker's
  * POST on the hero; as the reference design and the wide stage draw them) */
 function phoneLabelKey(m: Model, e: Edge): string {

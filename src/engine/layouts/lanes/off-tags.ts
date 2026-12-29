@@ -74,3 +74,19 @@ export function wiresOffTags(items: Item[], model: Model, states: StepState[], p
   });
   return out;
 }
+
+/** The heading of a band under (or over) the columns stands at its left end, where an arrow into the band may come in: it takes the band's right
+ *  end then, or the first free place between. One place for the whole story: nothing moves from step to step. */
+export function headsOffWires(items: Item[], last: number): Item[] {
+  const bands = items.filter((it): it is Box => it.k === "box" && it.cls === "stg-region" && it.bar?.kind === "band" && !!it.bar.label); if (!bands.length) return items;
+  const shows = (it: Item) => { for (let k = 1; k <= last; k++) if (shownAt(it, k)) return true; return false; };
+  const lines = items.filter((it): it is Path => it.k === "path" && isWire(it) && it.pts.length > 1 && shows(it)).map(drawn), chips = items.filter((it): it is Box => it.k === "box" && /(^|\s)stg-chip(\s|$)/.test(it.cls ?? "") && shows(it));
+  return items.map((it) => {
+    if (it.k !== "text" || it.f !== "lane") return it;
+    const band = bands.find((b) => b.bar!.label === it.s && Math.abs(it.x - b.x) < 1 && it.y > b.y && it.y < b.y + 20); if (!band) return it;
+    const tw = measure(it.s, it.f), free = (x: number) => { const q = { x: x - 4, y: it.y - 12, w: tw + 8, h: 16 }; return !lines.some((l) => near(l, q, 1)) && !chips.some((c) => meets(c, q)); };
+    if (free(it.x)) return it;
+    const end = band.x + band.w - tw, tries = [end]; for (let x = it.x + 8; x < end; x += 8) tries.push(x);
+    const x = tries.find((v) => v >= band.x && free(v)); return x === undefined ? it : { ...it, x };
+  });
+}

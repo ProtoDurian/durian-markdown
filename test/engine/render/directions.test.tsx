@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
 import { cameraOf, Draw, textBox, tweenFrames } from "../../../src/engine/render/svg";
+import { llm } from "../../../src/engine/core/llm";
 import { print12 } from "../../../src/engine/parse/print12";
 import { layoutFindings } from "../../../src/engine/core/check-layout";
 import { wiresOffTags } from "../../../src/engine/layouts/lanes/off-tags";
@@ -42,11 +43,11 @@ describe("phone: columns", () => {
     expect(mine.x).toBeGreaterThan(base.x + base.w); expect(next.y).toBeGreaterThan(base.y + base.h);
   });
   test("on a wide page it changes nothing", () => { expect(ok(HEAD() + STORY).plan(1000).frame(1)).toEqual(ok(HEAD("") + STORY).plan(1000).frame(1)); });
-  test("an arrow down whose words have no room beside it: the old form and a warning, never a number without one", () => {
+  test("an arrow whose words have no room beside it: the columns stay, the words are a number with a key, and a warning says so", () => {
     const body = (words: string) => `phone: columns\nalign: top\n## One\np a: A\ns b: B\n## Two\np c: C\ns d: D\n@step Go: x\na -> b: ${words}`;
     for (const w of [300, 356]) {
       const far = ok(body("the vertical direction means the copy with several extra words")).plan(w); expect(far.problems.map((p) => [p.warn, /phone: columns: at \d+ px the words of an arrow \("the vertical/.test(p.msg)])).toEqual([[true, true]]);
-      expect(far.rects(1).c.y).toBeGreaterThan(far.rects(1).a.y + far.rects(1).a.h);
+      expect(far.rects(1).c.y).toBe(far.rects(1).a.y); expect(far.key?.(2)).toEqual([{ n: 1, s: "the vertical direction means the copy with several extra words" }]);
       const near = ok(body("my notes")).plan(w); expect(near.problems).toEqual([]); expect(near.rects(1).c.y).toBe(near.rects(1).a.y); expect(near.key?.(2) ?? []).toEqual([]);
     }
   });
@@ -233,4 +234,43 @@ describe("an arrow and the word of a strong mark", () => {
     expect(at([box("c", 145, 0, 31, 28), box("d", 185, 40, 31, 60)])).toEqual([35, 35]); // no free height: as it was
   });
   test("without a word that sticks out nothing is moved", () => { const plain = body.replace(/^light .*\n/gm, ""), weak = body.replace(/: (changed|conflict)$/gm, ""); for (const w of [356, 1000]) for (const k of [2, 3, 4]) { const at = (b: string) => (ok(b).plan(w).frame(k).find((p) => p.key === "rel:b->d") as Extract<Prim, { k: "path" }>).d; expect(at(weak)).toBe(at(plain)); } });
+});
+
+describe("frame: Name", () => {
+  const body = (more = "") => `phone: columns\nframe: The kitchen\n## _\nn a: Table | bread\np b: Oven | hot\n## _\ns c: Shelf | cups\nd d: Sink | water\n## Outside under First..Last\np o: Shop | flour\n@step One: x\nb -> o: flour?${more}`;
+  const frameOf = (f: Prim[]) => (f.find((p) => p.k === "rect" && /(^|\s)eng-frame(\s|$)/.test(p.cls ?? "")) as Extract<Prim, { k: "rect" }>).rect;
+  const holds = (a: Rect, b: Rect) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
+  for (const [name, text] of [["columns", body()], ["rows on a phone", body().replace("phone: columns\n", "")]] as const) for (const w of [356, 1000]) test(`${name}, ${w} px: it holds every column, the band stays outside, and its name stands in it`, () => {
+    const p = ok(text).plan(w), f = frameOf(p.frame(1)), R = p.rects(1); for (const id of ["a", "b", "c", "d"]) expect([id, holds(f, R[id])]).toEqual([id, true]);
+    expect(R.o.y).toBeGreaterThan(f.y + f.h); expect(f.x).toBeGreaterThanOrEqual(0); expect(f.x + f.w).toBeLessThanOrEqual(p.w); expect(p.problems).toEqual([]);
+    const title = p.frame(1).find((q) => q.k === "text" && q.lines[0] === "The kitchen") as Extract<Prim, { k: "text" }>; expect(holds(f, textBox(title, p.phone))).toBe(true); for (const id of ["a", "c"]) expect(meets(textBox(title, p.phone), R[id])).toBe(false);
+  });
+  test("it takes no width from the columns", () => { const a = ok(body()).plan(356).rects(1), b = ok(body().replace("frame: The kitchen\n", "")).plan(356).rects(1); expect([a.a.w, a.c.x]).toEqual([b.a.w, b.c.x]); });
+  test("the first heading of a row form stands inside it, a band above outside", () => { const p = ok("frame: K\n## Up above First..Last\np o: Shop | flour\n## Left\nn a: Table | bread\nn a2: Chair | x\n## Right\ns c: Shelf | cups\ns c2: Lamp | x").plan(356), f = frameOf(p.frame(1)), at = (s: string) => textBox(p.frame(1).find((q) => q.k === "text" && q.lines[0] === s) as Extract<Prim, { k: "text" }>, true); expect(holds(f, at("Left"))).toBe(true); expect(holds(f, at("Right"))).toBe(true); expect(p.rects(1).o.y + p.rects(1).o.h).toBeLessThan(f.y); });
+  test("written back, in the LLM view, and never without a name", () => { expect(print12(compile(src(body())).model)).toContain("frame: The kitchen"); const c = compile(src(body())); expect(llm(c.model, c.states)).toContain('A frame named "The kitchen" goes round all the columns'); for (const [b, why] of [[body().replace("frame: The kitchen", "frame:"), /needs its name/], ["frame: X\nn a: A\np b: B", /goes round columns/], ["frame: X\nlayout: graph\nn a: A\np b: B\na -> b", /goes round columns/]] as const) expect(compile(src(b)).problems.some((p) => !p.warn && why.test(p.msg))).toBe(true); });
+  test("a band's heading keeps off the arrows into the band, in one place for the whole story", () => { for (const w of [356, 1000]) { const c = ok(body("\n@step Two: x\nclear\nd -> o: water")), p = c.plan(w), at = [1, 2, 3].map((k) => textBox(p.frame(k).find((q) => q.k === "text" && q.lines[0] === "Outside") as Extract<Prim, { k: "text" }>, p.phone)); expect(at[1]).toEqual(at[0]); expect(at[2]).toEqual(at[0]);
+    for (const k of [2, 3]) for (const q of p.frame(k)) if (q.k === "path" && q.key.startsWith("rel:")) expect(pathPts(q.d).some(([x, y]) => x > at[0].x && x < at[0].x + at[0].w && y > at[0].y && y < at[0].y + at[0].h)).toBe(false); } });
+});
+
+describe("phone: columns with align: top is read across", () => {
+  const two = "phone: columns\nalign: top\nwords: stay\n## X\nn a: One | 1\nn b: Two | 1 | 2\nn c: Three | 1\n## Y\ns d: One | 1 | 2 | 3\ns e: Two | 1\ns f: Three | 1 | 2\na -> b: made";
+  for (const w of [356, 1000]) test(`${w} px: each row starts at one height in every column, and no box is stretched`, () => { const R = ok(two).plan(w).rects(1); expect([R.a.y - R.d.y, R.b.y - R.e.y, R.c.y - R.f.y]).toEqual([0, 0, 0]); expect(R.a.h).toBe(R.e.h); expect(R.c.h).toBe(R.a.h); expect(R.b.h).toBe(R.f.h); });
+  test("one tall box beside a stack pushes nothing down", () => { const R = ok("phone: columns\nalign: top\n## X\nn a: One | 1\nn b: Two | 1\n## Y\ns g [group]: G\n  s g1: A | 1\n  s g2: B | 1\n  s g3: C | 1").plan(1000).rects(1); expect(R.b.y).toBeLessThan(R.g.y + R.g.h); expect(R.a.y).toBe(R.g.y); });
+});
+
+describe("an arrow over a story", () => {
+  const H = "words: stay\nphone: columns\nalign: top\n## X\nn a: Base | port = 3000\np b: Current | port = 80\n## Y\ns c: New | z\ns e: Result | ?\n";
+  const words = (c: Compiled, w: number, k: number) => c.plan(w).frame(k).flatMap((p) => (p.k === "rect" && /stg-chip/.test(p.cls ?? "") ? [[p.rect.x, p.rect.y]] : []));
+  for (const w of [356, 1000]) test(`${w} px: its words stay where they are when a step turns it quiet, says them again, or says others as long`, () => {
+    const c = ok(H + "a -> b: made\n@step 1: x\nlight b\n@step 2: x\na -> b (quiet): made\n@step 3: x\na -> b: kept\n@step 4: x\na -> b: made"); expect([2, 3, 5].map((k) => words(c, w, k))).toEqual(Array(3).fill(words(c, w, 1))); expect(Math.abs(words(c, w, 4)[0][0] - words(c, w, 1)[0][0])).toBeLessThan(6);
+  });
+  test("an arrow of the setup keeps its words over a clear, in columns as in a graph", () => { for (const h of [H, "layout: graph\nwords: stay\nn a: A\np b: B\ns c: C\n"]) { const c = ok(h + "a -> b: made\n@step 1: x\nclear\na -> c: w2\n@step 2: x\nlight c"), p = c.plan(1000); for (const k of [1, 2, 3]) expect(renderToStaticMarkup(<Draw c={c} plan={p} from={k} to={k} t={1} still={false} cam={cameraOf(c, p, k)} />)).toContain(">made<"); } });
+  test("drawn anew after clear, it has the form it is written in; a send along an arrow that is there keeps its form", () => {
+    const c = ok(H + "a --> c\n@step 1: x\na -> b: w1\na -> c: go\n@step 2: x\nclear\na --> b: w2\n@step 3: x\nclear\na -> b: w3"), dash = (k: number, id: string) => { const p = c.plan(1000).frame(k).find((q) => q.key === `rel:${id}`); return p?.k === "path" ? !!p.dashed : null; };
+    expect([2, 3, 4].map((k) => dash(k, "a->b"))).toEqual([false, true, false]); expect([1, 2, 4].map((k) => dash(k, "a->c"))).toEqual([true, true, true]);
+  });
+  test("two arrows between the same boxes: both words whole, each beside its own, none out of the picture", () => {
+    const c = ok("phone: columns\n## _\nn a: One | 1\np b: Two | searching\n## _\ns g [group]: G\n  s g1: A | 1\n  s g2: B | 1\n  s g3: C | 1\n## Outside under First..Last\nn o: Shop | Friday\n@step 1: x\nb -> o: free?\nthen\no -> b: 0"), p = c.plan(356); expect(p.problems).toEqual([]);
+    const chips = p.frame(2).flatMap((q) => (q.k === "rect" && /stg-chip/.test(q.cls ?? "") ? [q.rect] : [])); expect(chips.length).toBe(2); for (const q of chips) { expect(q.y + q.h).toBeLessThan(p.h); for (const r of Object.values(p.rects(2))) expect(meets(q, r)).toBe(false); }
+  });
 });

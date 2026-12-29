@@ -50,6 +50,7 @@ export function lowerStage(src: EngineSrc): Model {
   if (m.cx.align) model.fence.align = "top";
   if (m.phoneCols) model.fence.phone = "columns";
   if (m.wordsStay) model.fence.words = "stay";
+  if (m.frame) model.fence.frame = m.frame;
   model.fence["lanes-at"] = String(m.lanesAt);
 
   // ---- lanes -> regions

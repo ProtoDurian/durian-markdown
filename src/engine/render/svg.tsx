@@ -39,6 +39,7 @@ import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a c
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
 import { aimFrame, aimMoves, aimOf, aims, SHADE, strengthOf } from "./aim"; // the writer's camera
 import { marksAt } from "./line-light";
+import { focusOf, paler } from "./focus";
 import { heldWords, type Held } from "../core/held-words";
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
 
@@ -903,7 +904,7 @@ function showWords(c: Compiled, plan: Plan, k: number, cam: Rect): Rect {
  *  although the edge cuts it (1 where a frame at rest cuts it too, 0 where only a glide does) */
 type AimBit = { p: Prim | null; o: number; rest: number; cut: number };
 /** the drawing on screen in the middle of a glide: a step asked for now goes on from here (as the camera goes on from its place) */
-export type AimShown = { bits: Map<string, AimBit[]>; rels: Map<string, number> };
+export type AimShown = { bits: Map<string, AimBit[]>; rels: Map<string, number>; /** how far `focus` alone makes a line quiet, and its words */ quiet?: Map<string, { line: number; words: number }> };
 /** how whole words are in a moving view, 1 to 0: they fade before the edge reaches them. A side of the view that is the end of the
  *  picture cuts nothing */
 export function inView(b: Rect, view: Rect, whole: Rect): number {
@@ -924,7 +925,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const mFrom = modelAt(c, from), drawn = tweenFrames(A, B, still ? 1 : t, sc, (p) => p.k !== "path" && "id" in p && !!p.id && !!mFrom.things[p.id as string], plan.phone);
   // the writer's camera: what the step does not talk about is pale, and comes back as the camera leaves
   const boxOf = (p: Prim): Rect | null => (p.k === "text" ? textBox(p, plan.phone) : p.k === "chip" ? { x: p.x, y: p.y, w: atSizes(plan.phone, () => chipW(p.words)), h: CHIP_H } : null);
-  const aimA = still || t >= 1 || from === to ? null : strengthOf(c, plan, from, camA ?? cam, wholeOf(planAt(c, plan, from)), A, boxOf), aimB = still ? null : strengthOf(c, plan, to, camB ?? cam, wholeOf(P), B, boxOf);
+  const onA = t >= 1 || from === to ? null : focusOf(c, from), onB = focusOf(c, to); // what is in focus (`focus a, b`)
+  const aimA = paler(still || t >= 1 || from === to ? null : strengthOf(c, plan, from, camA ?? cam, wholeOf(planAt(c, plan, from)), A, boxOf), onA), aimB = paler(still ? null : strengthOf(c, plan, to, camB ?? cam, wholeOf(P), B, boxOf), onB);
   const mix = (a: number, b: number) => lerp(a, b, t >= 1 ? 1 : ease(clamp01(t / sc)));
   const gliding = !still && t < 1 && from !== to, was = gliding ? shown?.from ?? null : null, aiming = !!(aimA || aimB || was);
   const now: AimShown | null = aiming && gliding ? { bits: new Map(), rels: new Map() } : null; if (shown) shown.now = now;
@@ -954,7 +956,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   }
   const rels = new Map<string, number>(); // how strongly each line is drawn
   if (aiming) for (const id of Object.keys(m.relations)) rels.set(id, gliding ? mix(was?.rels.get(id) ?? aimA?.rel(id) ?? 1, aimB?.rel(id) ?? 1) : aimB?.rel(id) ?? 1);
-  if (now) now.rels = rels;
+  const quiet = new Map<string, { line: number; words: number }>();
+  if (onA || onB || was?.quiet?.size) for (const id of Object.keys(m.relations)) { const b = { line: onB?.rel(id) ?? 1, words: onB?.words(id) ?? 1 }, a = was?.quiet?.get(id) ?? (gliding ? { line: onA?.rel(id) ?? 1, words: onA?.words(id) ?? 1 } : b); quiet.set(id, gliding ? { line: mix(a.line, b.line), words: mix(a.words, b.words) } : b); }
+  if (now) { now.rels = rels; if (quiet.size) now.quiet = quiet; }
   const relO = (id: string) => rels.get(id) ?? 1;
   const drawnO = new Map(drawn.map((d) => [d.key, d.o]));
   const events: Event[] = mo?.events ?? [];
@@ -996,14 +1000,15 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
     const were = c.motions[from]?.events.find((q) => q.k === "send" && q.rel === rel.id && q.words), stays = A.length > 0 && A.some((q) => q.key === p.key) && words === (heldWas ? heldWas.rest.get(rel.id) : (were?.k === "send" && were.words) || mFrom.relations[rel.id]?.label);
     const o = Math.min(hot && forward && !stays ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
-    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
+    const at = quiet.get(rel.id), hush1 = at && at.words < 1 ? at : null; // in focus's quiet the chip goes as pale as its line, its words only as far as they can be read
+    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: hush1 ? Math.min(1, (o / hush1.line) * hush1.words) : o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
     const n = hot ? pal((saidRole.get(rel.id) ?? rel.role) || null) : 0, b = s.box;
     const fill = !hot ? "var(--lk-surface, var(--surface))" : n > 0 ? softOf(n) : "var(--lk-tint-acc, var(--acc-softer, var(--acc-soft)))";
     const edge = !hot ? "var(--lk-hairline-2, var(--line))" : n > 0 ? lineOf(n) : "color-mix(in srgb, var(--acc) 45%, var(--line))";
-    labels.push(<g key={`pill:${rel.id}`} data-key={`pill:${rel.id}`} {...atomsOf({ opacity: o < 1 ? o : undefined }, hot ? "eng-msg" : "eng-lbl")}>
-      <rect x={q2(b.x)} y={q2(b.y)} width={q2(b.w)} height={q2(b.h)} rx={q2(b.h / 2)} {...atomsOf({ fill, stroke: edge, strokeWidth: 1 })} />
+    labels.push(<g key={`pill:${rel.id}`} data-key={`pill:${rel.id}`} {...atomsOf({ opacity: !hush1 && o < 1 ? o : undefined }, hot ? "eng-msg" : "eng-lbl")}>
+      <rect x={q2(b.x)} y={q2(b.y)} width={q2(b.w)} height={q2(b.h)} rx={q2(b.h / 2)} {...atomsOf({ fill, stroke: edge, strokeWidth: 1, ...(hush1 ? { opacity: o } : {}) })} />
       {text}
     </g>);
   }

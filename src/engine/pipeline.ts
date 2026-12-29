@@ -261,7 +261,8 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
       // a line without its own (role) takes its source thing's colour (the stage's rule)
       // eng-polish: a line the step sends along (or lights) draws hot: the stage's 2.2 px at full strength (types.ts Prim width "hot")
       const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id && !e.quiet) || (e.k === "light" && e.ids.includes(rel.id)));
-      prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: rel.style === "dashed", arrow: rel.style === "line" ? null : rel.style === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
+      const form = s.relations[rel.id]?.style ?? rel.style; // as it was last drawn anew
+      prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: form === "dashed", arrow: form === "line" ? null : form === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
     }
     finishHeads(prims, shown.flatMap(({ rel, a, b, own }) => own ? [] : [{ key: `rel:${rel.id}`, a, b }]), phone);
     // eng-lanes2: prims a layout marks `eng-top` (types.ts Prim) are drawn after the lines, in their own order

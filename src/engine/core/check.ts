@@ -95,6 +95,7 @@ export function check(model: Model, states: StepState[]): Problem[] {
         case "merge": need([...f.ids, f.into], line); break;
         case "drop": need(f.ids, line); if (f.at) need([f.at], line); break;
         case "focus":
+          if (f.ids) { need(f.ids, line); break; }
           if (f.target === "all") break;
           if (!regionIds.length) out.push({ line, msg: `focus ${f.target}: this scene has no regions (## lines) to focus on` });
           else if (!regionIds.includes(f.target) && !model.regions.some((r) => r.title === f.target)) out.push({ line, msg: `focus ${f.target}: no region "${f.target}" (the regions are ${regionIds.join(", ")})` });
