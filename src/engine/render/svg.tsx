@@ -51,11 +51,18 @@ const tv = (t: Tone | null | undefined) => (t ? TONE_VAR[t] : null);
 const TONE_LK: Record<Tone, string> = { good: "good", bad: "bad", warn: "warn", accent: "accent", off: "off" };
 function lineOf(n: number, tone?: Tone | null): string { const t = tv(tone); if (t && tone) return `var(--lk-edge-${TONE_LK[tone]}, var(--${t}))`; return n > 0 ? `var(--c${n})` : "var(--lk-edge, var(--c0, var(--line-2)))"; }
 function softOf(n: number, tone?: Tone | null, plane = false): string { const t = tv(tone); if (t && tone) return `var(--lk-tint-${TONE_LK[tone]}, var(--${t}-soft))`; return n > 0 ? (plane ? `var(--c${n}-plane, var(--c${n}-soft))` : `var(--c${n}-soft)`) : plane ? "var(--lk-fill-container, var(--c0-plane, var(--surface-2)))" : "var(--lk-fill-neutral, var(--c0-soft, var(--surface-2)))"; }
-function inkOf(n: number, tone?: Tone | null): string { const t = tv(tone); if (t) return `var(--${t}-ink, var(--${t}))`; return n > 0 ? `var(--c${n}-ink)` : "var(--lk-ink, var(--ink))"; }
+/** a role's or a tone's words, a little nearer to the page's ink where the fill under them needs it: `fill` is the role whose box they stand in
+ *  (0: none, "tone": a box in a tone). How much of their own colour they keep on each fill: look/tokens.ts, --lk-keep-*; measured by
+ *  test/engine/look/contrast.test.ts */
+type Fill = number | "tone";
+const KEEP = (fill: Fill) => (fill === "tone" ? "var(--lk-keep-tone, 94%)" : `var(--lk-keep-c${fill}, 100%)`);
+const nearer = (own: string, keep: string) => `color-mix(in oklab, ${own} ${keep}, var(--lk-ink, var(--ink)))`;
+function inkOf(n: number, tone?: Tone | null, fill: Fill = 0): string { const t = tv(tone); if (t) { const own = `var(--${t}-ink, var(--${t}))`; return fill ? nearer(own, KEEP(fill)) : own; } return n > 0 ? nearer(`var(--c${n}-ink)`, `var(--lk-keep-own-c${n}, 100%)`) : "var(--lk-ink, var(--ink))"; }
 const wireOf = (n: number, tone?: Tone | null) => (tv(tone) || n > 0 ? lineOf(n, tone) : "var(--lk-ink-2, var(--ink-2))");
 const MUTED = "var(--lk-ink-muted, var(--muted))", INK = "var(--lk-ink, var(--ink))";
+const mutedOn = (fill: Fill) => (fill ? nearer(MUTED, KEEP(fill)) : MUTED);
 /** a font's size and weight from the look (the phone's own sizes where the look has them) */
-const PHONE_FS = new Set(["title", "body", "sub", "chip"]), FW: Record<string, string> = { title: "var(--lk-fw-title, 500)", lane: "var(--lk-fw-lane, 500)", chip: "var(--lk-fw-chip, 500)", big: "var(--lk-fw-big, 600)", "small-b": "600" };
+const PHONE_FS = new Set(["title", "body", "sub", "chip"]), FW: Record<string, string> = { body: "var(--lk-fw-body, 400)", sub: "var(--lk-fw-sub, 400)", title: "var(--lk-fw-title, 500)", lane: "var(--lk-fw-lane, 500)", chip: "var(--lk-fw-chip, 500)", big: "var(--lk-fw-big, 600)", "small-b": "600" };
 const FS: Record<string, number> = { title: 13.5, body: 12.5, sub: 12, lane: 12.5, chip: 11.5, big: 21, mono: 12, "small-b": 11.5 }, PFS: Record<string, number> = { title: 12.5, body: 11.5, sub: 11, chip: 11 };
 export const fontStyle = (f: string, phone: boolean, cls?: string): React.CSSProperties => {
   const fun = funnelTextMetrics(cls);
@@ -747,7 +754,7 @@ function StrikeLines({ p, phone, transform, op }: { p: Extract<Prim, { k: "text"
 // eng-sweep: a drawn number is rounded to 0.01, so the server's markup and the browser's agree to the last digit (a float that differs in its 17th digit made React's hydration warn: "Prop cx did not match")
 const q2 = (n: number) => Math.round(n * 100) / 100;
 const rq = (r: Rect): Rect => ({ x: q2(r.x), y: q2(r.y), w: q2(r.w), h: q2(r.h) });
-function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal: Pal; lit: boolean; roleOf: (id?: Id) => string | null; phone: boolean; tip?: string }) {
+function Shape({ p, o, pal, lit, roleOf, fillAt, phone, tip }: { p: Prim; o: number; pal: Pal; lit: boolean; roleOf: (id?: Id) => string | null; /** the fill a thing's words stand on */ fillAt: (id?: Id) => Fill; phone: boolean; tip?: string }) {
   const op = o < 0.999 ? o : undefined;
   switch (p.k) {
     case "box": {
@@ -787,7 +794,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     case "text": {
       const n = pal(p.role ?? roleOf(p.id)), strong = has(p.cls, /(^|\s)(stg-ink-strong|pi-strong)/) && n > 0;
       // pass 21c (STATE): a role's words on a toned thing (a group's heading) sit on the tone's tint: they are in ink (SPEC 6.10 "a thing with a tone shows the tone; its words stay in ink"; c3 on the bad tint was 4.38:1)
-      const fill = strong ? lineOf(n) : p.ink === "muted" ? MUTED : p.ink === "role" ? (p.tone && p.tone !== "off" ? INK : inkOf(n)) : p.ink === "tone" ? inkOf(0, p.tone) : INK;
+      const under = fillAt(p.id), fill = strong ? lineOf(n) : p.ink === "muted" ? mutedOn(under) : p.ink === "role" ? (p.tone && p.tone !== "off" ? INK : inkOf(n)) : p.ink === "tone" ? inkOf(0, p.tone, under) : INK;
       const pitch = LINE_H[p.font] ?? 16;
       const turn = has(p.cls, /(^|\s)stg-rot90/) ? `rotate(-90 ${p.x} ${p.y})` : rotOf(p.cls) ? `rotate(${rotOf(p.cls)} ${p.x} ${p.y})` : undefined;
       // eng-polish: struck words: SVG text ignores text-decoration-color, so the strike is its own line in the stage's red (--stg-struck-line)
@@ -797,7 +804,7 @@ function Shape({ p, o, pal, lit, roleOf, phone, tip }: { p: Prim; o: number; pal
     }
     case "chip": {
       const n = pal(p.role), w = atSizes(phone, () => chipW(p.words)), tone = p.tone && p.tone !== "off" ? p.tone : null;
-      return <g data-key={p.key} data-id={p.id} {...atomsOf({ opacity: op }, p.cls)}><rect x={q2(p.x)} y={q2(p.y)} width={q2(w)} height={CHIP_H} rx={6} {...atomsOf({ ...paint(tone ? softOf(0, tone) : n ? softOf(n) : "var(--lk-canvas, var(--surface))", tone ? lineOf(0, tone) : n ? lineOf(n) : "var(--lk-hairline-2, var(--line-2))"), strokeWidth: 1.2 }, "eng-p")} /><text x={p.x + w / 2} y={p.y + 13} textAnchor="middle" {...atomsOf({ ...fontStyle("chip", phone), ...paint(tone ? inkOf(0, tone) : n ? inkOf(n) : INK, "none") }, "eng-p stg-t stg-f-chip")}>{p.words}</text></g>;
+      return <g data-key={p.key} data-id={p.id} {...atomsOf({ opacity: op }, p.cls)}><rect x={q2(p.x)} y={q2(p.y)} width={q2(w)} height={CHIP_H} rx={6} {...atomsOf({ ...paint(tone ? softOf(0, tone) : n ? softOf(n) : "var(--lk-canvas, var(--surface))", tone ? lineOf(0, tone) : n ? lineOf(n) : "var(--lk-hairline-2, var(--line-2))"), strokeWidth: 1.2 }, "eng-p")} /><text x={p.x + w / 2} y={p.y + 13} textAnchor="middle" {...atomsOf({ ...fontStyle("chip", phone), ...paint(tone ? inkOf(0, tone, "tone") : n ? inkOf(n) : INK, "none") }, "eng-p stg-t stg-f-chip")}>{p.words}</text></g>;
     }
     case "path": {
       // the paints sit on the group (a class there wins and the line inherits it); the width on the line itself
@@ -918,6 +925,9 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const m = modelAt(c, to), P = planAt(c, plan, to);
   const pal: Pal = (role) => (role ? m.roles[role]?.colour ?? (/^c[0-8](>c[1-8])?$/.test(role) ? +role.slice(1, 2) : 0) : 0);
   const roleOf = (id?: Id) => (id && m.things[id] ? m.things[id].role : null);
+  const grounds = new Map<Id, Fill>(frameOf(plan, to).flatMap((p): [Id, Fill][] => (p.k === "box" && p.id && p.shape !== "text" ? [[p.id, p.tone && p.tone !== "off" ? "tone" : pal(p.role)]] : [])));
+  /** the fill a thing's words stand on: its own box, else the box that holds it */
+  const fillAt = (id?: Id): Fill => { for (let x = id && (m.things[id] ? id : id.split(".")[0]), i = 0; x && i < 32; x = m.things[x]?.parent ?? undefined, i++) { const g = grounds.get(x); if (g !== undefined) return g; } return 0; };
   const A = sceneOf(c, from) === sceneOf(c, to) ? frameOf(plan, from) : [], B = frameOf(plan, to);
   const mo = c.motions[to], forward = to === from + 1 && !still;
   // pass 21c: a step whose dots travel while its frame changes: the frame first (what appears is in), then the dots
@@ -1001,7 +1011,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
     const were = c.motions[from]?.events.find((q) => q.k === "send" && q.rel === rel.id && q.words), stays = A.length > 0 && A.some((q) => q.key === p.key) && words === (heldWas ? heldWas.rest.get(rel.id) : (were?.k === "send" && were.words) || mFrom.relations[rel.id]?.label);
     const o = Math.min(hot && forward && !stays ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
     const at = quiet.get(rel.id), hush1 = at && at.words < 1 ? at : null; // in focus's quiet the chip goes as pale as its line, its words only as far as they can be read
-    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: hush1 ? Math.min(1, (o / hush1.line) * hush1.words) : o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
+    const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, ...(hot ? { fontWeight: 600 } : {}), opacity: hush1 ? Math.min(1, (o / hush1.line) * hush1.words) : o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
     const n = hot ? pal((saidRole.get(rel.id) ?? rel.role) || null) : 0, b = s.box;
@@ -1192,7 +1202,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   return (
     <svg ref={svgRef} className={plan.phone ? "stg-svg stg-phone eng-svg" : "stg-svg eng-svg"} viewBox={`${f(cam.x)} ${f(cam.y)} ${f(cam.w)} ${f(cam.h)}`} width={view.w} height={view.h} role="img" aria-hidden="true" data-step={to}
       style={{ width: `max(100%, min(${Math.ceil(view.w)}px, 100% + 4px))`, maxWidth: "none", marginLeft: `calc((100% - max(100%, min(${Math.ceil(view.w)}px, 100% + 4px))) / 2)`, aspectRatio: `${view.w} / ${view.h}`, overflow: fitted ? "visible" : "hidden", outline: active ? "2px solid var(--acc)" : undefined, outlineOffset: active ? 2 : undefined, borderRadius: 6, cursor: still ? undefined : "grab", touchAction: active ? "none" : "auto" }} {...(handlers as object)}>
-      {drawn.map((d) => <Shape key={d.key} p={rode(d.p)} o={d.o} pal={pal} roleOf={roleOf} phone={plan.phone} tip={tipOf(d.p)} lit={!!d.p.k && "id" in d.p && !!d.p.id && lit.has(d.p.id as string)} />)}
+      {drawn.map((d) => <Shape key={d.key} p={rode(d.p)} o={d.o} pal={pal} roleOf={roleOf} fillAt={fillAt} phone={plan.phone} tip={tipOf(d.p)} lit={!!d.p.k && "id" in d.p && !!d.p.id && lit.has(d.p.id as string)} />)}
       {labels}
       {fx}
       {shade}

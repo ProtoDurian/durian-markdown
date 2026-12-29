@@ -19,6 +19,23 @@
   --lk-ink: var(--ink);
   --lk-ink-2: var(--ink-2);
   --lk-ink-muted: var(--muted);
+  --lk-keep-c1: 98%;
+  --lk-keep-c2: 99%;
+  --lk-keep-c3: 95%;
+  --lk-keep-c4: 86%;
+  --lk-keep-c5: 84%;
+  --lk-keep-c6: 86%;
+  --lk-keep-c7: 98%;
+  --lk-keep-c8: 99%;
+  --lk-keep-own-c1: 73%;
+  --lk-keep-own-c2: 78%;
+  --lk-keep-own-c3: 72%;
+  --lk-keep-own-c4: 70%;
+  --lk-keep-own-c5: 70%;
+  --lk-keep-own-c6: 70%;
+  --lk-keep-own-c7: 73%;
+  --lk-keep-own-c8: 74%;
+  --lk-keep-tone: 94%;
   --lk-ink-accent: var(--acc-ink);
   --lk-ink-bad: var(--bad-ink);
   --lk-hairline: var(--line);
@@ -65,6 +82,8 @@
   --lk-fs-phone-sub: 11px;
   --lk-fs-phone-chip: 11px;
   --lk-fw-title: 500;
+  --lk-fw-body: 400;
+  --lk-fw-sub: 400;
   --lk-fw-lane: 500;
   --lk-fw-chip: 500;
   --lk-fw-big: 600;
@@ -87,6 +106,23 @@
   --lk-ink: var(--ink);
   --lk-ink-2: var(--ink-2);
   --lk-ink-muted: var(--muted);
+  --lk-keep-c1: 98%;
+  --lk-keep-c2: 99%;
+  --lk-keep-c3: 95%;
+  --lk-keep-c4: 86%;
+  --lk-keep-c5: 84%;
+  --lk-keep-c6: 86%;
+  --lk-keep-c7: 98%;
+  --lk-keep-c8: 99%;
+  --lk-keep-own-c1: 73%;
+  --lk-keep-own-c2: 78%;
+  --lk-keep-own-c3: 72%;
+  --lk-keep-own-c4: 70%;
+  --lk-keep-own-c5: 70%;
+  --lk-keep-own-c6: 70%;
+  --lk-keep-own-c7: 73%;
+  --lk-keep-own-c8: 74%;
+  --lk-keep-tone: 94%;
   --lk-ink-accent: var(--acc-ink);
   --lk-ink-bad: var(--bad-ink);
   --lk-hairline: var(--line);
@@ -133,6 +169,8 @@
   --lk-fs-phone-sub: 11px;
   --lk-fs-phone-chip: 11px;
   --lk-fw-title: 500;
+  --lk-fw-body: 400;
+  --lk-fw-sub: 400;
   --lk-fw-lane: 600;
   --lk-fw-chip: 600;
   --lk-fw-big: 600;
@@ -140,19 +178,87 @@
 /* dark: the page tokens change by themselves; only plain numbers and shadows are set again */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .eng[data-look="stage"] {
+    --lk-keep-c1: 97%;
+    --lk-keep-c2: 28%;
+    --lk-keep-c3: 27%;
+    --lk-keep-c4: 28%;
+    --lk-keep-c5: 99%;
+    --lk-keep-c6: 99%;
+    --lk-keep-c7: 71%;
+    --lk-keep-c8: 81%;
+    --lk-keep-own-c1: 99%;
+    --lk-keep-own-c2: 38%;
+    --lk-keep-own-c3: 33%;
+    --lk-keep-own-c4: 31%;
+    --lk-keep-own-c5: 99%;
+    --lk-keep-own-c6: 99%;
+    --lk-keep-own-c7: 76%;
+    --lk-keep-own-c8: 99%;
+    --lk-keep-tone: 93%;
     --lk-dim: .45;
     --lk-halo: 0 1px 5px rgba(0, 0, 0, .6);
     --lk-line-quiet: .92;
   }
   :root:not([data-theme="light"]) .eng[data-look="classic"] {
+    --lk-keep-c1: 97%;
+    --lk-keep-c2: 28%;
+    --lk-keep-c3: 27%;
+    --lk-keep-c4: 28%;
+    --lk-keep-c5: 99%;
+    --lk-keep-c6: 99%;
+    --lk-keep-c7: 71%;
+    --lk-keep-c8: 81%;
+    --lk-keep-own-c1: 99%;
+    --lk-keep-own-c2: 38%;
+    --lk-keep-own-c3: 33%;
+    --lk-keep-own-c4: 31%;
+    --lk-keep-own-c5: 99%;
+    --lk-keep-own-c6: 99%;
+    --lk-keep-own-c7: 76%;
+    --lk-keep-own-c8: 99%;
+    --lk-keep-tone: 93%;
     --lk-dim: .42;
   }
 }
 :root[data-theme="dark"] .eng[data-look="stage"] {
+  --lk-keep-c1: 97%;
+  --lk-keep-c2: 28%;
+  --lk-keep-c3: 27%;
+  --lk-keep-c4: 28%;
+  --lk-keep-c5: 99%;
+  --lk-keep-c6: 99%;
+  --lk-keep-c7: 71%;
+  --lk-keep-c8: 81%;
+  --lk-keep-own-c1: 99%;
+  --lk-keep-own-c2: 38%;
+  --lk-keep-own-c3: 33%;
+  --lk-keep-own-c4: 31%;
+  --lk-keep-own-c5: 99%;
+  --lk-keep-own-c6: 99%;
+  --lk-keep-own-c7: 76%;
+  --lk-keep-own-c8: 99%;
+  --lk-keep-tone: 93%;
   --lk-dim: .45;
   --lk-halo: 0 1px 5px rgba(0, 0, 0, .6);
   --lk-line-quiet: .92;
 }
 :root[data-theme="dark"] .eng[data-look="classic"] {
+  --lk-keep-c1: 97%;
+  --lk-keep-c2: 28%;
+  --lk-keep-c3: 27%;
+  --lk-keep-c4: 28%;
+  --lk-keep-c5: 99%;
+  --lk-keep-c6: 99%;
+  --lk-keep-c7: 71%;
+  --lk-keep-c8: 81%;
+  --lk-keep-own-c1: 99%;
+  --lk-keep-own-c2: 38%;
+  --lk-keep-own-c3: 33%;
+  --lk-keep-own-c4: 31%;
+  --lk-keep-own-c5: 99%;
+  --lk-keep-own-c6: 99%;
+  --lk-keep-own-c7: 76%;
+  --lk-keep-own-c8: 99%;
+  --lk-keep-tone: 93%;
   --lk-dim: .42;
 }

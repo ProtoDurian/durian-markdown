@@ -6,7 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.14.0
 
-Format version 14, as 0.13.5. Every page draws as it did, with two exceptions on `format: 12` pages: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
+Format version 14, as 0.13.5. Every page draws as it did, only the small words of a drawing are stronger (below), with two exceptions on `format: 12` pages: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
 
 ### New: two directions, and what changed
 
@@ -18,6 +18,10 @@ SPEC.md section 6.16.
 - **`focus a, b`** draws the named things as usual and the rest of the picture quiet, until the next `focus`; `focus all` ends it. Nothing is hidden and nothing moves.
 - **`frame: Name`** draws a border with a name round all the columns; a band under or above them stands outside. `First..Last` in a band's line means the outer columns.
 - **`words: stay`** keeps the words of every arrow beside it, pale, until `clear` or until the arrow says something else. Without it they show in their own step only, as before.
+
+### Changed: words that read on every colour
+
+- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. Only the words change: boxes, borders and their colours stay, and nothing moves.
 
 ### Fixed
 
