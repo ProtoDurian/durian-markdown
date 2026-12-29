@@ -7,6 +7,7 @@ import { compile, compilePlayer } from "../../../src/engine/pipeline";
 import { cameraOf, Draw, textBox, tweenFrames } from "../../../src/engine/render/svg";
 import { print12 } from "../../../src/engine/parse/print12";
 import { layoutFindings } from "../../../src/engine/core/check-layout";
+import { wiresOffTags } from "../../../src/engine/layouts/lanes/off-tags";
 import { pathPts } from "../../../src/engine/layouts/lanes/wire-pts";
 import { litLines } from "../../../src/engine/render/line-light";
 import type { Compiled, EngineSrc, Prim, Rect, StepState } from "../../../src/engine/types";
@@ -168,6 +169,22 @@ describe("words: stay", () => {
     test(`${name}, ${w} px: without the word, in their own step only, as ever`, () => { const c = ok(make("")); expect([2, 3, 4, 5].map((k) => seen(c, w, k))).toEqual([["hour 1"], ["hour 2"], ["again"], ["end"]]); });
   }
   test("the words of an earlier step are not lit", () => { const chips = ok(body("words: stay\n")).plan(356).frame(3).filter((p) => p.k === "rect" && /stg-chip/.test(p.cls ?? "")); expect(chips.map((p) => /stg-hot/.test(p.cls ?? ""))).toEqual([false, true]); });
+  // what a reader sees of the arrow at each step: its words, its line
+  const both = (steps: string, graph: boolean) => { const c = ok((graph ? "layout: graph\nwords: stay\np a: A\ns b: B\n" : "words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\n") + steps), plan = c.plan(1000); return c.states.slice(2).map((_, i) => { const k = i + 2; return (/>w1</.test(renderToStaticMarkup(<Draw c={c} plan={plan} from={k} to={k} t={1} still={false} cam={cameraOf(c, plan, k)} />)) ? "words" : "") + (plan.frame(k).some((p) => p.key === "rel:a->b") ? "+line" : ""); }); };
+  for (const [name, steps, want] of [
+    ["the arrow is hidden in the step that says it", "@step 1: x\na -> b: w1\nhide a->b\n@step 2: x\nshow a->b\n@step 3: x\nlight b", ["", "+line", "+line"]],
+    ["the arrow is hidden later", "@step 1: x\na -> b: w1\n@step 2: x\nhide a->b\n@step 3: x\nshow a->b", ["words+line", "", "+line"]],
+    ["its box is hidden in the same step", "@step 1: x\na -> b: w1\nhide a\n@step 2: x\nshow a", ["", "+line"]],
+    ["its box is hidden later", "@step 1: x\na -> b: w1\n@step 2: x\nhide a\n@step 3: x\nshow a", ["words+line", "", "+line"]],
+    ["clear after it", "@step 1: x\na -> b: w1\nclear\n@step 2: x\na -> b\n@step 3: x\nlight b", ["", "+line", "+line"]],
+    ["clear, and drawn again without words", "@step 1: x\na -> b: w1\n@step 2: x\nclear\na -> b\n@step 3: x\nlight b", ["words+line", "+line", "+line"]],
+    ["written again without words", "@step 1: x\na -> b: w1\n@step 2: x\na -> b\n@step 3: x\nlight b", ["words+line", "words+line", "words+line"]],
+  ] as const) for (const graph of [false, true]) test(`${graph ? "a graph" : "columns"}: ${name}`, () => { expect(both(steps, graph)).toEqual([...want]); });
+  test("the same where a phone takes its usual form: only the last words of an arrow written twice stay", () => {
+    const c = ok("words: stay\nphone: columns\nalign: top\n## X\nn a1: A | maths\ns a2: Cup | cold | empty and clean\nn a3: A | x | maths | one\n## Y\ns b1: Base | one\nd b2: Cup | port = 3000 | port = 3000 | port = 3000\np b3: Cup | port = 3000 | maths | x\n@step 1: x\nb3 -> a2: w0\nb2 -> a2: w1\n@step 2: x\nb2 -> b1: w2\nb2 -> b1: w3\n@step 3: x\nb1 -> a2: w4"), plan = c.plan(356), f = plan.frame(4), said = [...f.flatMap((p) => (p.k === "text" && /^w\d$/.test(p.lines[0]) ? [p.lines[0]] : [])), ...(plan.key?.(4) ?? []).map((q) => q.s)].sort();
+    expect(plan.problems.some((p) => /phone: columns/.test(p.msg))).toBe(true); expect(said).toEqual(["w0", "w1", "w3", "w4"]);
+  });
+  test("one line for two arrows has its words once, beside the first of them, and they go with it", () => { const c = ok("words: stay\nphone: columns\n## X\np a: A\n## Y\ns b: B\ns d: D\n@step 1: x\na -> b, d: w1\n@step 2: x\nlight a\n@step 3: x\nhide d\n@step 4: x\nhide b"), plan = c.plan(1000); expect([2, 3, 4, 5].map((k) => plan.frame(k).some((p) => p.k === "text" && p.lines[0] === "w1"))).toEqual([true, true, true, false]); });
   test("written back, and only one value", () => { expect(print12(compile(src(body("words: stay\n"))).model)).toContain("words: stay"); for (const b of [body("words: go\n"), graph("words: go\n")]) expect(compile(src(b)).problems.some((p) => !p.warn && /words: stay/.test(p.msg))).toBe(true); });
 });
 
@@ -198,6 +215,14 @@ describe("an arrow and the word of a strong mark", () => {
         for (const t of tags) { const line = pathPts(path.d); for (let i = 1; i < line.length; i++) for (let u = 0; u <= 1; u += 0.1) expect(meets(t.rect, { x: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * u, y: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * u - 5, w: 0.1, h: 10 })).toBe(false); /* the arrow and its head */ for (const q of f) if (q.k === "rect" && /stg-chip/.test(q.cls ?? "")) expect(meets(t.rect, q.rect)).toBe(false); }
         if (k !== 4) for (const t of tags) if (/^t:b/.test(t.key)) { const row = rect(f, t.key.replace("tag", "lit"))!; expect(Math.abs(mid(t.rect)[1] - mid(row)[1])).toBeLessThan(1); } // right of its line, not at the foot
         expect(plan.key?.(k) ?? []).toEqual([]); } }
+  });
+  test("it is never moved onto another box or other words", () => {
+    const box = (id: string, x: number, y: number, w: number, h: number) => ({ k: "box", id, x, y, w, h, fill: "surface", stroke: "line" }), said = "abcdefghijk";
+    const model = { things: { a: { lines: [said] }, b: { lines: [] }, c: { lines: [] }, d: { lines: [] } }, relations: {}, steps: [{ facts: [{ k: "light", ids: ["a.1"], note: "changed" }] }] }, states = [0, 1].map(() => ({ things: { a: { text: [said] } } }));
+    const at = (more: object[]) => { const wire = { k: "path", id: "a>b", pts: [[80, 35], [240, 35]], ink: "line", curve: "line", arrow: true }, out = wiresOffTags([box("a", 20, 4, 60, 90), box("b", 240, 4, 65, 90), ...more, { k: "text", x: 29, y: 37, s: said, f: "sub", ink: "ink" }, wire] as never, model as never, states as never, false, 340); return (out.at(-1) as unknown as { pts: [number, number][] }).pts.map((p) => p[1]); };
+    const [free] = at([]); expect(free).toBeGreaterThan(35);
+    for (const more of [[box("c", 145, 44, 31, 27)], [{ k: "text", x: 145, y: free + 4, s: "words", f: "sub", ink: "ink" }]]) { const [y0, y1] = at(more); expect(y0).toBe(y1); const top = more[0].k === "box" ? 44 : free - 7, foot = more[0].k === "box" ? 71 : free + 7; expect(y0 < top - 1 || y0 > foot + 1).toBe(true); expect(y0).not.toBe(35); }
+    expect(at([box("c", 145, 0, 31, 28), box("d", 185, 40, 31, 60)])).toEqual([35, 35]); // no free height: as it was
   });
   test("without a word that sticks out nothing is moved", () => { const plain = body.replace(/^light .*\n/gm, ""), weak = body.replace(/: (changed|conflict)$/gm, ""); for (const w of [356, 1000]) for (const k of [2, 3, 4]) { const at = (b: string) => (ok(b).plan(w).frame(k).find((p) => p.key === "rel:b->d") as Extract<Prim, { k: "path" }>).d; expect(at(weak)).toBe(at(plain)); } });
 });

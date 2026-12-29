@@ -39,6 +39,7 @@ import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a c
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
 import { aimFrame, aimMoves, aimOf, aims, SHADE, strengthOf } from "./aim"; // the writer's camera
 import { marksAt } from "./line-light";
+import { heldWords, type Held } from "../core/held-words";
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
 
 // ------------------------------------------------------------------ paint: roles and tones to page tokens
@@ -837,7 +838,7 @@ function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string,
   const drawnLines = [...paths.values()].filter((q) => q.k === "path" && !has(q.cls, /(^|\s)eng-shared(\s|$)/)).map((q) => curvePoints((q as { d: string }).d));
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(); for (const e of events) if (e.k === "send" && e.words) said.set(e.rel, e.words);
-  const held = heldWords(c, to), placedLabels: Rect[] = [], out = new Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }>();
+  const held = heldAt(c, to), placedLabels: Rect[] = [], out = new Map<string, { s: ReturnType<typeof labelSpot>; rows: string[]; hot: boolean }>();
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? held.get(rel.id) ?? rel.label; if (!words) continue;
@@ -859,24 +860,13 @@ function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string,
   }
   return out;
 }
-/** "words: stay": what each arrow last said, as long as it is drawn, until a step clears */
-const heldCache = new WeakMap<Compiled, Map<Id, string>[]>();
-function heldWords(c: Compiled, k: number): Map<Id, string> {
+/** "words: stay": what each arrow says at a step (core/held-words.ts) */
+const heldCache = new WeakMap<Compiled, Held[]>(), NONE_HELD: Held = new Map();
+function heldAt(c: Compiled, k: number): Held {
   if (c.model.fence.words !== "stay") return NONE_HELD;
-  let all = heldCache.get(c);
-  if (!all) {
-    all = []; let now = new Map<Id, string>();
-    c.states.forEach((s, j) => {
-      now = new Map(now); if (j > 0 && c.model.steps[j - 1]?.facts.some((f) => f.k === "clear")) now.clear();
-      for (const id of [...now.keys()]) if (!s.relations[id]?.visible) now.delete(id);
-      for (const e of c.motions[j]?.events ?? []) if (e.k === "send" && e.words) now.set(e.rel, e.words);
-      all!.push(now);
-    });
-    heldCache.set(c, all);
-  }
+  let all = heldCache.get(c); if (!all) heldCache.set(c, all = heldWords(c.model, c.states));
   return all[k] ?? NONE_HELD;
 }
-const NONE_HELD = new Map<Id, string>();
 /** the words of a step as they stand at rest in `cam` (one of the step's own frames, held by its plan), worked out once */
 const restCache = new WeakMap<Rect, Map<number, ReturnType<typeof placeWords>>>();
 function placedAt(c: Compiled, plan: Plan, to: number, cam: Rect): ReturnType<typeof placeWords> {
@@ -991,7 +981,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // while the writer's camera glides, what a step says stands where it will rest (the view comes to it), not at a place by the moving edge
   const rested = now && camB ? placedAt(c, plan, to, camB) : null;
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
-  const held = heldWords(c, to), heldWas = heldWords(c, from), said = new Map<string, string>(), saidRole = new Map<string, string | null>(), hush = new Set(events.flatMap((e) => (e.k === "send" && e.quiet ? [e.rel] : [])));
+  const held = heldAt(c, to), heldWas = heldAt(c, from), said = new Map<string, string>(), saidRole = new Map<string, string | null>(), hush = new Set(events.flatMap((e) => (e.k === "send" && e.quiet ? [e.rel] : [])));
   const saidBeat = new Map<string, number>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); saidBeat.set(e.rel, Math.min(saidBeat.get(e.rel) ?? Infinity, e.beat)); }
   for (const rel of Object.values(m.relations)) {

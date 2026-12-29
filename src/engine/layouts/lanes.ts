@@ -22,6 +22,7 @@ import { lanesLlm } from "./lanes/llm"; // llm3
 import { lineOf } from "../core/lines";
 import { markRoom } from "../render/line-light";
 import { wiresOffTags } from "./lanes/off-tags";
+import { heldWords } from "../core/held-words";
 import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
 import { atSizes } from "../render/font"; // router pass: the tags' key is found at the sizes the cards are drawn at
@@ -126,13 +127,34 @@ function marksRoom(model: Model, states: LayoutInput["states"], phone: boolean):
   return out;
 }
 
+/** "words: stay": an arrow's words are drawn in the step that says them and as long as the arrow holds them (core/held-words.ts) */
+function wordsWithArrows(items: Item[], model: Model, states: LayoutInput["states"]): Item[] {
+  const held = heldWords(model, states), top = (id: Id): Id => { let t = id; for (let i = 0; i < 8 && model.things[t]?.parent; i++) t = model.things[t].parent!; return t; };
+  const rels = Object.values(model.relations), keyed = (wire?: string) => rels.filter((r) => wireKey(top(r.from), top(r.to)) === wire || wireKey(top(r.to), top(r.from)) === wire);
+  let chip: number[] | null = null; // the steps of the chip whose words come next
+  return items.map((it) => {
+    if (it.k === "box" && it.bar?.["edge-label"] !== undefined && it.wire) {
+      const words = String(it.bar["edge-label"]), mine = new Set(keyed(it.wire).map((r) => r.id)), on: number[] = [];
+      for (let k = 1; k < Math.max(2, states.length); k++) {
+        if (!shownAt(it, k)) continue;
+        const now = [...(held[k] ?? [])].some(([id, v]) => v === words && mine.has(id)), said = (model.steps[k - 1]?.facts ?? []).some((f) => f.k === "rel" && f.words === words && mine.has(f.rel) && states[k]?.relations[f.rel]?.visible);
+        if (now || said) on.push(k);
+      }
+      chip = on; return { ...it, on };
+    }
+    if (chip && it.k === "text" && it.f === "chip") return { ...it, on: chip };
+    chip = null; return it;
+  });
+}
+
 export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const { model } = input;
   const wide = Math.round(input.avail ?? ctx.width), last0 = Math.max(1, input.states.length - 1);
   const room = model.fence.phone ? marksRoom(model, input.states, ctx.phone) : undefined;
   let laid = layStage(model, wide, ctx.problem, room); // a lanes scene inside another layout lays out at the width its parent gives it
+  const own = (list: Item[]) => (model.fence.words === "stay" ? wordsWithArrows(list, model, input.states) : list);
   const offTags = (list: Item[]) => wiresOffTags(list, model, input.states, ctx.phone, laid.w);
-  const settle = () => chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(laid.items), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  const settle = () => chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(own(laid.items)), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   let items = settle();
   // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and
   // where that does not help (the boxes need the width), the phone takes its usual form

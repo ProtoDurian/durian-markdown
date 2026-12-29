@@ -3,6 +3,7 @@
 // boxes instead, below the word first. Only lines that a tag of one of their steps covers are moved, with their own words.
 import type { Item } from "../../../core/stage-core";
 import type { Model, Rect, StepState } from "../../types";
+import { measure } from "../../../core/stage-core";
 import { lineOf } from "../../core/lines";
 import { markRoom, TAG_H } from "../../render/line-light";
 import { cardPad } from "../../render/prims";
@@ -47,6 +48,11 @@ export function wiresOffTags(items: Item[], model: Model, states: StepState[], p
     const ea = level(pts), eb = level(pts.slice().reverse()), straight = ea === pts.length;
     const others = out.filter((o, j): o is Path => j !== n && o.k === "path" && isWire(o) && now(o)).map(drawn);
     const chips = out.filter((c, j): c is Box => j !== chipAt && isChip(c) && now(c));
+    // what else is on the picture: other boxes (not the arrow's own, what holds them or what they hold) and words outside them
+    const inside = (p: Rect, q: Rect) => p.x >= q.x - 0.5 && p.y >= q.y - 0.5 && p.x + p.w <= q.x + q.w + 0.5 && p.y + p.h <= q.y + q.h + 0.5;
+    const third = boxes.filter((o) => now(o) && ![a, b].some((q) => o === q || inside(o, q) || inside(q, o)));
+    const words = out.flatMap((t): Rect[] => { if (t.k !== "text" || !t.s || !now(t)) return []; const tw = measure(t.s, t.f), q = { x: t.anchor === "middle" ? t.x - tw / 2 : t.anchor === "end" ? t.x - tw : t.x, y: t.y - 11, w: tw, h: 14 }; return boxes.some((o) => now(o) && inside(q, o)) || (chip && inside(q, chip)) ? [] : [q]; });
+    const was = drawn(it), fresh = (line: { x: number; y: number }[]) => [...third, ...words].some((q) => near(line, q, 2) && !near(was, q, 2));
     // the heights to try: as it is (only its words are in the way), then the nearest first, below before above; one end, then both
     const heights = (y0: number, top: number, foot: number) => { const v: number[] = []; for (let y = y0 + 1; y <= foot; y++) v.push(y); for (let y = y0 - 1; y >= top; y--) v.push(y); return v; };
     const both = heights(A[1], Math.max(a.y, b.y) + INSET, Math.min(a.y + a.h, b.y + b.h) - INSET).map((y): [number, number] => [y, y]);
@@ -54,10 +60,10 @@ export function wiresOffTags(items: Item[], model: Model, states: StepState[], p
       : [[A[1], B[1]], ...heights(A[1], a.y + INSET, a.y + a.h - INSET).map((y): [number, number] => [y, B[1]]), ...heights(B[1], b.y + INSET, b.y + b.h - INSET).map((y): [number, number] => [A[1], y]), ...both];
     for (const [ya, yb] of tries) {
       const to: Path = { ...it, pts: pts.map((p, i): [number, number] => (i < ea ? [p[0], ya] : i >= pts.length - eb ? [p[0], yb] : p)) }, line = drawn(to);
-      if (inWay.some((t) => near(line, t, CLEAR)) || others.some((o) => o.some((p, i) => i > 0 && near(line, { x: Math.min(p.x, o[i - 1].x), y: Math.min(p.y, o[i - 1].y), w: Math.abs(p.x - o[i - 1].x), h: Math.abs(p.y - o[i - 1].y) }, 4)))) continue;
+      if (inWay.some((t) => near(line, t, CLEAR)) || fresh(line) || others.some((o) => o.some((p, i) => i > 0 && near(line, { x: Math.min(p.x, o[i - 1].x), y: Math.min(p.y, o[i - 1].y), w: Math.abs(p.x - o[i - 1].x), h: Math.abs(p.y - o[i - 1].y) }, 4)))) continue;
       if (chip) { // its words: beside the middle of the line, over it or under it, on nothing
         const mid = line.reduce((m, p) => (Math.abs(p.x - (A[0] + B[0]) / 2) < Math.abs(m.x - (A[0] + B[0]) / 2) ? p : m)), cx = (A[0] + B[0]) / 2 - chip.w / 2, my = straight ? ya : mid.y;
-        const free = (q: Rect) => q.y > 2 && q.x >= 2 && q.x + q.w <= width - 2 && !inWay.some((t) => meets(q, t)) && !boxes.some((o) => now(o) && meets(q, o)) && !chips.some((c) => meets(q, c)) && ![line, ...others].some((l) => near(l, q, 3));
+        const free = (q: Rect) => q.y > 2 && q.x >= 2 && q.x + q.w <= width - 2 && !inWay.some((t) => meets(q, t)) && !boxes.some((o) => now(o) && meets(q, o)) && !chips.some((c) => meets(q, c)) && !words.some((t) => meets(q, t)) && ![line, ...others].some((l) => near(l, q, 3));
         const spots: Rect[] = []; for (let d = 4; d <= 16; d += 2) for (const dx of [0, 4, -4, 8, -8]) spots.push({ x: cx + dx, y: my - d - chip.h, w: chip.w, h: chip.h }, { x: cx + dx, y: my + d, w: chip.w, h: chip.h });
         const spot = spots.find(free); if (!spot) continue;
         const dx = spot.x - chip.x, dy = spot.y - chip.y; out[chipAt] = { ...chip, x: spot.x, y: spot.y };
