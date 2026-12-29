@@ -123,8 +123,16 @@
 /* a heading in a narrow cell scales down with the cell, so a normal word is never split (overflow-wrap only for a word longer than the cell) */
 .dh-doc.dh-diff .dh-cell { container: dhcell / inline-size; }
 @container dhcell (max-width: 340px) {
-  :is(h1, h2, h3, h4) { font-size: min(var(--dh-cell-h, 1.5em), 9cqw); overflow-wrap: break-word; hyphens: manual; }
-  h1 { --dh-cell-h: 1.75em; } h2 { --dh-cell-h: 1.4em; } h3 { --dh-cell-h: 1.2em; } h4 { --dh-cell-h: 1.05em; }
+  /* Keep the query out of ordinary documents. :where preserves the original document + heading specificity;
+     explicit tags let the browser consider headings rather than a universal :is() candidate. */
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h1,
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h2,
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h3,
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h4 { font-size: min(var(--dh-cell-h, 1.5em), 9cqw); overflow-wrap: break-word; hyphens: manual; }
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h1 { --dh-cell-h: 1.75em; }
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h2 { --dh-cell-h: 1.4em; }
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h3 { --dh-cell-h: 1.2em; }
+  .dh-doc:where(.dh-diff) :where(.dh-cell) h4 { --dh-cell-h: 1.05em; }
 }
 
 /* ---- a changed part in split: old left, new right, one shared control row (view.tsx PartPair; steps.ts) */
