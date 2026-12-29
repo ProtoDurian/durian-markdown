@@ -23,7 +23,7 @@ import { usePlayClock, useVoice } from "../../ui/voice";
 import { frameMs, readsFirst, REST_AFTER_MS, startWords } from "../../core/start"; // the start frame and how long Play stays on a frame
 import { useStepLink } from "../../ui/step-link"; // 21g: one outside row may drive this stage
 import { screenPlanWidth, PRINT_W, followBy, SSR_W } from "../../ui/stage"; // eng-polish: followBy (v0.7.0 8ded128); hydrate: SSR_W no longer drawn here (ENG_SSR_W)
-import { FONT, LINE_H, fontSize } from "../../core/stage-core"; // eng-polish: FONT, fontSize
+import { FONT, LINE_H, fontSize, poppinsW } from "../../core/stage-core"; // eng-polish: FONT, fontSize
 import { atSizes, funnelTextMetrics, funnelWordBox, measureAt, poppinsAt } from "./font";
 import { atomize } from "./atoms"; // 0.8.1 page weight: a paint, a font size, a stroke width is a class, not a style attribute
 import { CHIP_H, chipW, stackTokens } from "./prims";
@@ -94,37 +94,90 @@ function blend(a: Prim, b: Prim, t: number): Prim | null {
  *  the whole words it belongs to before and after the step (the camera judges those), and whether it is their first line */
 type Drawn = { p: Prim; o: number; key: string; side?: "out" | "in"; of?: { a: Prim; b: Prim; first: boolean } };
 type Words = Extract<Prim, { k: "text" }>;
-/** a piece's key without what a tween adds to it: `~out`, `~was`, a single line of its words (`~r2` fading, `~s2` staying) */
-const baseKey = (k: string) => k.replace(/(~(out|was))?(~[rs]\d+)?$/, "");
+/** a piece's key without what a tween adds to it: `~out`, `~was`, a single line of its words (`~r2` fading, `~s2` staying), words that
+ *  stay in a line that changes (`~w1`) */
+const baseKey = (k: string) => k.replace(/(~(out|was))?(~[rsw]\d+)?$/, "");
+/** the words of a line with the marks it is drawn in: `keep` stays to be seen, the others only take their room */
+function onlyWords(p: Words, i: number, keep: (word: number) => boolean): TextRun[] {
+  const out: TextRun[] = []; let word = -1, inside = false;
+  for (const r of p.runs?.[i] ?? [{ text: p.lines[i] }]) for (const c of r.text) {
+    const space = c === " "; if (!space && !inside) word++; inside = !space;
+    const hide = !keep(Math.max(0, word)), last = out.at(-1);
+    if (last && !!last.hide === hide && last.code === r.code && last.bold === r.bold && last.italic === r.italic && last.lit === r.lit) last.text += c; else out.push({ ...r, text: c, hide: hide || undefined });
+  }
+  return out;
+}
+/** how wide the browser draws some runs in a font */
+const runsW = (runs: TextRun[], f: Words["font"], phone: boolean): number => atSizes(phone, () => runs.reduce((n, r) => { const as = r.code ? "mono" : r.bold ? "small-b" : f; return n + poppinsW(r.text, as) * (as === f ? 1 : fontSize(f) / fontSize(as)); }, 0));
+/** where word `k` of line `i` starts */
+function wordX(p: Words, i: number, k: number, phone: boolean): number {
+  const runs = p.runs?.[i] ?? [{ text: p.lines[i] }], w = p.anchor === "start" ? 0 : runsW(runs, p.font, phone), before: TextRun[] = []; let word = -1, inside = false;
+  done: for (const r of runs) { let s = ""; for (const c of r.text) { if (c !== " " && !inside) word++; inside = c !== " "; if (word === k) { before.push({ ...r, text: s }); break done; } s += c; } before.push({ ...r, text: s }); }
+  return p.x - (p.anchor === "middle" ? w / 2 : p.anchor === "end" ? w : 0) + runsW(before, p.font, phone);
+}
+/** the words two sayings of one thing share, in order (the longest such list) */
+function shared(a: string[], b: string[]): [number, number][] {
+  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) out.push([i++, j++]); else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return out;
+}
 /** what is the same before and after a step stays: only what differs fades over. A piece that is the same in every way under another key
  *  is one piece; and of a box's words, a line that says the same stays in full (gliding along with its box), while the lines that differ
- *  go and come. A line whose look changes (lit: bold and in full ink) takes the new look half way, in place */
-function keepSame(out: Drawn[], t: number): Drawn[] {
+ *  go and come. In a line that differs the words that are the same stay too (`flow 35` to `flow 60`: only the number changes), and glide
+ *  where they stand elsewhere after the step (also on another line). What changes its look (lit: bold and in full ink) does so half way, in place */
+function keepSame(out: Drawn[], t: number, phone: boolean): Drawn[] {
   const gone = out.filter((d) => d.side === "out"); if (!gone.length || !out.some((d) => d.side === "in")) return out;
   const same = (p: Prim) => JSON.stringify({ ...p, key: "" }), left = new Map<string, Drawn[]>(), drop = new Set<Drawn>();
   for (const d of gone) { const k = same(d.p); (left.get(k) ?? left.set(k, []).get(k)!).push(d); }
   for (const d of out) { if (d.side !== "in") continue; const was = left.get(same(d.p))?.shift(); if (was) { drop.add(was); d.o = 1; d.side = undefined; } }
-  type Line = { d: Drawn; p: Words; i: number; y: number; to?: Line };
-  const lines = (side: "out" | "in"): Line[] => out.flatMap((d) => (d.side !== side || drop.has(d) || d.p.k !== "text" || TURNED.test(d.p.cls ?? "") ? [] : d.p.lines.map((_, i) => ({ d, p: d.p as Words, i, y: (d.p as Words).y + i * (LINE_H[(d.p as Words).font] ?? 16) }))));
+  type Line = { d: Drawn; p: Words; i: number; y: number; words: string[]; to?: Line; stays?: Set<number> };
+  /** words next to each other that stay together: from word `i` of line `a` to word `j` of line `b` */
+  type Stay = { a: Line; b: Line; i: number; j: number; n: number };
+  const lines = (side: "out" | "in"): Line[] => out.flatMap((d) => (d.side !== side || drop.has(d) || d.p.k !== "text" || TURNED.test(d.p.cls ?? "") ? [] : d.p.lines.map((_, i) => ({ d, p: d.p as Words, i, y: (d.p as Words).y + i * (LINE_H[(d.p as Words).font] ?? 16), words: (d.p as Words).lines[i].split(" ").filter(Boolean) }))));
   const old = lines("out"), now = lines("in"), byWords = new Map<string, Line[]>();
   for (const l of old) { const k = l.p.lines[l.i]; if (k.trim()) (byWords.get(k) ?? byWords.set(k, []).get(k)!).push(l); }
   const near = (a: Line, b: Line) => Math.abs(a.p.x - b.p.x) < 1 && Math.abs(a.y - b.y) < 1;
-  const own = (a: Line, b: Line) => baseKey(a.d.key) === baseKey(b.d.key) && !!a.p.id && a.p.id === b.p.id && !FUN_WORD.test(b.p.cls ?? "");
+  const own = (a: Line, b: Line) => baseKey(a.d.key) === baseKey(b.d.key) && a.p.id === b.p.id && !FUN_WORD.test(b.p.cls ?? "");
   for (const how of [near, own]) for (const b of now) { if (b.to) continue; const a = byWords.get(b.p.lines[b.i])?.find((x) => !x.to && x.p.anchor === b.p.anchor && how(x, b)); if (a) { a.to = b; b.to = a; } }
+  // the words that stay in the lines that change: the first ones always; the others when at least half of all the box says stays (else it
+  // is another sentence that happens to use the same small words)
+  const stays = new Map<Drawn, Stay[]>();
+  for (const d of new Set(now.map((l) => l.d))) {
+    const p = d.p as Words, was = old.filter((l) => baseKey(l.d.key) === baseKey(d.key)), is = now.filter((l) => l.d === d), q = was[0]?.p; if (!q || [p, q].some((x) => FUN_WORD.test(x.cls ?? "") || STRUCK.test(x.cls ?? ""))) continue;
+    if (p.id !== q.id) continue;
+    const list = (ls: Line[]) => ls.filter((l) => !l.to).flatMap((l) => l.words.map((w, k) => ({ l, k, w }))), a = list(was), b = list(is), count = (ls: Line[]) => ls.reduce((n, l) => n + l.words.length, 0), whole = count(is.filter((l) => l.to));
+    const all = shared(a.map((x) => x.w), b.map((x) => x.w)), keep = (whole + all.length) * 2 >= Math.max(count(was), count(is)) ? all : all.filter(([i, j], n) => i === n && j === n), runs: Stay[] = [];
+    for (const [i, j] of keep) {
+      const x = a[i], y = b[j], last = runs.at(-1); (x.l.stays ??= new Set()).add(x.k); (y.l.stays ??= new Set()).add(y.k);
+      if (last && last.a === x.l && last.b === y.l && last.i + last.n === x.k && last.j + last.n === y.k) last.n++; else runs.push({ a: x.l, b: y.l, i: x.k, j: y.k, n: 1 });
+    }
+    if (runs.length) stays.set(d, runs);
+  }
   const cut = new Map<Drawn, Line[]>(); for (const l of [...old, ...now]) (cut.get(l.d) ?? cut.set(l.d, []).get(l.d)!).push(l);
   const one = (p: Words, i: number, x: number, y: number): Words => ({ ...p, x, y, lines: [p.lines[i]], runs: p.runs?.[i] ? [p.runs[i]] : undefined });
   return out.flatMap((d) => {
     if (drop.has(d)) return [];
-    const ls = cut.get(d); if (!ls?.some((l) => l.to)) return [d];
+    const ls = cut.get(d); if (!ls?.some((l) => l.to || l.stays)) return [d];
+    const glide = (stays.get(d) ?? []).map((g, n): Drawn => {
+      const look = t < 0.5 ? g.a : g.b, at = t < 0.5 ? g.i : g.j, x0 = wordX(g.a.p, g.a.i, g.i, phone), x1 = wordX(g.b.p, g.b.i, g.j, phone);
+      const p = one(look.p, look.i, look.p.x + lerp(x0, x1, t) - (t < 0.5 ? x0 : x1), lerp(g.a.y, g.b.y, t));
+      return { p: { ...p, runs: [onlyWords(look.p, look.i, (k) => k >= at && k < at + g.n)] }, o: 1, key: `${d.key}~w${n}`, of: { a: g.a.p, b: g.b.p, first: n === 0 && !ls.some((l) => l.to && l.i === 0) } };
+    });
     return ls.flatMap((l): Drawn[] => {
-      if (!l.to) return [{ ...d, p: one(l.p, l.i, l.p.x, l.y), key: `${d.key}~r${l.i}`, of: { a: l.p, b: l.p, first: l.i === 0 } }];
+      if (!l.to) {
+        if (l.stays && l.stays.size >= l.words.length) return []; // every word of it stays
+        const p = one(l.p, l.i, l.p.x, l.y);
+        return [{ ...d, p: l.stays ? { ...p, runs: [onlyWords(l.p, l.i, (k) => !l.stays!.has(k))] } : p, key: `${d.key}~r${l.i}`, of: { a: l.p, b: l.p, first: l.i === 0 && !l.stays } }];
+      }
       if (d.side === "out") return []; // it is drawn where it stands after the step
       const a = l.to, look = t < 0.5 ? a : l;
       return [{ p: one(look.p, look.i, lerp(a.p.x, l.p.x, t), lerp(a.y, l.y, t)), o: 1, key: `${d.key}~s${l.i}`, of: { a: a.p, b: l.p, first: l.i === 0 } }];
-    });
+    }).concat(glide);
   });
 }
-const TURNED = /(^|\s)stg-rot/;
+const TURNED = /(^|\s)stg-rot/, STRUCK = /(^|\s)(stg-struck|g-strike)(\s|$)/;
 /** the funnel's words (names, counts, shares, step words): where they move between two looks they never travel through a shape */
 const FUN_WORD = /(^|\s)(kd-st-(name|val|share|drop)|kd-drop|kd-rise|kd-conv)(\s|$)/;
 const numsOf = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
@@ -141,7 +194,7 @@ function wordBox(t: Extract<Prim, { k: "text" }>, x: number, y: number): [number
  * place keeps the whole step, as before. A step whose dots travel gives the frame the first part, so what appears is in before
  * a dot leaves (stepTiming). `body` (the stage passes it, a chart does not) names what of a frame is a thing (a card, its words):
  * when things and lines both go in one step, the lines (and every other piece) go first, then the things */
-export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (p: Prim) => boolean): Drawn[] {
+export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (p: Prim) => boolean, phone = false): Drawn[] {
   if (t >= 1 || A === B) return B.map((p) => ({ p, o: 1, key: p.key }));
   const ts = scene < 1 ? clamp01(t / scene) : t;
   const te = ease(ts), fin = ease(clamp01((ts - 0.35) / 0.65)), fout = 1 - ease(clamp01(ts / 0.5));
@@ -175,7 +228,7 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
     const w = wordBox(d.p, d.p.x, d.p.y);
     if (shapes.some((b) => w[2] > b[0] + 0.5 && w[0] < b[2] - 0.5 && w[3] > b[1] + 0.5 && w[1] < b[3] - 0.5)) d.o = 0;
   }
-  return keepSame(out, te);
+  return keepSame(out, te, phone);
 }
 
 // ------------------------------------------------------------------ frames, cached per plan and step
@@ -635,7 +688,7 @@ const leadOf = (s: { title: string; caption: string } | null | undefined): React
 export const stepName = (s: { title: string; caption: string } | undefined): string => plainOf(titleOf(s) ?? s?.caption ?? "");
 /** a piece of rich words: code in the mono font, bold, italic (lines[i] stays the plain text the layout measured) */
 function Run({ r }: { r: TextRun }) {
-  return <tspan {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? (r.lit ? 600 : 650) : undefined, fill: r.lit ? INK : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
+  return <tspan visibility={r.hide ? "hidden" : undefined} {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? (r.lit ? 600 : 650) : undefined, fill: r.lit ? INK : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
 }
 // Paints go out as custom properties (--ef fill, --es stroke, --ed dash, --efo/--eso opacities) that engine.css reads
 // with zero specificity (:where(.eng-p)), so any class a layout or a chart puts on a primitive (the timeline's pf-/ps-/
@@ -828,7 +881,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const mo = c.motions[to], forward = to === from + 1 && !still;
   // pass 21c: a step whose dots travel while its frame changes: the frame first (what appears is in), then the dots
   const sc = forward ? stepTiming(c, plan, from, to).scene : 1, tScene = sc < 1 ? clamp01(t / sc) : t, tMove = sc < 1 ? clamp01((t - sc) / (1 - sc)) : t;
-  const mFrom = modelAt(c, from), drawn = tweenFrames(A, B, still ? 1 : t, sc, (p) => p.k !== "path" && "id" in p && !!p.id && !!mFrom.things[p.id as string]);
+  const mFrom = modelAt(c, from), drawn = tweenFrames(A, B, still ? 1 : t, sc, (p) => p.k !== "path" && "id" in p && !!p.id && !!mFrom.things[p.id as string], plan.phone);
   // the writer's camera: what the step does not talk about is pale, and comes back as the camera leaves
   const boxOf = (p: Prim): Rect | null => (p.k === "text" ? textBox(p, plan.phone) : p.k === "chip" ? { x: p.x, y: p.y, w: atSizes(plan.phone, () => chipW(p.words)), h: CHIP_H } : null);
   const aimA = still || t >= 1 || from === to ? null : strengthOf(c, plan, from, camA ?? cam, wholeOf(planAt(c, plan, from)), A, boxOf), aimB = still ? null : strengthOf(c, plan, to, camB ?? cam, wholeOf(P), B, boxOf);

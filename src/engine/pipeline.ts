@@ -13,7 +13,7 @@ import { check } from "./core/check";
 import { llm } from "./core/llm";
 import { sceneModel } from "./core/scenes"; // eng-scenes
 import { thingPrims } from "./render/prims";
-import { TITLE_RANK, withTitleFloor } from "./render/prims/fit"; // render2
+import { TITLE_RANK, withHeldNames, withTitleFloor } from "./render/prims/fit"; // render2
 import { litLines } from "./render/line-light";
 import { route, routeTaken, finishHeads, wordsOf } from "./render/route";
 import { focusRect } from "./render/camera";
@@ -169,7 +169,23 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     return out;
   };
 
-  const frame = (step: number): Prim[] => litLines(framePrims(step), model, states[step], motions[step]?.events ?? []);
+  // (format 12) the boxes whose words change on the way: each name is set as the step needs it that leaves it the least room
+  let names: ReadonlyMap<string, number> | null | undefined;
+  const heldNames = (): ReadonlyMap<string, number> | null => {
+    if (names !== undefined) return names;
+    names = null; if (model.origin !== "format12") return names;
+    const ids = Object.keys(model.things).filter((id) => !model.things[id].chart && new Set(states.flatMap((s) => { const st = s?.things[id]; return st?.visible ? [JSON.stringify([st.text, st.values])] : []; })).size > 1);
+    const most = new Map<string, number>();
+    withHeldNames(null, (who, at) => { most.set(who, Math.max(most.get(who) ?? 0, at)); }, () => {
+      for (const id of ids) for (let k = 0; k < states.length; k++) {
+        const st = states[k]?.things[id], rect = st?.visible ? rects(k)[id] : undefined; if (!st || !rect) continue;
+        const owner = placed.get(st.in ?? model.things[id].parent ?? "") ?? root; if (!owner.draw?.(k, id, rect, st)) thingPrims(model.things[id], st, rect, model.look, phone);
+      }
+    });
+    if (most.size) names = most;
+    return names;
+  };
+  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? []);
   const framePrims = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
     // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.

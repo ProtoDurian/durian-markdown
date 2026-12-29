@@ -187,7 +187,7 @@ function primsAt(t0: Thing, st: ThingState, r: Rect, look: Look, phone: boolean,
   const valsOn = !!values && values.length > 0 && !t.chart;
   const pad = t.shape === "box" ? { px, pt } : t.shape === "pill" ? { px: Math.min(px, 6), pt: Math.min(pt, 4) } : t.shape === "cylinder" ? { px: 2, pt: 0 } : { px: 2, pt: 2 };
   const valRows = valsOn ? wrap(values!.join("  "), Math.max(20, (room.w - 2 * pad.px) * 0.97), "mono", 3) : [];
-  const fit = fitWords(t.title, lines, room.w, room.h - valRows.length * LINE_H.mono, pad);
+  const fit = fitWords(t.title, lines, room.w, room.h - valRows.length * LINE_H.mono, pad, undefined, id);
   const left = look !== "classic" && t.shape === "box", holds = fit.sub.length > 0 || valRows.length > 0;
   const block = fit.h + (valRows.length ? (fit.title.length || fit.sub.length ? TITLE_GAP : 0) + valRows.length * LINE_H.mono : 0);
   const top = left && (holds || wordsTop) ? room.top + fit.pt : room.top + Math.max(fit.pt, (room.h - block) / 2);

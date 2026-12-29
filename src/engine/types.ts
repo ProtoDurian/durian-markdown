@@ -134,7 +134,7 @@ export interface Model {
 
 // ------------------------------------------------------------------ the state (what core.states gives)
 /** a piece of a rich line in a text prim */
-export interface TextRun { text: string; code?: boolean; bold?: boolean; italic?: boolean; /** in full ink (a lit line) */ lit?: boolean }
+export interface TextRun { text: string; code?: boolean; bold?: boolean; italic?: boolean; /** in full ink (a lit line) */ lit?: boolean; /** takes its room and is not seen (a line drawn in pieces while its other words change) */ hide?: boolean }
 
 export interface ThingState {
   visible: boolean;

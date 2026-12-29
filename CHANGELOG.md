@@ -4,6 +4,15 @@ This package follows [semantic versioning](https://semver.org). Before 1.0.0 a m
 every such change is listed here. The `Document` shape has its own number (`doc.ast`) and the format its own
 (`doc.format`, SPEC.md).
 
+## 0.13.3
+
+Format version 14, as 0.13.2. Every page draws as it did, with one exception on `format: 12` pages: the name of a box whose lines change is now set the same way in every step.
+
+### Fixed
+
+- **In a line that changes, only the words that change do so.** From `flow 35` to `flow 60` the whole line faded out and in; now `flow` stands still and the number changes. A word that stays but stands elsewhere after the step glides there.
+- **A box's name keeps its size, its lines and its place through all steps** (`format: 12`), however many lines stand under it. On a phone, a name in one line broke into two when the box had fewer lines to show.
+
 ## 0.13.2
 
 Format version 14, as 0.13.1. Every page draws as it did.
