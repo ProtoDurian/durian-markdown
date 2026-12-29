@@ -64,9 +64,14 @@ describe.skipIf(!enabled)("the writer's camera, in a real browser", () => {
     }
     expect(jumps).toEqual([]); expect([...cuts]).toEqual([]);
   });
-  test("a phone 640 to 844 px high: after Next, the named boxes stand above the controls that stick to the foot of the screen", async () => {
+  test("a phone 640 to 844 px high: the start fits over the controls after one scroll, and after Next the named boxes stand above the controls that stick to the foot of the screen", async () => {
     for (const h of [640, 740, 844]) {
       await P!.open("sample", 360, h);
+      // the start: a page never scrolls by itself, so the controls lie over the foot of a picture that begins low on the page; one scroll by
+      // the reader shows it whole, title to last box, over the controls
+      const start = await P!.page.eval<{ y: number; over: string[]; top: number }>(`(async () => { const y = scrollY, svg = document.querySelector("svg.eng-svg"); scrollBy(0, svg.getBoundingClientRect().top - 8); await new Promise((r) => setTimeout(r, 200));
+        const foot = document.querySelector(".stg-foot").getBoundingClientRect().top, out = { y, top: svg.getBoundingClientRect().top, over: [...document.querySelectorAll("svg.eng-svg [data-id]")].filter((e) => e.getBoundingClientRect().bottom > foot + 1).map((e) => e.dataset.id) }; scrollTo(0, y); return out; })()`);
+      expect([h, start.y, ...start.over]).toEqual([h, 0]); expect(start.top).toBeGreaterThanOrEqual(0); await P!.page.sleep(1200);
       for (const ids of [["ana", "web"], ["web", "rooms"], ["pay", "bills"], ["rooms"]]) {
         await P!.page.eval(NEXT); await P!.page.sleep(3000);
         const hidden = await P!.page.eval<string[]>(`(() => { const foot = document.querySelector(".stg-foot").getBoundingClientRect().top; return ${JSON.stringify(ids)}.filter((id) => document.querySelector('svg.eng-svg [data-key="t:' + id + '"], svg.eng-svg [data-id="' + id + '"]').getBoundingClientRect().bottom > foot + 1); })()`);
