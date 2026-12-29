@@ -27,7 +27,7 @@ import {
   setPhoneFont, fontSize, HEAD_RUN,
 } from "./stage-core";
 import { oldWord, KEEP_WORDS, type WordScope } from "./stage-words"; // renamed words say the new one
-import { PHONE, phonePer, wholeAt, moreInFreeCell, headingRect, setPhone } from "./stage-phone"; // denser phone forms
+import { PHONE, phonePer, wholeAt, longestPiece, moreInFreeCell, headingRect, setPhone } from "./stage-phone"; // denser phone forms
 import "./stage-blocks"; // registers the built-in blocks (track, grid, rows, map, list, sheet, time)
 import { type Card, type Cards, newCards, parseCardLine, parseCardBody, subToneProblem, cardStepLine, CARD_STEP_WORDS, cardNeed as cNeed, cardMin as cMin, measureCard, drawCard as cDraw, pillSlots, cardText as cText, cardFacts, topCard, badgeRows, insideN, drawLegend, keyEntry, keyEntryW, KEY_SEP, sayRoom, drawSays, setCardPad, CARD_PX as CARD_PAD_NOW, subsAt } from "./stage-cards"; // what a card holds
 export type { Card } from "./stage-cards";
@@ -89,7 +89,7 @@ export type Model = {
   /** hide: the steps a hidden card shows in (only cards a step hides) */
   shownOn?: Map<string, number[]>;
   title: string; note: string; lanes: Lane[]; steps: Step[]; head: { block: StageBlock; node: any; at: number }[]; lanesAt: number; panelsAt?: number;
-  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
+  roles: Record<string, number>; cards: Map<string, Card>; zoom: boolean; cx: Cards; notesAbove: boolean; notesRoomy?: boolean; /** 'height: N lines' right after 'notes:' */ notesLines?: number; headOn?: Map<number, number[]> /* lane headings shown only in some steps */; linesStraight?: boolean /* "lines: straight" */; phoneCols?: boolean /* "phone: columns": the lanes stay beside each other on a phone */; flowOff?: boolean /* "flow: off": no moving dots on this scene's connectors */; theme?: Record<string, string>; keyTop?: boolean; keyAt?: "top right" | "bottom right";
 };
 export type Plan = { w: number; h: number; items: Item[]; narrow: boolean; phone?: boolean; fills?: Record<string, [string, string]> }; // fills: the page's role fills (theme fill-cN), light and dark // phone: drawn in the phone type sizes
 export type Compiled = { model: Model; errors: Problem[]; warnings: Problem[] };
@@ -182,6 +182,8 @@ export function compileStage(head: string, steps: { title: string; raw: string; 
       if (c && c[0] === "lines") { if (c[1].trim() !== "straight") throw new StageError(l.n, `"lines: straight" draws this scene's arrows as straight lines where nothing is in the way; "straight" is the one value`); m.linesStraight = true; continue; }
       if (c && c[0] === "flow") { if (c[1].trim() !== "off") throw new StageError(l.n, `"flow: off" turns this scene's moving dots off; "off" is the one value (the dots are on by default)`); m.flowOff = true; continue; }
       if (c && c[0] === "notes") { if (c[1].trim() !== "above") throw new StageError(l.n, `notes takes one place: "notes: above" (the notes over the panels; by default they come under them), or "notes: roomy" (a tall note zone in a worksheet)`); if (m.notesAbove) throw new StageError(l.n, "notes: above is written once"); m.notesAbove = true; continue; }
+      // "phone: columns": the lanes stay beside each other on a phone, so right stays right and down stays down there
+      if (c && c[0] === "phone") { if (c[1].trim() !== "columns") throw new StageError(l.n, `"phone: columns" keeps the columns beside each other on a phone; "columns" is the one value (by default each column becomes a row there)`); m.phoneCols = true; continue; }
       if (c && c[0] === "align") { if (c[1].trim() !== "top") throw new StageError(l.n, `"align: top" is the one alignment: cards of a row share one top, and each lane's last card reaches the row's foot`); m.cx.align = true; continue; }
       // "key at: top right": the key is a legend at the stage's top right, a small swatch and its words per entry; by default it stays at the bottom left
       if (c && c[0] === "key at") { const v = c[1].trim(); if (v !== "top right" && v !== "bottom right" && v !== "bottom left") throw new StageError(l.n, `the key takes one place: "key at: top right" or "key at: bottom right" (a legend of small swatches at that corner) or "key at: bottom left" (the default)`); m.keyTop = v !== "bottom left"; m.keyAt = v === "bottom left" ? undefined : v; continue; }
@@ -537,6 +539,21 @@ function wideLaneSizes(m: Model) {
   return { need, minW, gaps };
 }
 
+/** "phone: columns" at width w: the lanes' sizes beside each other in the phone's type, all as wide as each other, the gaps as wide as
+ * the words on the arrows across them need (on two lines when that is shorter); null when a card's words or a heading do not fit whole. */
+const PHONE_COL_GAP = 44;
+function phoneColumns(m: Model, w: number): ReturnType<typeof wideLaneSizes> | null {
+  const main = m.lanes.map((l, i) => ({ l, i })).filter((x) => !x.l.span); if (main.length < 2 || main.some(({ l }) => l.row)) return null;
+  const at = (id: string) => main.findIndex(({ l }) => l.cards.some((c) => c.id === topCard(m, id)));
+  const gaps = main.slice(1).map((_, gi) => Math.max(PHONE_COL_GAP, ...m.steps.flatMap((s) => s.edges).filter((e) => e.label && Math.min(at(e.from), at(e.to)) === gi && Math.max(at(e.from), at(e.to)) === gi + 1).map((e) => Math.ceil(measure(e.label, "chip") + 18) + 10)));
+  const cw = (w - 2 * PAD - gaps.reduce((a, b) => a + b, 0)) / main.length;
+  const { tags, says, slots } = marksOf(m), whole = (c: Card) => (c.kids.length || c.pills.length || c.tokens.length || c.keys.length || c.state) ? cw >= cardMin(m)(c)
+    : wholeAt(cDraw(m, c, { x: 0, y: 0, w: cw, h: cardH(m, c, cw) }, tags, says, new Map(), slots), [{ s: c.title, f: "title" }, ...c.subs.map((s) => ({ s, f: "sub" as const })), ...c.badges.map((b) => ({ s: b.s, f: "sub" as const }))], cw - 2 * CARD_PAD());
+  if (cw < PHONE.cardMinW || !main.every(({ l }) => l.cards.every(whole) && longestPiece(l.title, "lane") <= cw)) return null;
+  const each = main.map(() => cw);
+  return { need: each, minW: each, gaps };
+}
+
 /** Lane groups shown in disjoint panel steps share the same horizontal space. */
 function laneReuse(m: Model) {
   const cardOn = (id: string, k: number) => m.shownOn?.get(id)?.includes(k) ?? k >= m.cards.get(id)!.from;
@@ -581,9 +598,12 @@ function layoutAt(m: Model, w: number, gapMode: { narrow?: boolean; clips?: bool
   // A fitting narrow scene keeps its existing route-search retries. Only a newly clipped wide form forces them narrow.
   gapMode.clips ??= main.length > 1 && clips;
   gapMode.narrow ??= !legacyNarrow && gapMode.clips;
-  const narrow = legacyNarrow || gapMode.narrow;
-  box.narrow = narrow || w < 480;
+  const stacks = legacyNarrow || gapMode.narrow;
+  box.narrow = stacks || w < 480;
   setPhone(box.narrow); setCardPad(box.narrow); setPhoneLines(box.narrow); setPhoneFont(box.narrow);
+  // "phone: columns": the wide form in the phone's type, when every card's words are whole in its column; else stacked as ever
+  const kept = stacks && m.phoneCols ? phoneColumns(m, w) : null;
+  const narrow = stacks && !kept;
   let y = 8;
   // "key at: top right": the key as a legend at the top right, a small swatch and its words per entry, each from the step that writes it
   if (m.keyAt === "top right") { const lg = drawLegend(m.steps.flatMap((s, si) => s.keys.map(([r, t, tone, dash]) => ({ r, t, tone, dash, k: si + 1 }))), box.w); if (lg.h) { items.push(...shift(lg.items, PAD, y)); y += lg.h + 10; } }
@@ -717,7 +737,7 @@ function layoutAt(m: Model, w: number, gapMode: { narrow?: boolean; clips?: bool
       const at = items.length, ra = lanesLayout({ ...m, lanes: m.lanes.slice(0, A) }, w, narrow, top0, rects, inner); items.push(...ra.items); laneItems = [at, items.length];
       free = undefined; y = rb.bottom + 12; panelRegion(); y = Math.max(y, ra.bottom + 12); reused = true; return;
     }
-    const at = items.length, r = lanesLayout(m, w, narrow, y, rects, inner, sizes); items.push(...r.items); laneItems = [at, items.length];
+    const at = items.length, r = lanesLayout(m, w, narrow, y, rects, inner, kept ?? sizes); items.push(...r.items); laneItems = [at, items.length];
     free = reuse ? undefined : r.free; laneFoot = r.bottom; y = r.bottom + 12;
     if (reuse) { y = top0; panelRegion(); y = Math.max(y, r.bottom + 12); reused = true; }
   };
@@ -1995,7 +2015,7 @@ function narrowConnectors(m: Model, rects: Map<string, Rect & { lane: number }>,
       if (seg) { const sx = seg[0][0]; if (sx + 6 + lw <= w - NPAD) { tx = sx + 6; anchor = "start"; } else { tx = sx - 6; anchor = "end"; } }
       items.push({ k: "text", x: tx, y: ty, s: e.label, f: TONE_F, ink: `${e.tone}:ink`, anchor, bar: { "edge-label": e.label }, from: e.step, on, hot: lit(m, e.step) } as Item); continue;
     }
-    items.push(...shift(chip(cx, ly, e.label, `role:${e.role ?? m.cards.get(e.from)!.role}`, 0, "chip", { kind: "chip", label: e.label, "edge-label": e.label }).items, 0, 0, { from: e.step, on, hot: lit(m, e.step) } /* phone, as the wide stage: a neutral connector's label stays for its steps, a data label speaks in its own step (cecde04) */));
+    items.push(...shift(chip(cx, ly, e.label, `role:${e.role ?? m.cards.get(e.from)!.role}`, 0, "chip", { kind: "chip", label: e.label, "edge-label": e.label }).items, 0, 0, { wire: `${e.from}>${e.to}`, from: e.step, on, hot: lit(m, e.step) } /* phone, as the wide stage: a neutral connector's label stays for its steps, a data label speaks in its own step (cecde04) */));
   }
   return items;
 }
@@ -2358,7 +2378,7 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     cx = Math.max(PAD + cw / 2, Math.min(w - PAD - cw / 2, cx));
     taken.push({ x: cx - cw / 2, y: cy, w: cw, h: 20, on: lon });
     if (p.e.tone) { items.push({ k: "text", x: cx, y: cy + 14, s: t, f: TONE_F, ink: `${p.e.tone}:ink`, anchor: "middle", bar: { "edge-label": t }, from: p.e.step, ...(p.e.keep ? { on: labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } as Item); continue; }
-    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
+    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { wire: `${p.e.from}>${p.e.to}`, from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
   }
   return items;
 }

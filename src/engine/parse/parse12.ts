@@ -293,6 +293,8 @@ class P12 {
     const c = right0.search(/:(?:\s|$)/);
     let head = (c < 0 ? right0 : right0.slice(0, c)).trim(); const label = c < 0 ? null : right0.slice(c + 1).trim() || null;
     let role: string | null = null; const rm = /^(.*?)\s*\((\w[\w-]*)\)$/.exec(head); if (rm) { head = rm[1]; role = rm[2]; }
+    const quiet = role === "quiet" && !(role in this.m.roles); if (quiet) role = null;
+    if (quiet && setup) { this.bad(l.n, `(quiet) is for an arrow in a step, beside a loud one; in the setup, write "a --> b" (dashed)`); return; }
     const from = list(left), to = list(head);
     if (!from.length || !to.length || [...from, ...to].some((x) => !ID.test(x))) { this.bad(l.n, `a relation is "a -> b: words" (also -->, --, <->, -x, ~>); a, b -> c, d joins every pair`); return; }
     for (const a of from) for (const b of to) {
@@ -301,7 +303,7 @@ class P12 {
       const base = `${a}->${b}`; let id = base;
       if (!m.relations[id]) { const style = STYLE[arrow]; m.relations[id] = { id, from: a, to: b, style: style === "lost" || style === "stream" ? "arrow" : style, label: setup ? label : null, role, setup, src: { line: l.n } }; }
       else if (setup) { let n = 2; while (m.relations[`${base}#${n}`]) n++; id = `${base}#${n}`; m.relations[id] = { ...m.relations[base], id, label, role, setup, src: { line: l.n } }; }
-      if (!setup) facts.push({ k: "rel", rel: id, words: label, style: STYLE[arrow], role, src: { line: l.n } });
+      if (!setup) facts.push({ k: "rel", rel: id, words: label, style: STYLE[arrow], role, ...(quiet ? { quiet: true as const } : {}), src: { line: l.n } });
     }
   }
 

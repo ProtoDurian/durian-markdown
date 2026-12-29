@@ -103,7 +103,7 @@ function onlyWords(p: Words, i: number, keep: (word: number) => boolean): TextRu
   for (const r of p.runs?.[i] ?? [{ text: p.lines[i] }]) for (const c of r.text) {
     const space = c === " "; if (!space && !inside) word++; inside = !space;
     const hide = !keep(Math.max(0, word)), last = out.at(-1);
-    if (last && !!last.hide === hide && last.code === r.code && last.bold === r.bold && last.italic === r.italic && last.lit === r.lit) last.text += c; else out.push({ ...r, text: c, hide: hide || undefined });
+    if (last && !!last.hide === hide && last.code === r.code && last.bold === r.bold && last.italic === r.italic && last.lit === r.lit && last.strong === r.strong) last.text += c; else out.push({ ...r, text: c, hide: hide || undefined });
   }
   return out;
 }
@@ -695,7 +695,7 @@ const leadOf = (s: { title: string; caption: string } | null | undefined): React
 export const stepName = (s: { title: string; caption: string } | undefined): string => plainOf(titleOf(s) ?? s?.caption ?? "");
 /** a piece of rich words: code in the mono font, bold, italic (lines[i] stays the plain text the layout measured) */
 function Run({ r }: { r: TextRun }) {
-  return <tspan visibility={r.hide ? "hidden" : undefined} {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? (r.lit ? 600 : 650) : undefined, fill: r.lit ? INK : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
+  return <tspan visibility={r.hide ? "hidden" : undefined} {...atomsOf({ fontFamily: r.code ? "var(--lk-mono, var(--mono, ui-monospace, monospace))" : undefined, fontWeight: r.bold ? (r.lit ? 600 : 650) : undefined, fill: r.strong ? "var(--surface)" : r.lit ? INK : undefined, fontStyle: r.italic ? "italic" : undefined })}>{r.text}</tspan>;
 }
 // Paints go out as custom properties (--ef fill, --es stroke, --ed dash, --efo/--eso opacities) that engine.css reads
 // with zero specificity (:where(.eng-p)), so any class a layout or a chart puts on a primitive (the timeline's pf-/ps-/
@@ -950,13 +950,13 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   // while the writer's camera glides, what a step says stands where it will rest (the view comes to it), not at a place by the moving edge
   const rested = now && camB ? placedAt(c, plan, to, camB) : null;
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
-  const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
+  const said = new Map<string, string>(), saidRole = new Map<string, string | null>(), hush = new Set(events.flatMap((e) => (e.k === "send" && e.quiet ? [e.rel] : [])));
   const saidBeat = new Map<string, number>();
   for (const e of events) if (e.k === "send" && e.words) { said.set(e.rel, e.words); saidRole.set(e.rel, e.role ?? null); saidBeat.set(e.rel, Math.min(saidBeat.get(e.rel) ?? Infinity, e.beat)); }
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
-    const hot = said.has(rel.id), { s, rows } = (hot ? rested?.get(rel.id) : null) ?? placed.get(rel.id)!;
+    const hot = said.has(rel.id) && !hush.has(rel.id), { s, rows } = (hot ? rested?.get(rel.id) : null) ?? placed.get(rel.id)!;
     placedLabels.push(s.box);
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
@@ -1045,6 +1045,7 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   };
   for (const [i, e] of events.entries()) {
     if (e.k === "send") {
+      if (e.quiet) continue; // a quiet line carries no dot
       const p = paths.get(`rel:${e.rel}`); if (!p) continue;
       let pts = curvePoints(p.d); const rel = m.relations[e.rel];
       const back = p.arrow === "both" || (p.arrow === "end" && !(rel && e.from === rel.to && e.from !== rel.from)) ? HEAD_ROOM : 0; // eng-polish: the end that has a head

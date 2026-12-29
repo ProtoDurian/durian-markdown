@@ -89,6 +89,7 @@ interface Run {
   st: StepState;
   own: Record<Id, boolean>;      // shown/hidden as written (a thing also hides with its container)
   drawn: Record<Id, boolean>;    // relations drawn (they show while both ends show)
+  quiet: Set<Id>;                // relations last written as `(quiet)`
   problems: Problem[];
   moved: Map<Id, number>;        // tokens moved in this step -> line
 }
@@ -209,7 +210,7 @@ function applyFact(r: Run, f: Fact) {
     case "rel": {
       const rel = model.relations[f.rel];
       if (!rel) return;
-      if (f.style !== "lost") r.drawn[rel.id] = true;
+      if (f.style !== "lost") { r.drawn[rel.id] = true; if (f.quiet) r.quiet.add(rel.id); else r.quiet.delete(rel.id); }
       if (f.style !== "stream" && f.words !== null) pointInto(r, `a send to`, rel.to, line);
       return;
     }
@@ -333,7 +334,7 @@ function settle(r: Run) {
   };
   for (const id of model.order) { const v = vis(id); if (st.things[id].visible !== v) st.things[id] = { ...st.things[id], visible: v }; }
   const rels: StepState["relations"] = {};
-  for (const rel of Object.values(model.relations)) rels[rel.id] = { visible: !!r.drawn[rel.id] && !!st.things[rel.from]?.visible && !!st.things[rel.to]?.visible };
+  for (const rel of Object.values(model.relations)) rels[rel.id] = { visible: !!r.drawn[rel.id] && !!st.things[rel.from]?.visible && !!st.things[rel.to]?.visible, ...(r.quiet.has(rel.id) ? { quiet: true as const } : {}) };
   st.relations = rels;
 }
 
@@ -385,7 +386,7 @@ export function states(model: Model): StepState[] {
   const drawn: Record<Id, boolean> = {};
   for (const rel of Object.values(model.relations)) drawn[rel.id] = rel.setup;
   const st: StepState = { step: 0, things, relations: {}, focus: "all", zoom: [], layersApart: false, scene: null, camera: null, layout: {} };
-  const r: Run = { model, st, own, drawn, problems: [], moved: new Map() };
+  const r: Run = { model, st, own, drawn, quiet: new Set(), problems: [], moved: new Map() };
   const out: StepState[] = [];
   const snapshot = (): StepState => ({ ...r.st, things: { ...r.st.things }, relations: { ...r.st.relations }, zoom: r.st.zoom.map((z) => [...z]), layout: { ...r.st.layout } });
   const run = (facts: Fact[], prev: StepState | null) => {

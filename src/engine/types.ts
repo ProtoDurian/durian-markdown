@@ -91,7 +91,7 @@ export type Fact =
   | { k: "dim"; ids: Id[]; on: boolean; src: Src }
   | { k: "values"; id: Id; values: string[]; from: Id[]; series?: number; src: Src } // `x = ...`, `x = ... from a,b`
   | { k: "clear"; src: Src }                                    // earlier step relations go
-  | { k: "rel"; rel: Id; words: string | null; style: Relation["style"] | "lost" | "stream"; role: string | null; src: Src } // `a -> b: words` (line stays; words + dot this step), `a -x b`, `a ~> b`
+  | { k: "rel"; rel: Id; words: string | null; style: Relation["style"] | "lost" | "stream"; role: string | null; /** `(quiet)`: thin and pale, no dot */ quiet?: true; src: Src } // `a -> b: words` (line stays; words + dot this step), `a -x b`, `a ~> b`
   | { k: "light"; ids: Id[]; note?: string; src: Src }
   | { k: "say"; id: Id; words: string; side?: "above" | "below" | "left" | "right"; role?: string | null; src: Src }
   | { k: "note" | "foot"; words: string; tone?: string | null; src: Src }
@@ -134,7 +134,7 @@ export interface Model {
 
 // ------------------------------------------------------------------ the state (what core.states gives)
 /** a piece of a rich line in a text prim */
-export interface TextRun { text: string; code?: boolean; bold?: boolean; italic?: boolean; /** in full ink (a lit line) */ lit?: boolean; /** takes its room and is not seen (a line drawn in pieces while its other words change) */ hide?: boolean }
+export interface TextRun { text: string; code?: boolean; bold?: boolean; italic?: boolean; /** in full ink (a lit line) */ lit?: boolean; /** on the dark mark of a line lit with a word */ strong?: boolean; /** takes its room and is not seen (a line drawn in pieces while its other words change) */ hide?: boolean }
 
 export interface ThingState {
   visible: boolean;
@@ -155,7 +155,7 @@ export interface ThingState {
 export interface StepState {
   step: number;                 // 0 = the setup, 1..n = steps
   things: Record<Id, ThingState>;
-  relations: Record<Id, { visible: boolean }>;
+  relations: Record<Id, { visible: boolean; /** last written as `(quiet)` */ quiet?: true }>;
   focus: Id | "all";            // a focused layer/region
   zoom: Id[][];                 // the stack of open levels
   layersApart: boolean;
@@ -166,7 +166,7 @@ export interface StepState {
 }
 /** what happens only in this step (no after-state) */
 export type Event =
-  | { k: "send"; rel: Id; from: Id; to: Id; words: string | null; style: "token" | "lost" | "stream"; role: string | null; beat: number }
+  | { k: "send"; rel: Id; from: Id; to: Id; words: string | null; style: "token" | "lost" | "stream"; role: string | null; quiet?: true; beat: number }
   | { k: "say"; id: Id; words: string; side?: string; role?: string | null; beat: number }
   | { k: "light"; ids: Id[]; note?: string; beat: number }
   | { k: "split" | "merge" | "drop"; ids: Id[]; to?: Id; beat: number }

@@ -16,6 +16,13 @@
 /* a meter's fill is a path prim (prims: t:<id>:meter-fill): its inner line is filled, not stroked */
 .eng g.eng-meter .stg-line { fill: var(--meter); stroke: none; }
 
+/* a line lit with a word (`light a.1: changed`): its row on the accent's ink, the words in the page's ground, and the word in a tag */
+.eng .eng-p.eng-line-strong { fill: var(--acc-ink); stroke: var(--acc-ink); }
+.eng .eng-p.eng-line-tag { fill: var(--surface); stroke: var(--acc-ink); stroke-width: 1.6px; }
+.eng .eng-p.eng-tag-word { fill: var(--acc-ink); font-weight: 600; }
+/* a line written `(quiet)`: thin and pale beside the loud one */
+.eng g.eng-quiet, .eng path.eng-quiet { opacity: .5; }
+
 /* a dimmed or down thing: its words, chips and lines fade with its box (the box itself carries its own opacity) */
 .eng .eng-dim:not(.stg-box) { opacity: var(--lk-dim, .4); }
 /* a thing that is down: a cross over it in the bad tone */

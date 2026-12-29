@@ -101,7 +101,7 @@ function litOf(model: Model, facts: Fact[], st: CardStep) {
   for (const l of lights) if (l.note) for (const id of l.ids) st.notes[id] = l.note;
   const named = lights.flatMap((l) => l.ids).filter(isCard);
   if (named.length) { for (const id of named) st.lit.add(id); return; }
-  const sends = facts.flatMap((f) => (f.k === "rel" && model.relations[f.rel] ? [model.relations[f.rel]] : []));
+  const sends = facts.flatMap((f) => (f.k === "rel" && !f.quiet && model.relations[f.rel] ? [model.relations[f.rel]] : []));
   for (const r of sends) st.lit.add(r.from);
   const shown = facts.flatMap((f) => (f.k === "show" ? f.ids : []));
   for (const id of shown) if (!sends.some((r) => r.to === id)) st.lit.add(id);

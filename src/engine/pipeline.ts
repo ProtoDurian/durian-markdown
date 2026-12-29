@@ -185,7 +185,7 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
     if (most.size) names = most;
     return names;
   };
-  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? []);
+  const frame = (step: number): Prim[] => litLines(withHeldNames(heldNames(), null, () => framePrims(step)), model, states[step], motions[step]?.events ?? [], root.w);
   const framePrims = (step: number): Prim[] => {
     const s = states[step]; const r = rects(step); const prims: Prim[] = [];
     // Closed containers keep faint silhouettes; hidden-inside containers keep only their own heading.
@@ -257,10 +257,10 @@ function planAtSizes(model: Model, states: StepState[], motions: Motion[], width
       const d = own ?? route(rel, a, b, obstacles, true, words);
       const ends = own ? sharedKey(own) : null, shared = !!ends && ownEnds.has(ends);
       if (ends) ownEnds.add(ends);
-      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
+      const cls = [owner.words === "own" || root.words === "own" ? "eng-words-own" : "", shared ? "eng-shared" : "", s.relations[rel.id]?.quiet ? "eng-quiet" : "", closed ? "eng-inside-closed eng-dim" : ""].filter(Boolean).join(" ");
       // a line without its own (role) takes its source thing's colour (the stage's rule)
       // eng-polish: a line the step sends along (or lights) draws hot: the stage's 2.2 px at full strength (types.ts Prim width "hot")
-      const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id) || (e.k === "light" && e.ids.includes(rel.id)));
+      const hot = (motions[step]?.events ?? []).some((e) => (e.k === "send" && e.rel === rel.id && !e.quiet) || (e.k === "light" && e.ids.includes(rel.id)));
       prims.push({ k: "path", key: `rel:${rel.id}`, id: rel.id, d, role: rel.role ?? model.things[rel.from]?.role ?? null, dashed: rel.style === "dashed", arrow: rel.style === "line" ? null : rel.style === "both" ? "both" : "end", ...(hot ? { width: "hot" as const } : {}), ...(cls ? { cls } : {}) });
     }
     finishHeads(prims, shown.flatMap(({ rel, a, b, own }) => own ? [] : [{ key: `rel:${rel.id}`, a, b }]), phone);

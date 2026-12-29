@@ -139,12 +139,13 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
     const out: Prim[] = [];
     const cards = cardItems(items, model, k); // drawn from the Model by `draw`
     let chip = false; // the words right after a chip box, line after line, are the chip's
+    const hush = new Set(Object.values(model.relations).filter((r) => input.states[step]?.relations[r.id]?.quiet).map(keyOf)); // a quiet line's words are not lit
     items.forEach((it, i) => {
       if (!shownAt(it, k) || routed(it) || cards.has(i) || (it.k === "box" && it.cls === SLOT)) { chip = false; return; }
       const onTop = (it.k === "box" && it.cls === "stg-chip") || (chip && it.k === "text" && it.f === "chip");
       chip = onTop; // every line of a chip's words (a say wraps to two or three) goes with its chip
       // the setup (step 0) is the first step without its lights and dims
-      for (const p of itemPrims(step === 0 ? { ...it, hot: [], dim: [] } as Item : it, i, k)) out.push(onTop ? { ...p, cls: p.cls ? `${p.cls} eng-top` : "eng-top" } : p);
+      for (const p of itemPrims(step === 0 ? { ...it, hot: [], dim: [] } as Item : it.wire && hush.has(it.wire) ? { ...it, hot: [] } as Item : it, i, k)) out.push(onTop ? { ...p, cls: p.cls ? `${p.cls} eng-top` : "eng-top" } : p);
     });
     decorCache.set(key, out);
     return out;

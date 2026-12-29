@@ -163,6 +163,7 @@ export function printStage(model: Model): StageSrc {
   // eng-migrate2: the stage's own options (format 12 keeps them as setup words: align, lines, flow, notes, key-at, zoom)
   const fo = model.fence;
   if (fo.align === "top") head.push("align: top");
+  if (fo.phone) head.push(`phone: ${fo.phone}`);
   if (fo.lines === "straight") head.push("lines: straight");
   if (fo.flow === "off") head.push("flow: off");
   if (fo.notes === "above" || fo.notes === "roomy") head.push(`notes: ${fo.notes}`);

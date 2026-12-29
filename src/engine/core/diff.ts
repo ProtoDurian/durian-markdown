@@ -52,7 +52,7 @@ export function eventsOf(model: Model, facts: Fact[]): { events: Event[]; beats:
         const rel = model.relations[f.rel];
         if (!rel) break;
         if (f.style === "lost" || f.style === "stream" || f.words !== null)
-          events.push({ k: "send", rel: rel.id, from: rel.from, to: rel.to, words: becomesItem(model, facts, f.words, rel.to) ? null : f.words, style: f.style === "lost" ? "lost" : f.style === "stream" ? "stream" : "token", role: f.role ?? rel.role, beat });
+          events.push({ k: "send", rel: rel.id, from: rel.from, to: rel.to, words: becomesItem(model, facts, f.words, rel.to) ? null : f.words, style: f.style === "lost" ? "lost" : f.style === "stream" ? "stream" : "token", role: f.role ?? rel.role, ...(f.quiet ? { quiet: true as const } : {}), beat });
         break;
       }
       case "say": events.push({ k: "say", id: f.id, words: f.words, ...(f.side ? { side: f.side } : {}), ...(f.role !== undefined ? { role: f.role } : {}), beat }); break;
