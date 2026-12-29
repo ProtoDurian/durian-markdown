@@ -1,0 +1,58 @@
+[
+  {
+    "width": 1280,
+    "workload": "120 replies",
+    "metric": "drawMs",
+    "pairedAbsolutePercentP50": 15.71417230163287,
+    "pairedAbsolutePercentMax": 35.863995879482246
+  },
+  {
+    "width": 1280,
+    "workload": "120 replies",
+    "metric": "restyleMs",
+    "pairedAbsolutePercentP50": 13.191819638928848,
+    "pairedAbsolutePercentMax": 33.33853753721885
+  },
+  {
+    "width": 1280,
+    "workload": "100 KB document",
+    "metric": "drawMs",
+    "pairedAbsolutePercentP50": 5.505685107430142,
+    "pairedAbsolutePercentMax": 31.652521365232854
+  },
+  {
+    "width": 1280,
+    "workload": "100 KB document",
+    "metric": "restyleMs",
+    "pairedAbsolutePercentP50": 1.4808763258581417,
+    "pairedAbsolutePercentMax": 8.101574646345298
+  },
+  {
+    "width": 390,
+    "workload": "120 replies",
+    "metric": "drawMs",
+    "pairedAbsolutePercentP50": 6.281244921675016,
+    "pairedAbsolutePercentMax": 13.633364594304362
+  },
+  {
+    "width": 390,
+    "workload": "120 replies",
+    "metric": "restyleMs",
+    "pairedAbsolutePercentP50": 18.7776512535235,
+    "pairedAbsolutePercentMax": 24.013086639957365
+  },
+  {
+    "width": 390,
+    "workload": "100 KB document",
+    "metric": "drawMs",
+    "pairedAbsolutePercentP50": 8.45719548610522,
+    "pairedAbsolutePercentMax": 49.827705019284515
+  },
+  {
+    "width": 390,
+    "workload": "100 KB document",
+    "metric": "restyleMs",
+    "pairedAbsolutePercentP50": 9.488854624965088,
+    "pairedAbsolutePercentMax": 31.950395293676138
+  }
+]
