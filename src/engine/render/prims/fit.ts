@@ -86,15 +86,22 @@ const wrapAll = (ls: string[], w: number, f: Font) => ls.filter((l) => l !== "")
 let titleFloor: Font | null = null;
 export const TITLE_RANK: Record<string, number> = { title: 0, body: 1, sub: 2 };
 export function withTitleFloor<T>(floor: Font | null, run: () => T): T { const was = titleFloor; titleFloor = floor; try { return run(); } finally { titleFloor = was; } }
-export function fitWords(title: string, lines: string[], w: number, h: number, pad: Pad, slack = 0.97): Fitted {
-  const all = candidates(pad), cs = titleFloor ? all.filter((c) => (TITLE_RANK[c.tf] ?? 0) >= (TITLE_RANK[titleFloor!] ?? 0)) : all, tw = (c: Cand) => Math.max(10, (w - 2 * c.px) * slack);
+/** a box's name keeps its size, its lines and its place through the steps of a drawing, however many lines stand under it: `held` says how
+ * far down the candidates each name begins (`who`: the box and its name), and `note` hears which one a name took */
+let held: ReadonlyMap<string, number> | null = null, note: ((who: string, at: number) => void) | null = null;
+export function withHeldNames<T>(names: ReadonlyMap<string, number> | null, hear: ((who: string, at: number) => void) | null, run: () => T): T {
+  const a = held, b = note; held = names; note = hear; try { return run(); } finally { held = a; note = b; }
+}
+export function fitWords(title: string, lines: string[], w: number, h: number, pad: Pad, slack = 0.97, who?: string): Fitted {
+  const all = candidates(pad), name = who === undefined ? "" : `${who} ${title}`, from = (who !== undefined && held?.get(name)) || 0;
+  const cs = all.filter((c, i) => i >= from && (!titleFloor || (TITLE_RANK[c.tf] ?? 0) >= (TITLE_RANK[titleFloor] ?? 0))), took = (c: Cand) => { if (who !== undefined) note?.(name, all.indexOf(c)); }, tw = (c: Cand) => Math.max(10, (w - 2 * c.px) * slack);
   const room = (c: Cand) => h - 2 * c.pt;
   // 1. everything fits: the first candidate that holds the title and all lines (render2: and breaks no word badly,
   // when a smaller one does: "web-" / "3", "checkout-overview." / "json"; else the first that fits, as before)
   for (const clean of [true, false]) for (const c of cs) {
     const t = title ? wrapWords(title, tw(c) * wf(c.tf), c.tf, 99) : [], s = wrapAll(lines, tw(c), c.sf);
     if (clean && badBreak(title, t)) continue;
-    if (blockH(t.length, c.tf, s.length, c.sf) <= room(c)) return { title: t, sub: s, tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: false, dropped: false, h: blockH(t.length, c.tf, s.length, c.sf) };
+    if (blockH(t.length, c.tf, s.length, c.sf) <= room(c)) { took(c); return { title: t, sub: s, tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: false, dropped: false, h: blockH(t.length, c.tf, s.length, c.sf) }; }
   }
   // 2. the title in the best size it fits at; the lines take what is left (or go)
   for (const c of cs) {
@@ -105,11 +112,11 @@ export function fitWords(title: string, lines: string[], w: number, h: number, p
       let s: string[] = [];
       if (t.length && left >= 1 && all.length) { s = all.slice(0, left); if (all.length > left) s[left - 1] = ellipsis(all[left - 1] + " …", tw(c), c.sf); }
       else if (!t.length && all.length) { const n = Math.max(1, Math.floor(room(c) / LINE_H[c.sf])); s = all.slice(0, n); if (all.length > n) s[n - 1] = ellipsis(all[n - 1] + " …", tw(c), c.sf); }
-      return { title: t, sub: s, tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: false, dropped: !s.length && all.length > 0, h: blockH(t.length, c.tf, s.length, c.sf) };
+      took(c); return { title: t, sub: s, tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: false, dropped: !s.length && all.length > 0, h: blockH(t.length, c.tf, s.length, c.sf) };
     }
   }
   // 3. not even the title: the smallest candidate, the title cut to the lines that fit
-  const c = cs[cs.length - 1], n = Math.max(1, Math.floor(room(c) / LINE_H[c.tf]));
+  const c = cs[cs.length - 1]; took(c); const n = Math.max(1, Math.floor(room(c) / LINE_H[c.tf]));
   const t = title ? wrapWords(title, tw(c) * wf(c.tf), c.tf, n) : [];
   return { title: t, sub: [], tf: c.tf, sf: c.sf, px: c.px, pt: c.pt, cut: t.at(-1)?.endsWith("…") ?? false, dropped: lines.length > 0, h: blockH(t.length, c.tf, 0, c.sf) };
 }

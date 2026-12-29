@@ -73,3 +73,49 @@ held -> out: 20
 say free: 27
 say held: 0
 ```
+
+## A value inside a line
+
+```animation
+title: One hour of rain
+role h c5: houses
+h house: Your house | flow 35 litres | log: info
+h street: Street | flow 5
+house -> street
+@start It rains a little.
+@step More rain.
+text house: flow 60 litres | log: info
+light house.1
+@step A longer number, and a new level.
+text house: flow 1200 litres | log: debug
+light house.2
+@step The street takes it all.
+text house: flow 0 litres | log: debug
+text street: flow 1205
+```
+
+## A name over more and fewer lines
+
+```animation
+title: From a held seat to a ticket
+role record c1: a record
+role act c4: a worker
+role rail c6: the railway
+## Orders
+record booking: Your booking | Pending | money reserved
+## Shop
+act buyer: buyer | no ticket yet
+## Railway
+rail seat: the seat | held | no passenger
+@start The seat is held.
+@step The buyer pays.
+buyer -> booking: I will pay
+text booking: Buying | money reserved
+light booking.1
+@step The booking is done.
+buyer -> booking: ticket
+text booking: Completed | money taken
+light booking.1,booking.2
+@step The page is closed.
+text booking: Closed
+```

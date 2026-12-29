@@ -7,22 +7,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { cameraOf, Draw, sceneOf } from "../../../src/engine/render/svg";
 import type { Compiled, Plan } from "../../../src/engine/types";
 
-export interface Row { key: string; s: string; x: number; y: number; o: number }
+/** `words`: the words a reader can see, each with its own strength (a line that changes is drawn in pieces, with the other pieces' words hidden) */
+export interface Row { key: string; s: string; x: number; y: number; o: number; words: { s: string; o: number }[] }
 const opOf = (tag: string) => { const m = /opacity:(calc\([^)]*\*\s*([\d.e-]+)\)|[\d.e-]+)/.exec(tag); return m ? +(m[2] ?? m[1]) : 1; };
 const num = (tag: string, name: string) => Number(new RegExp(`\\s${name}="(-?[\\d.e-]+)"`).exec(tag)?.[1] ?? NaN);
 /** every line of words in a drawing: its text, where it stands and how strongly it is drawn (with the groups round it) */
 export function rowsOf(html: string): Row[] {
-  const out: Row[] = [], stack: { name: string; o: number }[] = []; let text: { key: string; x: number; y: number; o: number } | null = null, row: Row | null = null, depth = 0;
+  const out: Row[] = [], stack: { name: string; o: number; hidden: boolean; key: string }[] = []; let text: { key: string; x: number; y: number; o: number } | null = null, row: Row | null = null, depth = 0, open = false;
   for (const m of html.matchAll(/<(\/?)([a-zA-Z]+)([^>]*?)(\/?)>|([^<]+)/g)) {
-    if (m[5] !== undefined) { if (row && !stack.some((x) => x.name === "title")) row.s += m[5]; continue; }
+    if (m[5] !== undefined) { if (row && !stack.some((x) => x.name === "title")) { const top = stack.at(-1)!, o = top.hidden ? 0 : top.o; row.s += m[5]; const glue = row.words.length > 0 && !/^\s/.test(m[5]) && !open; m[5].trim().split(/\s+/).filter(Boolean).forEach((w, i) => { const last = row!.words.at(-1); if (i === 0 && glue && last && last.o === o) last.s += w; else row!.words.push({ s: w, o }); }); open = /\s$/.test(m[5]); } continue; }
     const name = m[2], tag = m[0];
     if (m[1]) { while (stack.length && stack.pop()!.name !== name); if (name === "text") { text = null; row = null; } else if (name === "tspan") depth--; continue; }
-    const o = (stack.at(-1)?.o ?? 1) * opOf(tag);
-    if (name === "text") { text = { key: /data-key="([^"]*)"/.exec(tag)?.[1] ?? "", x: num(tag, "x"), y: num(tag, "y"), o }; row = { ...text, s: "" }; out.push(row); depth = 0; }
-    if (name === "tspan" && text) { if (depth === 0) { const dy = num(tag, "dy") || 0; text.y += dy; if (row && !row.s) { row.y = text.y; } else { row = { key: text.key, s: "", x: Number.isNaN(num(tag, "x")) ? text.x : num(tag, "x"), y: text.y, o }; out.push(row); } } if (!m[4]) depth++; }
-    if (!m[4]) stack.push({ name, o });
+    const o = (stack.at(-1)?.o ?? 1) * opOf(tag), hidden = !!stack.at(-1)?.hidden || /visibility[:=]"?\s*hidden/.test(tag);
+    const key = /data-key="([^"]*)"/.exec(tag)?.[1] ?? stack.at(-1)?.key ?? "";
+    if (name === "text") { text = { key, x: num(tag, "x"), y: num(tag, "y"), o }; row = { ...text, s: "", words: [] }; out.push(row); depth = 0; }
+    if (name === "tspan" && text) { if (depth === 0) { const dy = num(tag, "dy") || 0; text.y += dy; if (row && !row.s) { row.y = text.y; } else { row = { key: text.key, s: "", x: Number.isNaN(num(tag, "x")) ? text.x : num(tag, "x"), y: text.y, o, words: [] }; out.push(row); } } if (!m[4]) depth++; }
+    if (!m[4]) stack.push({ name, o, hidden, key });
   }
-  return out.filter((r) => r.s.trim());
+  return out.map((r) => { const seen = r.words.filter((w) => w.o > 0); return { ...r, s: seen.length === r.words.length ? r.s : seen.map((w) => w.s).join(" "), o: Math.max(0, ...seen.map((w) => w.o)) }; }).filter((r) => r.s.trim());
 }
 const draw = (c: Compiled, plan: Plan, from: number, to: number, t: number, cam = cameraOf(c, plan, to)) => rowsOf(renderToStaticMarkup(React.createElement(Draw, { c, plan, from, to, t, cam, still: false })));
 /** the words of a step that are the same before and after it, with the weakest they get on the way */
@@ -40,5 +42,31 @@ export function fading(c: Compiled, plan: Plan, from: number, to: number, times 
     if (least < rest - 0.02) return [{ s: a.s, key: b.key, rest, least, t: when }];
     const twice = near(a, b) ? at.find(({ rows }) => rows.filter((r) => r.s === a.s && near(r, a) && r.o > 0.02).length > Math.max(...[A, B].map((q) => q.filter((r) => r.s === a.s && near(r, a)).length))) : undefined;
     return twice ? [{ s: a.s + " (twice)", key: b.key, rest, least, t: twice.t }] : [];
+  });
+}
+
+/** the words two sayings of one thing share, in order (the longest such list). Words at the beginning always count; the others only when
+ *  at least half of the longer saying stays: else it is another sentence that happens to use the same small words */
+export function shared(a: string[], b: string[]): [number, number][] {
+  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out: [number, number][] = []; for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) out.push([i++, j++]); else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return out.length * 2 >= Math.max(a.length, b.length) ? out : out.filter(([i, j], n) => i === n && j === n);
+}
+/** the words that stay while the rest of their saying changes, with the weakest they get on the way (a piece of the drawing is known by its key) */
+export function fadingWords(c: Compiled, plan: Plan, from: number, to: number, times = [0.1, 0.25, 0.4, 0.5, 0.65, 0.85]): { s: string; key: string; rest: number; least: number; t: number }[] {
+  if (sceneOf(c, from) !== sceneOf(c, to)) return [];
+  const byKey = (rows: Row[]) => { const m = new Map<string, { s: string; o: number }[]>(); for (const r of rows) if (r.key) m.set(r.key, [...(m.get(r.key) ?? []), ...r.words.filter((w) => w.o > 0.02)]); return m; };
+  const A = byKey(draw(c, plan, from, from, 1)), B = byKey(draw(c, plan, to, to, 1)), pairs: { key: string; s: string; rest: number; most: number }[] = [];
+  for (const [key, b] of B) {
+    const a = A.get(key); if (!a || a.map((w) => w.s).join(" ") === b.map((w) => w.s).join(" ")) continue;
+    for (const [i, j] of shared(a.map((w) => w.s), b.map((w) => w.s))) pairs.push({ key, s: a[i].s, rest: Math.min(a[i].o, b[j].o), most: Math.max(a.filter((w) => w.s === a[i].s).length, b.filter((w) => w.s === a[i].s).length) });
+  }
+  if (!pairs.length) return [];
+  const at = times.map((t) => ({ t, m: byKey(draw(c, plan, from, to, t)) }));
+  return pairs.flatMap((p) => {
+    let least = 1, when = 0, twice = false;
+    for (const { t, m } of at) { const seen = (m.get(p.key) ?? []).filter((w) => w.s === p.s), o = Math.max(0, ...seen.map((w) => w.o)); if (seen.length > p.most) { twice = true; when = t; } if (o < least) { least = o; when = t; } }
+    return least < p.rest - 0.02 || twice ? [{ s: p.s + (least < p.rest - 0.02 ? "" : " (twice)"), key: p.key, rest: p.rest, least, t: when }] : [];
   });
 }
