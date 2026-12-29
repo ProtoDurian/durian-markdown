@@ -1,0 +1,114 @@
+[
+  {
+    "width": 1280,
+    "lane": "v0.12.0-control",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.10.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.9.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.8.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.7.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.8.1",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.12.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 1280,
+    "lane": "v0.6.2",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.12.0-control",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.10.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.9.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.8.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.7.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.8.1",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.12.0",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  },
+  {
+    "width": 390,
+    "lane": "v0.6.2",
+    "recalculations": 3,
+    "countedRecalculations": 3,
+    "restyledElements": 41133
+  }
+]

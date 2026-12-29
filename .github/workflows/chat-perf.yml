@@ -1,0 +1,68 @@
+name: Chat performance diagnostic
+on:
+  push:
+    branches: ['measure/**']
+    paths: ['scripts/chat-perf/**', '.github/workflows/chat-perf.yml']
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Interleaved rounds per release and control
+        default: '10'
+        type: string
+      candidate:
+        description: Git ref to compare with v0.6.2 (duplicated as control)
+        default: 'v0.13.0'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: chat-perf-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.13
+      - name: Prepare immutable version worktrees
+        env:
+          CANDIDATE: ${{ inputs.candidate || 'v0.13.0' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach ../chat-perf-old v0.6.2
+          git worktree add --detach ../chat-perf-new "$CANDIDATE"
+          for lane in old new; do
+            target="../chat-perf-$lane"
+            mkdir -p "$target/scripts/chat-perf"
+            cp scripts/chat-perf/entry.tsx "$target/scripts/chat-perf/entry.tsx"
+            (cd "$target" && bun install --frozen-lockfile --ignore-scripts && bun scripts/build-css.ts && bun build scripts/chat-perf/entry.tsx --outdir out --target browser --minify)
+          done
+          bun install --cwd scripts/chat-perf --frozen-lockfile
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Measure on this one runner
+        env:
+          REPS: ${{ inputs.rounds || '10' }}
+          DMB_OLD: ../chat-perf-old
+          DMB_NEW: ../chat-perf-new
+          DMB_TRACE: '1'
+          DMB_RAW: chat-perf-results/raw.json
+          DMB_SUMMARY: chat-perf-results/summary.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p chat-perf-results
+          bun scripts/chat-perf/repeat.mjs | tee chat-perf-results/run.log
+      - name: Preserve raw samples and metadata
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chat-performance-${{ github.sha }}
+          path: chat-perf-results/
+          if-no-files-found: warn

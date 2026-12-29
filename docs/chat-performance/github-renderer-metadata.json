@@ -1,0 +1,28 @@
+{
+  "browser": "159.0.8154.58",
+  "rounds": 10,
+  "lanes": [
+    "v0.6.2",
+    "v0.13.0",
+    "v0.8.1",
+    "v0.7.0",
+    "v0.8.0",
+    "v0.9.0",
+    "v0.10.0",
+    "v0.12.0",
+    "v0.13.0-control"
+  ],
+  "fixture": "actual made-up text(n),120 replies,no tabs,synthetic stable div/pre/code hostslot",
+  "constantCssSha256": "41a500a72ad7ed6461e053db7f375c001d24cb9fc7b281c11e14e9f507bf2103",
+  "scripts": {
+    "v0.6.2": "ea8c3f42895ccfd169e24cf6775c63eec00ebafddaa537f5c3461c2a17bbafc9",
+    "v0.7.0": "799c0756058eda2e35201ad7d31bb37a1111ce081567adec2d2de6dcbd0913b2",
+    "v0.8.0": "2a6e3f764732e8d5659f42d91794b137d42739e2d1e6a1beb948d076d9527686",
+    "v0.8.1": "ac185cc0c0a1fd0a306a10f73572366a86b0ba2cae1efd36714fe149fb6676f9",
+    "v0.9.0": "e0ddbf4a87897618b0fe056b18f8c6a19a0057569c52e563ca65850eb486c81a",
+    "v0.10.0": "818cf50af8ad0bcb456461e5f0af24d95c97644ad09f011ff5a2a1c5774c2959",
+    "v0.12.0": "a08c13b51200790e4d69d73043bf1ac67600f05d4523f45c02e19a441d0b470a",
+    "v0.13.0": "f62faa0724092327e64a6c41f829619504292d2001fc9d62808a10cd58a23e18"
+  },
+  "timings": "untraced,un-instrumented; phone draw CPU6; independent probes CPU1"
+}

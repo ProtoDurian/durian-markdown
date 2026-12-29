@@ -1,0 +1,55 @@
+{
+  "browser": "159.0.8154.58",
+  "rounds": 10,
+  "versions": [
+    "v0.6.2",
+    "v0.7.0",
+    "v0.8.0",
+    "v0.8.1",
+    "v0.9.0",
+    "v0.10.0",
+    "v0.12.0"
+  ],
+  "order": [
+    "v0.6.2",
+    "v0.12.0",
+    "v0.8.1",
+    "v0.7.0",
+    "v0.8.0",
+    "v0.9.0",
+    "v0.10.0",
+    "v0.12.0-control"
+  ],
+  "domSha256": "133a76c436926eb8b7f8fc9343476cbb36bc9e9da7c0aded4a73753afb9b788a",
+  "kind": "static current DocumentView, ordinary Markdown and plain part fallbacks; historical CSS is attribution, not a visual replacement",
+  "css": {
+    "v0.6.2": {
+      "bytes": 87444,
+      "sha256": "e9da73bc9d8d9104571c9639c2f92cb6f06b2a5f54217113f4b31a17f9b11ce7"
+    },
+    "v0.7.0": {
+      "bytes": 346631,
+      "sha256": "6ec0c98d3ee21da7d8972f5b1ba94716079c6191adb9da98fab949dc1e376dc3"
+    },
+    "v0.8.0": {
+      "bytes": 393207,
+      "sha256": "091fc1dbd49767a476af5a83ea6bfc5d8e7e06b5210046f045f2d89e17923ee7"
+    },
+    "v0.8.1": {
+      "bytes": 401181,
+      "sha256": "9ab22ba026bbba59ce9e4bf3f111cddb5e2ed4caf3d5dc12db8d800ed1e0d72a"
+    },
+    "v0.9.0": {
+      "bytes": 405916,
+      "sha256": "1ffc724a78d9ef2a41baba2ea5e55ca680d13f536a7984d20878887cfd32f543"
+    },
+    "v0.10.0": {
+      "bytes": 411654,
+      "sha256": "cf62cef03506474017c12b92ffb5d5c30e722ab2e7cd319ff76ffc16d15a3700"
+    },
+    "v0.12.0": {
+      "bytes": 533927,
+      "sha256": "19cfb9f3ddc922e6ea40b74b83d2492300d15be414442970b4857e83464b8461"
+    }
+  }
+}

@@ -1,0 +1,902 @@
+[
+  {
+    "round": 1,
+    "lane": "old062",
+    "drawMs": 415.79999999995925,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.759,
+    "styleMs": 55.273,
+    "layoutMs": 127.576
+  },
+  {
+    "round": 1,
+    "lane": "base070",
+    "drawMs": 420.79999999996653,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.269,
+    "styleMs": 42.159,
+    "layoutMs": 109.332
+  },
+  {
+    "round": 1,
+    "lane": "no-table070",
+    "drawMs": 380.29999999998836,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.844,
+    "styleMs": 55.177,
+    "layoutMs": 107.71300000000001
+  },
+  {
+    "round": 1,
+    "lane": "base013",
+    "drawMs": 437.6000000000058,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.104,
+    "styleMs": 42.564,
+    "layoutMs": 103.612
+  },
+  {
+    "round": 1,
+    "lane": "no-table013",
+    "drawMs": 416.80000000002474,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.789,
+    "styleMs": 49.975,
+    "layoutMs": 103.416
+  },
+  {
+    "round": 1,
+    "lane": "no-pause013",
+    "drawMs": 428.00000000001455,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 21.375999999999998,
+    "styleMs": 46.936,
+    "layoutMs": 96.83500000000001
+  },
+  {
+    "round": 1,
+    "lane": "no-speed013",
+    "drawMs": 400.1000000000058,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 16.594,
+    "styleMs": 45.888,
+    "layoutMs": 100.622
+  },
+  {
+    "round": 1,
+    "lane": "no-table-pause013",
+    "drawMs": 447.7000000000553,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.978,
+    "styleMs": 51.413000000000004,
+    "layoutMs": 108.86999999999999
+  },
+  {
+    "round": 1,
+    "lane": "base013-control",
+    "drawMs": 476.8999999999869,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 27.025000000000002,
+    "styleMs": 47.342,
+    "layoutMs": 118.244
+  },
+  {
+    "round": 2,
+    "lane": "base013-control",
+    "drawMs": 442.79999999998836,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 26.675,
+    "styleMs": 45.879000000000005,
+    "layoutMs": 107.587
+  },
+  {
+    "round": 2,
+    "lane": "no-table-pause013",
+    "drawMs": 424.8000000000029,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 8.072,
+    "styleMs": 50.302,
+    "layoutMs": 107.899
+  },
+  {
+    "round": 2,
+    "lane": "no-speed013",
+    "drawMs": 439.6999999999898,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 29.249000000000002,
+    "styleMs": 57.716,
+    "layoutMs": 110.42200000000001
+  },
+  {
+    "round": 2,
+    "lane": "no-pause013",
+    "drawMs": 443.5000000000218,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 25.506999999999998,
+    "styleMs": 47.697,
+    "layoutMs": 109.291
+  },
+  {
+    "round": 2,
+    "lane": "no-table013",
+    "drawMs": 432.90000000000146,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.073,
+    "styleMs": 48.36300000000001,
+    "layoutMs": 100.92
+  },
+  {
+    "round": 2,
+    "lane": "base013",
+    "drawMs": 447.3999999999651,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.205,
+    "styleMs": 48.041,
+    "layoutMs": 107.284
+  },
+  {
+    "round": 2,
+    "lane": "no-table070",
+    "drawMs": 405.00000000001455,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.81,
+    "styleMs": 54.564,
+    "layoutMs": 120.268
+  },
+  {
+    "round": 2,
+    "lane": "base070",
+    "drawMs": 424.29999999996653,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.678,
+    "styleMs": 44.281,
+    "layoutMs": 117.297
+  },
+  {
+    "round": 2,
+    "lane": "old062",
+    "drawMs": 414.9999999999927,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 2.54,
+    "styleMs": 54.309000000000005,
+    "layoutMs": 116.536
+  },
+  {
+    "round": 3,
+    "lane": "old062",
+    "drawMs": 376.0999999999185,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.638,
+    "styleMs": 54.228,
+    "layoutMs": 106.60300000000001
+  },
+  {
+    "round": 3,
+    "lane": "base070",
+    "drawMs": 423.9000000000524,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 10.322,
+    "styleMs": 44.123999999999995,
+    "layoutMs": 112.208
+  },
+  {
+    "round": 3,
+    "lane": "no-table070",
+    "drawMs": 386.0999999999767,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.4480000000000002,
+    "styleMs": 42.016999999999996,
+    "layoutMs": 109.92
+  },
+  {
+    "round": 3,
+    "lane": "base013",
+    "drawMs": 477.0000000001455,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.743000000000002,
+    "styleMs": 53.375,
+    "layoutMs": 113.025
+  },
+  {
+    "round": 3,
+    "lane": "no-table013",
+    "drawMs": 409.49999999986903,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.018,
+    "styleMs": 53.795,
+    "layoutMs": 92.907
+  },
+  {
+    "round": 3,
+    "lane": "no-pause013",
+    "drawMs": 449.9999999999418,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 27.167,
+    "styleMs": 48.177,
+    "layoutMs": 116.658
+  },
+  {
+    "round": 3,
+    "lane": "no-speed013",
+    "drawMs": 423.4999999999418,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 18.852,
+    "styleMs": 43.752,
+    "layoutMs": 116.775
+  },
+  {
+    "round": 3,
+    "lane": "no-table-pause013",
+    "drawMs": 419.1000000000495,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 9.328,
+    "styleMs": 54.184999999999995,
+    "layoutMs": 105.151
+  },
+  {
+    "round": 3,
+    "lane": "base013-control",
+    "drawMs": 428.8000000000611,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 21.63,
+    "styleMs": 51.975,
+    "layoutMs": 110.001
+  },
+  {
+    "round": 4,
+    "lane": "base013-control",
+    "drawMs": 446.79999999990105,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 25.605,
+    "styleMs": 47.614999999999995,
+    "layoutMs": 105.882
+  },
+  {
+    "round": 4,
+    "lane": "no-table-pause013",
+    "drawMs": 432.70000000006985,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.887,
+    "styleMs": 46.35,
+    "layoutMs": 114.465
+  },
+  {
+    "round": 4,
+    "lane": "no-speed013",
+    "drawMs": 419.8999999999942,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.726000000000003,
+    "styleMs": 54.689,
+    "layoutMs": 108.751
+  },
+  {
+    "round": 4,
+    "lane": "no-pause013",
+    "drawMs": 441.7999999998865,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.337,
+    "styleMs": 50.35,
+    "layoutMs": 113.899
+  },
+  {
+    "round": 4,
+    "lane": "no-table013",
+    "drawMs": 405.09999999993306,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 5.715999999999999,
+    "styleMs": 51.394000000000005,
+    "layoutMs": 94.612
+  },
+  {
+    "round": 4,
+    "lane": "base013",
+    "drawMs": 440.300000000032,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.634,
+    "styleMs": 41.611000000000004,
+    "layoutMs": 114.388
+  },
+  {
+    "round": 4,
+    "lane": "no-table070",
+    "drawMs": 397.9000000000524,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.391,
+    "styleMs": 56.896,
+    "layoutMs": 112.012
+  },
+  {
+    "round": 4,
+    "lane": "base070",
+    "drawMs": 401.39999999981956,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 8.112,
+    "styleMs": 47.32,
+    "layoutMs": 96.521
+  },
+  {
+    "round": 4,
+    "lane": "old062",
+    "drawMs": 351.99999999998545,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.949,
+    "styleMs": 33.230999999999995,
+    "layoutMs": 99.62
+  },
+  {
+    "round": 5,
+    "lane": "old062",
+    "drawMs": 367.09999999990396,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.5050000000000001,
+    "styleMs": 52.518,
+    "layoutMs": 109.82799999999999
+  },
+  {
+    "round": 5,
+    "lane": "base070",
+    "drawMs": 429.7000000000262,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 11.606,
+    "styleMs": 43.753,
+    "layoutMs": 114.846
+  },
+  {
+    "round": 5,
+    "lane": "no-table070",
+    "drawMs": 396.4999999999709,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.091,
+    "styleMs": 47.377,
+    "layoutMs": 116.837
+  },
+  {
+    "round": 5,
+    "lane": "base013",
+    "drawMs": 442.8000000000029,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.55,
+    "styleMs": 45.583,
+    "layoutMs": 114.915
+  },
+  {
+    "round": 5,
+    "lane": "no-table013",
+    "drawMs": 420.89999999993597,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 9.005,
+    "styleMs": 49.946,
+    "layoutMs": 100.017
+  },
+  {
+    "round": 5,
+    "lane": "no-pause013",
+    "drawMs": 439.2999999999738,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.375,
+    "styleMs": 47.361,
+    "layoutMs": 102.931
+  },
+  {
+    "round": 5,
+    "lane": "no-speed013",
+    "drawMs": 428.00000000001455,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.445,
+    "styleMs": 51.6,
+    "layoutMs": 105.46300000000001
+  },
+  {
+    "round": 5,
+    "lane": "no-table-pause013",
+    "drawMs": 415.2999999999447,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 5.32,
+    "styleMs": 40.558,
+    "layoutMs": 112.76400000000001
+  },
+  {
+    "round": 5,
+    "lane": "base013-control",
+    "drawMs": 454.0000000000873,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.865,
+    "styleMs": 48.764,
+    "layoutMs": 106.491
+  },
+  {
+    "round": 6,
+    "lane": "base013-control",
+    "drawMs": 441.8000000001048,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 29.942,
+    "styleMs": 41.26,
+    "layoutMs": 103.396
+  },
+  {
+    "round": 6,
+    "lane": "no-table-pause013",
+    "drawMs": 476.3000000001048,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 6.401,
+    "styleMs": 55.177,
+    "layoutMs": 122.518
+  },
+  {
+    "round": 6,
+    "lane": "no-speed013",
+    "drawMs": 439,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 17.054,
+    "styleMs": 44.973,
+    "layoutMs": 113.98
+  },
+  {
+    "round": 6,
+    "lane": "no-pause013",
+    "drawMs": 442.0999999999476,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 25.218999999999998,
+    "styleMs": 52.429,
+    "layoutMs": 102.977
+  },
+  {
+    "round": 6,
+    "lane": "no-table013",
+    "drawMs": 419.9000000000524,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.3229999999999995,
+    "styleMs": 46.767999999999994,
+    "layoutMs": 109.902
+  },
+  {
+    "round": 6,
+    "lane": "base013",
+    "drawMs": 453.09999999993306,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.782,
+    "styleMs": 49.717999999999996,
+    "layoutMs": 111.156
+  },
+  {
+    "round": 6,
+    "lane": "no-table070",
+    "drawMs": 376.9999999999709,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.166,
+    "styleMs": 43.724,
+    "layoutMs": 115.001
+  },
+  {
+    "round": 6,
+    "lane": "base070",
+    "drawMs": 421.1999999999971,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 6.854,
+    "styleMs": 45.782000000000004,
+    "layoutMs": 107.811
+  },
+  {
+    "round": 6,
+    "lane": "old062",
+    "drawMs": 382.59999999996217,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.716,
+    "styleMs": 49.375,
+    "layoutMs": 115.149
+  },
+  {
+    "round": 7,
+    "lane": "old062",
+    "drawMs": 402.29999999995925,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.957,
+    "styleMs": 43.365,
+    "layoutMs": 124.827
+  },
+  {
+    "round": 7,
+    "lane": "base070",
+    "drawMs": 455.199999999968,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.5329999999999995,
+    "styleMs": 55.302,
+    "layoutMs": 108.999
+  },
+  {
+    "round": 7,
+    "lane": "no-table070",
+    "drawMs": 416.79999999995925,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 2.137,
+    "styleMs": 49.077999999999996,
+    "layoutMs": 119.436
+  },
+  {
+    "round": 7,
+    "lane": "base013",
+    "drawMs": 453.29999999981374,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 28.750999999999998,
+    "styleMs": 47.754,
+    "layoutMs": 107.664
+  },
+  {
+    "round": 7,
+    "lane": "no-table013",
+    "drawMs": 429.10000000018044,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.126,
+    "styleMs": 42.546,
+    "layoutMs": 114.51
+  },
+  {
+    "round": 7,
+    "lane": "no-pause013",
+    "drawMs": 422.60000000006403,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.221,
+    "styleMs": 39.281000000000006,
+    "layoutMs": 112.995
+  },
+  {
+    "round": 7,
+    "lane": "no-speed013",
+    "drawMs": 439.5000000000291,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.882,
+    "styleMs": 44.734,
+    "layoutMs": 116.342
+  },
+  {
+    "round": 7,
+    "lane": "no-table-pause013",
+    "drawMs": 431,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 6.242,
+    "styleMs": 45.42100000000001,
+    "layoutMs": 114.353
+  },
+  {
+    "round": 7,
+    "lane": "base013-control",
+    "drawMs": 431.0000000001164,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.376,
+    "styleMs": 48.459,
+    "layoutMs": 104.985
+  },
+  {
+    "round": 8,
+    "lane": "base013-control",
+    "drawMs": 432.80000000004657,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.742,
+    "styleMs": 41.498,
+    "layoutMs": 109.321
+  },
+  {
+    "round": 8,
+    "lane": "no-table-pause013",
+    "drawMs": 437.79999999998836,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 6.784,
+    "styleMs": 50.169,
+    "layoutMs": 117.369
+  },
+  {
+    "round": 8,
+    "lane": "no-speed013",
+    "drawMs": 421.5999999999476,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 23.184,
+    "styleMs": 57.9,
+    "layoutMs": 102.587
+  },
+  {
+    "round": 8,
+    "lane": "no-pause013",
+    "drawMs": 440.60000000015134,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.599,
+    "styleMs": 45.782000000000004,
+    "layoutMs": 110.013
+  },
+  {
+    "round": 8,
+    "lane": "no-table013",
+    "drawMs": 431.0999999999767,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 6.0169999999999995,
+    "styleMs": 48.239,
+    "layoutMs": 103.622
+  },
+  {
+    "round": 8,
+    "lane": "base013",
+    "drawMs": 445.30000000007567,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 21.860999999999997,
+    "styleMs": 41.027,
+    "layoutMs": 114.622
+  },
+  {
+    "round": 8,
+    "lane": "no-table070",
+    "drawMs": 365.20000000009895,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.34099999999999997,
+    "styleMs": 52.912,
+    "layoutMs": 100.57900000000001
+  },
+  {
+    "round": 8,
+    "lane": "base070",
+    "drawMs": 436.20000000001164,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.161,
+    "styleMs": 45.35,
+    "layoutMs": 121.658
+  },
+  {
+    "round": 8,
+    "lane": "old062",
+    "drawMs": 377.5,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.668,
+    "styleMs": 45.312,
+    "layoutMs": 107.318
+  },
+  {
+    "round": 9,
+    "lane": "old062",
+    "drawMs": 369.9999999999709,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 2.07,
+    "styleMs": 43.397999999999996,
+    "layoutMs": 104.294
+  },
+  {
+    "round": 9,
+    "lane": "base070",
+    "drawMs": 406.3999999999942,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 10.97,
+    "styleMs": 55.284,
+    "layoutMs": 102.437
+  },
+  {
+    "round": 9,
+    "lane": "no-table070",
+    "drawMs": 367.9999999999418,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 1.974,
+    "styleMs": 53.342,
+    "layoutMs": 110.97500000000001
+  },
+  {
+    "round": 9,
+    "lane": "base013",
+    "drawMs": 434.29999999984284,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 24.830000000000002,
+    "styleMs": 54.934,
+    "layoutMs": 102.201
+  },
+  {
+    "round": 9,
+    "lane": "no-table013",
+    "drawMs": 422.70000000004075,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.974,
+    "styleMs": 38.089999999999996,
+    "layoutMs": 111.17
+  },
+  {
+    "round": 9,
+    "lane": "no-pause013",
+    "drawMs": 456.4000000000524,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.46,
+    "styleMs": 43.666999999999994,
+    "layoutMs": 124.125
+  },
+  {
+    "round": 9,
+    "lane": "no-speed013",
+    "drawMs": 456.8000000001339,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 29.068,
+    "styleMs": 48.974999999999994,
+    "layoutMs": 119.747
+  },
+  {
+    "round": 9,
+    "lane": "no-table-pause013",
+    "drawMs": 411.5000000000873,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 5.412,
+    "styleMs": 56.082,
+    "layoutMs": 99.361
+  },
+  {
+    "round": 9,
+    "lane": "base013-control",
+    "drawMs": 439.19999999998254,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 16.982,
+    "styleMs": 49.835,
+    "layoutMs": 110.769
+  },
+  {
+    "round": 10,
+    "lane": "base013-control",
+    "drawMs": 445.20000000004075,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 22.486,
+    "styleMs": 52.413000000000004,
+    "layoutMs": 108.673
+  },
+  {
+    "round": 10,
+    "lane": "no-table-pause013",
+    "drawMs": 426.9999999998836,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 4.224,
+    "styleMs": 46.696,
+    "layoutMs": 108.574
+  },
+  {
+    "round": 10,
+    "lane": "no-speed013",
+    "drawMs": 426.70000000004075,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 18.883,
+    "styleMs": 46.653,
+    "layoutMs": 111.22
+  },
+  {
+    "round": 10,
+    "lane": "no-pause013",
+    "drawMs": 465.10000000006403,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 28.75,
+    "styleMs": 58.844,
+    "layoutMs": 111.498
+  },
+  {
+    "round": 10,
+    "lane": "no-table013",
+    "drawMs": 440.39999999990687,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 7.47,
+    "styleMs": 59.656,
+    "layoutMs": 113.3
+  },
+  {
+    "round": 10,
+    "lane": "base013",
+    "drawMs": 468.0000000000582,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 27.871,
+    "styleMs": 49.019,
+    "layoutMs": 116.56400000000001
+  },
+  {
+    "round": 10,
+    "lane": "no-table070",
+    "drawMs": 421.6999999997497,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.587,
+    "styleMs": 54.059999999999995,
+    "layoutMs": 120.71
+  },
+  {
+    "round": 10,
+    "lane": "base070",
+    "drawMs": 432.1000000000349,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 9.056,
+    "styleMs": 47.168,
+    "layoutMs": 109.619
+  },
+  {
+    "round": 10,
+    "lane": "old062",
+    "drawMs": 365.8000000001048,
+    "nodes": 620,
+    "figures": 0,
+    "scriptMs": 0.37,
+    "styleMs": 49.039,
+    "layoutMs": 105.936
+  }
+]
