@@ -99,6 +99,15 @@ describe("a lit line inside a box", () => {
     const marks = frame.filter((p) => /eng-line-lit/.test(p.cls ?? "")) as { rect: Rect }[]; expect(marks.length).toBe(2); expect(marks[0].rect.y).toBeCloseTo(marks[1].rect.y, 1);
     expect(JSON.stringify(frame)).toContain('"text":"1 book"'); expect(c.llm()).toContain("a.1 (1 book)");
   });
+  test("a line of a box in an inner scene is lit there, and one that is not there is refused", () => {
+    const inner = (light: string) => `p a: Browser\np t: TCP\na -> t\nscene up "TCP"\np snd: Sender | one | two\np rcv: Receiver\nsnd -> rcv\nend\n@step Outside: The outside.\ncamera t close\n@step Inside: The inside.\nenter up from t\n@step Look: The sender.\ncamera snd close\nlight ${light}\n@step Next: The receiver.\ncamera rcv close\n@step Back: And out.\nleave\n`;
+    const c = player(inner("snd.1"));
+    for (const w of [358, 730]) {
+      const at = (k: number) => frameOf(c.plan(w), k).filter((p) => /eng-line-lit/.test(p.cls ?? "")).map((p) => p.key), all = c.states.map((_, k) => at(k));
+      expect(all.filter((x) => x.length)).toEqual([["t:snd:lit1"]]);
+    }
+    expect(compile(src(inner("snd.9"))).problems.map((p) => p.msg).join()).toContain("snd has 2 lines in this step");
+  });
   test("a line that is not there is refused with its box and the number of lines", () => {
     const c = compile(src(`${BOX}@step A: One.\nlight list.7\n@step B: Two.\nlight list.nothing`));
     const msgs = c.problems.filter((p) => !p.warn).map((p) => p.msg); expect(msgs.length).toBe(2); expect(msgs[0]).toContain("list has 3 lines"); expect(msgs[0]).toContain("list.1 the first line");

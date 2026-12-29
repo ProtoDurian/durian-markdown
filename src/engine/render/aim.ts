@@ -19,7 +19,7 @@ export interface Aim { ids: Id[]; close: boolean; far: boolean }
 /** what a layout marks as said or lit in this step (the columns' word chips) */
 const HOT = /(^|\s)(stg-hot|stg-w-hot)(\s|$)/;
 /** the part of the view its shaded edge covers (svg.tsx): words under it count as cut */
-const SHADE = 0.045;
+export const SHADE = 0.045;
 const has = (o: Rect, r: Rect) => o.x <= r.x + 0.5 && o.y <= r.y + 0.5 && o.x + o.w >= r.x + r.w - 0.5 && o.y + o.h >= r.y + r.h - 0.5;
 const shared = (a: Rect, b: Rect) => ({ x: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), y: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) });
 

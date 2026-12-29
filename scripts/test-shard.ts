@@ -13,7 +13,7 @@ if (!Number.isInteger(index) || !Number.isInteger(count) || index < 1 || index >
 // here; the others take 0.5 s on average. Update when a file gets much slower or a new slow one comes, or one shard waits for it.
 const SLOW: Record<string, number> = {
   "./test/engine/polish/place-p21c-graph.test.tsx": 335, "./test/engine/polish/place-p21c-graph-stage.test.tsx": 234,
-  "./test/pie-click-browser.test.ts": 203, "./test/band/writer-camera-browser.test.ts": 45, "./test/band/player-browser.test.ts": 180,
+  "./test/pie-click-browser.test.ts": 203, "./test/band/writer-camera-browser.test.ts": 135, "./test/band/player-browser.test.ts": 180,
   "./test/wake-near-browser.test.ts": 156, "./test/funnel-style-browser.test.ts": 146,
   "./test/first-paint-final-browser.test.ts": 141, "./test/engine/polish/place-p21b-cards.test.tsx": 116,
   "./test/late-net-browser.test.ts": 109, "./test/media-phone-browser.test.ts": 105,

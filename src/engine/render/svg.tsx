@@ -37,7 +37,7 @@ import { ThreeHost, threeOf, canThree, THREE_H, type ThreeApi } from "./three-ho
 import { bandsOf, holdProps, type Band } from "../../ui/hold"; // pass 21k: the stage has its final height from the first paint
 import { rideHeads, type RideItem } from "../../core/edge10"; // eng-polish: a container's heading rides with the view (v0.7.0 149ccb8)
 import { stageView, filledFrames, restsOnWords } from "./fill"; // render2
-import { aimFrame, aimMoves, aimOf, aims, strengthOf } from "./aim"; // the writer's camera
+import { aimFrame, aimMoves, aimOf, aims, SHADE, strengthOf } from "./aim"; // the writer's camera
 import { storyCamera, lerpRect, zoomAt, keepNear, union, toAspect, leastScaleOf, shrinkToFit } from "./camera"; // phonecam: leastScaleOf, shrinkToFit
 
 // ------------------------------------------------------------------ paint: roles and tones to page tokens
@@ -742,6 +742,12 @@ function placeWords(c: Compiled, plan: Plan, to: number, cam: Rect): Map<string,
   }
   return out;
 }
+/** the words of a step as they stand at rest in `cam` (one of the step's own frames, held by its plan), worked out once */
+const restCache = new WeakMap<Rect, Map<number, ReturnType<typeof placeWords>>>();
+function placedAt(c: Compiled, plan: Plan, to: number, cam: Rect): ReturnType<typeof placeWords> {
+  const per = restCache.get(cam) ?? new Map<number, ReturnType<typeof placeWords>>(); restCache.set(cam, per);
+  const hit = per.get(to) ?? placeWords(c, plan, to, cam); per.set(to, hit); return hit;
+}
 /** pass 21c r2: on a phone, a step whose send's words find no clear place by their own line inside the camera, but do in the
  *  scene, has its camera moved (same size) just far enough to show that place, its things still in view. Format's colour families,
  *  step 6, 280 to 366 px: the camera framed van 1 and the post office and cut "delivery"'s line where it bends round the office;
@@ -765,8 +771,22 @@ function showWords(c: Compiled, plan: Plan, k: number, cam: Rect): Rect {
   return best;
 }
 // ------------------------------------------------------------------ the drawing of one plan at one moment
-type DrawProps = { c: Compiled; plan: Plan; from: number; to: number; t: number; cam: Rect; still: boolean; camA?: Rect; camB?: Rect; active?: boolean; svgRef?: React.Ref<SVGSVGElement>; handlers?: Record<string, unknown> };
-export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svgRef, handlers }: DrawProps) {
+/** what the writer's camera shows of a piece at one moment: its place (a pale name at the edge stands elsewhere), its strength, and
+ *  how it stands to the edge of a view at rest: `rest` is inView there (a word may rest near the edge), and `cut` how far it may be seen
+ *  although the edge cuts it (1 where a frame at rest cuts it too, 0 where only a glide does) */
+type AimBit = { p: Prim | null; o: number; rest: number; cut: number };
+/** the drawing on screen in the middle of a glide: a step asked for now goes on from here (as the camera goes on from its place) */
+export type AimShown = { bits: Map<string, AimBit[]>; rels: Map<string, number> };
+/** how whole words are in a moving view, 1 to 0: they fade before the edge reaches them. A side of the view that is the end of the
+ *  picture cuts nothing */
+export function inView(b: Rect, view: Rect, whole: Rect): number {
+  const far = view.w * SHADE;
+  const side = (room: number, beyond: number) => (beyond <= 0.5 ? 1 : clamp01(room / Math.min(far, beyond)));
+  return Math.min(side(b.x - view.x, view.x - whole.x), side(view.x + view.w - b.x - b.w, whole.x + whole.w - view.x - view.w),
+    side(b.y - view.y, view.y - whole.y), side(view.y + view.h - b.y - b.h, whole.y + whole.h - view.y - view.h));
+}
+type DrawProps = { shown?: { from: AimShown | null; now: AimShown | null }; c: Compiled; plan: Plan; from: number; to: number; t: number; cam: Rect; still: boolean; camA?: Rect; camB?: Rect; active?: boolean; svgRef?: React.Ref<SVGSVGElement>; handlers?: Record<string, unknown> };
+export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svgRef, handlers, shown }: DrawProps) {
   const m = modelAt(c, to), P = planAt(c, plan, to);
   const pal: Pal = (role) => (role ? m.roles[role]?.colour ?? (/^c[0-8](>c[1-8])?$/.test(role) ? +role.slice(1, 2) : 0) : 0);
   const roleOf = (id?: Id) => (id && m.things[id] ? m.things[id].role : null);
@@ -779,14 +799,35 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const boxOf = (p: Prim): Rect | null => (p.k === "text" ? textBox(p, plan.phone) : p.k === "chip" ? { x: p.x, y: p.y, w: atSizes(plan.phone, () => chipW(p.words)), h: CHIP_H } : null);
   const aimA = still || t >= 1 || from === to ? null : strengthOf(c, plan, from, camA ?? cam, wholeOf(planAt(c, plan, from)), A, boxOf), aimB = still ? null : strengthOf(c, plan, to, camB ?? cam, wholeOf(P), B, boxOf);
   const mix = (a: number, b: number) => lerp(a, b, t >= 1 ? 1 : ease(clamp01(t / sc)));
-  if (aimA || aimB) for (let i = drawn.length - 1; i >= 0; i--) {
-    const d = drawn[i], a = aimA?.name(d.p) ?? null, b = aimB?.name(d.p) ?? null, o = d.o;
-    if (!a && !b) { d.o = o * mix(aimA?.of(d.p) ?? 1, aimB?.of(d.p) ?? 1); continue; }
-    // a pale box's name at the edge: its place in the view before fades out, its place in the view to come fades in
-    const was = t < 1 && from !== to ? [{ p: a ?? d.p, o: o * mix(aimA?.of(d.p) ?? 1, 0), key: d.key + "~aim" }] : [];
-    drawn.splice(i, 1, ...was, { p: b ?? d.p, o: o * mix(0, aimB?.of(d.p) ?? 1), key: d.key });
+  const gliding = !still && t < 1 && from !== to, was = gliding ? shown?.from ?? null : null, aiming = !!(aimA || aimB || was);
+  const now: AimShown | null = aiming && gliding ? { bits: new Map(), rels: new Map() } : null; if (shown) shown.now = now;
+  const wholeA = wholeOf(planAt(c, plan, from)), wholeB = wholeOf(P);
+  // words the frame at rest cuts too (a box larger than the stage) stay as they were there; only the glide's own cuts fade
+  const standing = (p: Prim, o: number, view: Rect, W: Rect) => { const b = boxOf(p), v = b ? inView(b, view, W) : 1; return v > 0.05 ? { rest: v, cut: 0 } : { rest: 1, cut: o > 0.05 ? 1 : 0 }; };
+  const inA = new Set(A.map((p) => p.key)), changed = new Set(drawn.flatMap((d) => (d.key.endsWith("~was") ? [d.key.slice(0, -4)] : []))); // a piece that comes in this step was nowhere before
+  const leave = 1 - clamp01(t * 4), arrive = clamp01(t * 4 - 3);
+  if (aiming) for (let i = drawn.length - 1; i >= 0; i--) {
+    const d = drawn[i], plain = d.key.replace(/~(out|was)$/, "");
+    const nameA = aimA?.name(d.p) ?? null, nameB = aimB?.name(d.p) ?? null;
+    const oA = aimA?.of(d.p) ?? 1, oB = aimB?.of(d.p) ?? 1;
+    const end = gliding ? standing(nameB ?? d.p, oB, camB ?? cam, wholeB) : { rest: 1, cut: 1 }, fresh = plain === d.key && (!inA.has(d.key) || changed.has(d.key));
+    const before: AimBit[] = !gliding ? [] : fresh ? [{ p: nameB, o: oB, rest: end.rest, cut: 0 }] : was?.bits.get(d.key) ?? was?.bits.get(plain) ?? [{ p: nameA, o: oA, ...standing(nameA ?? d.p, oA, camA ?? cam, wholeA) }];
+    // the same words in the same place go from strength to strength; a name that stands elsewhere fades out there and in here
+    const same = (p: Prim | null) => (!p && !nameB) || (!!p && !!nameB && p.k === "text" && nameB.k === "text" && p.lines.join() === nameB.lines.join() && Math.abs(p.x - nameB.x) < 0.5 && Math.abs(p.y - nameB.y) < 0.5);
+    const at = before.findIndex((b) => same(b.p)), bits: AimBit[] = before.map((b, j) => ({ p: j === at ? nameB : b.p, o: mix(b.o, j === at ? oB : 0), rest: j === at ? lerp(b.rest, end.rest, clamp01(t)) : b.rest, cut: Math.max(b.cut * leave, j === at ? end.cut * arrive : 0) }));
+    if (at < 0) bits.push({ p: nameB, o: mix(0, oB), rest: end.rest, cut: end.cut * arrive });
+    if (!gliding) bits[bits.length - 1].o = oB;
+    now?.bits.set(d.key, bits.map((b) => ({ ...b, o: b.o * d.o }))); // as seen: a piece that was still coming in goes on from there
+    const main = at < 0 ? bits.length - 1 : at;
+    drawn.splice(i, 1, ...bits.map((b, j) => {
+      const p = b.p ?? d.p, box = gliding ? boxOf(p) : null;
+      return { p, o: d.o * b.o * (box ? Math.max(b.cut, clamp01(inView(box, cam, wholeB) / b.rest)) : 1), key: j === main ? d.key : `${d.key}~aim${j}` };
+    }));
   }
-  const relO = (id: string) => (aimA || aimB ? mix(aimA?.rel(id) ?? 1, aimB?.rel(id) ?? 1) : 1);
+  const rels = new Map<string, number>(); // how strongly each line is drawn
+  if (aiming) for (const id of Object.keys(m.relations)) rels.set(id, gliding ? mix(was?.rels.get(id) ?? aimA?.rel(id) ?? 1, aimB?.rel(id) ?? 1) : aimB?.rel(id) ?? 1);
+  if (now) now.rels = rels;
+  const relO = (id: string) => rels.get(id) ?? 1;
   const drawnO = new Map(drawn.map((d) => [d.key, d.o]));
   const events: Event[] = mo?.events ?? [];
   const lit = new Set<string>(); for (const e of events) if (e.k === "light") for (const id of e.ids) lit.add(id);
@@ -811,6 +852,8 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   const rings = B.flatMap((q) => (q.k === "box" && q.id && lit.has(q.id) && !q.container && !has(q.cls, /(^|\s)eng-noring(\s|$)/) ? [{ x: q.rect.x - 4, y: q.rect.y - 4, w: q.rect.w + 8, h: q.rect.h + 8 }] : []));
   // what the reader sees: the camera's view within the scene (words placed outside it are cut on a phone)
   const placed = placeWords(c, plan, to, cam);
+  // while the writer's camera glides, what a step says stands where it will rest (the view comes to it), not at a place by the moving edge
+  const rested = now && camB ? placedAt(c, plan, to, camB) : null;
   const W0 = wholeOf(P), bound = { x: Math.max(W0.x, cam.x), y: Math.max(W0.y, cam.y), w: Math.min(W0.x + W0.w, cam.x + cam.w) - Math.max(W0.x, cam.x), h: Math.min(W0.y + W0.h, cam.y + cam.h) - Math.max(W0.y, cam.y) };
   const said = new Map<string, string>(), saidRole = new Map<string, string | null>();
   const saidBeat = new Map<string, number>();
@@ -818,12 +861,12 @@ export function Draw({ c, plan, from, to, t, cam, still, camA, camB, active, svg
   for (const rel of Object.values(m.relations)) {
     const p = paths.get(`rel:${rel.id}`); if (!p || has(p.cls, /(^|\s)eng-(words-own|inside-closed)(\s|$)/)) continue;
     const words = said.get(rel.id) ?? rel.label; if (!words) continue;
-    const hot = said.has(rel.id), { s, rows } = placed.get(rel.id)!;
+    const hot = said.has(rel.id), { s, rows } = (hot ? rested?.get(rel.id) : null) ?? placed.get(rel.id)!;
     placedLabels.push(s.box);
     // (pass 21c: a line's words are never more in than their line: a new line's words fade in with it; in a step whose frame
     // goes first, what its sends say is in with the frame, before the dots)
     // (and on a line that was there, what the send says is in before its dot leaves: the dot starts at .1 of its beat)
-    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id));
+    const o = Math.min(hot && forward ? (sc < 1 ? ease(clamp01((tScene - 0.35) / 0.65)) : ease(clamp01(local(saidBeat.get(rel.id) ?? 0) / 0.1))) : 1, drawnO.get(p.key) ?? 1, relO(rel.id) * (!now ? 1 : hot && camB ? clamp01(inView(s.box, cam, W0) / Math.max(0.05, inView(s.box, camB, W0))) : inView(s.box, cam, W0)));
     const text = <text key={`lbl:${rel.id}`} data-key={`lbl:${rel.id}`} x={s.x} y={s.y} textAnchor={s.anchor} {...atomsOf({ ...fontStyle("sub", plan.phone), fill: hot ? INK : MUTED, fontWeight: hot ? 600 : undefined, opacity: o < 1 && !hot ? o : undefined }, `stg-t stg-f-sub${hot ? " eng-said" : ""}`)}>{rows.length === 1 ? words : rows.map((row, i) => <tspan key={i} x={s.x} dy={i ? LINE_H.sub : 0}>{row}{i < rows.length - 1 ? " " : ""}</tspan>)}</text>;
     // a line's words sit in a chip beside it (the old stage's rounded label); what a send carries this step is in the
     // send's colour (the old stage's message chip)
@@ -1197,6 +1240,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
   // 21g 11b: narration made at build time (SPEC 4.2): the speaker button, the line under the caption; no player (static, a linked diff) no audio
   const voice = useVoice(kLive - lo, speed, frames > 1 && !st.on && !link.linked);
   const raf = useRef(0);
+  const shown = useRef<{ from: AimShown | null; now: AimShown | null }>({ from: null, now: null }); // the writer's camera: how strongly each piece was drawn when a glide was cut short
   const camFrom = useRef<Rect | null>(null); // eng-sweep: where the camera was when the last step was asked for
   const k = st.on ? (n ? lo + st.i : 0) : kLive; // a still scene has no step 1: static draws its state 0
 
@@ -1232,6 +1276,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
     // camera. render2: before the stage has measured its width there is no plan and no view on screen, only the 1 x 1
     // stand-in (the stage grew from a point: cards inside cards at 390); then it starts from the step's own frame (camA)
     camFrom.current = at === kLive ? glideFrom(!!plan, camRef.current) : null;
+    shown.current.from = at === kLive ? shown.current.now : null;
     setFrom(at); setK(to); setUser(null);
     if (reduced()) { setT(1); return; }
     setT(0);
@@ -1251,7 +1296,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
       wantFollow.current = false;
       if (performance.now() - userScrollAt < USER_SCROLL_MS) return;
       const el = root.current, foot = el?.querySelector(".stg-foot"); if (!el || !foot) return;
-      const ids = new Set(c.motions[kLive]?.touched ?? []);
+      const ids = new Set([...(c.motions[kLive]?.touched ?? []), ...(aimOf(c, kLive)?.ids ?? [])]); // and the boxes the writer's camera names
       const hot = [...el.querySelectorAll(".stg-plan [data-id], .stg-plan .eng-fresh")]
         .filter((e) => ids.has(e.getAttribute("data-id") ?? "") || e.classList.contains("eng-fresh"))
         .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
@@ -1450,7 +1495,7 @@ export function EngineStage({ compiled: c, ui, static: stp, srText, animation3d,
       </div></div>
       <div className={plan && !mode3 && !hold3 ? "stg-box-wrap stg-ratio" : "stg-box-wrap"} ref={box} data-bar-stage="" onPointerMove={mode3 && !hintGone ? (e) => { if (e.buttons) setHintGone(true); } : undefined} style={plan && !mode3 && !hold3 ? { aspectRatio: `${view.w} / ${view.h}` } : held?.style} suppressHydrationWarning>
         {mode3 && plan ? <ThreeHost c={c} k={k} from={from} speed={speed} apiRef={api3} onFail={() => { setOk3(false); setMode("2d"); }} loading={(ui as any).loading3d} />
-        : plan ? <div className={hold3 ? hold3cls : "stg-plan"}><Draw c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
+        : plan ? <div className={hold3 ? hold3cls : "stg-plan"}><Draw shown={shown.current} c={c} plan={plan} from={st.on ? k : from} to={k} t={st.on ? 1 : t} cam={cam} camA={user || st.on || t >= 1 ? undefined : camFrom.current ?? camA} camB={user || st.on || t >= 1 ? undefined : camB} still={st.on} active={active} svgRef={svg} handlers={handlers} />{!st.on && t >= 1 && <LabelMarks phone={plan.phone} prims={frameOf(plan, k)} entries={plan.key?.(k) ?? []} cam={cam} />}</div>
           : ssr ?? serverPlans /* hydrate */}
         {plan && user && !camRow && !st.on && cameraButtons(true)}
       </div>

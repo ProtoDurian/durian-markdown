@@ -2096,7 +2096,7 @@ web -> pay: 180
 - **What is strong and what is pale.** The named boxes, what they hold, what holds them (with the name of their column or layer) and what the step touches are drawn at full strength; the rest at 40 percent. At least one other box looks in at the edge, with the shaded edge and its arrow, so the reader sees where the part lies.
 - **No word is cut.** A pale box at the edge shows as many words of its name as its part in view holds ("Front…"); with no room for one word it is only a faint shape. Words are never smaller than without the camera.
 - **The first frame is the whole picture**, also when the first `camera` line is above the first `@step`.
-- **One glide.** The view moves in one go, and before a dot leaves. With reduced motion the player stays and each step stands at its part at once. Print, a page with no script and `static` show the whole picture at full strength.
+- **One glide.** The view moves in one go, and before a dot leaves. A step asked for in the middle of a glide goes on from what is on screen, and words fade before the edge reaches them. With reduced motion the player stays and each step stands at its part at once. Print, a page with no script and `static` show the whole picture at full strength.
 
 **A line of a box** (`light list.1`). `light` can name one line of a box: `list.1` is the first line after the name, `list.0` the name itself, and a line written `port: 80` also answers to its word, `list.port`. The line gets a soft mark and bold words for this step; the box keeps its border, its size and its place. A line that `text` changes in the same step is marked with its new words. A line that is not there is refused, with the number of lines the box has.
 

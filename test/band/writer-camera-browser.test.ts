@@ -13,12 +13,13 @@ const DOCS = {
   booking: F + "```animation\ntitle: Booking a room\nrole p c2: people\nrole s c1: services\nrole d c4: data\n## People\np ana [person]: Ana\np desk: Front desk\n## Services\ns web: Website | takes the booking\ns pay: Payment | charges the card\ns mail: Mail | sends the letter\n## Data\nd rooms [cylinder]: Rooms | 40 rooms | 12 free\nd bills [cylinder]: Bills\nana -> web\nweb -> rooms\nweb -> pay\npay -> bills\nweb -> mail\nmail -> desk\n@step Ask: Ana asks the website for a room.\ncamera ana web close\nana -> web: a room, 2 nights\n@step Look: The website looks for a free room.\ncamera web rooms close\nweb -> rooms: any free?\n@step Done: All of it again.\ncamera all\nlight desk\n```\n",
   lines: F + "```animation\ntitle: Two editions\nrole t c4: plates\nrole b c1: books\n## 1st edition\nb p1: printed book | 40 pages | red cover | port: 8080\n## 2nd edition\nb p2: printed book | 48 pages | red cover | a line that is as long as its box lets it be, nearly\n@step Pages: The second book is longer.\nlight p1.1,p2.1\n@step More: One line has a word of its own, one is long.\nlight p1.port,p2.3\n@step Names: And the names.\nlight p1.0,p2.0\n```\n",
 };
+const SAMPLE = readFileSync(join(import.meta.dir, "../fixtures/flat-camera/one-picture-many-looks.dh.md"), "utf8").split("The same words in a small")[0];
 const FACES = [300, 400, 500, 600].map((w) => `document.fonts.add(Object.assign(new FontFace("Poppins", "url(/f/${w}.woff2)", { weight: "${w}" })));`).join("");
 const BEFORE = `document.documentElement.classList.add("fonts-ready"); ${FACES} document.fonts.forEach((f) => f.load());`;
 const REDUCED = "{ const mm = matchMedia.bind(window); window.matchMedia = (q) => q.includes('reduced-motion') ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q); }";
 const files = Object.fromEntries([300, 400, 500, 600].map((w) => [`/f/${w}.woff2`, { body: readFileSync(join(root, `example/fonts/poppins-${w}-latin.woff2`)) as any, type: "font/woff2" }]));
 let P: PlayerPages | null = null, R: PlayerPages | null = null;
-beforeAll(async () => { if (!enabled) return; P = await playerPages(DOCS, { files, before: BEFORE }); R = await playerPages({ booking: DOCS.booking }, { files, before: REDUCED + BEFORE }); }, 60000);
+beforeAll(async () => { if (!enabled) return; P = await playerPages({ ...DOCS, sample: SAMPLE }, { files, before: BEFORE }); R = await playerPages({ booking: DOCS.booking }, { files, before: REDUCED + BEFORE }); }, 60000);
 afterAll(async () => { await P?.close(); await R?.close(); });
 const NEXT = `document.querySelector(".ctl.is-player .btn-go").click()`, VIEW = `document.querySelector("svg.eng-svg").getAttribute("viewBox").split(" ").map(Number)`;
 /** the words in view: each text of the stage with how strongly it is drawn and how much of it the stage shows */
@@ -41,6 +42,36 @@ describe.skipIf(!enabled)("the writer's camera, in a real browser", () => {
       const need = k === 1 ? ["Ana", "Website", "a room, 2 nights"] : k === 2 ? ["Website", "Rooms", "any free?"] : ["Ana", "Front desk", "Bills"];
       for (const s of need) expect(words.find((x) => x.s === s)?.o ?? 0).toBeGreaterThan(0.95);
       if (k === 2 && w === 1280) expect(words.find((x) => x.s === "Payment")?.o).toBeCloseTo(0.4, 1);
+    }
+  });
+  /** presses Next, presses it again after `cut` ms (0: not), and reads every frame: the view, each word (how strong, how whole) and each box */
+  const film = (cut: number) => `new Promise((done) => { const out = [], read = () => { const s = document.querySelector("svg.eng-svg").getBoundingClientRect();
+    const strong = (t) => { let o = 1; for (let e = t; e && e.tagName !== "svg"; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
+    const words = [...document.querySelectorAll("svg.eng-svg text")].map((t) => { const r = t.getBoundingClientRect(), x = Math.min(r.right, s.right) - Math.max(r.left, s.left), y = Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top); return { s: t.textContent, o: strong(t), cut: x > 1 && y > 3 && (x < r.width - 1.5 || y < r.height - 5) }; });
+    const boxes = Object.fromEntries([...document.querySelectorAll("svg.eng-svg [data-id]")].map((t) => [t.dataset.key ?? t.dataset.id, strong(t)]));
+    out.push({ t: performance.now(), view: ${VIEW}, words, boxes }); };
+    read(); ${NEXT}; const t0 = performance.now(); let again = ${cut}; const f = () => { read(); const n = performance.now() - t0; if (again && n >= again) { again = 0; out.at(-1).press = true; ${NEXT}; } n < ${cut + 2400} ? requestAnimationFrame(f) : done(out); }; requestAnimationFrame(f); })`;
+  type Shot = { t: number; view: number[]; words: { s: string; o: number; cut: boolean }[]; boxes: Record<string, number>; press?: boolean };
+  for (const w of [360, 1280]) for (const cut of [0, 140, 420]) test(`the sample page, ${w} px${cut ? `, Next pressed again after ${cut} ms` : ""}: nothing jumps, and no word is seen cut`, async () => {
+    await P!.open("sample", w); const jumps: string[] = [], cuts = new Map<string, number>();
+    for (let round = 0; round < (cut ? 2 : 5); round++) {
+      const shots = await P!.page.eval<Shot[]>(film(cut)); if (cut) expect(shots.some((x) => x.press)).toBe(true);
+      shots.slice(1).forEach((b, i) => {
+        const a = shots[i], ms = Math.max(17, b.t - a.t);
+        for (const [id, o] of Object.entries(b.boxes)) if (id in a.boxes && Math.abs(o - a.boxes[id]) > 0.08 + ms / 250) jumps.push(`${id} ${a.boxes[id].toFixed(2)} to ${o.toFixed(2)} in ${Math.round(ms)} ms`);
+        for (const x of b.words) if (x.cut && x.o > 0.12) cuts.set(x.s, Math.max(cuts.get(x.s) ?? 0, x.o));
+      });
+    }
+    expect(jumps).toEqual([]); expect([...cuts]).toEqual([]);
+  });
+  test("a phone 640 to 844 px high: after Next, the named boxes stand above the controls that stick to the foot of the screen", async () => {
+    for (const h of [640, 740, 844]) {
+      await P!.open("sample", 360, h);
+      for (const ids of [["ana", "web"], ["web", "rooms"], ["pay", "bills"], ["rooms"]]) {
+        await P!.page.eval(NEXT); await P!.page.sleep(3000);
+        const hidden = await P!.page.eval<string[]>(`(() => { const foot = document.querySelector(".stg-foot").getBoundingClientRect().top; return ${JSON.stringify(ids)}.filter((id) => document.querySelector('svg.eng-svg [data-key="t:' + id + '"], svg.eng-svg [data-id="' + id + '"]').getBoundingClientRect().bottom > foot + 1); })()`);
+        expect([h, ...hidden]).toEqual([h]);
+      }
     }
   });
   for (const w of [360, 1280]) test(`${w} px: a lit line's mark holds its words, and both stay inside the box`, async () => {

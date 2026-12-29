@@ -172,7 +172,7 @@ class P12 {
 
   private allKnown(ids: string[]): boolean {
     const m = this.m;
-    return ids.length > 0 && ids.every((x) => x === "all" || x in m.things || m.regions.some((r) => r.id === x) || x in m.relations || Object.values(m.scenes).some((s) => x in s.things) || (x.includes(".") && x.split(".")[0] in m.things));
+    return ids.length > 0 && ids.every((x) => x === "all" || x in m.things || m.regions.some((r) => r.id === x) || x in m.relations || Object.values(m.scenes).some((s) => x in s.things) || (x.includes(".") && (x.split(".")[0] in m.things || Object.values(m.scenes).some((s) => x.split(".")[0] in s.things))));
   }
   private layoutWord(word: string, arg: string, body: Ln[], l: Ln, at: "setup" | "step", facts?: Fact[], anyWord = false) {
     const owner = layoutForWord(word, at)?.name ?? (at === "setup" ? SETUP_WORDS[word] : undefined);
