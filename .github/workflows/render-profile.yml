@@ -23,6 +23,7 @@ jobs:
       - name: Build immutable old and main renderers
         run: |
           set -euo pipefail
+          bun install --frozen-lockfile --ignore-scripts
           mkdir -p dist/render-profile render-profile-results
           for pair in old:v0.6.2 current:08077117cb0046adf68d6e8663f9e9b657e9ebd9; do
             lane="${pair%%:*}"
