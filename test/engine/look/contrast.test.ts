@@ -8,6 +8,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { contrast, mixOklab, parseHex, type RGB } from "../../stage/helpers/colour-maths";
 import { LOOKS, LOOKS_DARK, LOOK_NAMES } from "../../../src/engine/look/tokens";
+import { parse } from "../../../src/index";
+import { engineSrcOf } from "../../../src/engine/bridge";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
 import { poppinsAt } from "../../../src/engine/render/font";
 import { poppinsW, setPhoneFont, wrap, wrapRoom } from "../../../src/core/stage-core";
@@ -73,6 +75,12 @@ describe("the words of a drawing are strong enough on every fill", () => {
       for (const f of ["sub", "body"] as const) for (let i = 0; i < 4000; i++) { const text = Array.from({ length: 2 + next(8) }, () => some[next(some.length)]).join(" "), w = 60 + next(140); if (wrap(text, w, f, 4).join(" ") === text && wrapRoom(text, w, f).join(" ") !== text) lost.push(`${f} ${w} ${text}`); }
       expect(lost).toEqual([]);
     } finally { setPhoneFont(false); }
+  });
+  test("a text that is cut at its last line stays cut: three boxes stand side by side only where their words fit", () => {
+    setPhoneFont(true); try { const long = "one signal after the other goes along the wire, and each of them stands for some bits of the frame"; expect(wrapRoom(long, 90, "sub", 4).length).toBe(4); expect(wrapRoom(long, 90, "sub", 4).at(-1)).toEndWith("…"); } finally { setPhoneFont(false); }
+    const find = (n: unknown, out: object[] = []): object[] => { if (Array.isArray(n)) n.forEach((x) => find(x, out)); else if (n && typeof n === "object") { if ("anim" in n && n.anim) out.push(n); for (const v of Object.values(n)) if (v && typeof v === "object") find(v, out); } return out; };
+    const src = engineSrcOf(find(parse(readFileSync(new URL("../../../fixtures/stage/example-layers.dh.md", import.meta.url), "utf8")))[3] as Parameters<typeof engineSrcOf>[0]), c = compilePlayer(compile(src), src), row = (w: number) => new Set(["Copper", "Fibre", "Radio"].map((t) => c.plan(w).frame(1).flatMap((p) => (p.k === "text" && p.lines[0] === t ? [p.y] : []))[0])).size === 1;
+    for (const w of [308, 312, 337, 365, 375, 380, 383, 390]) expect([w, row(w)]).toEqual([w, false]); for (const w of [395, 400, 420]) expect([w, row(w)]).toEqual([w, true]);
   });
   test("the small words are regular, not light", () => { for (const look of LOOK_NAMES) expect([LOOKS[look]["--lk-fw-body"], LOOKS[look]["--lk-fw-sub"]]).toEqual(["400", "400"]); });
 });
