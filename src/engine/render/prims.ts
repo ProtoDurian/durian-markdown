@@ -12,7 +12,7 @@
 import type { Look, Prim, Rect, Thing, ThingState } from "../types";
 import { LINE_H, measure, wrap, type Font } from "../../core/stage-core";
 import { atSizes } from "./font";
-import { ellipsis, fitWords, TITLE_GAP, wrapWords } from "./prims/fit";
+import { ellipsis, fitWords, TITLE_GAP, wrapLine, wrapWords } from "./prims/fit";
 
 /** a chip's height and side padding (a state chip, a token) */
 export const CHIP_H = 18;
@@ -47,7 +47,7 @@ function needAt(t: Thing, states: ThingState[], phone: boolean, maxW: number): {
   if (t.shape === "dot") return { w: Math.max(24, Math.ceil(measure(t.title, "sub")) + 4), h: 34 };
   const inner = w - 2 * px;
   const titleN = Math.max(...titles.map((x) => (x ? wrapWords(x, inner, "title", phone ? 8 : 2).length : 0)));
-  const linesN = Math.max(...lineSets.map((ls) => ls.flatMap((l) => wrapWords(l, inner, "sub", 8)).length), 0);
+  const linesN = Math.max(...lineSets.map((ls) => ls.flatMap((l) => wrapLine(l, inner, 8)).length), 0);
   let h = pt + titleN * LINE_H.title + linesN * LINE_H.sub + pt + 2;
   if (t.shape === "person") h += PERSON_ICON + 4;
   if (t.shape === "cylinder") h += 12;

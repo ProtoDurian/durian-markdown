@@ -7,6 +7,47 @@
 // written from this file: `bun src/engine/look/gen.ts`, and test/engine/look/ fails when the two drift).
 import type { Look, Problem } from "../types";
 
+/** How much of its own colour a word keeps on each role's fill (`--lk-keep-cN`: muted words, a tone's words), and a role's own words on its own
+    fill (`--lk-keep-own-cN`); the rest is the page's ink. The least change that gives small words 7 to 1 on every fill, light and dark
+    (test/engine/look/contrast.test.ts measures it). The fills keep their colours. */
+const KEEP_LIGHT: Record<string, string> = {
+  "--lk-keep-c1": "98%",
+  "--lk-keep-c2": "99%",
+  "--lk-keep-c3": "95%",
+  "--lk-keep-c4": "86%",
+  "--lk-keep-c5": "84%",
+  "--lk-keep-c6": "86%",
+  "--lk-keep-c7": "98%",
+  "--lk-keep-c8": "99%",
+  "--lk-keep-own-c1": "73%",
+  "--lk-keep-own-c2": "78%",
+  "--lk-keep-own-c3": "72%",
+  "--lk-keep-own-c4": "70%",
+  "--lk-keep-own-c5": "70%",
+  "--lk-keep-own-c6": "70%",
+  "--lk-keep-own-c7": "73%",
+  "--lk-keep-own-c8": "74%",
+  "--lk-keep-tone": "94%",
+};
+const KEEP_DARK: Record<string, string> = {
+  "--lk-keep-c1": "97%",
+  "--lk-keep-c2": "28%",
+  "--lk-keep-c3": "27%",
+  "--lk-keep-c4": "28%",
+  "--lk-keep-c5": "99%",
+  "--lk-keep-c6": "99%",
+  "--lk-keep-c7": "71%",
+  "--lk-keep-c8": "81%",
+  "--lk-keep-own-c1": "99%",
+  "--lk-keep-own-c2": "38%",
+  "--lk-keep-own-c3": "33%",
+  "--lk-keep-own-c4": "31%",
+  "--lk-keep-own-c5": "99%",
+  "--lk-keep-own-c6": "99%",
+  "--lk-keep-own-c7": "76%",
+  "--lk-keep-own-c8": "99%",
+  "--lk-keep-tone": "93%",
+};
 /** the tokens both looks share: edges and words come from the page's measured palette (theme.css), so the contrast
     guarantees (3:1 edges, 4.5:1 words, SPEC 6.10) hold in both looks and both themes */
 const SHARED: Record<string, string> = {
@@ -30,6 +71,7 @@ const SHARED: Record<string, string> = {
   "--lk-ink": "var(--ink)",
   "--lk-ink-2": "var(--ink-2)",
   "--lk-ink-muted": "var(--muted)",
+  ...KEEP_LIGHT,
   "--lk-ink-accent": "var(--acc-ink)",
   "--lk-ink-bad": "var(--bad-ink)",
   // the page hairline (frames that carry no state, guides, cell grids)
@@ -88,6 +130,8 @@ const STAGE: Record<string, string> = {
   "--lk-fs-phone-sub": "11px",
   "--lk-fs-phone-chip": "11px",
   "--lk-fw-title": "500",
+  "--lk-fw-body": "400",
+  "--lk-fw-sub": "400",
   "--lk-fw-lane": "500",
   "--lk-fw-chip": "500",
   "--lk-fw-big": "600",
@@ -132,6 +176,8 @@ const CLASSIC: Record<string, string> = {
   "--lk-fs-phone-sub": "11px",
   "--lk-fs-phone-chip": "11px",
   "--lk-fw-title": "500",
+  "--lk-fw-body": "400",
+  "--lk-fw-sub": "400",
   "--lk-fw-lane": "600",
   "--lk-fw-chip": "600",
   "--lk-fw-big": "600",
@@ -140,8 +186,8 @@ const CLASSIC: Record<string, string> = {
 /** the dark theme's differences, per look (a token not listed keeps its light value; the page's own tokens change
     by themselves in dark, so only what is a plain number or shadow is listed) */
 export const LOOKS_DARK: Record<Look, Record<string, string>> = {
-  stage: { "--lk-dim": ".45", "--lk-halo": "0 1px 5px rgba(0, 0, 0, .6)", "--lk-line-quiet": ".92" },
-  classic: { "--lk-dim": ".42" },
+  stage: { ...KEEP_DARK, "--lk-dim": ".45", "--lk-halo": "0 1px 5px rgba(0, 0, 0, .6)", "--lk-line-quiet": ".92" },
+  classic: { ...KEEP_DARK, "--lk-dim": ".42" },
 };
 
 /** token name -> CSS value, per look, light theme. Both looks hold exactly the same names. */

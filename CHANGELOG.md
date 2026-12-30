@@ -6,7 +6,7 @@ every such change is listed here. The `Document` shape has its own number (`doc.
 
 ## 0.14.0
 
-Format version 14, as 0.13.5. The animations of all pages in this repository draw as they did. On a `format: 12` page two things can change: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
+Format version 14, as 0.13.5. The animations of all pages in this repository draw as they did, only their small words are stronger (below). On a `format: 12` page two things can change: a `light` line that names a box's line and has words after a colon (`light a.1: words`) now shows these words, and an arrow drawn anew after `clear` or `hide` in another form (`a -> b`, later `a --> b`) now has that form.
 
 ### New: two directions, and what changed
 
@@ -18,6 +18,10 @@ SPEC.md section 6.16.
 - **`focus a, b`** draws the named things as usual and the rest of the picture quiet, until the next `focus`; `focus all` ends it. Nothing is hidden and nothing moves.
 - **`frame: Name`** draws a border with a name round all the columns; a band under or above them stands outside. `First..Last` in a band's line means the outer columns.
 - **`words: stay`** keeps the words of every arrow beside it, pale, until `clear` or until the arrow says something else. Without it they show in their own step only, as before.
+
+### Changed: words that read on every colour
+
+- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. The colours of boxes and borders stay. Regular letters are a little wider than light ones, so a line that would touch the border of its box breaks one word earlier, and where the line more needs room the box grows with it. Of the 230 drawings in this repository 25 (ten of them copies for tests) break a line at some of the 14 widths a browser draws at; some of these pictures get one line higher (16 px), one long picture up to 80 px. No word is lost, and all other drawings keep every box and line in its place.
 
 ### Fixed
 
