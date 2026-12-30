@@ -22,7 +22,7 @@ import { lanesLlm } from "./lanes/llm"; // llm3
 import { lineOf } from "../core/lines";
 import { markRoom } from "../render/line-light";
 import { headsOffWires, wiresOffTags, tagsOut } from "./lanes/off-tags";
-import { ownWays, wordsAtWay } from "./lanes/own-ways";
+import { inPicture, ownWays, wordsAtWay } from "./lanes/own-ways";
 import { heldWords } from "../core/held-words";
 import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
@@ -157,7 +157,7 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   const offTags = (list: Item[]) => wiresOffTags(list, model, input.states, ctx.phone, laid.w);
   // "phone: columns" with the columns side by side: arrows go by the boxes they name, and words stand at their own arrow (lanes/own-ways.ts)
   const asked = () => model.fence.phone === "columns" && !laid.stacked, tagsAt = (k: number) => tagsOut(laid.items, model, input.states, ctx.phone).get(k) ?? [];
-  const byOwn = (all: boolean) => { const l = offTags(ownWays(own(laid.items), model, last0, laid.w)); return chipsToKey(wordsAtWay(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(l, last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, tagsAt), model, last0, laid.w, laid.h, ctx.phone, all); };
+  const byOwn = (all: boolean) => { const l = offTags(ownWays(own(laid.items), model, last0, laid.w)); return chipsToKey(wordsAtWay(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(inPicture(straightHeads(l, last0), laid.w), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, tagsAt), model, last0, laid.w, laid.h, ctx.phone, all); };
   const settle = (all = false) => asked() ? byOwn(all) : chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(own(laid.items)), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone, all); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   let items = settle();
   // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and

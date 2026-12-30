@@ -59,8 +59,8 @@ export function ownWays(items: Item[], model: Model, last: number, width: number
     const c = box(p.inner), o = box(p.outer), g = box(top(p.inner)), own = [...chainOf(model, p.inner), ...chainOf(model, p.outer)], mates = toBand.filter((q) => pairKey(q) === pairKey(p) && (q === p || share(q.w.steps, p.w.steps))), n = mates.indexOf(p);
     if (mates.length === 1 && well(p.w)) continue;
     const y0 = p.down ? c.y + c.h : c.y, y1 = p.down ? o.y : o.y + o.h, turn = (pts: Pt[]) => (p.w.from === p.inner ? pts : pts.slice().reverse());
-    // several stand so that the first has room for its words left of it, and the last right of it
-    const lo = Math.max(c.x, o.x) + EDGE, hi = Math.min(c.x + c.w, o.x + o.w) - EDGE, x = mates.length < 2 ? clamp(mid(c)[0], lo, hi) : (() => { const a = clamp(c.x + c.w / (mates.length + 1), Math.max(lo, 14 + wordsOf(mates[0].w)), hi), z = clamp(c.x + (c.w * mates.length) / (mates.length + 1), lo, Math.min(hi, width - 14 - wordsOf(mates.at(-1)!.w))), far = Math.max(z, Math.min(hi, a + 18)), near = Math.min(a, Math.max(lo, far - 18)); return near + ((far - near) * n) / (mates.length - 1); })(), stretch: Rect = { x: x - 4, y: Math.min(y0, y1), w: 8, h: Math.abs(y1 - y0) };
+    // several stand so that the first has room for its words left of it, and the last right of it; at the edge of the picture both move in by what the last one's words need
+    const lo = Math.max(c.x, o.x) + EDGE, hi = Math.min(c.x + c.w, o.x + o.w) - EDGE, x = mates.length < 2 ? clamp(mid(c)[0], lo, hi) : (() => { const a = clamp(c.x + c.w / (mates.length + 1), Math.max(lo, 14 + wordsOf(mates[0].w)), hi), z = clamp(c.x + (c.w * mates.length) / (mates.length + 1), lo, Math.min(hi, width - 14 - wordsOf(mates.at(-1)!.w))), wide = Math.max(z, Math.min(hi, a + 18)), edge = width - wordsOf(mates.at(-1)!.w), pull = wide > edge && edge - 18 >= Math.max(lo, wordsOf(mates[0].w)), far = pull ? edge : wide, near = Math.min(a, Math.max(lo, far - 18)); return near + ((far - near) * n) / (mates.length - 1); })(), stretch: Rect = { x: x - 4, y: Math.min(y0, y1), w: 8, h: Math.abs(y1 - y0) };
     if (!onWay(stretch, p.w.steps, own)) { lay(p.w, turn([[x, y0], [x, y1]]), "v"); continue; }
     const tops = [...new Set([...boxes.keys()].map(top))].filter((id) => !isBand(id)), left = tops.some((id) => box(id).x + box(id).w < g.x), right = tops.some((id) => box(id).x > g.x + g.w), order = [left ? -1 : 0, right ? 1 : 0].filter(Boolean);
     const y = clamp(mid(c)[1] + (mates.length > 1 ? (mates.length - 1 - 2 * n) * APART * (p.down ? 1 : -1) : 0), c.y + EDGE / 2, c.y + c.h - EDGE / 2);
@@ -79,9 +79,12 @@ export function ownWays(items: Item[], model: Model, last: number, width: number
     const lo = Math.max(a.x, b.x) + EDGE, hi = Math.min(a.x + a.w, b.x + b.w) - EDGE, x = clamp((lo + hi) / 2 + (2 * n - (mates.length - 1)) * 14, lo, hi), y0 = low ? a.y : a.y + a.h, y1 = low ? b.y + b.h : b.y;
     if (Math.abs(y1 - y0) >= 16 && !onWay({ x: x - 4, y: Math.min(y0, y1), w: 8, h: Math.abs(y1 - y0) }, w.steps, own)) { lay(w, [[x, y0], [x, y1]], "v"); continue; }
     const ga = box(top(w.from)), gb = box(top(w.to)), y = (r: Rect, up: boolean) => mid(r)[1] + (mates.length > 1 ? (1 - 2 * n) * APART * (up ? 1 : -1) : 0), wa = y(a, !low), wb = y(b, low);
-    const sides = [Math.max(ga.x + ga.w, gb.x + gb.w), Math.min(ga.x, gb.x)].map((e, i) => ({ dir: i ? -1 : 1, e, room: i ? e : width - e })).filter((s) => s.room > LEG + 4).sort((p, q) => q.room - p.room);
-    let set = false; for (const s of sides) for (let slot = 0; slot < 3 && !set; slot++) { const near = Math.max(LEG, HEAD - Math.abs(s.e - (s.dir > 0 ? box(w.to).x + box(w.to).w : box(w.to).x))), gx = s.e + s.dir * (near + LEG * slot); if (taken(gx, wa, wb, w.steps) || gx < 5 || gx > width - 5 || onWay({ x: gx - 3, y: Math.min(wa, wb), w: 6, h: Math.abs(wa - wb) }, w.steps, own)) continue;
+    const both = [Math.max(ga.x + ga.w, gb.x + gb.w), Math.min(ga.x, gb.x)].map((e, i) => ({ dir: i ? -1 : 1, e, room: i ? e : width - e })), sides = both.filter((s) => s.room > LEG + 4).sort((p, q) => q.room - p.room);
+    let set = false; for (const s of sides) for (let slot = 0; slot < 5 && !set; slot++) { const near = Math.max(LEG, HEAD - Math.abs(s.e - (s.dir > 0 ? box(w.to).x + box(w.to).w : box(w.to).x))), gx = s.e + s.dir * (near + LEG * slot); if (taken(gx, wa, wb, w.steps) || gx < 5 || gx > width - 5 || onWay({ x: gx - 3, y: Math.min(wa, wb), w: 6, h: Math.abs(wa - wb) }, w.steps, own)) continue;
       const out1 = (r: Rect): number => (s.dir > 0 ? r.x + r.w : r.x); leg(gx, wa, wb, w.steps); lay(w, [[out1(a), wa], [gx, wa], [gx, wb], [out1(b), wb]], "round"); set = true; }
+    // no such place left: the narrow strip beside the column, between it and the edge of the picture
+    for (const s of both) { const gx = s.e + (s.dir * Math.min(s.room, 2 * LEG)) / 2; if (set || s.room < LEG - 2 || onWay({ x: gx - 1, y: Math.min(wa, wb), w: 2, h: Math.abs(wa - wb) }, w.steps, own) || legs.some((l) => Math.abs(l.x - gx) < 5 && Math.min(wa, wb) < l.y1 && Math.max(wa, wb) > l.y0 && share(l.steps, w.steps))) continue;
+      const side = (r: Rect): number => (s.dir > 0 ? r.x + r.w : r.x); leg(gx, wa, wb, w.steps); lay(w, [[side(a), wa], [gx, wa], [gx, wb], [side(b), wb]], "round"); set = true; }
   }
 
   // 2. two arrows between the same two boxes of two columns
@@ -108,6 +111,9 @@ export function ownWays(items: Item[], model: Model, last: number, width: number
     if (moved) lay(w, pts, it.curve ?? "h"); }
   return out;
 }
+
+/** no arrow leaves the picture: a head that was given a longer straight run may have pushed its line over the edge */
+export const inPicture = (items: Item[], width: number): Item[] => items.map((it) => (it.k === "path" && isWire(it) && it.ends && it.pts.some(([x]) => x < 5 || x > width - 5) ? { ...it, pts: it.pts.map(([x, y]): Pt => [clamp(x, 5, width - 5), y]) } : it));
 
 /** 3. words at the middle of their own arrow. Words that have such a place already stay where they are. */
 export function wordsAtWay(items: Item[], model: Model, last: number, width: number, height: number, tagsAt: (k: number) => Rect[]): Item[] {
