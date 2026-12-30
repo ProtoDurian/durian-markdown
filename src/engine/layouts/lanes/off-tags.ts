@@ -16,7 +16,7 @@ const CLEAR = 7, INSET = 9; // from the arrow to a word's tag (its head is 5 eit
 const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** what sticks out of a box at each step: the part of a line's tag right of the border */
-function tagsOut(items: Item[], model: Model, states: StepState[], phone: boolean): Map<number, Rect[]> {
+export function tagsOut(items: Item[], model: Model, states: StepState[], phone: boolean): Map<number, Rect[]> {
   const out = new Map<number, Rect[]>(), pad = cardPad(phone).px;
   model.steps.forEach((s, i) => { for (const f of s.facts) if (f.k === "light" && f.note) for (const id of f.ids) {
     const k = i + 1, st = states[k], at = st && lineOf(model, st.things[id.slice(0, id.lastIndexOf("."))], id); if (!at?.line) continue;

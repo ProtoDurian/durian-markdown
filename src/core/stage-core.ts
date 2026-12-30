@@ -27,7 +27,7 @@ export const HEAD_RUN = 20;
 export const LINE_H: Record<Font, number> = { title: 18, body: 17, sub: 16, lane: 17, chip: 15, big: 28, mono: 16, "small-b": 15 };
 /** When an item shows: from step `from` to step `to` (1-based, inclusive; to 0 = to the end), emphasised in `hot` steps. */
 /** When an item shows, and (bar) the measurement hooks it carries: written as data-bar-<key> attributes (kind, id, label, role, edge, from, to, edge-label, column, axis, min, max, value). */
-export type When = { from?: number; to?: number; on?: number[]; hot?: number[]; dim?: number[]; bar?: Record<string, string | number | undefined>; /** a line's words: the line they are on (`from>to`); never drawn */ wire?: string };
+export type When = { from?: number; to?: number; on?: number[]; hot?: number[]; dim?: number[]; bar?: Record<string, string | number | undefined>; /** a line's words: the line they are on (`from>to`); never drawn */ wire?: string; /** an arrow and its words in a picture with "phone: columns": the two boxes it names, also inside a group; never drawn */ ends?: [string, string] };
 export type Item = When & ({ k: "box"; x: number; y: number; w: number; h: number; fill: Paint; stroke: Paint; r?: number; dash?: boolean; thick?: boolean; cls?: string; id?: string; role?: string }
   | { k: "text"; x: number; y: number; s: string; f: Font; ink: Paint; anchor?: "start" | "middle" | "end"; tip?: string; strike?: boolean; rotate?: 90; breaks?: number[]; pitch?: number; halo?: boolean; size?: number }
   | { k: "path"; pts: [number, number][]; curve?: "h" | "v" | "round" | "line"; ink: Paint; dash?: boolean; arrow?: boolean; w?: number; flow?: boolean; id?: string; dot?: boolean; head?: number; cls?: string }
@@ -316,7 +316,7 @@ export function textLines(x: number, y: number, w: number, lines: string[], f: F
 /** Move items by dx, dy (a block's box placed on the stage). */
 export function shift(items: Item[], dx: number, dy: number, when?: When): Item[] {
   return items.map((it) => {
-    const o: any = { ...it, ...(when ? { from: it.from ?? when.from, to: it.to ?? when.to, on: it.on ?? when.on, hot: it.hot ?? when.hot, ...(when.wire ? { wire: when.wire } : {}) } : {}) };
+    const o: any = { ...it, ...(when ? { from: it.from ?? when.from, to: it.to ?? when.to, on: it.on ?? when.on, hot: it.hot ?? when.hot, ...(when.wire ? { wire: when.wire } : {}), ...(when.ends ? { ends: when.ends } : {}) } : {}) };
     if (it.k === "path") o.pts = it.pts.map(([x, y]) => [x + dx, y + dy]);
     else { o.x = (it as any).x + dx; o.y = (it as any).y + dy; }
     return o as Item;
