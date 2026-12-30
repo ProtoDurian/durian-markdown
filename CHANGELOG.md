@@ -22,7 +22,7 @@ SPEC.md section 6.16.
 
 ### Changed: words that read on every colour
 
-- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. Only the words change; boxes, borders and their colours stay. Regular letters are a little wider than light ones, so a line that would touch the border of its box breaks one word earlier. Of the 231 animations in this repository five drawings do so, at some widths; in all others no box and no line changes its place.
+- The small words of a drawing (a box's lines, the words on an arrow) have a contrast of at least 7 to 1 on every role colour and tone, in light and dark; before, the lowest was 4.7 to 1, on the dark amber, teal and purple. They are weight 400 now, not 300. A role's own words on its own fill keep 7 to 1 as well. The colours of boxes and borders stay. Regular letters are a little wider than light ones, so a line that would touch the border of its box breaks one word earlier, and where the line more needs room the box grows by one line. Of the animations in this repository five drawings break a line, three of them with a higher box, at some widths; in all others no box and no line changes its place.
 
 ### Fixed
 
