@@ -57,7 +57,8 @@ export function drawnW(s: string, f: Font): number {
  *  says; right of its text a box has 7 px or more): the text breaks again, by its drawn width, between words only. Else the lines as they are. */
 export function insideBorder(ls: string[], s: string, w: number, f: Font, max = 4): string[] {
   const room = w + 5; if (FONT[f].weight >= 500 || FONT[f].mono || !ls.some((l) => l.includes(" ") && poppinsW(l, f) > room)) return ls;
-  const whole = (x: string[]) => { const have = new Set(x.flatMap((l) => l.split(" "))); return s.split(" ").filter((t) => t && have.has(t)).length; }, d = wrap(s, room, f, max, true);
+  // how many words of the text stand whole in the lines (a word that stands twice counts twice)
+  const whole = (x: string[]) => { const have = new Map<string, number>(); for (const t of x.flatMap((l) => l.split(" "))) have.set(t, (have.get(t) ?? 0) + 1); return s.split(" ").filter((t) => { const n = have.get(t) ?? 0; if (t && n) have.set(t, n - 1); return !!t && n > 0; }).length; }, d = wrap(s, room, f, max, true);
   return whole(d) >= whole(ls) ? d : whole(wrap(s, room, f, Infinity, true)) >= whole(ls) ? wrap(s, room, f, Infinity, true) : ls;
 }
 export function wrapRoom(s: string, w: number, f: Font, max = 4, slack = 0): string[] {

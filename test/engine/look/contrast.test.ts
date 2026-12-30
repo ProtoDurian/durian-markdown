@@ -10,7 +10,7 @@ import { contrast, mixOklab, parseHex, type RGB } from "../../stage/helpers/colo
 import { LOOKS, LOOKS_DARK, LOOK_NAMES } from "../../../src/engine/look/tokens";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
 import { poppinsAt } from "../../../src/engine/render/font";
-import { poppinsW, wrapRoom } from "../../../src/core/stage-core";
+import { poppinsW, setPhoneFont, wrap, wrapRoom } from "../../../src/core/stage-core";
 import { useAtomTable } from "../../../src/engine/render/atoms";
 import { cameraOf, Draw } from "../../../src/engine/render/svg";
 import type { Look } from "../../../src/engine/types";
@@ -65,6 +65,14 @@ describe("the words of a drawing are strong enough on every fill", () => {
     for (let w = 90; w <= 240; w += 2) for (const l of wrapRoom(line, w, "sub")) expect(poppinsW(l, "sub")).toBeLessThanOrEqual(w);
     const src = { body: `## A\nr1 a: Sender | ${line} | short\n## B\nr2 b: Receiver | ${line}, one after the other\n@step One: x\na -> b: sent`, line0: 1, fence: {}, roles: ROLES, format12: true } as Parameters<typeof compile>[0], c = compilePlayer(compile(src), src);
     for (let w = 300; w <= 760; w += 10) { const plan = c.plan(w), f = plan.frame(2), box = plan.rects(2); let n = 0; for (const p of f) { const id = /^t:([ab]):/.exec(p.key)?.[1]; if (p.k !== "text" || !id) continue; n++; const b = box[id], pitch = 16; for (const l of p.lines) expect(p.x + poppinsAt(l, p.font, plan.phone)).toBeLessThanOrEqual(b.x + b.w); expect(p.y + (p.lines.length - 1) * pitch).toBeLessThan(b.y + b.h); } expect(n).toBeGreaterThanOrEqual(4); }
+  });
+  test("a text that breaks again loses no word, also when a word stands in it twice", () => {
+    setPhoneFont(true); try {
+      const said = "blocks messages server the reader reader the"; expect(wrapRoom(said, 96, "body").join(" ")).toBe(said);
+      let seed = 7; const next = (n: number) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, some = ["the", "reader", "server", "messages", "blocks", "a", "queue", "sends"], lost: string[] = [];
+      for (const f of ["sub", "body"] as const) for (let i = 0; i < 4000; i++) { const text = Array.from({ length: 2 + next(8) }, () => some[next(some.length)]).join(" "), w = 60 + next(140); if (wrap(text, w, f, 4).join(" ") === text && wrapRoom(text, w, f).join(" ") !== text) lost.push(`${f} ${w} ${text}`); }
+      expect(lost).toEqual([]);
+    } finally { setPhoneFont(false); }
   });
   test("the small words are regular, not light", () => { for (const look of LOOK_NAMES) expect([LOOKS[look]["--lk-fw-body"], LOOKS[look]["--lk-fw-sub"]]).toEqual(["400", "400"]); });
 });
