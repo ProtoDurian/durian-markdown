@@ -115,27 +115,42 @@ export function ownWays(items: Item[], model: Model, last: number, width: number
 
   // 1 again. what has no such way, or hangs on a group instead of its box (a band under the group's own column; a box behind another one of the band): along the gap, else along
   // the edge of the picture, and into the side of the other box; where that does not lead there, across between the boxes to the other side of it
-  const rest = [...late, ...all.flatMap((w) => (late.some((p) => p.w === w) || joins(w) ? [] : [{ w, inner: w.from, outer: w.to, down: box(w.to).y > box(w.from).y }]))], tops = [...new Set([...boxes.keys()].map(top))].map(box);
-  if (!rest.length) return out;
-  // (an arrow that keeps the stage's own way is in the way of these too)
-  const kept = all.filter((w) => !rest.some((p) => p.w === w)); for (const w of kept) wirePts(out[w.at[0]] as Path).forEach(([x, y], j, a) => { if (j && Math.abs(y - a[j - 1][1]) > Math.abs(x - a[j - 1][0])) leg((x + a[j - 1][0]) / 2, a[j - 1][1], y, w.steps); });
+  const lost = all.filter((w) => late.some((p) => p.w === w) || !joins(w)), tops = [...new Set([...boxes.keys()].map(top))].map(box);
+  /** a way with its upright stretches and its level ones */
+  const line = (pts: Pt[]) => { const up: { x: number; y0: number; y1: number }[] = [], flat: { y: number; x0: number; x1: number }[] = []; pts.slice(1).forEach(([x, y], j) => { const [u, v] = pts[j]; if (Math.abs(y - v) > Math.abs(x - u)) up.push({ x: (x + u) / 2, y0: Math.min(y, v), y1: Math.max(y, v) }); else flat.push({ y, x0: Math.min(x, u), x1: Math.max(x, u) }); }); return { pts, up, flat }; };
+  type Line = ReturnType<typeof line>;
+  /** how far two ways run along one line, nearer than `gap`; and how often they cross */
+  const along = (a: Line, b: Line, gap: number) => { let s = 0; for (const m of a.up) for (const l of b.up) if (Math.abs(l.x - m.x) < gap) s += Math.max(0, Math.min(l.y1, m.y1) - Math.max(l.y0, m.y0)); return s; };
+  const over = (a: Line, b: Line) => a.up.reduce((s, l) => s + b.flat.filter((f) => f.x0 < l.x && f.x1 > l.x && f.y > l.y0 - 1 && f.y < l.y1 + 1).length, 0);
+  /** every arrow's way, also of one that keeps the stage's own: it is in the way of the others too */
+  const laid = new Map(all.filter((w) => !lost.includes(w)).map((w) => [w, line(wirePts(out[w.at[0]] as Path))])), many = Array.from({ length: last + 1 }, (_, k) => all.filter((w) => w.steps.includes(k)).length), few = (steps: number[]) => Math.min(...steps.map((k) => many[k]));
+  /** what it costs that two arrows share a line: most where a step shows only the two, or they join the same two boxes; least in a full step */
+  const cost = (v: Way, w: Way) => (v === w || !share(v.steps, w.steps) ? 0 : [v.from, v.to].sort().join() === [w.from, w.to].sort().join() ? 100 : 10 ** Math.max(0, 4 - few(v.steps.filter((k) => w.steps.includes(k)))));
+  // the blocks above do not see every way that stays: here one of those that runs close beside another (under 8 px apart, for more than 20) is placed again too; its own way stays a choice
+  // (two of the stage's curves do not count: they bend apart)
+  const bent = (w: Way) => (out[w.at[0]] as Path).curve === "round", shares = (w: Way) => [...laid].some(([v, q]) => cost(w, v) && (bent(v) || bent(w)) && along(laid.get(w)!, q, 8) > 20);
+  const rest = [...late, ...all.flatMap((w) => { const p = toBand.find((q) => q.w === w); if (late.some((q) => q.w === w) || (!lost.includes(w) && !((p || inside.includes(w)) && shares(w)))) return []; return [!lost.includes(w) && p ? p : { w, inner: w.from, outer: w.to, down: box(w.to).y > box(w.from).y }]; })];
   const clear = (w: Way, pts: Pt[]) => pts.every(([x, y], j) => x >= 5 && x <= width - 5 && (!j || !onWay({ x: Math.min(pts[j - 1][0], x) - 1, y: Math.min(pts[j - 1][1], y) - 1, w: Math.abs(pts[j - 1][0] - x) + 2, h: Math.abs(pts[j - 1][1] - y) + 2 }, w.steps, [...chainOf(model, w.from), ...chainOf(model, w.to)])));
-  for (const p of rest) {
+  const routes = rest.slice().sort((p, q) => Number(lost.includes(q.w)) - Number(lost.includes(p.w)) || few(p.w.steps) - few(q.w.steps)).map((p) => {
     const c = box(p.inner), o = box(p.outer), g = box(top(p.inner)), h = box(top(p.outer)), mates = rest.filter((q) => [q.inner, q.outer].sort().join() === [p.inner, p.outer].sort().join() && (q === p || share(q.w.steps, p.w.steps)));
     const turn = (pts: Pt[]) => (p.w.from === p.inner ? pts : pts.slice().reverse()), y = clamp(mid(c)[1] + (mates.length - 1 - 2 * mates.indexOf(p)) * APART * (p.down ? 1 : -1), c.y + EDGE / 2, c.y + c.h - EDGE / 2), yo = mid(o)[1];
     /** the places beside a column: with a head's straight run, and the middle of a narrow strip */
     const by = (b: Rect) => [-1, 1].flatMap((side) => { const e = side < 0 ? b.x : b.x + b.w, next = tops.flatMap((q) => (side < 0 ? (q.x + q.w <= e ? [e - q.x - q.w] : []) : q.x >= e ? [q.x - e] : [])), gap = next.length > 0, room = Math.min(side < 0 ? e : width - e, ...next); return [...(gap ? [0, 1, 2, 3].map((slot) => HEAD + LEG * slot) : []), Math.min(room, 2 * LEG) / 2].map((d) => ({ x: e + side * d, gap, tight: gap && d < HEAD && room > HEAD + LEG })); });
     const into = (x: number): Pt[] => (x > o.x + EDGE && x < o.x + o.w - EDGE ? [[x, p.down ? o.y : o.y + o.h]] : [[x, yo], [x < mid(o)[0] ? o.x : o.x + o.w, yo]]), out1 = (x: number): Pt[] => [[x < c.x ? c.x : c.x + c.w, y], [x, y]], long = (pts: Pt[]) => pts.slice(1).reduce((s, q, j) => s + Math.abs(q[0] - pts[j][0]) + Math.abs(q[1] - pts[j][1]), 0);
-    const first = by(g).sort((q, r) => Number(r.gap) - Number(q.gap)), runs = (pts: Pt[]) => pts.slice(1).flatMap((q, j) => (q[0] === pts[j][0] ? [[q[0], pts[j][1], q[1]]] : []));
-    /** how far it runs along another arrow of its steps, nearer than `gap` */
-    const along = (pts: Pt[], gap: number) => runs(pts).reduce((s, [x, ya, yb]) => s + legs.reduce((u, l) => u + (Math.abs(l.x - x) < gap && share(l.steps, p.w.steps) ? Math.max(0, Math.min(l.y1, Math.max(ya, yb)) - Math.max(l.y0, Math.min(ya, yb))) : 0), 0), 0);
-    const open = (ways: Pt[][]) => ways.filter((pts) => clear(p.w, pts)), pick = (ways: Pt[][]) => ways.find((pts) => !along(pts, LEG - 2)) ?? ways.find((pts) => !along(pts, 5)), ones = (tight: boolean) => open(first.filter((q) => q.tight === tight).map(({ x }) => [...out1(x), ...into(x)])), one = ones(false);
-    let pts = pick(one) ?? pick(ones(true)); if (!pts) { const two = open([...new Set(tops.map((q) => (p.down ? q.y + q.h : q.y)))].flatMap((e) => [6, 12, 18, 24].flatMap((d) => { const ym = e + (p.down ? d : -d); return first.flatMap(({ x }) => by(h).map((q): Pt[] => [...out1(x), [x, ym], [q.x, ym], ...into(q.x)])); })).sort((q, r) => long(q) - long(r))); pts = pick(two) ?? [...one, ...two].map((q) => ({ q, l: along(q, 5) })).sort((q, r) => q.l - r.l)[0]?.q; } if (!pts) continue;
-    for (const [x, ya, yb] of runs(pts)) leg(x, ya, yb, p.w.steps); lay(p.w, turn(pts), "round");
-  }
+    const first = by(g).sort((q, r) => Number(r.gap) - Number(q.gap));
+    const one = (tight: boolean) => first.filter((q) => q.tight === tight).map(({ x }) => [...out1(x), ...into(x)]), two = [...new Set(tops.map((q) => (p.down ? q.y + q.h : q.y)))].flatMap((e) => [6, 12, 18, 24].flatMap((d) => { const ym = e + (p.down ? d : -d); return first.flatMap(({ x }) => by(h).map((q): Pt[] => [...out1(x), [x, ym], [q.x, ym], ...into(q.x)])); })).sort((q, r) => long(q) - long(r));
+    const own = lost.includes(p.w) ? [] : [{ ...laid.get(p.w)!, kind: -1 }], ways = [one(false), one(true), two].flatMap((l, kind) => l.filter((pts) => clear(p.w, pts)).map((pts) => ({ ...line(pts), kind })));
+    return { w: p.w, turn, ways: [...own, ...ways], others: all.flatMap((v) => { const c = cost(p.w, v); return c ? [{ v, c }] : []; }) };
+  });
+  // each takes the way that shares least with the others, and again when all have one
+  for (let round = 0; round < 3; round++) for (const { w, ways, others } of routes) {
+    const near = others.flatMap(({ v, c }) => { const q = laid.get(v); return q ? [{ q, c }] : []; }), toll = (f: (q: Line) => number) => near.reduce((s, { q, c }) => s + c * f(q), 0);
+    const ranked = ways.map((q) => ({ q, over: toll((l) => along(q, l, 5)), kind: q.kind < 0 ? q.kind : q.kind + (toll((l) => along(q, l, LEG - 2)) ? 0.5 : 0) })).sort((q, r) => q.over - r.over || q.kind - r.kind), best = ranked.filter((q) => q.over === ranked[0].over && q.kind === ranked[0].kind).map(({ q }) => ({ q, cross: toll((l) => over(q, l) + over(l, q)) })).sort((q, r) => q.cross - r.cross)[0]; if (best) laid.set(w, best.q); }
+  const moved = routes.filter(({ w, turn, ways }) => { const q = ways.find((l) => l === laid.get(w)); if (!q || q.kind < 0) return false; lay(w, turn(q.pts), "round"); return true; }).map((q) => q.w);
   // several at one side of a box: each has its own height, in the order of their legs, so they do not cross; one that keeps its way keeps its height too
+  const atOne = (w: Way, id: string, p: Pt) => all.some((q) => q !== w && share(q.steps, w.steps) && (out[q.at[0]] as Path).pts.some((z, j, a) => (j ? j === a.length - 1 && q.to === id : q.from === id) && Math.abs(z[0] - p[0]) < 2 && Math.abs(z[1] - p[1]) < 4));
   const sides = all.flatMap((w) => [0, 1].flatMap((e) => { const id = e ? w.to : w.from, b = box(id), pts = (out[w.at[0]] as Path).pts, [p, q] = e ? [pts.at(-1)!, pts.at(-2)!] : pts, far = (e ? pts[0] : pts.at(-1)!)[1], left = Math.abs(p[0] - b.x) < 1.5, d = Math.abs(q[0] - p[0]); if ((!left && Math.abs(p[0] - b.x - b.w) > 1.5) || d < 1) return [];
-    return [{ w, e, b, at: `${id}|${left}`, y: p[1], free: !kept.includes(w) && pts.length > 2, rank: far < p[1] ? d - 1e4 : 1e4 - d }]; }));
+    return [{ w, e, b, at: `${id}|${left}`, y: p[1], free: pts.length > 2 && (moved.includes(w) || (bent(w) && atOne(w, id, p))), rank: far < p[1] ? d - 1e4 : 1e4 - d }]; }));
   for (const s of sides) { if (!s.free) continue;
     const same = sides.filter((q) => q.at === s.at && (q === s || share(q.w.steps, s.w.steps))).sort((p, q) => p.rank - q.rank), i = same.indexOf(s); if (same.length < 2) continue;
     const i0 = same.reduce((l, q, j) => (j < i && !q.free ? j : l), -1), i1 = same.findIndex((q, j) => j > i && !q.free), lo = i0 < 0 ? s.b.y : same[i0].y, hi = i1 < 0 ? s.b.y + s.b.h : same[i1].y, y = lo + ((hi - lo) * (i - i0)) / ((i1 < 0 ? same.length : i1) - i0);
