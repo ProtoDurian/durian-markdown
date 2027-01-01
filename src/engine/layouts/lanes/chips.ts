@@ -429,7 +429,7 @@ export function chipsToKey(items: Item[], model: Model, last: number, width: num
   const nearOther = new Set<number>(); // (all) words that lie on nothing, but nearer to another arrow than to their own: they move if they can, and are never a number for that
   // the chips still on a line or on another chip, in the order they first show
   const stuck = chipIdx.filter((i) => {
-    const it = out[i]; if (it.k !== "box" || it.bar?.["edge-label"] === undefined) return false;
+    const it = out[i]; if (it.k !== "box" || it.bar?.["edge-label"] === undefined || it.bar.placed) return false; // (placed: own-ways.ts)
     const S = stepsOf(it); if (!S.length) return false;
     const box = it as R;
     if (all && (box.x < 0 || box.x + box.w > width || box.y + box.h > height - 1 || S.some((k) => cards(k).some((c) => meets(box, c))))) return true;

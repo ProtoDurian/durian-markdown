@@ -21,7 +21,8 @@ import { PANEL_WORDS } from "./grid/legacy"; // eng-migrate2
 import { lanesLlm } from "./lanes/llm"; // llm3
 import { lineOf } from "../core/lines";
 import { markRoom } from "../render/line-light";
-import { headsOffWires, wiresOffTags } from "./lanes/off-tags";
+import { headsOffWires, wiresOffTags, tagsOut } from "./lanes/off-tags";
+import { inPicture, ownWays, wordsAtWay } from "./lanes/own-ways";
 import { heldWords } from "../core/held-words";
 import { cardPad } from "../render/prims";
 import { rowsNeed } from "../../core/stage-blocks"; // render3
@@ -71,7 +72,7 @@ function keepColumns(steps: { panels: { block: { word: string }; node: unknown }
   }
 }
 
-type Laid = { items: Item[]; w: number; h: number; phone: boolean; columns?: boolean };
+type Laid = { items: Item[]; w: number; h: number; phone: boolean; columns?: boolean; /** each column became a row */ stacked?: boolean };
 
 /** "phone: columns" does not hold at this width */
 const columnsGone = (model: Model, width: number, what: string) => ({ line: model.regions[0]?.src.line ?? 0, warn: true, msg: `phone: columns: at ${width} px ${what} do not fit beside each other, so the columns stand one below another there and right and down change places; use shorter words in the boxes or on the arrows, or fewer columns` });
@@ -106,7 +107,7 @@ export function layStage(model: Model, width: number, problem: LayoutCtx["proble
       if (more === null) c.model.phoneCols = false; else if (more) c.model.phoneGap = more;
       const plan = layoutStage(c.model, width);
       if (plan.stacked) problem(columnsGone(model, width, "the words"));
-      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone, ...(plan.columns ? { columns: true } : {}) };
+      return { items: plan.items, w: plan.w, h: plan.h, phone: !!plan.phone, ...(plan.columns ? { columns: true } : {}), ...(plan.stacked ? { stacked: true } : {}) };
     } catch (e) {
       if (e instanceof BudgetError) { problem({ line: 0, msg: "this scene is too large to lay out" }); return { items: [], w: width, h: 80, phone: false }; }
       throw e;
@@ -154,7 +155,10 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
   let laid = layStage(model, wide, ctx.problem, room); // a lanes scene inside another layout lays out at the width its parent gives it
   const own = (list: Item[]) => (model.fence.words === "stay" ? wordsWithArrows(list, model, input.states) : list);
   const offTags = (list: Item[]) => wiresOffTags(list, model, input.states, ctx.phone, laid.w);
-  const settle = (all = false) => chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(own(laid.items)), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone, all); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
+  // "phone: columns" with the columns side by side: arrows go by the boxes they name, and words stand at their own arrow (lanes/own-ways.ts)
+  const asked = () => model.fence.phone === "columns" && !laid.stacked, tagsAt = (k: number) => tagsOut(laid.items, model, input.states, ctx.phone).get(k) ?? [];
+  const byOwn = (all: boolean) => { const l = offTags(ownWays(own(laid.items), model, last0, laid.w)); return chipsToKey(wordsAtWay(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(inPicture(straightHeads(l, last0), laid.w), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, tagsAt), model, last0, laid.w, laid.h, ctx.phone, all); };
+  const settle = (all = false) => asked() ? byOwn(all) : chipsToKey(offTags(moreOffLines(chipsOffLines(saysOffLines(chipsOffTitles(straightHeads(wiresApart(offTags(own(laid.items)), model, last0), last0), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h), model, last0, laid.w, laid.h)), model, last0, laid.w, laid.h, ctx.phone, all); // render2: a line's words never cover a card's title; pass 19: nor sit on a line, nor under a say; pass 21: a lane's more words keep off the lines
   let items = settle();
   // "phone: columns" is a promise about the arrows: where one's words have no place beside it, the columns stand further apart, and
   // where that does not help (the boxes need the width), the phone takes its usual form
@@ -213,6 +217,7 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
       const wire = focused && it.wire ? { wire: it.wire } : {};
       chip = onTop; // every line of a chip's words (a say wraps to two or three) goes with its chip
       // the setup (step 0) is the first step without its lights and dims
+      if (it.k === "box" && it.bar?.placed === 2) out.push({ k: "rect", key: `i${i}:ground`, rect: { x: it.x, y: it.y, w: it.w, h: it.h }, fill: "faint", r: it.r, cls: "eng-chip-ground eng-top" }); // words on their own arrow: it never shows through them, also when they are quiet
       for (const p of itemPrims(step === 0 ? { ...it, hot: [], dim: [] } as Item : it.wire && hush.has(it.wire) ? { ...it, hot: [] } as Item : it, i, k)) out.push(onTop ? { ...p, ...wire, cls: p.cls ? `${p.cls} eng-top` : "eng-top" } as Prim : { ...p, ...wire } as Prim);
     });
     decorCache.set(key, out);
@@ -223,6 +228,8 @@ export function placeLanes(input: LayoutInput, ctx: LayoutCtx): Placed {
     const k = stepOf(step), id = keyOf(rel);
     const cands = items.filter((x) => x.k === "path" && x.id === id && isWire(x) && shownAt(x, k)) as Extract<Item, { k: "path" }>[];
     if (!cands.length) return null;
+    const mine = cands.find((x) => x.ends?.[0] === rel.from && x.ends[1] === rel.to) ?? cands.find((x) => x.ends?.[0] === rel.to && x.ends[1] === rel.from); // ("phone: columns": a line knows its own boxes)
+    if (mine) return pathD(mine.ends![0] === rel.from ? mine.pts : [...mine.pts].reverse(), mine.curve);
     // two relations that share holders share a name: the n-th relation drawn in this step takes the n-th line
     const mates = Object.values(model.relations).filter((r) => keyOf(r) === id && input.states[step]?.relations[r.id]?.visible !== false);
     const n = Math.max(0, mates.findIndex((r) => r.id === rel.id));

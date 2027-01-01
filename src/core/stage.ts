@@ -2319,14 +2319,15 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     for (const p of [...placed].sort((a, b) => a.e.step - b.e.step)) { if ((p as { labelOnly?: boolean }).labelOnly) continue; const k = `${p.e.from}>${p.e.to}|${p.e.fromPill ?? ""}|${p.e.toPill ?? ""}|${p.side}|${p.copy ?? 0}` /* each copy of an "x2" pair keeps its own path */, q = had.get(k);
       if (q) { p.a = [...q.a] as [number, number]; p.b = [...q.b] as [number, number]; p.pts = q.pts.map((x) => [...x] as [number, number]); p.curve = q.curve; } else had.set(k, p); } }
   for (const p of placed) { if (p.e.fromPill) pinToPill(p.pts, 0, rects.get(p.e.from)!, pillBox(p.e.fromPill, p.e.step), ownEnd(p.e.fromPill, p.e.from)); if (p.e.toPill) pinToPill(p.pts, 1, rects.get(p.e.to)!, pillBox(p.e.toPill, p.e.step), ownEnd(p.e.toPill, p.e.to)); }
+  const endsOf = (e: Edge, said?: Edge): { ends?: [string, string] } => { if (said) return m.phoneCols ? endsOf(said.back ? { ...said, back: false, from: said.to, to: said.from, fromPill: said.toPill, toPill: said.fromPill } : said) : {}; if (!m.phoneCols) return {}; const own = (pill: string | undefined, id: string) => (pill?.startsWith("card:") ? pill.slice(5) : id); return { ends: [own(e.fromPill, e.from), own(e.toPill, e.to)] }; };
   // draw: dimmed after their step, lit in it and in the last step; the role colours a connector (its source's by default)
   for (const p of placed) {
     const role = p.e.role ?? m.cards.get(p.e.from)!.role;
     if ((p as any).labelOnly) continue;
-    items.push({ k: "path", pts: p.pts, curve: p.curve, ink: `role:${role}:wire`, dash: p.e.dash, arrow: true, from: p.e.step, on: edgeSteps(m, p.e.step, p.e), hot: lit(m, p.e.step), flow: !m.flowOff, id: `${p.e.from}>${p.e.to}`, bar: { edge: 1, from: m.cards.get(p.e.from)!.title, to: m.cards.get(p.e.to)!.title } });
+    items.push({ k: "path", pts: p.pts, curve: p.curve, ink: `role:${role}:wire`, dash: p.e.dash, arrow: true, from: p.e.step, on: edgeSteps(m, p.e.step, p.e), hot: lit(m, p.e.step), flow: !m.flowOff, id: `${p.e.from}>${p.e.to}`, ...endsOf(p.e), bar: { edge: 1, from: m.cards.get(p.e.from)!.title, to: m.cards.get(p.e.to)!.title } });
   }
   // a relabel's words ride the line it relabels
-  for (const e of es) { const r0 = relabelOf(m, e); if (!r0 || !e.label || saysAgain(m, e)) continue; const p0 = placed.find((p) => p.e.step === r0.step && p.e.line === r0.line && (p.e.from === r0.from || p.e.from === r0.to) && (p.e.to === r0.to || p.e.to === r0.from) && (!e.copyLabel||(p.e.copy??0)===(r0.copy??0))); if (p0) placed.push({ ...p0, e: { ...e, from: p0.e.from, to: p0.e.to }, labelOnly: true } as Placed); }
+  for (const e of es) { const r0 = relabelOf(m, e); if (!r0 || !e.label || saysAgain(m, e)) continue; const p0 = placed.find((p) => p.e.step === r0.step && p.e.line === r0.line && (p.e.from === r0.from || p.e.from === r0.to) && (p.e.to === r0.to || p.e.to === r0.from) && (!e.copyLabel||(p.e.copy??0)===(r0.copy??0))); if (p0) placed.push({ ...p0, e: { ...e, from: p0.e.from, to: p0.e.to }, labelOnly: true, said: e } as Placed); }
   // labels: one per label, step and gap (a line of one pair keeps its own), on the line of the bundle's first connector, in the gap the layout reserved
   // a source that fans one label out to several targets (side to side) gets its own label at its own end (fault 4)
   const fanTo = new Map<string, Set<string>>();
@@ -2416,7 +2417,7 @@ function connectors(m: Model, rects: Map<string, Rect & { lane: number }>, w: nu
     cx = Math.max(PAD + cw / 2, Math.min(w - PAD - cw / 2, cx));
     taken.push({ x: cx - cw / 2, y: cy, w: cw, h: 20, on: lon });
     if (p.e.tone) { items.push({ k: "text", x: cx, y: cy + 14, s: t, f: TONE_F, ink: `${p.e.tone}:ink`, anchor: "middle", bar: { "edge-label": t }, from: p.e.step, ...(p.e.keep ? { on: labelSteps(m, p.e) } : { to: p.e.step }), hot: lit(m, p.e.step) } as Item); continue; }
-    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { wire: `${p.e.from}>${p.e.to}`, from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly && !m.wordsStay ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: labelLit(m, p.e) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
+    items.push(...shift(chip(cx, cy, t, `role:${role}`, 0, "chip", { kind: "chip", label: t, "edge-label": t }).items, 0, 0, { wire: `${p.e.from}>${p.e.to}`, ...endsOf(p.e, (p as { said?: Edge }).said), from: p.e.step, ...((m.roles[role] ?? 0) === 0 || p.e.keep ? { on: (p as { labelOnly?: boolean }).labelOnly && !m.wordsStay ? edgeSteps(m, p.e.step, p.e) : labelSteps(m, p.e) } : { to: p.e.step }), hot: labelLit(m, p.e) } /* a data label speaks in its own step; the line stays; a neutral (control, config) connector's label stays while its line shows (the original's config label at its last step) */));
   }
   return items;
 }
@@ -2484,7 +2485,7 @@ function relabelOf(m: Model, e: Edge): Edge | undefined {
   let r = relabels.get(m.steps);
   if (!r) {
     r = new Map(); const all = m.steps.flatMap((s) => s.edges);
-    for (const x of all) { const p = all.find((y) => y.step < x.step && y.from === x.from && y.to === x.to && !!y.back === !!x.back && (y.copy??0)===(x.copy??0) && !r!.has(y) && edgeSteps(m, y.step, y).includes(x.step)); if (p) r.set(x, p); }
+    for (const x of all) { const p = all.find((y) => y.step < x.step && y.from === x.from && y.to === x.to && !!y.back === !!x.back && (y.copy??0)===(x.copy??0) && (!m.phoneCols || (y.fromPill === x.fromPill && y.toPill === x.toPill)) /* (two boxes of one group: an arrow of its own) */ && !r!.has(y) && edgeSteps(m, y.step, y).includes(x.step)); if (p) r.set(x, p); }
     relabels.set(m.steps, r);
   }
   return r.get(e);
