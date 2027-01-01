@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 import { compile, compilePlayer } from "../../../src/engine/pipeline";
-import { cameraOf, Draw, textBox, tweenFrames } from "../../../src/engine/render/svg";
+import { cameraOf, Draw, frameOf, marksWhen, stepTiming, textBox, tweenFrames } from "../../../src/engine/render/svg";
 import { llm } from "../../../src/engine/core/llm";
 import { print12 } from "../../../src/engine/parse/print12";
 import { layoutFindings } from "../../../src/engine/core/check-layout";
@@ -213,6 +213,30 @@ describe("a strong mark comes and goes", () => {
       }); }
     } }
   });
+});
+
+describe("a strong mark, its word and the new words of its line come together", () => {
+  const TOP = "phone: columns\n## A\np a: Bowl | on the shelf | empty\n## B\ns b: Cook | waiting\n@step One: x\n";
+  /** what of a step is seen, every 25 ms: for how long a line's ground stands without the words it has after the step, and its tag without them */
+  const alone = (c: Compiled, w: number, k: number) => { const plan = c.plan(w), { ms, scene } = stepTiming(c, plan, k - 1, k), end = frameOf(plan, k); let empty = 0, early = 0, late = 0;
+    for (let at = 0; at < ms; at += 25) { const t = at / ms, d = tweenFrames(frameOf(plan, k - 1), end, t, scene, undefined, plan.phone, (id) => marksWhen(c, k, id, scene)), seen = (key: string) => d.find((x) => x.p.key === key && x.o >= 0.5);
+      for (const g of end) if (g.k === "rect" && /eng-line-strong/.test(g.cls ?? "")) { const id = /^t:(.+?):lit(\d+)/.exec(g.key)!, lines = end.find((p) => p.key === `t:${id[1]}:lines`) as Extract<Prim, { k: "text" }>, is = d.filter((x) => x.p.k === "text" && x.p.key === lines.key && x.o >= 0.9).some((x) => (x.p as typeof lines).lines.join() === lines.lines.join() && !(x.p as typeof lines).runs?.some((l) => l?.some((r) => r.hide))), ground = seen(g.key), tag = seen(`t:${id[1]}:tag${id[2]}:w`); if (ground && !is) empty += 25; if (tag && !is) early += 25; if (is && !(ground && tag)) late += 25; } }
+    return { empty, early, late }; };
+  const STEPS = { "after then": "a -> b: free?\nthen\nb -> a: one\ntext a: on the table | empty\nlight a.1: moved", "with the arrow": "a -> b: free?\ntext a: on the table | empty\nlight a.1: moved", "no arrow": "text a: on the table | empty\nlight a.1: moved", "third beat": "a -> b: free?\nthen\nb -> a: one\nthen\ntext a: on the shelf | full\nlight a.2: taken" };
+  for (const [name, step] of Object.entries(STEPS)) test(`${name}: no ground and no tag stands without its words`, () => { for (const w of [356, 1000]) for (const flag of ["", "words: stay\n"]) { const c = ok(flag + TOP + step); expect([w, alone(c, w, c.motions.length - 1)]).toEqual([w, { empty: 0, early: 0, late: 0 }]); } });
+  test("a soft mark too: its ground does not stand without the new words", () => { const c = ok(TOP + STEPS["after then"].replace("light a.1: moved", "light a.1")), k = c.motions.length - 1, plan = c.plan(356), { ms, scene } = stepTiming(c, plan, k - 1, k); for (let at = 0; at < ms; at += 25) { const d = tweenFrames(frameOf(plan, k - 1), frameOf(plan, k), at / ms, scene, undefined, true, (id) => marksWhen(c, k, id, scene)), on = d.some((x) => x.p.key === "t:a:lit1" && x.o >= 0.5), is = d.some((x) => x.p.k === "text" && x.p.key === "t:a:lines" && x.o >= 0.9 && x.p.lines[0] === "on the table"); expect([at, on]).toEqual([at, is]); } });
+  test("they come at the then they are written after, not before the arrow of the first beat has come", () => { const c = ok(TOP + STEPS["after then"]), k = c.motions.length - 1, { scene } = stepTiming(c, c.plan(356), k - 1, k); expect(marksWhen(c, k, "a", scene)).toBeCloseTo(scene + (1 - scene) / 2, 5); });
+  test("a title with a strong mark: its light ink, its ground and its tag come at one moment", () => { for (const w of [356, 370]) { const c = ok("phone: columns\n## A\np a: Bowl | old\n## B\ns b: Cook | wait\n@step Go: x\na -> b: ask\nthen\nlight a.0: chosen\n"), k = c.motions.length - 1, plan = c.plan(w), { ms, scene } = stepTiming(c, plan, k - 1, k); let apart = 0, seen = 0;
+    for (let at = 0; at < ms; at += 25) { const d = tweenFrames(frameOf(plan, k - 1), frameOf(plan, k), at / ms, scene, undefined, plan.phone, (id) => marksWhen(c, k, id, scene)), has = (key: string, lit?: RegExp) => d.some((x) => x.p.key === key && x.o >= 0.5 && (!lit || lit.test((x.p as { cls?: string }).cls ?? ""))), ink = has("t:a:title", /eng-lit-words/), ground = has("t:a:lit0"), tag = has("t:a:tag0:w"); if (ink) seen++; if (ink !== ground || ink !== tag) apart += 25; }
+    expect([w, seen > 0, apart]).toEqual([w, true, 0]); } });
+  /** a step at every 25 ms, as the stage draws it */
+  const film = (body: string, w: number) => { const c = ok(body), k = c.motions.length - 1, plan = c.plan(w), { ms, scene } = stepTiming(c, plan, k - 1, k), A = frameOf(plan, k - 1), B = frameOf(plan, k); return { c, k, scene, shots: Array.from({ length: Math.ceil(ms / 25) }, (_, i) => ({ t: (i * 25) / ms, d: tweenFrames(A, B, (i * 25) / ms, scene, (p) => p.k !== "path" && "id" in p && !!p.id && !!c.model.things[p.id as string], plan.phone, (id) => marksWhen(c, k, id, scene)) })) }; };
+  const BOWL = "phone: columns\n## A\np a: Bowl | old\n## B\ns b: Cook | wait\n@step Go: x\n";
+  const TITLES = { "a strong mark goes": ["light a.0: one", "a -> b: ask\nthen\ntitle a: Dish", 1, 2], "a soft mark goes": ["light a.0", "a -> b: ask\nthen\ntitle a: Dish", 1, 2], "a strong mark before, the title at the second then": ["show a", "a -> b: ask\nlight a.1: one\nthen\nb -> a: yes\nthen\ntitle a: Dish", 2, 3], "no then": ["light a.0: one", "a -> b: ask\ntitle a: Dish", 0, 1] } as const;
+  for (const [name, [one, two, beat, beats]] of Object.entries(TITLES)) test(`a new title comes at the then it is written after: ${name}`, () => { for (const w of [356, 1000]) { const { scene, shots } = film(`${BOWL}${one}\n@step B: x\n${two}`, w), at = beat ? scene + ((1 - scene) * beat) / beats : scene / 2; for (const { t, d } of shots) if (Math.abs(t - at) > 0.001) expect([w, t, d.some((x) => x.o >= 0.5 && x.p.k === "text" && x.p.key === "t:a:title" && x.p.lines[0] === "Dish")]).toEqual([w, t, t > at]); } });
+  test("a new label too, where the layout has no title", () => { for (const layout of ["graph", "layers", "grid"]) { const { c, k, scene } = film(`layout: ${layout}\np a: Bowl | old\ns b: Cook | wait\na -> b\n@step Go: x\nlight a.0: one\n@step B: x\na -> b: ask\nthen\nset a label=Dish`, 356); expect([layout, marksWhen(c, k, "a", scene)]).toEqual([layout, scene + (1 - scene) / 2]); } });
+  for (const [name, more, hide] of [["with an arrow", "a -> b: ask\n", "hide a"], ["alone", "", "hide a"], ["with an arrow, the other end", "b -> a: ask\n", "hide a"], ["both ends", "a -> b: ask\n", "hide a,b"]] as const) test(`a marked box that goes takes its title, its mark and its words with it: ${name}`, () => { for (const w of [356, 1000]) for (const light of ["light a.0: one", "light a.1: one", "light a.0", "light a.1"]) { const { shots } = film(`${BOWL}${more}${light}\n@step B: x\n${hide}`, w); let half = 0;
+    for (const { t, d } of shots) { const box = d.find((x) => x.p.k === "box" && x.p.key === "t:a")?.o ?? 0; if (box > 0.05 && box < 0.95) half++; for (const x of d) if (/^t:a:/.test(x.p.key)) expect([w, light, t, x.p.key, Math.abs(x.o - box) < 0.001]).toEqual([w, light, t, x.p.key, true]); } expect(half).toBeGreaterThan(0); } });
 });
 
 describe("an arrow and the word of a strong mark", () => {
