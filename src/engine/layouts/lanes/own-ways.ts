@@ -116,22 +116,30 @@ export function ownWays(items: Item[], model: Model, last: number, width: number
   // 1 again. what has no such way, or hangs on a group instead of its box (a band under the group's own column; a box behind another one of the band): along the gap, else along
   // the edge of the picture, and into the side of the other box; where that does not lead there, across between the boxes to the other side of it
   const rest = [...late, ...all.flatMap((w) => (late.some((p) => p.w === w) || joins(w) ? [] : [{ w, inner: w.from, outer: w.to, down: box(w.to).y > box(w.from).y }]))], tops = [...new Set([...boxes.keys()].map(top))].map(box);
-  const ends: { w: Way; at: string; d: number; n: (k: number) => void }[] = [];
+  if (!rest.length) return out;
+  // (an arrow that keeps the stage's own way is in the way of these too)
+  const kept = all.filter((w) => !rest.some((p) => p.w === w)); for (const w of kept) wirePts(out[w.at[0]] as Path).forEach(([x, y], j, a) => { if (j && Math.abs(y - a[j - 1][1]) > Math.abs(x - a[j - 1][0])) leg((x + a[j - 1][0]) / 2, a[j - 1][1], y, w.steps); });
+  const clear = (w: Way, pts: Pt[]) => pts.every(([x, y], j) => x >= 5 && x <= width - 5 && (!j || !onWay({ x: Math.min(pts[j - 1][0], x) - 1, y: Math.min(pts[j - 1][1], y) - 1, w: Math.abs(pts[j - 1][0] - x) + 2, h: Math.abs(pts[j - 1][1] - y) + 2 }, w.steps, [...chainOf(model, w.from), ...chainOf(model, w.to)])));
   for (const p of rest) {
-    const c = box(p.inner), o = box(p.outer), g = box(top(p.inner)), h = box(top(p.outer)), own = [...chainOf(model, p.inner), ...chainOf(model, p.outer)], mates = rest.filter((q) => [q.inner, q.outer].sort().join() === [p.inner, p.outer].sort().join() && (q === p || share(q.w.steps, p.w.steps)));
+    const c = box(p.inner), o = box(p.outer), g = box(top(p.inner)), h = box(top(p.outer)), mates = rest.filter((q) => [q.inner, q.outer].sort().join() === [p.inner, p.outer].sort().join() && (q === p || share(q.w.steps, p.w.steps)));
     const turn = (pts: Pt[]) => (p.w.from === p.inner ? pts : pts.slice().reverse()), y = clamp(mid(c)[1] + (mates.length - 1 - 2 * mates.indexOf(p)) * APART * (p.down ? 1 : -1), c.y + EDGE / 2, c.y + c.h - EDGE / 2), yo = mid(o)[1];
     /** the places beside a column: with a head's straight run, and the middle of a narrow strip */
-    const by = (b: Rect) => [-1, 1].flatMap((side) => { const e = side < 0 ? b.x : b.x + b.w, next = tops.flatMap((q) => (side < 0 ? (q.x + q.w <= e ? [e - q.x - q.w] : []) : q.x >= e ? [q.x - e] : [])), gap = next.length > 0, room = Math.min(side < 0 ? e : width - e, ...next); return [...(gap ? [0, 1, 2, 3].map((slot) => HEAD + LEG * slot) : []), Math.min(room, 2 * LEG) / 2].map((d) => ({ x: e + side * d, gap })); });
+    const by = (b: Rect) => [-1, 1].flatMap((side) => { const e = side < 0 ? b.x : b.x + b.w, next = tops.flatMap((q) => (side < 0 ? (q.x + q.w <= e ? [e - q.x - q.w] : []) : q.x >= e ? [q.x - e] : [])), gap = next.length > 0, room = Math.min(side < 0 ? e : width - e, ...next); return [...(gap ? [0, 1, 2, 3].map((slot) => HEAD + LEG * slot) : []), Math.min(room, 2 * LEG) / 2].map((d) => ({ x: e + side * d, gap, tight: gap && d < HEAD && room > HEAD + LEG })); });
     const into = (x: number): Pt[] => (x > o.x + EDGE && x < o.x + o.w - EDGE ? [[x, p.down ? o.y : o.y + o.h]] : [[x, yo], [x < mid(o)[0] ? o.x : o.x + o.w, yo]]), out1 = (x: number): Pt[] => [[x < c.x ? c.x : c.x + c.w, y], [x, y]], long = (pts: Pt[]) => pts.slice(1).reduce((s, q, j) => s + Math.abs(q[0] - pts[j][0]) + Math.abs(q[1] - pts[j][1]), 0);
-    const clear = (pts: Pt[]) => pts.every(([x], j) => x >= 5 && x <= width - 5 && (!j || !onWay({ x: Math.min(pts[j - 1][0], x) - 1, y: Math.min(pts[j - 1][1], pts[j][1]) - 1, w: Math.abs(pts[j - 1][0] - x) + 2, h: Math.abs(pts[j - 1][1] - pts[j][1]) + 2 }, p.w.steps, own)));
     const first = by(g).sort((q, r) => Number(r.gap) - Number(q.gap)), runs = (pts: Pt[]) => pts.slice(1).flatMap((q, j) => (q[0] === pts[j][0] ? [[q[0], pts[j][1], q[1]]] : []));
-    const pick = (ways: Pt[][]) => { const open = ways.filter(clear); for (const gap of [LEG - 2, 5, 0]) { const hit = open.find((pts) => !runs(pts).some(([x, ya, yb]) => taken(x, ya, yb, p.w.steps, gap))); if (hit) return hit; } };
-    const pts = pick(first.map(({ x }) => [...out1(x), ...into(x)])) ?? pick([...new Set(tops.map((q) => (p.down ? q.y + q.h : q.y)))].flatMap((e) => [6, 12, 18, 24].flatMap((d) => { const ym = e + (p.down ? d : -d); return first.flatMap(({ x }) => by(h).map((q): Pt[] => [...out1(x), [x, ym], [q.x, ym], ...into(q.x)])); })).sort((q, r) => long(q) - long(r))); if (!pts) continue;
+    /** how far it runs along another arrow of its steps, nearer than `gap` */
+    const along = (pts: Pt[], gap: number) => runs(pts).reduce((s, [x, ya, yb]) => s + legs.reduce((u, l) => u + (Math.abs(l.x - x) < gap && share(l.steps, p.w.steps) ? Math.max(0, Math.min(l.y1, Math.max(ya, yb)) - Math.max(l.y0, Math.min(ya, yb))) : 0), 0), 0);
+    const open = (ways: Pt[][]) => ways.filter((pts) => clear(p.w, pts)), pick = (ways: Pt[][]) => ways.find((pts) => !along(pts, LEG - 2)) ?? ways.find((pts) => !along(pts, 5)), ones = (tight: boolean) => open(first.filter((q) => q.tight === tight).map(({ x }) => [...out1(x), ...into(x)])), one = ones(false);
+    let pts = pick(one) ?? pick(ones(true)); if (!pts) { const two = open([...new Set(tops.map((q) => (p.down ? q.y + q.h : q.y)))].flatMap((e) => [6, 12, 18, 24].flatMap((d) => { const ym = e + (p.down ? d : -d); return first.flatMap(({ x }) => by(h).map((q): Pt[] => [...out1(x), [x, ym], [q.x, ym], ...into(q.x)])); })).sort((q, r) => long(q) - long(r))); pts = pick(two) ?? [...one, ...two].map((q) => ({ q, l: along(q, 5) })).sort((q, r) => q.l - r.l)[0]?.q; } if (!pts) continue;
     for (const [x, ya, yb] of runs(pts)) leg(x, ya, yb, p.w.steps); lay(p.w, turn(pts), "round");
-    const [q, e] = [pts.at(-2)!, pts.at(-1)!]; if (q[1] === e[1]) ends.push({ w: p.w, at: `${p.outer}|${e[0]}`, d: Math.abs(q[0] - e[0]), n: (k) => { const to = o.y + o.h * (p.down ? k : 1 - k); lay(p.w, turn([...pts.slice(0, -2), [q[0], to], [e[0], to]]), "round"); } });
   }
-  // several at one side of a box: each has its own height, the one from the nearest leg first, so they do not cross
-  for (const e of ends) { const same = ends.filter((q) => q.at === e.at && (q === e || share(q.w.steps, e.w.steps))).sort((p, q) => p.d - q.d); if (same.length > 1) e.n((same.indexOf(e) + 1) / (same.length + 1)); }
+  // several at one side of a box: each has its own height, in the order of their legs, so they do not cross; one that keeps its way keeps its height too
+  const sides = all.flatMap((w) => [0, 1].flatMap((e) => { const id = e ? w.to : w.from, b = box(id), pts = (out[w.at[0]] as Path).pts, [p, q] = e ? [pts.at(-1)!, pts.at(-2)!] : pts, far = (e ? pts[0] : pts.at(-1)!)[1], left = Math.abs(p[0] - b.x) < 1.5, d = Math.abs(q[0] - p[0]); if ((!left && Math.abs(p[0] - b.x - b.w) > 1.5) || d < 1) return [];
+    return [{ w, e, b, at: `${id}|${left}`, y: p[1], free: !kept.includes(w) && pts.length > 2, rank: far < p[1] ? d - 1e4 : 1e4 - d }]; }));
+  for (const s of sides) { if (!s.free) continue;
+    const same = sides.filter((q) => q.at === s.at && (q === s || share(q.w.steps, s.w.steps))).sort((p, q) => p.rank - q.rank), i = same.indexOf(s); if (same.length < 2) continue;
+    const i0 = same.reduce((l, q, j) => (j < i && !q.free ? j : l), -1), i1 = same.findIndex((q, j) => j > i && !q.free), lo = i0 < 0 ? s.b.y : same[i0].y, hi = i1 < 0 ? s.b.y + s.b.h : same[i1].y, y = lo + ((hi - lo) * (i - i0)) / ((i1 < 0 ? same.length : i1) - i0);
+    const pts = (out[s.w.at[0]] as Path).pts.map((p): Pt => [...p]); for (const j of s.e ? [-1, -2] : [0, 1]) pts.at(j)![1] = y; if (clear(s.w, pts)) lay(s.w, pts, "round"); }
   return out;
 }
 
