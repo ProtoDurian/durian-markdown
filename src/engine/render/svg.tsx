@@ -252,7 +252,7 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
   return strongAtOnce(keepSame(out, te, phone), te);
 }
 /** what a box says and how it is marked: its words, the grounds of its lit lines, their tags */
-const SAID = /^t:(.+?):(?:lines|lit|tag)(?=[\d:]|$)/, boxSaid = (p: Prim): string | undefined => (p.k === "text" || p.k === "rect" ? SAID.exec(p.key)?.[1] : undefined);
+const SAID = /^t:(.+?):(?:lines|title|lit|tag)(?=[\d:]|$)/, boxSaid = (p: Prim): string | undefined => (p.k === "text" || p.k === "rect" ? SAID.exec(p.key)?.[1] : undefined);
 type Pair = { a?: Rect; b?: Rect };
 /** the boxes with a mark on a line that change over at one moment in this step: a strong mark comes, goes or gets other words, or the words of a
  *  box with a soft mark change */
