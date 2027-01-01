@@ -10,7 +10,7 @@
 // Server render: step 1, whole, fitted (owner point 25), one plan per SSR width (the stage's CSS shows the one that
 // fits), so hydration draws the same markup and nothing shifts.
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // hydrate: Suspense
-import type { Compiled, Event, Id, Plan, Prim, Rect, TextRun, Tone } from "../types";
+import type { Compiled, Event, Fact, Id, Plan, Prim, Rect, TextRun, Tone } from "../types";
 import type { Ui } from "../../ui/ui";
 import { PACE_MIN_MS, PACE_MAX_MS } from "../../core/pace";
 import type { StaticProp } from "../../parts/kit/static";
@@ -254,14 +254,14 @@ export function tweenFrames(A: Prim[], B: Prim[], t: number, scene = 1, body?: (
 /** what a box says and how it is marked: its words, the grounds of its lit lines, their tags */
 const SAID = /^t:(.+?):(?:lines|title|lit|tag)(?=[\d:]|$)/, boxSaid = (p: Prim): string | undefined => (p.k === "text" || p.k === "rect" ? SAID.exec(p.key)?.[1] : undefined);
 type Pair = { a?: Rect; b?: Rect };
-/** the boxes with a mark on a line that change over at one moment in this step: a strong mark comes, goes or gets other words, or the words of a
- *  box with a soft mark change */
+/** the boxes with a mark on a line that change over at one moment in this step: a strong mark comes, goes or gets other words, the words of a
+ *  box with a soft mark change, or the box itself comes or goes */
 function markedBoxes(A: Prim[], B: Prim[]): Map<string, Pair> {
   const out = new Map<string, Pair>(), all = new Map<string, boolean>(); for (const p of [...A, ...B]) { const id = p.k === "rect" ? boxSaid(p) : undefined; if (id !== undefined) all.set(id, all.get(id) || STRONG.test((p as { cls?: string }).cls ?? "")); }
   if (!all.size) return out;
   const at = (F: Prim[], id: string) => { const p = F.find((q) => q.key === `t:${id}` && q.k === "box"); return p?.k === "box" ? p.rect : undefined; };
   const of = (F: Prim[], id: string, box: Rect, strong: boolean) => JSON.stringify(F.flatMap((p) => (boxSaid(p) !== id ? [] : p.k === "text" ? [[p.key, p.lines, ...(strong ? [p.runs, p.x - box.x, p.y - box.y] : [])]] : strong && p.k === "rect" ? [[p.key, p.cls]] : [])));
-  for (const [id, strong] of all) { const a = at(A, id), b = at(B, id); if (a && b ? of(A, id, a, strong) !== of(B, id, b, strong) : strong && (a || b)) out.set(id, { a, b }); }
+  for (const [id, strong] of all) { const a = at(A, id), b = at(B, id); if (a && b ? of(A, id, a, strong) !== of(B, id, b, strong) : a || b) out.set(id, { a, b }); }
   return out;
 }
 /** A mark, its word and the words of its box change over together, at one moment (`when`): the ground never stands there without the words it is
@@ -271,9 +271,9 @@ function withMarked(A: Prim[], B: Prim[], t: number, boxes: Map<string, Pair>, w
   const mine = (p: Prim) => { const id = boxSaid(p); return id !== undefined && boxes.has(id) ? id : undefined; }, out = rest(A.filter((p) => !mine(p)), B.filter((p) => !mine(p))), tags: Drawn[] = [], te = ease(ts);
   for (const [id, { a, b }] of boxes) {
     const after = !a || (!!b && t >= when(id)), F = after ? B : A, r = (after ? b : a)!, other = new Set((after ? A : B).map((p) => p.key)), dx = a && b ? lerp(a.x, b.x, te) - r.x : 0, dy = a && b ? lerp(a.y, b.y, te) - r.y : 0;
-    const o = !a ? ease(clamp01((ts - 0.35) / 0.65)) : !b ? 1 - ease(clamp01(ts / 0.5)) : 1;
+    const at = out.findIndex((d) => d.p.key === `t:${id}`), o = a && b ? 1 : out[at]?.o ?? 1; // (a box that goes waits for its lines)
     const parts = F.filter((p) => mine(p) === id).map((p): Drawn => { const q = p.k === "rect" ? { ...p, rect: { ...p.rect, x: p.rect.x + dx, y: p.rect.y + dy } } : p.k === "text" ? { ...p, x: p.x + dx, y: p.y + dy } : p; return { p: q, o, key: p.key + (after ? "" : other.has(p.key) ? "" : "~out"), ...(other.has(p.key) ? {} : { side: after ? "in" as const : "out" as const }) }; });
-    const at = out.findIndex((d) => d.p.key === `t:${id}`), top = (d: Drawn) => /(^|\s)eng-(line-tag|tag-word)(\s|$)/.test(d.p.cls ?? ""); tags.push(...parts.filter(top)); out.splice(at + 1, 0, ...parts.filter((d) => !top(d)));
+    const top = (d: Drawn) => /(^|\s)eng-(line-tag|tag-word)(\s|$)/.test(d.p.cls ?? ""); tags.push(...parts.filter(top)); out.splice(at + 1, 0, ...parts.filter((d) => !top(d)));
   }
   return [...out, ...tags];
 }
@@ -1299,7 +1299,9 @@ export function stepTiming(c: Compiled, plan: Plan | null, from: number, to: num
  *  half way through what the frame does first */
 export function marksWhen(c: Compiled, to: number, id: Id, scene: number): number {
   const beats = Math.max(1, c.motions[to]?.beats ?? 1), first = scene < 1 ? scene : 0; let beat = 0, at = 0;
-  for (const f of c.model.steps[to - 1]?.facts ?? []) { if (f.k === "then") beat++; else if ((f.k === "text" && f.id === id) || (f.k === "light" && f.ids.some((x) => x.startsWith(id + ".")))) at = beat; }
+  // (a new title is a word of the layout: `title a: words`, in the graph, grid and layers layouts `set a label=words`)
+  const named = (f: Fact) => f.k === "layout" && (f.word === "title" ? f.arg.split(": ")[0].trim() === id : f.word === "set" && f.arg.startsWith(id + " ") && f.arg.includes(" label="));
+  for (const f of c.model.steps[to - 1]?.facts ?? []) { if (f.k === "then") beat++; else if ((f.k === "text" && f.id === id) || (f.k === "light" && f.ids.some((x) => x.startsWith(id + "."))) || named(f)) at = beat; }
   return at ? first + ((1 - first) * at) / beats : scene < 1 ? scene / 2 : 0.5 / beats;
 }
 /** how far the camera is on its way at time t: the whole step, or the part before the dots when the writer moved it */
